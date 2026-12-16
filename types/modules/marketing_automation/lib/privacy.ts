@@ -1,7 +1,7 @@
 import type { EntityManager } from "@mikro-orm/postgresql";
 import { findWithDecryption } from "@open-mercato/shared/lib/encryption/find";
 import { getLookupValuesByKind, type PrivacyCountResult, type PrivacyEraseOptions, type PrivacyEraseResult, type PrivacyEraseTableBreakdown, type PrivacyExportResult, type PrivacyHandler, type PrivacyLookup, type PrivacyRecordRef, type PrivacyRequest, type PrivacyRetainedEntry, type PrivacyScope, type PrivacySubject, } from "@open-mercato/shared/modules/privacy";
-import { MarketingConsent, MarketingConsentEvent, MarketingContactPreference, MarketingCustomerScoreEntry, MarketingMessageSend, MarketingMessageSendEvent, MarketingProductWatch, MarketingReferralCode, MarketingReferralRedemption, MarketingSubjectErasure, MarketingSurveyPrompt, } from "../data/entities.js";
+import { MarketingConsent, MarketingConsentEvent, MarketingContactPreference, MarketingCustomerScoreEntry, MarketingInboundRequest, MarketingMessageSend, MarketingMessageSendEvent, MarketingProductWatch, MarketingReferralCode, MarketingReferralRedemption, MarketingSubjectErasure, MarketingSurveyPrompt, } from "../data/entities.js";
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 function toIso(value: Date | string | null | undefined): string | null {
     if (!value)
@@ -29,6 +29,7 @@ type ResolvedMarketingRecords = {
     referralRedemptions: MarketingReferralRedemption[];
     surveyPrompts: MarketingSurveyPrompt[];
     subjectErasures: MarketingSubjectErasure[];
+    inboundRequests: MarketingInboundRequest[];
 };
 export function createMarketingAutomationPrivacyHandler(em: EntityManager): PrivacyHandler {
     const resolveRecords = async (targetEm: EntityManager, request: PrivacyRequest): Promise<ResolvedMarketingRecords> => {
@@ -44,6 +45,7 @@ export function createMarketingAutomationPrivacyHandler(em: EntityManager): Priv
             referralRedemptions: [],
             surveyPrompts: [],
             subjectErasures: [],
+            inboundRequests: [],
         };
         if (!request.scope.tenantId)
             return empty;
@@ -56,7 +58,7 @@ export function createMarketingAutomationPrivacyHandler(em: EntityManager): Priv
         const ids = Array.from(personIds);
         const base = scopeWhere(request.scope);
         const decryptScope = { tenantId: request.scope.tenantId, organizationId: request.scope.organizationId };
-        const [consents, consentEvents, preferences, scoreEntries, messageSends, productWatches, referralCodes, referralRedemptions, surveyPrompts, subjectErasures,] = await Promise.all([
+        const [consents, consentEvents, preferences, scoreEntries, messageSends, productWatches, referralCodes, referralRedemptions, surveyPrompts, subjectErasures, inboundRequests,] = await Promise.all([
             targetEm.find(MarketingConsent, { ...base, subjectEntityId: { $in: ids } }),
             targetEm.find(MarketingConsentEvent, { ...base, subjectEntityId: { $in: ids } }),
             targetEm.find(MarketingContactPreference, { ...base, subjectEntityId: { $in: ids } }),
@@ -70,6 +72,7 @@ export function createMarketingAutomationPrivacyHandler(em: EntityManager): Priv
             }),
             findWithDecryption(targetEm, MarketingSurveyPrompt, { ...base, subjectEntityId: { $in: ids } }, undefined, decryptScope),
             targetEm.find(MarketingSubjectErasure, { ...base, subjectEntityId: { $in: ids } }),
+            targetEm.find(MarketingInboundRequest, { ...base, subjectEntityId: { $in: ids } }),
         ]);
         const sendIds = messageSends.map((s) => s.id);
         const messageSendEvents = sendIds.length > 0
@@ -87,6 +90,7 @@ export function createMarketingAutomationPrivacyHandler(em: EntityManager): Priv
             referralRedemptions,
             surveyPrompts,
             subjectErasures,
+            inboundRequests,
         };
     };
     return {
@@ -97,7 +101,7 @@ export function createMarketingAutomationPrivacyHandler(em: EntityManager): Priv
             if (personIds.length === 0)
                 return [];
             const base = scopeWhere(scope);
-            const [consents, prefs, scores, sends, watches, codes, redemptions, surveys] = await Promise.all([
+            const [consents, prefs, scores, sends, watches, codes, redemptions, surveys, inboundReqs] = await Promise.all([
                 em.find(MarketingConsent, { ...base, subjectEntityId: { $in: personIds } }, { fields: ['subjectEntityId'] }),
                 em.find(MarketingContactPreference, { ...base, subjectEntityId: { $in: personIds } }, { fields: ['subjectEntityId'] }),
                 em.find(MarketingCustomerScoreEntry, { ...base, subjectEntityId: { $in: personIds } }, { fields: ['subjectEntityId'] }),
@@ -106,6 +110,7 @@ export function createMarketingAutomationPrivacyHandler(em: EntityManager): Priv
                 em.find(MarketingReferralCode, { ...base, referrerEntityId: { $in: personIds } }, { fields: ['referrerEntityId'] }),
                 em.find(MarketingReferralRedemption, { ...base, $or: [{ referrerEntityId: { $in: personIds } }, { referredEntityId: { $in: personIds } }] }, { fields: ['referrerEntityId', 'referredEntityId'] }),
                 em.find(MarketingSurveyPrompt, { ...base, subjectEntityId: { $in: personIds } }, { fields: ['subjectEntityId'] }),
+                em.find(MarketingInboundRequest, { ...base, subjectEntityId: { $in: personIds } }, { fields: ['subjectEntityId'] }),
             ]);
             const found = new Map<string, PrivacySubject>();
             const add = (id: string | null | undefined) => {
@@ -132,6 +137,8 @@ export function createMarketingAutomationPrivacyHandler(em: EntityManager): Priv
             }
             for (const r of surveys)
                 add(r.subjectEntityId);
+            for (const r of inboundReqs)
+                add(r.subjectEntityId);
             return Array.from(found.values());
         },
         async countSubject(request: PrivacyRequest): Promise<PrivacyCountResult> {
@@ -148,6 +155,7 @@ export function createMarketingAutomationPrivacyHandler(em: EntityManager): Priv
                 ...(records.referralRedemptions.length > 0 ? [{ key: 'marketing_referral_redemptions', records: records.referralRedemptions.length }] : []),
                 ...(records.surveyPrompts.length > 0 ? [{ key: 'marketing_survey_prompts', records: records.surveyPrompts.length }] : []),
                 ...(records.subjectErasures.length > 0 ? [{ key: 'marketing_subject_erasures', records: records.subjectErasures.length }] : []),
+                ...(records.inboundRequests.length > 0 ? [{ key: 'marketing_inbound_requests', records: records.inboundRequests.length }] : []),
             ];
             return { sections, files: 0 };
         },
@@ -281,6 +289,18 @@ export function createMarketingAutomationPrivacyHandler(em: EntityManager): Priv
                     })),
                 });
             }
+            if (records.inboundRequests.length > 0) {
+                sections.push({
+                    key: 'marketing_inbound_requests',
+                    records: records.inboundRequests.map((r) => ({
+                        id: r.id,
+                        hookId: r.hookId,
+                        outcome: r.outcome,
+                        bodyBytes: r.bodyBytes,
+                        receivedAt: toIso(r.receivedAt),
+                    })),
+                });
+            }
             return { sections };
         },
         async eraseSubject(request: PrivacyRequest, opts: PrivacyEraseOptions): Promise<PrivacyEraseResult> {
@@ -342,6 +362,8 @@ export function createMarketingAutomationPrivacyHandler(em: EntityManager): Priv
                     pushDeleted('marketing_automation:marketing_referral_redemption', r.id, r.organizationId);
                 for (const sp of records.surveyPrompts)
                     pushDeleted('marketing_automation:marketing_survey_prompt', sp.id, sp.organizationId);
+                for (const ir of records.inboundRequests)
+                    pushDeleted('marketing_automation:marketing_inbound_request', ir.id, ir.organizationId);
                 for (const send of records.messageSends)
                     pushAnonymized('marketing_automation:marketing_message_send', send.id, send.organizationId);
                 for (const evt of records.messageSendEvents)
@@ -353,6 +375,7 @@ export function createMarketingAutomationPrivacyHandler(em: EntityManager): Priv
                     ...(records.referralCodes.length > 0 ? [{ table: 'marketing_referral_codes', action: 'delete' as const, count: records.referralCodes.length }] : []),
                     ...(records.referralRedemptions.length > 0 ? [{ table: 'marketing_referral_redemptions', action: 'delete' as const, count: records.referralRedemptions.length }] : []),
                     ...(records.surveyPrompts.length > 0 ? [{ table: 'marketing_survey_prompts', action: 'delete' as const, count: records.surveyPrompts.length }] : []),
+                    ...(records.inboundRequests.length > 0 ? [{ table: 'marketing_inbound_requests', action: 'delete' as const, count: records.inboundRequests.length }] : []),
                     ...(records.messageSends.length > 0 ? [{ table: 'marketing_message_sends', action: 'anonymize' as const, count: records.messageSends.length }] : []),
                     ...(records.messageSendEvents.length > 0 ? [{ table: 'marketing_message_send_events', action: 'anonymize' as const, count: records.messageSendEvents.length }] : []),
                     ...retained.map((entry) => ({
@@ -392,6 +415,9 @@ export function createMarketingAutomationPrivacyHandler(em: EntityManager): Priv
                 }
                 if (records.surveyPrompts.length > 0) {
                     await ownerEm.nativeDelete(MarketingSurveyPrompt, { id: { $in: records.surveyPrompts.map((r) => r.id) } });
+                }
+                if (records.inboundRequests.length > 0) {
+                    await ownerEm.nativeDelete(MarketingInboundRequest, { id: { $in: records.inboundRequests.map((r) => r.id) } });
                 }
                 for (const send of records.messageSends) {
                     send.subjectEntityId = null;

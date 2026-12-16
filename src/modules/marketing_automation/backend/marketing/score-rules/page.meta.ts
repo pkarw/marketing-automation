@@ -1,14 +1,13 @@
 export const metadata = {
+  icon: 'star',
   requireAuth: true,
   requireFeatures: ['marketing_automation.campaigns.view'],
-  pageTitle: 'Lead Score Rules',
-  pageTitleKey: 'marketing_automation.nav.scoreRules',
-  pageGroup: 'Marketing Automation',
+  pageGroup: 'Marketing',
   pageGroupKey: 'marketing_automation.nav.group',
-  pageOrder: 50,
-  icon: 'trophy',
+  pageTitle: 'Score rules',
+  pageTitleKey: 'marketing_automation.scoreRules.title',
+  pageOrder: 30,
   breadcrumb: [
-    { label: 'Marketing Automation', labelKey: 'marketing_automation.nav.group', href: '/backend/marketing' },
-    { label: 'Score Rules', labelKey: 'marketing_automation.nav.scoreRules' },
+    { label: 'Score rules', labelKey: 'marketing_automation.scoreRules.title' },
   ],
 }

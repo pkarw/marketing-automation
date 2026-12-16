@@ -1,14 +1,13 @@
 export const metadata = {
+    icon: 'link',
     requireAuth: true,
     requireFeatures: ['marketing_automation.campaigns.view'],
-    pageTitle: 'Inbound Webhooks',
-    pageTitleKey: 'marketing_automation.nav.hooks',
-    pageGroup: 'Marketing Automation',
+    pageGroup: 'Marketing',
     pageGroupKey: 'marketing_automation.nav.group',
-    pageOrder: 70,
-    icon: 'webhook',
+    pageTitle: 'Inbound hooks',
+    pageTitleKey: 'marketing_automation.hooks.title',
+    pageOrder: 80,
     breadcrumb: [
-        { label: 'Marketing Automation', labelKey: 'marketing_automation.nav.group', href: '/backend/marketing' },
-        { label: 'Inbound Hooks', labelKey: 'marketing_automation.nav.hooks' },
+        { label: 'Inbound hooks', labelKey: 'marketing_automation.hooks.title' },
     ],
 };

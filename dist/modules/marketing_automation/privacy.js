@@ -16,6 +16,7 @@ export const privacy = {
                 'marketing_referral_redemptions',
                 'marketing_survey_prompts',
                 'marketing_subject_erasures',
+                'marketing_inbound_requests',
             ],
             handler: 'marketingAutomationPrivacyHandler',
             eraseMode: 'delete',

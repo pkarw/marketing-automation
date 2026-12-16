@@ -68,3 +68,9 @@ PR: #1
 
 - [x] 5.1 Rebuild `dist/` & `types/`, verify `npm run build` and `npm test`, and test live inside Open Mercato with Playwright screenshots — `a0504e3`
 - [x] 5.2 Complete code review pass, attach screenshots to PR, and finalize — `a0504e3`
+
+### Phase 6: Full-Spec Upgrade (Zero Stubs), Live 16-Screen Verification & Showcase README
+
+- [x] 6.1 Port complete 100% full-spec implementation (24 entities, 7 migrations, 53 API routes, 16 backend screens, customer portal preference centre, dashboard widget, `@xyflow/react` + `@dagrejs/dagre` journey canvas, deliverability breaker, RFM, price watches, referrals, lead routing, AI authoring + copy drafting, 5 locales) merged with GDPR privacy handler (`marketing_inbound_requests` included)
+- [x] 6.2 Add zero-dep `tests/engine.test.cjs` + 24-entity `tests/build.test.cjs`, verify `npm run build`, `npm test`, `npm pack --dry-run`, and live Open Mercato `0.11.1` E2E across all 16 screens with 0 API/page errors
+- [x] 6.3 Upload 14 polished screenshots to `qa-evidence-pr-1/pr-1-full/` and craft showcase `README.md` with badges, live UI gallery, Mermaid architecture diagram, and Open Mercato Modules Marketplace metadata

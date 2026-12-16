@@ -1,68 +1,13 @@
-import type { EntityManager } from '@mikro-orm/postgresql'
-import { NextResponse } from 'next/server'
-import { getAuthFromRequest, type AuthContext } from '@open-mercato/shared/lib/auth/server'
-import { createRequestContainer, type AppContainer } from '@open-mercato/shared/lib/di/container'
-import { resolveOrganizationScopeForRequest } from '@open-mercato/core/modules/directory/utils/organizationScope'
-
-export type MarketingScope = {
-  tenantId: string
-  organizationId: string
-}
-
-export type ResolvedRouteContext = {
-  auth: AuthContext
-  container: AppContainer
-  em: EntityManager
-  scope: MarketingScope
-  dispose: () => Promise<void>
-}
-
-export async function resolveMarketingRouteContext(
-  req: Request,
-): Promise<{ ok: true; ctx: ResolvedRouteContext } | { ok: false; response: NextResponse }> {
-  const auth = await getAuthFromRequest(req)
-  if (!auth?.sub || !auth.tenantId) {
-    return { ok: false, response: NextResponse.json({ error: 'Unauthorized' }, { status: 401 }) }
-  }
-
-  const container = await createRequestContainer()
-  const dispose = async () => {
-    const disposable = container as unknown as { dispose?: () => Promise<void> }
-    if (typeof disposable.dispose === 'function') {
-      await disposable.dispose()
-    }
-  }
-
-  try {
-    const orgScope = await resolveOrganizationScopeForRequest({ container, auth, request: req })
-    const organizationId = orgScope.selectedId ?? auth.orgId ?? orgScope.filterIds?.[0] ?? null
-    if (!organizationId) {
-      await dispose()
-      return {
-        ok: false,
-        response: NextResponse.json({ error: 'Organization scope required' }, { status: 400 }),
-      }
-    }
-    const em = container.resolve<EntityManager>('em')
-    return {
-      ok: true,
-      ctx: {
-        auth,
-        container,
-        em,
-        scope: { tenantId: auth.tenantId, organizationId },
-        dispose,
-      },
-    }
-  } catch (error) {
-    await dispose()
-    throw error
-  }
-}
-
-export function extractOptimisticLockDate(req: Request): Date | null {
-  const header = req.headers.get('x-if-unmodified-since') ?? req.headers.get('if-unmodified-since')
-  if (!header) return null
-  const parsed = new Date(header)
-  return Number.isNaN(parsed.getTime()) ? null : parsed
-}
+/**
+ * The tenant and organization a query is answered within.
+ *
+ * Its own file, and that is the whole point: it used to live in `subject-document.ts`, which imports the score
+ * ledger and the survey reader — and both of those need this type, so both imported it back. Type-only imports
+ * are erased at runtime, so nothing broke, but the module graph carried two cycles and a dependency scan is
+ * right to object: the next person to need a VALUE from `subject-document.ts` in either file would turn a
+ * harmless cycle into a real one.
+ *
+ * Nothing else belongs here. A file that exists to break a cycle stops working the moment it grows reasons of
+ * its own to import something.
+ */
+export type SubjectScope = { tenantId: string; organizationId: string }

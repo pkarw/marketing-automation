@@ -1,14 +1,13 @@
 export const metadata = {
+  icon: 'users',
   requireAuth: true,
   requireFeatures: ['marketing_automation.campaigns.view'],
-  pageTitle: 'Audience Segments',
-  pageTitleKey: 'marketing_automation.nav.segments',
-  pageGroup: 'Marketing Automation',
+  pageGroup: 'Marketing',
   pageGroupKey: 'marketing_automation.nav.group',
-  pageOrder: 40,
-  icon: 'users',
+  pageTitle: 'Segments',
+  pageTitleKey: 'marketing_automation.segments.title',
+  pageOrder: 20,
   breadcrumb: [
-    { label: 'Marketing Automation', labelKey: 'marketing_automation.nav.group', href: '/backend/marketing' },
-    { label: 'Segments', labelKey: 'marketing_automation.nav.segments' },
+    { label: 'Segments', labelKey: 'marketing_automation.segments.title' },
   ],
 }

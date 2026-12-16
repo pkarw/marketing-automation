@@ -1,117 +1,99 @@
 import { NextResponse } from "next/server";
-import { MarketingCampaign, MarketingCampaignRevision, MarketingCampaignRun, MarketingCampaignTrigger, } from "../../../../data/entities.js";
-import { emitMarketingAutomationEvent } from "../../../../events.js";
-import { extractOptimisticLockDate, resolveMarketingRouteContext } from "../../../../lib/scope.js";
-import { saveGraphSchema, validateCampaignGraph } from "../../../../lib/validators.js";
-export const metadata = {
+import { campaignGraphSaveSchema } from "../../../../data/validators.js";
+import { organizationScopeRequiredResponse, resolveActiveOrganizationId } from "@open-mercato/shared/lib/auth/organizationScope";
+import { getAuthFromRequest } from "@open-mercato/shared/lib/auth/server";
+import { createRequestContainer } from "@open-mercato/shared/lib/di/container";
+import { CrudHttpError } from "@open-mercato/shared/lib/crud/errors";
+import { buildRequestCommandContext, readPathUuid } from "../../../shared.js";
+const routeMetadata = {
     PUT: { requireAuth: true, requireFeatures: ['marketing_automation.campaigns.manage'] },
 };
-export async function PUT(req, context) {
-    const resolved = await resolveMarketingRouteContext(req);
-    if (!resolved.ok)
-        return resolved.response;
-    const { auth, em, scope, dispose } = resolved.ctx;
-    try {
-        const { id } = await context.params;
-        const campaign = await em.findOne(MarketingCampaign, {
-            id,
-            tenantId: scope.tenantId,
-            organizationId: scope.organizationId,
-            deletedAt: null,
-        });
-        if (!campaign) {
-            return NextResponse.json({ error: 'Campaign not found' }, { status: 404 });
-        }
-        // Optimistic locking guard: reject stale concurrent edits with canonical 409.
-        const expectedUpdatedAt = extractOptimisticLockDate(req);
-        if (expectedUpdatedAt && Math.abs(campaign.updatedAt.getTime() - expectedUpdatedAt.getTime()) > 1000) {
-            return NextResponse.json({
-                error: 'marketing_automation.errors.conflict',
-                currentUpdatedAt: campaign.updatedAt.toISOString(),
-            }, { status: 409 });
-        }
-        let rawBody;
-        try {
-            rawBody = await req.json();
-        }
-        catch {
-            return NextResponse.json({ error: 'Invalid JSON body' }, { status: 400 });
-        }
-        const parsed = saveGraphSchema.safeParse(rawBody);
-        if (!parsed.success) {
-            return NextResponse.json({ error: 'Validation failed', issues: parsed.error.issues }, { status: 400 });
-        }
-        const issues = validateCampaignGraph({
-            triggers: parsed.data.triggers,
-            steps: parsed.data.definition.steps,
-            reentryPolicy: parsed.data.definition.reentryPolicy,
-            reentryCooldownDays: parsed.data.definition.reentryCooldownDays,
-        });
-        if (issues.length > 0) {
-            return NextResponse.json({ error: 'Invalid campaign graph', issues }, { status: 400 });
-        }
-        const now = new Date();
-        campaign.name = parsed.data.name;
-        campaign.description = parsed.data.description ?? null;
-        campaign.definition = parsed.data.definition;
-        campaign.updatedAt = now;
-        const existingTriggers = await em.find(MarketingCampaignTrigger, {
-            tenantId: scope.tenantId,
-            organizationId: scope.organizationId,
-            campaignId: campaign.id,
-        });
-        for (const existing of existingTriggers)
-            em.remove(existing);
-        for (const trigger of parsed.data.triggers) {
-            em.persist(em.create(MarketingCampaignTrigger, {
-                tenantId: scope.tenantId,
-                organizationId: scope.organizationId,
-                campaignId: campaign.id,
-                kind: trigger.kind,
-                eventId: trigger.kind === 'event' ? trigger.eventId : null,
-                scheduleValue: trigger.kind === 'schedule' ? trigger.scheduleValue : null,
-                sweepSource: trigger.kind === 'schedule' ? trigger.sweepSource : null,
-                sweepParams: trigger.kind === 'schedule' ? (trigger.sweepParams ?? null) : null,
-                reentryAfterDays: trigger.reentryAfterDays ?? null,
-                createdAt: now,
-                updatedAt: now,
-            }));
-        }
-        const latestRev = await em.findOne(MarketingCampaignRevision, { tenantId: scope.tenantId, organizationId: scope.organizationId, campaignId: campaign.id }, { orderBy: { version: 'DESC' } });
-        const nextVersion = (latestRev?.version ?? 0) + 1;
-        em.persist(em.create(MarketingCampaignRevision, {
-            tenantId: scope.tenantId,
-            organizationId: scope.organizationId,
-            campaignId: campaign.id,
-            version: nextVersion,
-            name: campaign.name,
-            definition: campaign.definition,
-            triggers: parsed.data.triggers,
-            actorId: auth.sub,
-            note: parsed.data.note ?? 'Graph saved',
-            createdAt: now,
-        }));
-        await em.flush();
-        const waitingRuns = await em.count(MarketingCampaignRun, {
-            tenantId: scope.tenantId,
-            organizationId: scope.organizationId,
-            campaignId: campaign.id,
-            status: 'waiting',
-        });
-        await emitMarketingAutomationEvent('marketing_automation.campaign.updated', {
-            tenantId: scope.tenantId,
-            organizationId: scope.organizationId,
-            campaignId: campaign.id,
-            version: nextVersion,
-        }).catch(() => undefined);
-        return NextResponse.json({
-            id: campaign.id,
-            version: nextVersion,
-            waitingRuns,
-            updatedAt: campaign.updatedAt.toISOString(),
-        });
+export const metadata = routeMetadata;
+function readCampaignId(req) {
+    // .../campaigns/<id>/save-graph
+    return readPathUuid(req, 2);
+}
+export async function PUT(req) {
+    const auth = await getAuthFromRequest(req);
+    if (!auth?.tenantId) {
+        return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
-    finally {
-        await dispose();
+    /**
+     * A scope that cannot be resolved is a 400, never a 401.
+     *
+     * `apiFetch` reads 401 as an expired session: it refreshes, succeeds, returns to the same page and
+     * refreshes again — so answering 401 for "All organizations" did not fail, it looped for ever.
+     */
+    const organizationId = resolveActiveOrganizationId(auth);
+    if (!organizationId)
+        return organizationScopeRequiredResponse();
+    const id = readCampaignId(req);
+    if (!id)
+        return NextResponse.json({ error: 'Missing id' }, { status: 400 });
+    const body = await req.json().catch(() => null);
+    if (!body || typeof body !== 'object') {
+        return NextResponse.json({ error: 'Invalid request body' }, { status: 400 });
+    }
+    /**
+     * Parsed here as well as in the command, so the whitelist below has typed fields to copy.
+     *
+     * The command parses again and owns the refusal codes; this parse exists to stop the route handing it a bag
+     * of whatever arrived.
+     */
+    const parsed = campaignGraphSaveSchema.safeParse(body);
+    if (!parsed.success) {
+        const issue = parsed.error.issues[0];
+        return NextResponse.json({
+            error: issue ? `${issue.path.join('.') || 'payload'}: ${issue.message}` : 'Invalid request body',
+            code: 'marketing_automation.validation.invalidPayload',
+        }, { status: 400 });
+    }
+    const payload = parsed.data;
+    const container = await createRequestContainer();
+    const commandBus = container.resolve('commandBus');
+    try {
+        const { result } = await commandBus.execute('marketing_automation.campaigns.save_graph', {
+            /**
+             * The fields the schema defines, named — never the body spread.
+             *
+             * Spreading let a client send `restoredFrom`, which the command threads into the revision note: the
+             * history would then read "restored:7" for a save that restored nothing, and the version list is the
+             * one record an author trusts when they are trying to undo something. `restoredFrom` is internal and
+             * the restore endpoint sets it by calling the command directly.
+             *
+             * A whitelist rather than a blacklist, so the next internal-only field is protected by having been
+             * written rather than by somebody remembering this.
+             */
+            input: {
+                id,
+                updatedAt: payload.updatedAt,
+                name: payload.name,
+                description: payload.description,
+                triggers: payload.triggers,
+                definition: payload.definition,
+            },
+            ctx: buildRequestCommandContext(container, auth, req),
+        });
+        return NextResponse.json(result);
+    }
+    catch (error) {
+        // The 409 carries the current version so the client can show a conflict bar rather than a
+        // generic failure, and the author can see what they are up against.
+        if (error instanceof CrudHttpError) {
+            return NextResponse.json(error.body, { status: error.status });
+        }
+        throw error;
     }
 }
+export const openApi = {
+    PUT: {
+        summary: 'Save a campaign graph',
+        description: 'Replaces the campaign name, enabled flag, triggers and authored definition in one write. Requires the updatedAt the client last read; a mismatch answers 409 with the current value.',
+        tags: ['Marketing Automation'],
+        responses: {
+            200: { description: 'Saved, with the new updatedAt and the number of customers waiting mid-journey' },
+            400: { description: 'The graph is not runnable in this installation' },
+            409: { description: 'Somebody else saved the campaign first' },
+        },
+    },
+};

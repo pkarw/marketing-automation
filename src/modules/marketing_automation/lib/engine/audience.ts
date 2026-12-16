@@ -1,129 +1,111 @@
-import type { ComparisonOperator, ConditionExpression, ConditionGroup, ConditionLeaf, SubjectDocument } from './types'
+import { evaluateExpression } from '@open-mercato/core/modules/business_rules/lib/expression-evaluator'
+import type {
+  ConditionExpression,
+  GroupCondition,
+  SimpleCondition,
+} from '@open-mercato/core/modules/business_rules/lib/expression-evaluator'
+import { getNestedValue } from '@open-mercato/core/modules/business_rules/lib/value-resolver'
+import type { EngineLogger, SubjectDocument } from './types.js'
 
-const MAGNITUDE_OPERATORS = new Set<ComparisonOperator>(['gt', 'gte', 'lt', 'lte'])
+/**
+ * A campaign with no audience expression applies to everyone the trigger produces.
+ *
+ * Named because it is the one place where "unconfigured" and "send to all" look the same in
+ * storage; the distinction is enforced in the authoring UI instead.
+ */
+export const NO_AUDIENCE_RESULT = true
 
-export function isConditionGroup(expr: ConditionExpression): expr is ConditionGroup {
-  return 'combinator' in expr && Array.isArray((expr as ConditionGroup).rules)
-}
+/**
+ * An audience expression that throws excludes the subject.
+ *
+ * Fail closed: if we cannot establish that somebody belongs in the audience, we do not
+ * message them. A malformed expression is a bug, and the safe failure for a bug in a sending
+ * system is to send nothing.
+ */
+export const AUDIENCE_ERROR_RESULT = false
 
-export function readFieldPath(doc: Record<string, unknown>, fieldPath: string): unknown {
-  const parts = fieldPath.split('.').filter(Boolean)
-  let current: unknown = doc
-  for (const part of parts) {
-    if (current == null || typeof current !== 'object') return undefined
-    current = (current as Record<string, unknown>)[part]
-  }
-  return current
-}
+/** An empty group excludes the subject, rather than inheriting AND's vacuous truth. */
+export const EMPTY_GROUP_RESULT = false
 
-function isEmptyValue(value: unknown): boolean {
-  if (value === null || value === undefined) return true
-  if (typeof value === 'string') return value.trim().length === 0
-  if (Array.isArray(value)) return value.length === 0
-  return false
-}
+/**
+ * Comparisons where a missing left-hand value must NOT be treated as a value.
+ *
+ * The platform evaluator's `compare()` returns -1 when the left side is null or undefined
+ * (`expression-evaluator.ts`), which sorts "no data" below every number. That is reasonable
+ * for ordering and wrong for filtering: it makes `orders.daysSinceLast <= 30` true for a
+ * customer who has never ordered, so a win-back campaign would mail everybody who never
+ * bought anything. We veto those leaves before the evaluator sees them.
+ *
+ * Equality, membership and emptiness operators are deliberately NOT vetoed — asking whether a
+ * missing value equals something, or is empty, is a meaningful question with a correct answer.
+ */
+const MAGNITUDE_OPERATORS = new Set(['>', '>=', '<', '<='])
 
-function toComparableNumber(value: unknown): number | null {
-  if (typeof value === 'number' && Number.isFinite(value)) return value
-  if (typeof value === 'string' && value.trim() !== '') {
-    const parsed = Number(value)
-    if (Number.isFinite(parsed)) return parsed
-  }
-  return null
-}
-
-function evaluateLeaf(leaf: ConditionLeaf, doc: Record<string, unknown>): boolean {
-  const actual = readFieldPath(doc, leaf.field)
-  const expected = leaf.value
-
-  if (leaf.operator === 'is_empty') return isEmptyValue(actual)
-  if (leaf.operator === 'is_not_empty') return !isEmptyValue(actual)
-
-  // Critical invariant from spec: magnitude comparisons against missing/null
-  // operands MUST evaluate false (e.g. orders.daysSinceLast <= 30 is false for
-  // a customer who has never ordered).
-  if (MAGNITUDE_OPERATORS.has(leaf.operator)) {
-    if (actual === null || actual === undefined) return false
-    const leftNum = toComparableNumber(actual)
-    const rightNum = toComparableNumber(expected)
-    if (leftNum !== null && rightNum !== null) {
-      if (leaf.operator === 'gt') return leftNum > rightNum
-      if (leaf.operator === 'gte') return leftNum >= rightNum
-      if (leaf.operator === 'lt') return leftNum < rightNum
-      return leftNum <= rightNum
-    }
-    if (typeof actual === 'string' && typeof expected === 'string') {
-      if (leaf.operator === 'gt') return actual > expected
-      if (leaf.operator === 'gte') return actual >= expected
-      if (leaf.operator === 'lt') return actual < expected
-      return actual <= expected
-    }
-    return false
-  }
-
-  switch (leaf.operator) {
-    case 'eq':
-      return actual === expected || (toComparableNumber(actual) !== null && toComparableNumber(actual) === toComparableNumber(expected))
-    case 'neq':
-      return !(actual === expected || (toComparableNumber(actual) !== null && toComparableNumber(actual) === toComparableNumber(expected)))
-    case 'in': {
-      const list = Array.isArray(expected) ? expected : []
-      if (Array.isArray(actual)) return actual.some((item) => list.includes(item))
-      return list.includes(actual)
-    }
-    case 'not_in': {
-      const list = Array.isArray(expected) ? expected : []
-      if (Array.isArray(actual)) return !actual.some((item) => list.includes(item))
-      return !list.includes(actual)
-    }
-    case 'contains': {
-      if (Array.isArray(actual)) return actual.includes(expected)
-      if (typeof actual === 'string' && typeof expected === 'string') {
-        return actual.toLowerCase().includes(expected.toLowerCase())
-      }
-      return false
-    }
-    case 'not_contains': {
-      if (Array.isArray(actual)) return !actual.includes(expected)
-      if (typeof actual === 'string' && typeof expected === 'string') {
-        return !actual.toLowerCase().includes(expected.toLowerCase())
-      }
-      return true
-    }
-    case 'starts_with':
-      return typeof actual === 'string' && typeof expected === 'string'
-        ? actual.toLowerCase().startsWith(expected.toLowerCase())
-        : false
-    case 'ends_with':
-      return typeof actual === 'string' && typeof expected === 'string'
-        ? actual.toLowerCase().endsWith(expected.toLowerCase())
-        : false
-    default:
-      return false
-  }
+function isGroupCondition(expression: ConditionExpression): expression is GroupCondition {
+  return Array.isArray((expression as GroupCondition).rules)
 }
 
 /**
- * Evaluates an audience condition expression against a projected SubjectDocument.
- * An empty or null expression matches every subject.
+ * True when this leaf compares magnitudes against a value the subject does not have.
+ *
+ * Kept separate from evaluation so the reason a subject was excluded stays legible.
  */
-export function matchesAudience(
-  expression: ConditionExpression | null | undefined,
-  doc: SubjectDocument | Record<string, unknown>,
-): boolean {
-  if (!expression) return true
-  const record = doc as Record<string, unknown>
+function hasMissingMagnitudeOperand(leaf: SimpleCondition, subject: SubjectDocument): boolean {
+  if (!MAGNITUDE_OPERATORS.has(leaf.operator)) return false
+  const actual = getNestedValue(subject, leaf.field)
+  return actual === null || actual === undefined
+}
 
-  if (isConditionGroup(expression)) {
-    const rules = expression.rules
-    const raw =
-      rules.length === 0
-        ? true
-        : expression.combinator === 'AND'
-          ? rules.every((rule) => matchesAudience(rule, record))
-          : rules.some((rule) => matchesAudience(rule, record))
-    return expression.not ? !raw : raw
+function evaluateNode(
+  expression: ConditionExpression,
+  subject: SubjectDocument,
+  context: { now: Date; today: Date },
+): boolean {
+  if (isGroupCondition(expression)) {
+    const rules = expression.rules ?? []
+    if (rules.length === 0) return EMPTY_GROUP_RESULT
+
+    switch (expression.operator) {
+      case 'OR':
+        return rules.some((rule) => evaluateNode(rule, subject, context))
+      case 'NOT':
+        // Mirrors the platform's own NOT semantics: a single rule is negated, several are
+        // combined with AND and then negated.
+        return !rules.every((rule) => evaluateNode(rule, subject, context))
+      case 'AND':
+      default:
+        return rules.every((rule) => evaluateNode(rule, subject, context))
+    }
   }
 
-  return evaluateLeaf(expression, record)
+  if (hasMissingMagnitudeOperand(expression, subject)) return false
+
+  return evaluateExpression(expression, subject, context)
+}
+
+/**
+ * Decides whether a subject belongs in a campaign's audience.
+ *
+ * Comparison semantics come from the platform's own expression evaluator — the same operators
+ * and the same `field` path resolution the rest of Open Mercato uses, which is what lets the
+ * existing condition builder UI edit these expressions unchanged. Only the boolean combination
+ * is ours, so that a missing operand can veto a magnitude comparison instead of silently
+ * passing it.
+ */
+export function matchesAudience(
+  audience: ConditionExpression | null | undefined,
+  subject: SubjectDocument,
+  { now, logger, campaignId }: { now: Date; logger: EngineLogger; campaignId?: string },
+): boolean {
+  if (!audience) return NO_AUDIENCE_RESULT
+
+  try {
+    return evaluateNode(audience, subject, { now, today: now })
+  } catch (error) {
+    logger.error('[internal] marketing audience expression failed', {
+      campaignId,
+      error: error instanceof Error ? error.message : String(error),
+    })
+    return AUDIENCE_ERROR_RESULT
+  }
 }
