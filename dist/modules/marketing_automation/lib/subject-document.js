@@ -1,0 +1,122 @@
+import { findOneWithDecryption } from "@open-mercato/shared/lib/encryption/find";
+import { CustomerEntity } from "@open-mercato/core/modules/customers/data/entities";
+import { MarketingSegment, MarketingSurveyPrompt } from "../data/entities.js";
+import { matchesAudience } from "./engine/audience.js";
+import { loadSubjectScore } from "./tiers.js";
+/**
+ * Loads order aggregates from `sales_orders` if the optional `sales` module tables exist.
+ * Degrades cleanly to zero orders when `sales` is absent.
+ */
+async function loadOptionalOrderAggregates(em, scope, subjectEntityId) {
+    try {
+        const rows = (await em.getConnection().execute(`select
+         count(*)::int as order_count,
+         coalesce(sum(coalesce(grand_total_gross_amount, 0)), 0)::float8 as total_gross,
+         max(placed_at) as last_placed_at
+       from sales_orders
+       where tenant_id = ?
+         and organization_id = ?
+         and customer_entity_id = ?
+         and deleted_at is null`, [scope.tenantId, scope.organizationId, subjectEntityId]));
+        const row = rows[0];
+        const count = Number(row?.order_count ?? 0);
+        const totalGross = Number(row?.total_gross ?? 0);
+        if (!count || !row?.last_placed_at) {
+            return { count: 0, totalGross: 0 };
+        }
+        const lastDate = new Date(row.last_placed_at);
+        const daysSinceLast = Math.max(0, Math.floor((Date.now() - lastDate.getTime()) / (24 * 60 * 60 * 1000)));
+        return {
+            count,
+            totalGross,
+            lastPlacedAt: lastDate.toISOString(),
+            daysSinceLast,
+        };
+    }
+    catch {
+        return { count: 0, totalGross: 0 };
+    }
+}
+async function loadCustomerTags(em, scope, subjectEntityId) {
+    try {
+        const rows = (await em.getConnection().execute(`select t.slug, t.label
+       from customer_tag_assignments a
+       join customer_tags t on t.id = a.tag_id
+       where a.tenant_id = ?
+         and a.organization_id = ?
+         and a.entity_id = ?`, [scope.tenantId, scope.organizationId, subjectEntityId]));
+        const values = new Set();
+        for (const row of rows) {
+            if (row.slug)
+                values.add(row.slug);
+            if (row.label)
+                values.add(row.label);
+        }
+        return Array.from(values);
+    }
+    catch {
+        return [];
+    }
+}
+export async function buildSubjectDocument(em, scope, subjectEntityId, triggerPayload = {}, options = {}) {
+    const customer = await findOneWithDecryption(em, CustomerEntity, {
+        id: subjectEntityId,
+        tenantId: scope.tenantId,
+        organizationId: scope.organizationId,
+        deletedAt: null,
+    }, undefined, { tenantId: scope.tenantId, organizationId: scope.organizationId });
+    const [tags, orders, score, latestSurvey] = await Promise.all([
+        loadCustomerTags(em, scope, subjectEntityId),
+        loadOptionalOrderAggregates(em, scope, subjectEntityId),
+        loadSubjectScore(em, scope, subjectEntityId),
+        em.findOne(MarketingSurveyPrompt, {
+            tenantId: scope.tenantId,
+            organizationId: scope.organizationId,
+            subjectEntityId,
+            score: { $ne: null },
+        }, { orderBy: { answeredAt: 'DESC' } }),
+    ]);
+    const email = customer?.primaryEmail ?? null;
+    const displayName = customer?.displayName ?? null;
+    const document = {
+        customer: customer
+            ? {
+                id: customer.id,
+                email,
+                displayName,
+                createdAt: customer.createdAt ? new Date(customer.createdAt).toISOString() : null,
+            }
+            : null,
+        tags,
+        orders,
+        score: {
+            points: score.points,
+            tier: score.tier,
+            tierRank: score.tierRank,
+        },
+        survey: {
+            nps: latestSurvey?.score ?? null,
+        },
+        trigger: triggerPayload,
+    };
+    if (options.includeSegments !== false) {
+        const segments = await em.find(MarketingSegment, {
+            tenantId: scope.tenantId,
+            organizationId: scope.organizationId,
+            deletedAt: null,
+        });
+        const matchedSlugs = [];
+        for (const segment of segments) {
+            if (matchesAudience((segment.expression ?? null), document)) {
+                matchedSlugs.push(segment.slug);
+            }
+        }
+        document.segments = matchedSlugs;
+    }
+    return {
+        document,
+        exists: Boolean(customer),
+        email,
+        displayName,
+    };
+}

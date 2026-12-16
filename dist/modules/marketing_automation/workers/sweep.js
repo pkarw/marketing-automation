@@ -1,0 +1,63 @@
+import { createRequestContainer } from "@open-mercato/shared/lib/di/container";
+import { MarketingCampaignTrigger, MarketingJobRun } from "../data/entities.js";
+import { dispatchEventToCampaigns } from "../lib/dispatcher.js";
+export const metadata = {
+    queue: 'marketing-automation-sweep',
+    id: 'marketing_automation:sweep',
+    concurrency: 1,
+};
+export default async function handle(job, _ctx) {
+    const container = await createRequestContainer();
+    try {
+        const { scope } = job.payload;
+        if (!scope?.tenantId || !scope?.organizationId)
+            return;
+        const em = container.resolve('em');
+        const now = new Date();
+        const jobRun = em.create(MarketingJobRun, {
+            tenantId: scope.tenantId,
+            organizationId: scope.organizationId,
+            kind: 'sweep',
+            campaignId: job.payload.campaignId ?? null,
+            startedAt: now,
+            status: 'running',
+        });
+        await em.persist(jobRun).flush();
+        try {
+            const triggers = await em.find(MarketingCampaignTrigger, {
+                tenantId: scope.tenantId,
+                organizationId: scope.organizationId,
+                kind: 'schedule',
+                ...(job.payload.campaignId ? { campaignId: job.payload.campaignId } : {}),
+            });
+            let evaluated = 0;
+            for (const trigger of triggers) {
+                trigger.lastSweptAt = now;
+                evaluated += 1;
+                // Mark sweep trigger heartbeat; row-source candidates enter through dispatchEventToCampaigns.
+                if (trigger.sweepSource === 'customers') {
+                    await dispatchEventToCampaigns(container, scope, 'marketing_automation.inbound.received', {
+                        sweepSource: trigger.sweepSource,
+                        campaignId: trigger.campaignId,
+                    });
+                }
+            }
+            jobRun.status = 'completed';
+            jobRun.finishedAt = new Date();
+            jobRun.counters = { triggersEvaluated: evaluated };
+            await em.flush();
+        }
+        catch (error) {
+            jobRun.status = 'failed';
+            jobRun.finishedAt = new Date();
+            jobRun.error = error instanceof Error ? error.message : String(error);
+            await em.flush();
+            throw error;
+        }
+    }
+    finally {
+        const disposable = container;
+        if (typeof disposable.dispose === 'function')
+            await disposable.dispose();
+    }
+}
