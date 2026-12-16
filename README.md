@@ -1,74 +1,206 @@
-# @piotrkarwatka/marketing-automation
+<div align="center">
 
-Visual marketing automation campaigns for [Open Mercato](https://github.com/open-mercato/open-mercato): triggers, audience conditions, and delayed action chains.
+# Marketing Automation for Open Mercato
 
-## Install in an Open Mercato app
+**Visual customer journeys, A/B splits, lead scoring, RFM intelligence, referrals, price watches, and GDPR-first consent — packaged as a drop-in Open Mercato module.**
 
-Install from npm:
+[![CI](https://github.com/pkarw/marketing-automation/actions/workflows/ci.yml/badge.svg)](https://github.com/pkarw/marketing-automation/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](./LICENSE)
+[![Open Mercato](https://img.shields.io/badge/Open%20Mercato-%3E%3D0.10.0-0f172a.svg)](https://www.openmercato.com)
+[![create-mercato-module](https://img.shields.io/badge/create--mercato--module-format%20v1-10b981.svg)](https://www.openmercato.com/run/modules)
+[![Locales](https://img.shields.io/badge/locales-en%20%7C%20pl%20%7C%20de%20%7C%20es%20%7C%20fr-6366f1.svg)](#internationalization)
 
-```sh
+[Features](#highlights) · [Screenshots](#screenshots) · [Architecture](#architecture) · [Quick Start](#quick-start) · [Marketplace](#open-mercato-modules-marketplace)
+
+<br />
+
+<img src="https://raw.githubusercontent.com/pkarw/marketing-automation/qa-evidence-pr-1/pr-1-full/02-journey-canvas.png" alt="Visual Journey Canvas with A/B Split" width="100%" />
+
+</div>
+
+---
+
+## Highlights
+
+| Pillar | What ships out of the box |
+| :--- | :--- |
+| **Visual Journey Canvas** | Interactive `@xyflow/react` + `@dagrejs/dagre` editor with drag-free auto-layout, event/schedule triggers, live audience condition builder, deterministic A/B splits, durable multi-day waits, revision history & restore, dry-run preview per customer, and portable JSON import/export. |
+| **Deliverability & Privacy First** | Explicit per-channel consent ledger with audit trail, one-click RFC 8058 signed unsubscribe, customer portal preference centre, quiet hours (recipient time zone), cross-campaign frequency caps, pause windows, automatic deliverability circuit breaker, and full Open Mercato GDPR export & erasure handler across all personal tables. |
+| **Revenue & Customer Intelligence** | 7-day linear revenue attribution, A/B auto-winner evaluation, daily RFM quintiles & 2-year projected customer value, rule-based lead scoring with derived loyalty tiers (`bronze` / `silver` / `gold`), product price-drop watches & demand reporting, referral codes & redemptions, and least-loaded sales rep lead routing. |
+| **AI Authoring & Extensibility** | Built-in AI agent & tool pack for drafting campaigns and email copy with validated `{{placeholder}}` interpolation, reusable HTML content blocks (`{{block:key}}`), signed partner inbound webhooks, 5 built-in sweep sources, and graceful degradation when optional modules (`sales`, `catalog`) are not installed. |
+
+---
+
+## Screenshots
+
+<table>
+  <tr>
+    <td width="50%">
+      <strong>Campaigns & Template Library</strong><br />
+      <img src="https://raw.githubusercontent.com/pkarw/marketing-automation/qa-evidence-pr-1/pr-1-full/01-campaigns.png" alt="Campaigns List" />
+    </td>
+    <td width="50%">
+      <strong>Customer Marketing Profile & Explainability</strong><br />
+      <img src="https://raw.githubusercontent.com/pkarw/marketing-automation/qa-evidence-pr-1/pr-1-full/05-customer-profile.png" alt="Customer Marketing Profile" />
+    </td>
+  </tr>
+  <tr>
+    <td width="50%">
+      <strong>Saved Segments & Visual Condition Builder</strong><br />
+      <img src="https://raw.githubusercontent.com/pkarw/marketing-automation/qa-evidence-pr-1/pr-1-full/06-segments.png" alt="Saved Segments" />
+    </td>
+    <td width="50%">
+      <strong>Getting Started & Readiness Diagnostics</strong><br />
+      <img src="https://raw.githubusercontent.com/pkarw/marketing-automation/qa-evidence-pr-1/pr-1-full/13-setup-readiness.png" alt="Getting Started Readiness" />
+    </td>
+  </tr>
+</table>
+
+<details>
+<summary><strong>View more screens (Campaign Results, Score Rules, Content Blocks, Inbound Hooks, Settings)</strong></summary>
+<br />
+
+<table>
+  <tr>
+    <td width="50%">
+      <strong>Campaign Analytics & A/B Split Results</strong><br />
+      <img src="https://raw.githubusercontent.com/pkarw/marketing-automation/qa-evidence-pr-1/pr-1-full/03-campaign-results.png" alt="Campaign Results" />
+    </td>
+    <td width="50%">
+      <strong>Lead Score Rules</strong><br />
+      <img src="https://raw.githubusercontent.com/pkarw/marketing-automation/qa-evidence-pr-1/pr-1-full/07-score-rules.png" alt="Lead Score Rules" />
+    </td>
+  </tr>
+  <tr>
+    <td width="50%">
+      <strong>Reusable Content Blocks</strong><br />
+      <img src="https://raw.githubusercontent.com/pkarw/marketing-automation/qa-evidence-pr-1/pr-1-full/08-content-blocks.png" alt="Content Blocks" />
+    </td>
+    <td width="50%">
+      <strong>Signed Inbound Hooks</strong><br />
+      <img src="https://raw.githubusercontent.com/pkarw/marketing-automation/qa-evidence-pr-1/pr-1-full/09-inbound-hooks.png" alt="Inbound Hooks" />
+    </td>
+  </tr>
+</table>
+
+</details>
+
+---
+
+## Architecture
+
+```mermaid
+flowchart LR
+  subgraph Triggers["1. Entry Triggers"]
+    E["Platform Events\n(customers, sales, catalog)"]
+    S["Scheduled Sweeps\n(5 built-in sources)"]
+    H["Signed Inbound Hooks\n(external webhooks)"]
+  end
+
+  subgraph Engine["2. Journey Engine & Safety Gates"]
+    A["Audience Narrowing\n& Business Rules"]
+    G["Safety Gates\nConsent · Quiet Hours\nFrequency Cap · Breaker"]
+    X["Durable Step Executor\n10 Step Types · Wait · A/B Split"]
+  end
+
+  subgraph Outcomes["3. Delivery, Intelligence & Privacy"]
+    D["Email · NPS Surveys\nNotifications · Signals"]
+    I["Attribution · RFM\nLead Score & Tiers"]
+    P["Customer Portal\n& GDPR Export / Erase"]
+  end
+
+  E & S & H --> A --> G --> X --> D & I
+  G -. "enforces preferences" .-> P
+```
+
+### Complete Module Inventory
+
+| Surface | Count / Scope |
+| :--- | :--- |
+| **Database Entities** | **24 MikroORM entities** across **7 PostgreSQL migrations** (`marketing_campaigns`, `marketing_campaign_revisions`, `marketing_campaign_triggers`, `marketing_campaign_runs`, `marketing_consents`, `marketing_consent_events`, `marketing_contact_preferences`, `marketing_message_sends`, `marketing_message_send_events`, `marketing_content_blocks`, `marketing_segments`, `marketing_segment_snapshots`, `marketing_score_rules`, `marketing_customer_score_entries`, `marketing_product_watches`, `marketing_referral_codes`, `marketing_referral_redemptions`, `marketing_survey_prompts`, `marketing_inbound_hooks`, `marketing_inbound_requests`, `marketing_value_boundaries`, `marketing_dispatch_dead_letters`, `marketing_job_runs`, `marketing_subject_erasures`) |
+| **API Routes** | **53 REST endpoints** covering campaigns, visual graph saves, dry-run test dispatch, explainability, revisions, tracking pixel/clicks, RFC 8058 unsubscribe, segments + overlap + CSV export, lead scoring, customer profile & timeline, referrals, price watches, lead routing, content blocks, inbound hooks/requests, AI copy drafting, portal preferences, and readiness diagnostics |
+| **UI Screens & Widgets** | **16 backoffice screens** under `/backend/marketing/*` + **Customer Portal Preference Centre** (`/portal/marketing-preferences`) + **Dashboard Overview Widget** |
+| **Step Types** | `send_email`, `wait`, `split` (multi-variant A/B), `add_points`, `add_tag`, `assign_owner`, `notify`, `nps_survey`, `issue_referral_code`, `send_signal` |
+| **Sweep Sources** | `customers`, `fulfilled_orders`, `expiring_quotes`, `birthdays`, `reorder_due` |
+| **Background Workers** | Durable journey step runner, scheduled audience sweep runner, daily RFM & segment snapshot job, deliverability circuit breaker, weekly rep lead digest, dead-letter retry |
+| **GDPR & Privacy** | Native `privacy.ts` declaration + `marketingAutomationPrivacyHandler` covering export, count, subject lookup, anonymization, legal-retention evidence, and hard-deletion |
+| **Internationalization** | 5 complete locale bundles: English (`en`), Polish (`pl`), German (`de`), Spanish (`es`), French (`fr`) |
+
+---
+
+## Quick Start
+
+### 1. Install into an Open Mercato app
+
+```bash
 npx create-mercato-module install @piotrkarwatka/marketing-automation
 ```
 
-Apps created by `create-mercato-app` install npm versions only 5 days after publication (Yarn `npmMinimalAgeGate`). To install a new version sooner, add `--preapprove-package`: it adds only this package to the app's `npmPreapprovedPackages`.
+Or install manually with Yarn/npm and enable the third-party module:
 
-Or install directly from GitHub (`@<version>` selects a release tagged by `create-mercato-module`):
-
-```sh
-npx create-mercato-module install pkarw/marketing-automation
-npx create-mercato-module install pkarw/marketing-automation@0.1.0
+```bash
+yarn add @piotrkarwatka/marketing-automation
+yarn mercato module enable @piotrkarwatka/marketing-automation --allow-third-party
+yarn generate
+yarn db:migrate
 ```
 
-After installation, run `yarn generate` and apply the module migrations with `yarn db:migrate`.
+### 2. Required & Optional Dependencies
 
-## Development
+- **Required Open Mercato core modules:** `customers`, `business_rules`, `customer_accounts`
+- **Optional core modules (auto-detected):** `sales` (order triggers, revenue attribution, RFM, referral conversion, reorder reminders) and `catalog` (price-drop watches and product category targeting). When absent, the module degrades gracefully and clearly reports unavailable capabilities on `/backend/marketing/setup`.
 
-Develop in your existing Open Mercato app and publish releases with [`create-mercato-module`](https://github.com/open-mercato/create-mercato-module). To link this repository as the live source of the module inside your app:
+### 3. Environment Variables
 
-```sh
-npx create-mercato-module link pkarw/marketing-automation
+Set a signing secret (minimum 32 characters) and public base URL for HMAC-signed open/click tracking, NPS survey links, and one-click unsubscribe links:
+
+```bash
+APP_URL=https://your-app.example.com
+OM_MARKETING_TRACKING_SECRET=replace-with-a-random-32-byte-secret
 ```
 
-The tool checks out this repository in the app's `.mercato/module-repos/marketing_automation` directory, backs up any existing local copy, and symlinks `src/modules/marketing_automation` to the checkout.
+Then open **`/backend/marketing/setup`** in your Open Mercato backoffice to verify your email channel, signing secret, periodic jobs, and first campaign.
 
-### Local build & tests
+---
 
-```sh
+## Local Development
+
+```bash
+# 1. Build dist/ and types/ (produces create-mercato-module format v1 output)
 npm run build
+
+# 2. Run contract & pure engine test suite (zero external runtime deps)
 npm test
+
+# 3. Link into a local Open Mercato app for live testing
+npx create-mercato-module link /path/to/your-mercato-app
 ```
+
+---
 
 ## Open Mercato Modules Marketplace
 
-This package complies with `create-mercato-module` (`mercatoModule.formatVersion: 1`) and the [Open Mercato Modules](https://www.openmercato.com/run/modules) catalog requirements (`open-mercato` / `open-mercato-module` keywords and GitHub topics, `src/modules/marketing_automation/index.ts`, built `dist/modules/marketing_automation/` and `types/`, MIT license).
+This package is 100% compliant with `create-mercato-module` (`formatVersion: 1`) and ready to list on the **[Open Mercato Modules Marketplace](https://www.openmercato.com/run/modules)**:
 
-Submit or refresh the catalog entry at:
-
-- https://www.openmercato.com/run/submit?npm=@piotrkarwatka/marketing-automation
-
-Or open a PR against [`open-mercato/modules`](https://github.com/open-mercato/modules) adding `modules/github/pkarw/marketing-automation.yml` (GitHub-only) or `modules/@piotrkarwatka/marketing-automation.yml` (after npm publish):
+- **Quick submit URL:** [`https://www.openmercato.com/run/submit?npm=@piotrkarwatka/marketing-automation`](https://www.openmercato.com/run/submit?npm=@piotrkarwatka/marketing-automation)
+- **Marketplace registry YAML (`open-mercato/modules`):**
 
 ```yaml
+id: marketing-automation
+name: Marketing Automation
 npm: "@piotrkarwatka/marketing-automation"
 github: pkarw/marketing-automation
 category: marketing-loyalty
-tags: [marketing, campaigns, automation, journeys]
-summary: "Visual marketing automation campaigns: triggers, audience conditions, consent gates, and delayed action chains."
-whenToUse: "Use when your Open Mercato app needs event-driven or scheduled marketing journeys with consent and frequency controls."
-whenNotToUse: "Do not use for transactional order or auth emails; those belong in core communication channels."
 ```
 
-## Trusted Publishing
+### Trusted Publishing (npm)
 
-Configure this package's trusted publisher on npmjs.com for owner `pkarw`, repository `marketing-automation`, and workflow filename `publish.yml`. Then dispatch the included GitHub Actions workflow or push a `v<version>` tag matching `package.json`.
+`.github/workflows/publish.yml` is pre-configured for **npm Trusted Publishing (OIDC)** without long-lived tokens. Publish a new version by updating `package.json` and pushing a matching semver tag (e.g., `v0.1.0`).
 
-## Specifications
+---
 
-- [Module Specification](.ai/specs/2026-09-28-marketing-automation-module.md)
-- [Full Port Roadmap](.ai/specs/2026-09-28-marketing-automation-full-port-roadmap.md)
-- [Journey Exit Criteria](.ai/specs/2026-10-01-marketing-journey-exit-criteria.md)
-- [Phased Delivery Plan](.ai/specs/2026-10-02-marketing-automation-phased-delivery.md)
+## Credits & License
 
-## License
+Originally designed and built for Open Mercato by **Michał Per** (`@michalper`) with contributions from the Open Mercato community, extracted and maintained as an independent Open Mercato marketplace module.
 
-MIT — see [LICENSE](LICENSE).
+Released under the [MIT License](./LICENSE).
