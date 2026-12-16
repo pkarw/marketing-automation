@@ -1,30 +1,33 @@
-import { MarketingCustomerScoreEntry } from "../data/entities.js";
-export const DEFAULT_LOYALTY_TIERS = [
-    { id: 'bronze', minPoints: 0 },
-    { id: 'silver', minPoints: 100 },
-    { id: 'gold', minPoints: 500 },
-];
-export function resolveTierForPoints(points, tiers = DEFAULT_LOYALTY_TIERS) {
-    const sorted = [...tiers].sort((a, b) => a.minPoints - b.minPoints);
-    let matchedIdx = -1;
-    for (let idx = 0; idx < sorted.length; idx += 1) {
-        if (points >= sorted[idx].minPoints)
-            matchedIdx = idx;
+import { normalizeTierThresholds } from "./engine/tiers.js";
+/** The module config key the ladder lives under, per tenant. */
+export const TIER_CONFIG_NAME = 'loyaltyTiers';
+/**
+ * Reads the tenant's tier ladder, falling back to the defaults.
+ *
+ * `moduleConfigService` is resolved defensively: it is a core service, but this module must keep
+ * working in a process that does not register it — a worker, a test, a trimmed installation — and a
+ * missing ladder is a fallback, never a failure.
+ */
+export async function loadTierThresholds(container, scope) {
+    let service = null;
+    try {
+        service = container.resolve('moduleConfigService');
     }
-    const tier = matchedIdx >= 0 ? sorted[matchedIdx].id : null;
-    const nextTier = matchedIdx + 1 < sorted.length ? sorted[matchedIdx + 1] : null;
-    const pointsToNextTier = nextTier ? Math.max(0, nextTier.minPoints - points) : null;
-    return { tier, tierRank: matchedIdx, nextTier, pointsToNextTier };
-}
-export async function loadSubjectScore(em, scope, subjectEntityId) {
-    const entries = await em.find(MarketingCustomerScoreEntry, {
-        tenantId: scope.tenantId,
-        organizationId: scope.organizationId,
-        subjectEntityId,
-    });
-    const points = entries.reduce((sum, entry) => sum + entry.points, 0);
-    return {
-        points,
-        ...resolveTierForPoints(points),
-    };
+    catch {
+        return normalizeTierThresholds(null);
+    }
+    try {
+        /**
+         * The scope goes inside an OPTIONS object, which is the service's actual signature.
+         *
+         * Passed positionally — as this did until it was caught by a settings round-trip test — the scope is
+         * silently dropped, the lookup falls back to the instance-wide record, and a tenant's configured
+         * ladder never applies. It fails quietly, because the defaults are a legitimate answer.
+         */
+        const value = await service.getValue('marketing_automation', TIER_CONFIG_NAME, { scope });
+        return normalizeTierThresholds(value);
+    }
+    catch {
+        return normalizeTierThresholds(null);
+    }
 }

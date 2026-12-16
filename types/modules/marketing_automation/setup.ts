@@ -88,7 +88,10 @@ async function ensureSchedules(ctx: {
                 targetPayload: { scope },
                 sourceType: 'module',
                 sourceModule: 'marketing_automation',
-                isEnabled: true,
+                // No worker in this module declares `marketing-automation-resume`/`-sweep` yet, so
+                // `canDispatchScheduleQueueTarget` would reject every tick. Registered disabled for
+                // visibility; flip to true in the phase that ships the resume/sweep workers.
+                isEnabled: false,
             });
         }
     }

@@ -1,156 +1,131 @@
 import { NextResponse } from "next/server";
-import { MarketingCampaign, MarketingCampaignRun, MarketingCampaignTrigger } from "../../data/entities.js";
-import { emitMarketingAutomationEvent } from "../../events.js";
-import { getModuleOverviewStats } from "../../lib/analytics.js";
-import { resolveMarketingRouteContext } from "../../lib/scope.js";
-import { campaignCreateSchema, validateCampaignGraph } from "../../lib/validators.js";
-export const metadata = {
+import { organizationScopeRequiredResponse, resolveActiveOrganizationId } from "@open-mercato/shared/lib/auth/organizationScope";
+import { z } from "zod";
+import { getAuthFromRequest } from "@open-mercato/shared/lib/auth/server";
+import { createRequestContainer } from "@open-mercato/shared/lib/di/container";
+import type { CommandBus } from "@open-mercato/shared/lib/commands/command-bus";
+import type { EntityManager } from "@mikro-orm/postgresql";
+import { MarketingCampaign, MarketingCampaignTrigger } from "../../data/entities.js";
+import { campaignDefinitionSchema } from "../../data/validators.js";
+import { findTrigger } from "../../lib/trigger-catalog.js";
+import { sweepSourceCatalog } from "../../lib/sweep-sources.js";
+import { buildRequestCommandContext, commandErrorResponse } from "../shared.js";
+const routeMetadata = {
     GET: { requireAuth: true, requireFeatures: ['marketing_automation.campaigns.view'] },
     POST: { requireAuth: true, requireFeatures: ['marketing_automation.campaigns.manage'] },
 };
+export const metadata = routeMetadata;
+const createBodySchema = z.object({
+    name: z.string().min(1),
+    description: z.string().nullable().optional(),
+});
+const MAX_PAGE_SIZE = 100;
 export async function GET(req: Request) {
-    const resolved = await resolveMarketingRouteContext(req);
-    if (!resolved.ok)
-        return resolved.response;
-    const { em, scope, dispose } = resolved.ctx;
-    try {
-        const url = new URL(req.url);
-        const search = (url.searchParams.get('search') ?? '').trim().toLowerCase();
-        const status = url.searchParams.get('status') ?? 'all';
-        const [campaigns, triggers, overview] = await Promise.all([
-            em.find(MarketingCampaign, {
-                tenantId: scope.tenantId,
-                organizationId: scope.organizationId,
-                deletedAt: null,
-                ...(status === 'enabled' ? { isEnabled: true } : status === 'disabled' ? { isEnabled: false } : {}),
-            }, { orderBy: { updatedAt: 'DESC' } }),
-            em.find(MarketingCampaignTrigger, {
-                tenantId: scope.tenantId,
-                organizationId: scope.organizationId,
-            }),
-            getModuleOverviewStats(em, scope),
-        ]);
-        const runCountsRaw = (await em.getConnection().execute(`select campaign_id, count(*)::int as total_runs, count(*) filter (where status = 'waiting')::int as waiting_runs
-       from marketing_campaign_runs
-       where tenant_id = ? and organization_id = ?
-       group by campaign_id`, [scope.tenantId, scope.organizationId])) as Array<{
-            campaign_id: string;
-            total_runs: number;
-            waiting_runs: number;
-        }>;
-        const runCountMap = new Map(runCountsRaw.map((row) => [row.campaign_id, { total: Number(row.total_runs), waiting: Number(row.waiting_runs) }]));
-        const triggerMap = new Map<string, MarketingCampaignTrigger[]>();
-        for (const trigger of triggers) {
-            const list = triggerMap.get(trigger.campaignId) ?? [];
-            list.push(trigger);
-            triggerMap.set(trigger.campaignId, list);
-        }
-        const filtered = search
-            ? campaigns.filter((c) => c.name.toLowerCase().includes(search) ||
-                (c.description ?? '').toLowerCase().includes(search))
-            : campaigns;
-        const items = filtered.map((campaign) => {
-            const def = (campaign.definition ?? {}) as {
-                steps?: unknown[];
-            };
-            const counts = runCountMap.get(campaign.id) ?? { total: 0, waiting: 0 };
-            const campaignTriggers = triggerMap.get(campaign.id) ?? [];
+    const auth = await getAuthFromRequest(req);
+    if (!auth?.tenantId) {
+        return NextResponse.json({ items: [], total: 0 }, { status: 401 });
+    }
+    /**
+     * A scope that cannot be resolved is a 400, never a 401.
+     *
+     * `apiFetch` reads 401 as an expired session: it refreshes, succeeds, returns to the same page and
+     * refreshes again — so answering 401 for "All organizations" did not fail, it looped for ever.
+     */
+    const organizationId = resolveActiveOrganizationId(auth);
+    if (!organizationId)
+        return organizationScopeRequiredResponse();
+    const url = new URL(req.url);
+    const pageSize = Math.min(Math.max(Number.parseInt(url.searchParams.get('pageSize') ?? '25', 10) || 25, 1), MAX_PAGE_SIZE);
+    const page = Math.max(Number.parseInt(url.searchParams.get('page') ?? '1', 10) || 1, 1);
+    const container = await createRequestContainer();
+    const em = container.resolve<EntityManager>('em');
+    const scope = { tenantId: auth.tenantId, organizationId };
+    const [campaigns, total] = await em.findAndCount(MarketingCampaign, { ...scope, deletedAt: null }, { orderBy: { updatedAt: 'DESC' }, limit: pageSize, offset: (page - 1) * pageSize });
+    // One query for every campaign's triggers rather than one per row.
+    const triggers = campaigns.length
+        ? await em.find(MarketingCampaignTrigger, { campaignId: { $in: campaigns.map((c) => c.id) }, ...scope })
+        : [];
+    const sweepLabels = new Map(sweepSourceCatalog().map((source) => [source.id, source.labelKey]));
+    const triggersByCampaign = new Map<string, MarketingCampaignTrigger[]>();
+    for (const trigger of triggers) {
+        const list = triggersByCampaign.get(trigger.campaignId) ?? [];
+        list.push(trigger);
+        triggersByCampaign.set(trigger.campaignId, list);
+    }
+    return NextResponse.json({
+        items: campaigns.map((campaign) => {
+            const definition = campaignDefinitionSchema.safeParse(campaign.definition);
             return {
                 id: campaign.id,
                 name: campaign.name,
-                description: campaign.description,
+                description: campaign.description ?? null,
                 isEnabled: campaign.isEnabled,
-                triggerCount: campaignTriggers.length,
-                stepCount: Array.isArray(def.steps) ? def.steps.length : 0,
-                totalRuns: counts.total,
-                waitingRuns: counts.waiting,
-                createdAt: campaign.createdAt.toISOString(),
+                // So the list can tell an automatic pause from a deliberate one; null means nobody's guardrail did it.
+                breakerTrippedAt: campaign.breakerTrippedAt ? campaign.breakerTrippedAt.toISOString() : null,
+                stepCount: definition.success ? definition.data.steps.length : 0,
+                /**
+                 * Each trigger with the key that names it in words.
+                 *
+                 * The list used to print `customers.person.created` and `1d`, which is the engine talking to
+                 * itself. Resolved here rather than on the screen because both catalogues import ORM entities and
+                 * would drag them into the browser bundle; `labelKey` is null for anything they do not know, and
+                 * the screen then falls back to the raw value rather than rendering a blank.
+                 */
+                triggers: (triggersByCampaign.get(campaign.id) ?? []).map((trigger) => ({
+                    kind: trigger.kind,
+                    eventId: trigger.eventId ?? null,
+                    scheduleValue: trigger.scheduleValue ?? null,
+                    sweepSource: trigger.sweepSource ?? null,
+                    labelKey: trigger.kind === 'schedule'
+                        ? sweepLabels.get(trigger.sweepSource ?? '') ?? null
+                        : findTrigger(trigger.eventId ?? '')?.labelKey ?? null,
+                })),
+                // Required in every response: the canvas sends it back as the optimistic lock.
                 updatedAt: campaign.updatedAt.toISOString(),
+                createdAt: campaign.createdAt.toISOString(),
             };
-        });
-        return NextResponse.json({ items, total: items.length, overview });
-    }
-    finally {
-        await dispose();
-    }
+        }),
+        total,
+        page,
+        pageSize,
+    });
 }
 export async function POST(req: Request) {
-    const resolved = await resolveMarketingRouteContext(req);
-    if (!resolved.ok)
-        return resolved.response;
-    const { em, scope, dispose } = resolved.ctx;
-    try {
-        let rawBody: unknown;
-        try {
-            rawBody = await req.json();
-        }
-        catch {
-            return NextResponse.json({ error: 'Invalid JSON body' }, { status: 400 });
-        }
-        const parsed = campaignCreateSchema.safeParse(rawBody);
-        if (!parsed.success) {
-            return NextResponse.json({ error: 'Validation failed', issues: parsed.error.issues }, { status: 400 });
-        }
-        const definition = parsed.data.definition ?? {
-            audience: null,
-            steps: [],
-            reentryPolicy: 'once' as const,
-            reentryCooldownDays: null,
-        };
-        const graphIssues = validateCampaignGraph({
-            triggers: parsed.data.triggers,
-            steps: definition.steps,
-            reentryPolicy: definition.reentryPolicy,
-            reentryCooldownDays: definition.reentryCooldownDays,
-        });
-        if (graphIssues.length > 0) {
-            return NextResponse.json({ error: 'Invalid campaign graph', issues: graphIssues }, { status: 400 });
-        }
-        const now = new Date();
-        const campaign = em.create(MarketingCampaign, {
-            tenantId: scope.tenantId,
-            organizationId: scope.organizationId,
-            name: parsed.data.name,
-            description: parsed.data.description ?? null,
-            isEnabled: false,
-            definition: definition as unknown as Record<string, unknown>,
-            createdAt: now,
-            updatedAt: now,
-        });
-        em.persist(campaign);
-        await em.flush();
-        for (const trigger of parsed.data.triggers) {
-            em.persist(em.create(MarketingCampaignTrigger, {
-                tenantId: scope.tenantId,
-                organizationId: scope.organizationId,
-                campaignId: campaign.id,
-                kind: trigger.kind,
-                eventId: trigger.kind === 'event' ? trigger.eventId : null,
-                scheduleValue: trigger.kind === 'schedule' ? trigger.scheduleValue : null,
-                sweepSource: trigger.kind === 'schedule' ? trigger.sweepSource : null,
-                sweepParams: trigger.kind === 'schedule' ? (trigger.sweepParams ?? null) : null,
-                reentryAfterDays: trigger.reentryAfterDays ?? null,
-                createdAt: now,
-                updatedAt: now,
-            }));
-        }
-        await em.flush();
-        await emitMarketingAutomationEvent('marketing_automation.campaign.created', {
-            tenantId: scope.tenantId,
-            organizationId: scope.organizationId,
-            campaignId: campaign.id,
-            name: campaign.name,
-        }).catch(() => undefined);
-        return NextResponse.json({
-            id: campaign.id,
-            name: campaign.name,
-            description: campaign.description,
-            isEnabled: campaign.isEnabled,
-            definition: campaign.definition,
-            updatedAt: campaign.updatedAt.toISOString(),
-        }, { status: 201 });
+    const auth = await getAuthFromRequest(req);
+    if (!auth?.tenantId) {
+        return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
-    finally {
-        await dispose();
+    // A 400, never a 401: see the first guard in this file.
+    const organizationId = resolveActiveOrganizationId(auth);
+    if (!organizationId)
+        return organizationScopeRequiredResponse();
+    const parsed = createBodySchema.safeParse(await req.json().catch(() => null));
+    if (!parsed.success) {
+        return NextResponse.json({ error: 'Invalid request body' }, { status: 400 });
+    }
+    const container = await createRequestContainer();
+    const commandBus = container.resolve<CommandBus>('commandBus');
+    try {
+        const { result } = await commandBus.execute<typeof parsed.data, {
+            id: string;
+        }>('marketing_automation.campaigns.create', { input: parsed.data, ctx: buildRequestCommandContext(container, auth, req) });
+        return NextResponse.json({ id: result.id }, { status: 201 });
+    }
+    catch (error) {
+        return commandErrorResponse(error);
     }
 }
+export const openApi = {
+    GET: {
+        summary: 'List marketing campaigns',
+        description: 'Returns campaigns for the authenticated organization, with their trigger summary and step count.',
+        tags: ['Marketing Automation'],
+        responses: { 200: { description: 'A page of campaigns' } },
+    },
+    POST: {
+        summary: 'Create a marketing campaign',
+        description: 'Creates an empty, disabled campaign. The graph is authored separately through save-graph.',
+        tags: ['Marketing Automation'],
+        responses: { 201: { description: 'The created campaign id' } },
+    },
+};

@@ -1,53 +1,167 @@
-'use client';
+"use client";
 import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
 import * as React from "react";
+import { RowActions } from "@open-mercato/ui/backend/RowActions";
 import { Page, PageBody } from "@open-mercato/ui/backend/Page";
-import { LoadingMessage } from "@open-mercato/ui/backend/detail/LoadingMessage";
-import { EmptyState } from "@open-mercato/ui/backend/EmptyState";
-import { flash } from "@open-mercato/ui/backend/FlashMessages";
-import { apiCall } from "@open-mercato/ui/backend/utils/apiCall";
+import { DataTable } from "@open-mercato/ui/backend/DataTable";
+import { ListEmptyState } from "@open-mercato/ui/backend/filters/ListEmptyState";
+import { ErrorMessage } from "@open-mercato/ui/backend/detail";
+import { SectionHeader } from "@open-mercato/ui/backend/SectionHeader";
 import { Button } from "@open-mercato/ui/primitives/button";
 import { Input } from "@open-mercato/ui/primitives/input";
+import { Label } from "@open-mercato/ui/primitives/label";
 import { Textarea } from "@open-mercato/ui/primitives/textarea";
-import { MarketingSubNav } from "../../../components/MarketingNav.js";
-export default function MarketingContentBlocksPage() {
-    const [items, setItems] = React.useState([]);
+import { Spinner } from "@open-mercato/ui/primitives/spinner";
+import { useConfirmDialog } from "@open-mercato/ui/backend/confirm-dialog";
+import { flash } from "@open-mercato/ui/backend/FlashMessages";
+import { apiCall, apiCallOrThrow } from "@open-mercato/ui/backend/utils/apiCall";
+import { extractOptimisticLockConflict } from "@open-mercato/ui/backend/utils/optimisticLock";
+import { useT } from "@open-mercato/shared/lib/i18n/context";
+import { useLockedMarketingMutation, useMarketingMutation } from "../../../components/useMarketingMutation.js";
+import { useOrganizationScopeVersion } from "@open-mercato/shared/lib/frontend/useOrganizationScope";
+import { readApiErrorField } from "../../../components/apiError.js";
+const LIST_LIMIT = 100;
+/**
+ * Reusable HTML blocks, edited in place.
+ *
+ * A block is SHARED by every message that references it, which is why each save carries the version the row
+ * was read at: two people editing the shop's footer is the normal case here, not an edge one.
+ */
+export default function ContentBlocksPage() {
+    const t = useT();
+    const runMutation = useMarketingMutation('content_blocks');
+    const runLockedMutation = useLockedMarketingMutation('content_blocks');
+    const scopeVersion = useOrganizationScopeVersion();
+    const { confirm, ConfirmDialogElement } = useConfirmDialog();
+    const [rows, setRows] = React.useState([]);
+    const [truncated, setTruncated] = React.useState(false);
     const [loading, setLoading] = React.useState(true);
-    const [key, setKey] = React.useState('');
-    const [name, setName] = React.useState('');
-    const [html, setHtml] = React.useState('');
+    const [loadFailed, setLoadFailed] = React.useState(false);
+    const [selected, setSelected] = React.useState(null);
+    const [draft, setDraft] = React.useState({ key: '', name: '', html: '' });
+    const [saving, setSaving] = React.useState(false);
     const load = React.useCallback(async () => {
         setLoading(true);
-        const res = await apiCall('/api/marketing_automation/content-blocks');
-        if (res.ok && res.result)
-            setItems(res.result.items);
-        setLoading(false);
-    }, []);
-    React.useEffect(() => {
-        void load();
-    }, [load]);
-    async function handleCreate(e) {
-        e.preventDefault();
-        if (!key.trim() || !name.trim() || !html.trim())
-            return;
-        const res = await apiCall('/api/marketing_automation/content-blocks', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ key: key.trim().toLowerCase(), name: name.trim(), html }),
-        });
-        if (!res.ok) {
-            flash('Could not save content block', 'error');
-            return;
+        setLoadFailed(false);
+        try {
+            const result = await apiCall('/api/marketing_automation/content-blocks?pageSize=100');
+            /**
+             * A non-ok response is not an empty list.
+             *
+             * `apiCall` resolves rather than throwing on 401/403/500, so the `catch` below only ever saw a
+             * transport error — an expired session or a server fault fell through to an empty array and the page
+             * rendered its "nothing here yet" state, which is the most reassuring possible lie.
+             */
+            if (!result.ok || !Array.isArray(result.result?.items)) {
+                setRows([]);
+                setTruncated(false);
+                setLoadFailed(true);
+                return;
+            }
+            setRows(result.result.items);
+            setTruncated(result.result.items.length >= LIST_LIMIT);
         }
-        flash('Content block saved — embed with {{block:' + key.trim().toLowerCase() + '}}', 'success');
-        setKey('');
-        setName('');
-        setHtml('');
-        void load();
-    }
-    async function handleDelete(id) {
-        await apiCall(`/api/marketing_automation/content-blocks?id=${encodeURIComponent(id)}`, { method: 'DELETE' });
-        void load();
-    }
-    return (_jsx(Page, { children: _jsxs(PageBody, { children: [_jsxs("div", { className: "mb-4", children: [_jsx("h1", { className: "text-2xl font-semibold tracking-tight", children: "Reusable Content Blocks" }), _jsxs("p", { className: "text-sm text-muted-foreground mt-1", children: ["Author shared headers, footers, or promo banners and embed them in emails with", ' ', _jsx("code", { className: "rounded bg-muted px-1 py-0.5 text-xs", children: '{{block:key}}' }), "."] })] }), _jsx(MarketingSubNav, {}), _jsxs("form", { onSubmit: handleCreate, className: "rounded-lg border border-border bg-card p-4 mb-6 space-y-3", children: [_jsxs("div", { className: "grid gap-3 md:grid-cols-2", children: [_jsx(Input, { value: key, onChange: (e) => setKey(e.target.value), placeholder: "Block key (e.g. brand-footer)" }), _jsx(Input, { value: name, onChange: (e) => setName(e.target.value), placeholder: "Display name" })] }), _jsx(Textarea, { rows: 3, value: html, onChange: (e) => setHtml(e.target.value), placeholder: "<p>Shared HTML snippet...</p>" }), _jsx(Button, { type: "submit", disabled: !key.trim() || !name.trim() || !html.trim(), children: "Save block" })] }), loading ? (_jsx(LoadingMessage, { label: "Loading content blocks..." })) : items.length === 0 ? (_jsx(EmptyState, { title: "No content blocks yet", description: "Save a reusable HTML block above to share across email steps." })) : (_jsx("div", { className: "grid gap-3 md:grid-cols-2", children: items.map((item) => (_jsxs("div", { className: "rounded-lg border border-border bg-card p-4 space-y-2", children: [_jsxs("div", { className: "flex items-center justify-between gap-2", children: [_jsxs("div", { children: [_jsx("div", { className: "font-medium", children: item.name }), _jsx("div", { className: "text-xs font-mono text-muted-foreground", children: `{{block:${item.key}}}` })] }), _jsx(Button, { size: "sm", variant: "ghost", onClick: () => handleDelete(item.id), children: "Delete" })] }), _jsx("pre", { className: "rounded bg-muted/40 p-2 text-xs overflow-x-auto", children: item.html })] }, item.id))) }))] }) }));
+        catch {
+            setTruncated(false);
+            setLoadFailed(true);
+        }
+        finally {
+            setLoading(false);
+        }
+    }, []);
+    React.useEffect(() => { void load(); }, [load, scopeVersion]);
+    const startNew = () => {
+        setSelected(null);
+        setDraft({ key: '', name: '', html: '' });
+    };
+    const startEdit = (row) => {
+        setSelected(row);
+        setDraft({ key: row.key, name: row.name, html: row.html });
+    };
+    const save = async () => {
+        setSaving(true);
+        try {
+            if (selected) {
+                await runLockedMutation({ optimisticLockUpdatedAt: selected.updatedAt }, () => apiCallOrThrow(`/api/marketing_automation/content-blocks/${selected.id}`, {
+                    method: 'PUT',
+                    body: JSON.stringify({ updatedAt: selected.updatedAt, name: draft.name, html: draft.html }),
+                    headers: { 'content-type': 'application/json' },
+                }), { id: selected.id, ...draft });
+            }
+            else {
+                await runMutation(() => apiCallOrThrow('/api/marketing_automation/content-blocks', {
+                    method: 'POST',
+                    body: JSON.stringify(draft),
+                    headers: { 'content-type': 'application/json' },
+                }), { ...draft });
+            }
+            flash(t('marketing_automation.blocks.saved', 'Saved.'), 'success');
+            startNew();
+            await load();
+        }
+        catch (error) {
+            if (!extractOptimisticLockConflict(error)) {
+                const code = readApiErrorField(error, 'code');
+                flash(code ? t(code, readApiErrorField(error, 'error') ?? code) : t('marketing_automation.blocks.saveFailed', 'Could not save the block.'), 'error');
+            }
+        }
+        finally {
+            setSaving(false);
+        }
+    };
+    const remove = async (row) => {
+        const confirmed = await confirm({
+            text: t('marketing_automation.blocks.confirmDelete', 'Remove this block? Messages that reference it will render nothing in its place.'),
+            variant: 'destructive',
+        });
+        if (!confirmed)
+            return;
+        try {
+            await runLockedMutation({ optimisticLockUpdatedAt: row.updatedAt }, () => apiCallOrThrow(`/api/marketing_automation/content-blocks/${row.id}`, { method: 'DELETE' }), { id: row.id });
+            if (selected?.id === row.id)
+                startNew();
+            await load();
+        }
+        catch (error) {
+            if (!extractOptimisticLockConflict(error)) {
+                flash(t('marketing_automation.blocks.deleteFailed', 'Could not remove the block.'), 'error');
+            }
+        }
+    };
+    const columns = React.useMemo(() => [
+        {
+            accessorKey: 'key',
+            header: t('marketing_automation.blocks.columns.key', 'Reference'),
+            cell: ({ row }) => _jsx("span", { className: "font-mono text-xs", children: `{{block:${row.original.key}}}` }),
+        },
+        { accessorKey: 'name', header: t('marketing_automation.blocks.columns.name', 'Name') },
+        {
+            id: 'actions',
+            header: '',
+            cell: ({ row }) => (_jsx(RowActions, { items: [
+                    { id: 'edit', label: t('marketing_automation.blocks.edit', 'Edit'), onSelect: () => startEdit(row.original) },
+                    {
+                        id: 'remove',
+                        label: t('marketing_automation.action.removeNode', 'Remove'),
+                        destructive: true,
+                        onSelect: () => { void remove(row.original); },
+                    },
+                ] })),
+        },
+        // Same reason as the segments screen: a row button that closes over state must list it, or it acts on the
+        // state as it was when the memo last ran — here it left a deleted block sitting in the editor.
+    ], [t, remove, startEdit]);
+    return (_jsx(Page, { children: _jsxs(PageBody, { children: [ConfirmDialogElement, loadFailed ? (_jsx("div", { className: "mb-3", children: _jsx(ErrorMessage, { label: t('marketing_automation.blocks.loadFailed', 'Could not load the blocks.'), action: (_jsx(Button, { variant: "outline", size: "sm", onClick: () => { void load(); }, children: t('marketing_automation.blocks.retry', 'Try again') })) }) })) : null, _jsxs("div", { className: "grid gap-6 lg:grid-cols-[1fr_28rem]", children: [_jsx("div", { children: loadFailed ? null : (_jsx(DataTable, { title: t('marketing_automation.blocks.title', 'Content blocks'), titleHeadingLevel: 1, titleHelp: {
+                                    title: t('marketing_automation.blocks.title', 'Content blocks'),
+                                    body: t('marketing_automation.help.page.blocks'),
+                                }, columns: columns, data: rows, isLoading: loading, emptyState: (_jsx(ListEmptyState, { title: t('marketing_automation.blocks.emptyTitle', 'No content blocks yet'), description: t('marketing_automation.blocks.emptyBody', 'A block is a piece of HTML you reuse across messages — a footer, a header, a seasonal banner.') })) })) }), _jsxs("aside", { className: "space-y-3", children: [_jsx(SectionHeader, { title: selected
+                                        ? t('marketing_automation.blocks.editing', 'Editing {key}').replace('{key}', selected.key)
+                                        : t('marketing_automation.blocks.new', 'New block'), help: {
+                                        title: t('marketing_automation.blocks.title', 'Content blocks'),
+                                        body: t('marketing_automation.help.blocks.editor'),
+                                    } }), _jsxs("div", { className: "space-y-1", children: [_jsx(Label, { htmlFor: "block-key", children: t('marketing_automation.blocks.columns.key', 'Reference') }), _jsx(Input, { id: "block-key", value: draft.key, 
+                                            // Immutable once created: messages reference it by name, so a rename would silently empty the
+                                            // block out of every campaign that used it.
+                                            disabled: selected !== null, placeholder: "footer", onChange: (event) => setDraft({ ...draft, key: event.target.value }) }), _jsx("div", { className: "text-xs text-muted-foreground", children: t('marketing_automation.blocks.keyHint', 'Lowercase letters, digits, dashes. Referenced in a message as {{block:key}}.') })] }), _jsxs("div", { className: "space-y-1", children: [_jsx(Label, { htmlFor: "block-name", children: t('marketing_automation.blocks.columns.name', 'Name') }), _jsx(Input, { id: "block-name", value: draft.name, onChange: (event) => setDraft({ ...draft, name: event.target.value }) })] }), _jsxs("div", { className: "space-y-1", children: [_jsx(Label, { htmlFor: "block-html", children: t('marketing_automation.blocks.html', 'HTML') }), _jsx(Textarea, { id: "block-html", rows: 10, value: draft.html, onChange: (event) => setDraft({ ...draft, html: event.target.value }) })] }), _jsxs("div", { className: "flex gap-2", children: [_jsx(Button, { disabled: saving || !draft.key.trim() || !draft.name.trim(), onClick: () => void save(), children: saving ? _jsx(Spinner, {}) : t('marketing_automation.action.save', 'Save') }), selected ? (_jsx(Button, { variant: "outline", onClick: startNew, children: t('marketing_automation.blocks.cancelEdit', 'New block') })) : null] })] })] }), truncated ? (_jsx("div", { className: "mt-2 text-xs text-muted-foreground", children: t('marketing_automation.list.truncated', 'This screen lists at most {count} — there are probably more. Narrow what you are looking for rather than scrolling.')
+                        .replace('{count}', String(LIST_LIMIT)) })) : null] }) }));
 }

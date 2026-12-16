@@ -1,14 +1,13 @@
 export const metadata = {
+    icon: 'file-text',
     requireAuth: true,
     requireFeatures: ['marketing_automation.campaigns.view'],
-    pageTitle: 'Content Blocks',
-    pageTitleKey: 'marketing_automation.nav.blocks',
-    pageGroup: 'Marketing Automation',
+    pageGroup: 'Marketing',
     pageGroupKey: 'marketing_automation.nav.group',
-    pageOrder: 60,
-    icon: 'code',
+    pageTitle: 'Content blocks',
+    pageTitleKey: 'marketing_automation.blocks.title',
+    pageOrder: 40,
     breadcrumb: [
-        { label: 'Marketing Automation', labelKey: 'marketing_automation.nav.group', href: '/backend/marketing' },
-        { label: 'Content Blocks', labelKey: 'marketing_automation.nav.blocks' },
+        { label: 'Content blocks', labelKey: 'marketing_automation.blocks.title' },
     ],
 };

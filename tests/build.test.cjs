@@ -21,6 +21,7 @@ const EXPECTED_ENTITIES = [
   'MarketingInboundHook',
   'MarketingCampaignRevision',
   'MarketingJobRun',
+  'MarketingInboundRequest',
   'MarketingReferralCode',
   'MarketingReferralRedemption',
   'MarketingSegment',
