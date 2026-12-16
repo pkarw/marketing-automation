@@ -2,7 +2,7 @@
 import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "react/jsx-runtime";
 import * as React from "react";
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { Page, PageBody } from "@open-mercato/ui/backend/Page";
 import { LoadingMessage } from "@open-mercato/ui/backend/detail/LoadingMessage";
 import { ErrorMessage } from "@open-mercato/ui/backend/detail/ErrorMessage";
@@ -52,9 +52,9 @@ function createDefaultStep(type) {
             return { id, type, label: type, params: {} };
     }
 }
-export default function CampaignEditorPage() {
-    const params = useParams();
-    const campaignId = params?.id;
+export default function CampaignEditorPage({ params }) {
+    const pathname = usePathname();
+    const campaignId = params?.id ?? pathname?.split('/').filter(Boolean).pop() ?? '';
     const t = useT();
     const [loading, setLoading] = React.useState(true);
     const [error, setError] = React.useState(null);

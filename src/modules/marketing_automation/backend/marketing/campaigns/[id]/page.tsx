@@ -2,7 +2,7 @@
 
 import * as React from 'react'
 import Link from 'next/link'
-import { useParams } from 'next/navigation'
+import { usePathname } from 'next/navigation'
 import { Page, PageBody } from '@open-mercato/ui/backend/Page'
 import { LoadingMessage } from '@open-mercato/ui/backend/detail/LoadingMessage'
 import { ErrorMessage } from '@open-mercato/ui/backend/detail/ErrorMessage'
@@ -108,9 +108,9 @@ function createDefaultStep(type: string): CampaignStep {
   }
 }
 
-export default function CampaignEditorPage() {
-  const params = useParams<{ id: string }>()
-  const campaignId = params?.id
+export default function CampaignEditorPage({ params }: { params?: { id?: string } }) {
+  const pathname = usePathname()
+  const campaignId = params?.id ?? pathname?.split('/').filter(Boolean).pop() ?? ''
   const t = useT()
 
   const [loading, setLoading] = React.useState(true)
