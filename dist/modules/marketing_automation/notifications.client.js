@@ -1,0 +1,11 @@
+'use client';
+import { notificationTypes } from "./notifications.js";
+/**
+ * No custom renderers: every notification this module sends is a sentence and a link, which the default
+ * renderer already shows better than a bespoke component would.
+ *
+ * The file exists because the generator builds the browser-side type registry from a `default` export here, and
+ * without it the module's types are known to the server and not to the bell menu.
+ */
+const marketingNotificationTypes = notificationTypes;
+export default marketingNotificationTypes;

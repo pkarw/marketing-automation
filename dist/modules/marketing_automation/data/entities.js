@@ -1,0 +1,1534 @@
+var __decorate = (this && this.__decorate) || function (decorators, target, key, desc) {
+    var c = arguments.length, r = c < 3 ? target : desc === null ? desc = Object.getOwnPropertyDescriptor(target, key) : desc, d;
+    if (typeof Reflect === "object" && typeof Reflect.decorate === "function") r = Reflect.decorate(decorators, target, key, desc);
+    else for (var i = decorators.length - 1; i >= 0; i--) if (d = decorators[i]) r = (c < 3 ? d(r) : c > 3 ? d(target, key, r) : d(target, key)) || r;
+    return c > 3 && r && Object.defineProperty(target, key, r), r;
+};
+var __metadata = (this && this.__metadata) || function (k, v) {
+    if (typeof Reflect === "object" && typeof Reflect.metadata === "function") return Reflect.metadata(k, v);
+};
+var _a, _b, _c, _d, _e, _f, _g, _h, _j, _k, _l, _m, _o, _p, _q, _r, _s, _t, _u, _v, _w, _x, _y, _z, _0, _1, _2, _3, _4, _5, _6, _7, _8, _9, _10, _11, _12, _13, _14, _15, _16, _17, _18, _19, _20, _21, _22, _23, _24, _25, _26, _27, _28, _29, _30, _31, _32, _33, _34, _35, _36, _37, _38, _39, _40, _41, _42, _43, _44, _45, _46, _47, _48, _49, _50, _51;
+import { OptionalProps } from "@mikro-orm/core";
+import { Entity, Index, PrimaryKey, Property, Unique } from "@mikro-orm/decorators/legacy";
+/**
+ * A campaign: which platform events start it, who it applies to, and what it does.
+ *
+ * The authored graph lives in one `definition` jsonb column rather than child tables. That
+ * keeps a save a single row update — no delete-and-reinsert of child rows, so step ids stay
+ * stable and an in-flight run is never orphaned by an edit. Triggers are the exception: they
+ * are projected into their own indexed table because "which campaigns listen to this event"
+ * is the one query that runs on every single platform event.
+ */
+let MarketingCampaign = class MarketingCampaign {
+};
+__decorate([
+    PrimaryKey({ type: 'uuid', defaultRaw: 'gen_random_uuid()' }),
+    __metadata("design:type", String)
+], MarketingCampaign.prototype, "id", void 0);
+__decorate([
+    Property({ name: 'organization_id', type: 'uuid' }),
+    __metadata("design:type", String)
+], MarketingCampaign.prototype, "organizationId", void 0);
+__decorate([
+    Property({ name: 'tenant_id', type: 'uuid' }),
+    __metadata("design:type", String)
+], MarketingCampaign.prototype, "tenantId", void 0);
+__decorate([
+    Property({ type: 'text' }),
+    __metadata("design:type", String)
+], MarketingCampaign.prototype, "name", void 0);
+__decorate([
+    Property({ type: 'text', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingCampaign.prototype, "description", void 0);
+__decorate([
+    Property({ name: 'breaker_reset_at', type: Date, nullable: true }),
+    __metadata("design:type", Object)
+], MarketingCampaign.prototype, "breakerResetAt", void 0);
+__decorate([
+    Property({ name: 'breaker_tripped_at', type: Date, nullable: true }),
+    __metadata("design:type", Object)
+], MarketingCampaign.prototype, "breakerTrippedAt", void 0);
+__decorate([
+    Property({ name: 'is_enabled', type: 'boolean', default: false }),
+    __metadata("design:type", Boolean)
+], MarketingCampaign.prototype, "isEnabled", void 0);
+__decorate([
+    Property({ type: 'jsonb' }),
+    __metadata("design:type", typeof (_c = typeof Record !== "undefined" && Record) === "function" ? _c : Object)
+], MarketingCampaign.prototype, "definition", void 0);
+__decorate([
+    Property({ name: 'created_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() }),
+    __metadata("design:type", typeof (_d = typeof Date !== "undefined" && Date) === "function" ? _d : Object)
+], MarketingCampaign.prototype, "createdAt", void 0);
+__decorate([
+    Property({ name: 'updated_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date(), onUpdate: () => new Date() }),
+    __metadata("design:type", typeof (_e = typeof Date !== "undefined" && Date) === "function" ? _e : Object)
+], MarketingCampaign.prototype, "updatedAt", void 0);
+__decorate([
+    Property({ name: 'deleted_at', type: Date, nullable: true }),
+    __metadata("design:type", Object)
+], MarketingCampaign.prototype, "deletedAt", void 0);
+MarketingCampaign = __decorate([
+    Entity({ tableName: 'marketing_campaigns' }),
+    Index({ name: 'mkt_campaigns_scope_enabled_idx', properties: ['tenantId', 'organizationId', 'isEnabled'] }),
+    Index({ name: 'mkt_campaigns_scope_deleted_idx', properties: ['tenantId', 'organizationId', 'deletedAt'] })
+], MarketingCampaign);
+export { MarketingCampaign };
+/**
+ * Projection of the campaign's triggers, one row per way the campaign can start.
+ *
+ * Two kinds, because marketing campaigns genuinely start two ways:
+ *
+ *  - `event` — a platform event id (`sales.order.created`) reacts to something that happened.
+ *    Using the event id directly rather than an invented code means there is no translation
+ *    layer to keep in sync and any module's event can start a campaign.
+ *  - `schedule` — a periodic sweep over the audience, which is how "customers who have not
+ *    ordered in 90 days" has to work: nothing happens to make somebody inactive, so there is
+ *    no event to react to.
+ *
+ * Kept in its own indexed table rather than inside the campaign's jsonb because "which
+ * campaigns listen to this event" runs on every single platform event.
+ */
+let MarketingCampaignTrigger = class MarketingCampaignTrigger {
+};
+__decorate([
+    PrimaryKey({ type: 'uuid', defaultRaw: 'gen_random_uuid()' }),
+    __metadata("design:type", String)
+], MarketingCampaignTrigger.prototype, "id", void 0);
+__decorate([
+    Property({ name: 'campaign_id', type: 'uuid' }),
+    __metadata("design:type", String)
+], MarketingCampaignTrigger.prototype, "campaignId", void 0);
+__decorate([
+    Property({ name: 'organization_id', type: 'uuid' }),
+    __metadata("design:type", String)
+], MarketingCampaignTrigger.prototype, "organizationId", void 0);
+__decorate([
+    Property({ name: 'tenant_id', type: 'uuid' }),
+    __metadata("design:type", String)
+], MarketingCampaignTrigger.prototype, "tenantId", void 0);
+__decorate([
+    Property({ type: 'text', default: 'event' }),
+    __metadata("design:type", String)
+], MarketingCampaignTrigger.prototype, "kind", void 0);
+__decorate([
+    Property({ name: 'event_id', type: 'text', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingCampaignTrigger.prototype, "eventId", void 0);
+__decorate([
+    Property({ name: 'schedule_value', type: 'text', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingCampaignTrigger.prototype, "scheduleValue", void 0);
+__decorate([
+    Property({ name: 'reentry_after_days', type: 'integer', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingCampaignTrigger.prototype, "reentryAfterDays", void 0);
+__decorate([
+    Property({ name: 'sweep_source', type: 'text', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingCampaignTrigger.prototype, "sweepSource", void 0);
+__decorate([
+    Property({ name: 'sweep_params', type: 'jsonb', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingCampaignTrigger.prototype, "sweepParams", void 0);
+__decorate([
+    Property({ name: 'last_swept_at', type: Date, nullable: true }),
+    __metadata("design:type", Object)
+], MarketingCampaignTrigger.prototype, "lastSweptAt", void 0);
+__decorate([
+    Property({ name: 'created_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() }),
+    __metadata("design:type", typeof (_j = typeof Date !== "undefined" && Date) === "function" ? _j : Object)
+], MarketingCampaignTrigger.prototype, "createdAt", void 0);
+__decorate([
+    Property({ name: 'updated_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date(), onUpdate: () => new Date() }),
+    __metadata("design:type", typeof (_k = typeof Date !== "undefined" && Date) === "function" ? _k : Object)
+], MarketingCampaignTrigger.prototype, "updatedAt", void 0);
+MarketingCampaignTrigger = __decorate([
+    Entity({ tableName: 'marketing_campaign_triggers' }),
+    Unique({ name: 'mkt_triggers_campaign_event_uq', properties: ['campaignId', 'eventId'] }),
+    Index({ name: 'mkt_triggers_lookup_idx', properties: ['tenantId', 'organizationId', 'eventId'] }),
+    Index({ name: 'mkt_triggers_kind_idx', properties: ['tenantId', 'organizationId', 'kind'] })
+], MarketingCampaignTrigger);
+export { MarketingCampaignTrigger };
+/**
+ * One subject's journey through one campaign.
+ *
+ * This single table does three jobs that were separate concerns in the Magento original: it
+ * parks a waiting journey, it records what each step did, and it is the source for campaign
+ * reporting. `stepLog` is an append-only array of per-step outcomes, which is what a funnel
+ * reads.
+ *
+ * The claim is deliberately separate from completion: `status='claimed'` plus `claimedAt` and
+ * `claimToken` hold the row under a lease, while `completedAt` records the end. A worker that
+ * dies mid-step leaves a claimed row that the lease lets another worker recover, instead of
+ * stranding it forever.
+ */
+let MarketingCampaignRun = class MarketingCampaignRun {
+};
+__decorate([
+    PrimaryKey({ type: 'uuid', defaultRaw: 'gen_random_uuid()' }),
+    __metadata("design:type", String)
+], MarketingCampaignRun.prototype, "id", void 0);
+__decorate([
+    Property({ name: 'campaign_id', type: 'uuid' }),
+    __metadata("design:type", String)
+], MarketingCampaignRun.prototype, "campaignId", void 0);
+__decorate([
+    Property({ name: 'organization_id', type: 'uuid' }),
+    __metadata("design:type", String)
+], MarketingCampaignRun.prototype, "organizationId", void 0);
+__decorate([
+    Property({ name: 'tenant_id', type: 'uuid' }),
+    __metadata("design:type", String)
+], MarketingCampaignRun.prototype, "tenantId", void 0);
+__decorate([
+    Property({ name: 'subject_entity_id', type: 'uuid', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingCampaignRun.prototype, "subjectEntityId", void 0);
+__decorate([
+    Property({ name: 'trigger_event_id', type: 'text' }),
+    __metadata("design:type", String)
+], MarketingCampaignRun.prototype, "triggerEventId", void 0);
+__decorate([
+    Property({ name: 'occurrence_key', type: 'text', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingCampaignRun.prototype, "occurrenceKey", void 0);
+__decorate([
+    Property({ name: 'variant_choices', type: 'jsonb', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingCampaignRun.prototype, "variantChoices", void 0);
+__decorate([
+    Property({ type: 'jsonb' }),
+    __metadata("design:type", typeof (_m = typeof Record !== "undefined" && Record) === "function" ? _m : Object)
+], MarketingCampaignRun.prototype, "context", void 0);
+__decorate([
+    Property({ name: 'trigger_context', type: 'json', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingCampaignRun.prototype, "triggerContext", void 0);
+__decorate([
+    Property({ name: 'current_step_index', type: 'integer', default: 0 }),
+    __metadata("design:type", Number)
+], MarketingCampaignRun.prototype, "currentStepIndex", void 0);
+__decorate([
+    Property({ name: 'current_step_id', type: 'text', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingCampaignRun.prototype, "currentStepId", void 0);
+__decorate([
+    Property({ name: 'step_log', type: 'jsonb', default: '[]' }),
+    __metadata("design:type", Array)
+], MarketingCampaignRun.prototype, "stepLog", void 0);
+__decorate([
+    Property({ type: 'text', default: 'running' }),
+    __metadata("design:type", String)
+], MarketingCampaignRun.prototype, "status", void 0);
+__decorate([
+    Property({ name: 'resume_at', type: Date, nullable: true }),
+    __metadata("design:type", Object)
+], MarketingCampaignRun.prototype, "resumeAt", void 0);
+__decorate([
+    Property({ name: 'claimed_at', type: Date, nullable: true }),
+    __metadata("design:type", Object)
+], MarketingCampaignRun.prototype, "claimedAt", void 0);
+__decorate([
+    Property({ name: 'claim_token', type: 'uuid', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingCampaignRun.prototype, "claimToken", void 0);
+__decorate([
+    Property({ type: 'integer', default: 0 }),
+    __metadata("design:type", Number)
+], MarketingCampaignRun.prototype, "attempts", void 0);
+__decorate([
+    Property({ name: 'last_error', type: 'text', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingCampaignRun.prototype, "lastError", void 0);
+__decorate([
+    Property({ name: 'next_retry_at', type: Date, nullable: true }),
+    __metadata("design:type", Object)
+], MarketingCampaignRun.prototype, "nextRetryAt", void 0);
+__decorate([
+    Property({ name: 'started_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() }),
+    __metadata("design:type", typeof (_s = typeof Date !== "undefined" && Date) === "function" ? _s : Object)
+], MarketingCampaignRun.prototype, "startedAt", void 0);
+__decorate([
+    Property({ name: 'completed_at', type: Date, nullable: true }),
+    __metadata("design:type", Object)
+], MarketingCampaignRun.prototype, "completedAt", void 0);
+__decorate([
+    Property({ name: 'created_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() }),
+    __metadata("design:type", typeof (_u = typeof Date !== "undefined" && Date) === "function" ? _u : Object)
+], MarketingCampaignRun.prototype, "createdAt", void 0);
+__decorate([
+    Property({ name: 'updated_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date(), onUpdate: () => new Date() }),
+    __metadata("design:type", typeof (_v = typeof Date !== "undefined" && Date) === "function" ? _v : Object)
+], MarketingCampaignRun.prototype, "updatedAt", void 0);
+MarketingCampaignRun = __decorate([
+    Entity({ tableName: 'marketing_campaign_runs' })
+    /**
+     * One run per (campaign, event occurrence), enforced by the database rather than by a check.
+     *
+     * A check-then-insert cannot be made safe: two workers handed the same redelivered job both read
+     * "no run yet" and both insert. Partial, so the sweep's key-less runs are unaffected, and erasable,
+     * so a legitimate repeat after the window is still allowed.
+     */
+    /**
+     * One ACTIVE run per (campaign, subject), enforced by the database.
+     *
+     * `hasActiveRun` checks this before enrolling, but a check is a read: the dispatch worker runs eight
+     * jobs at a time, so two events for the same subject can both pass it and both insert — and the
+     * customer then walks the campaign twice, which is exactly what the check exists to prevent. The
+     * occurrence index does not cover it, because those two runs come from DIFFERENT events and so carry
+     * different keys.
+     *
+     * Partial on the active statuses, so a customer may legitimately enter again once the previous run has
+     * completed or died, and on a non-null subject, because a subject-less run is not about anybody.
+     */
+    ,
+    Index({
+        name: 'marketing_runs_active_subject_uniq',
+        expression: `create unique index "marketing_runs_active_subject_uniq" on "marketing_campaign_runs" ("tenant_id", "organization_id", "campaign_id", "subject_entity_id") where subject_entity_id is not null and status in ('running', 'waiting', 'claimed')`,
+    }),
+    Index({
+        name: 'marketing_runs_occurrence_uniq',
+        expression: 'create unique index "marketing_runs_occurrence_uniq" on "marketing_campaign_runs" ("tenant_id", "organization_id", "campaign_id", "occurrence_key") where occurrence_key is not null',
+    }),
+    Index({ name: 'mkt_runs_due_idx', properties: ['resumeAt', 'status'] }),
+    Index({ name: 'mkt_runs_entry_idx', properties: ['campaignId', 'subjectEntityId', 'status'] }),
+    Index({ name: 'mkt_runs_scope_idx', properties: ['tenantId', 'organizationId', 'status'] })
+    /**
+     * Runs BY SUBJECT, which no existing index answers.
+     *
+     * `mkt_runs_entry_idx` leads with `campaign_id`, so the three queries that ask about a person across all
+     * campaigns cannot use it: the dispatch-depth budget (`countRunsStartedSince`, run once per candidate on every
+     * sweep), the engagement aggregate in the subject document, and the send-hour histogram. `EXPLAIN` on the first
+     * showed a sequential scan of the whole table.
+     */
+    ,
+    Index({ name: 'mkt_runs_subject_window_idx', properties: ['tenantId', 'organizationId', 'subjectEntityId', 'startedAt'] })
+], MarketingCampaignRun);
+export { MarketingCampaignRun };
+/**
+ * Append-only record of a dispatch that could not be processed at all.
+ *
+ * Scope columns are nullable because a malformed payload may not identify either. `updatedAt`
+ * exists only for uniformity with the repo's column convention and is never written — this is
+ * not a user-editable entity.
+ */
+let MarketingDispatchDeadLetter = class MarketingDispatchDeadLetter {
+};
+__decorate([
+    PrimaryKey({ type: 'uuid', defaultRaw: 'gen_random_uuid()' }),
+    __metadata("design:type", String)
+], MarketingDispatchDeadLetter.prototype, "id", void 0);
+__decorate([
+    Property({ name: 'organization_id', type: 'uuid', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingDispatchDeadLetter.prototype, "organizationId", void 0);
+__decorate([
+    Property({ name: 'tenant_id', type: 'uuid', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingDispatchDeadLetter.prototype, "tenantId", void 0);
+__decorate([
+    Property({ type: 'text' }),
+    __metadata("design:type", String)
+], MarketingDispatchDeadLetter.prototype, "source", void 0);
+__decorate([
+    Property({ name: 'event_id', type: 'text', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingDispatchDeadLetter.prototype, "eventId", void 0);
+__decorate([
+    Property({ name: 'campaign_id', type: 'uuid', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingDispatchDeadLetter.prototype, "campaignId", void 0);
+__decorate([
+    Property({ type: 'jsonb' }),
+    __metadata("design:type", typeof (_w = typeof Record !== "undefined" && Record) === "function" ? _w : Object)
+], MarketingDispatchDeadLetter.prototype, "payload", void 0);
+__decorate([
+    Property({ type: 'text' }),
+    __metadata("design:type", String)
+], MarketingDispatchDeadLetter.prototype, "error", void 0);
+__decorate([
+    Property({ name: 'created_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() }),
+    __metadata("design:type", typeof (_x = typeof Date !== "undefined" && Date) === "function" ? _x : Object)
+], MarketingDispatchDeadLetter.prototype, "createdAt", void 0);
+__decorate([
+    Property({ name: 'updated_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date(), onUpdate: () => new Date() }),
+    __metadata("design:type", typeof (_y = typeof Date !== "undefined" && Date) === "function" ? _y : Object)
+], MarketingDispatchDeadLetter.prototype, "updatedAt", void 0);
+MarketingDispatchDeadLetter = __decorate([
+    Entity({ tableName: 'marketing_dispatch_dead_letters' }),
+    Index({ name: 'mkt_dead_letters_created_idx', properties: ['createdAt'] })
+], MarketingDispatchDeadLetter);
+export { MarketingDispatchDeadLetter };
+/**
+ * One outbound message a campaign sent, per subject per channel.
+ *
+ * Exists so volume can be capped ACROSS campaigns: a frequency cap that only counted sends
+ * within its own campaign would let five campaigns each politely send one message and still
+ * bury the customer. This is also the table a delivery/funnel report reads, which is why it
+ * records suppressions rather than silently dropping them.
+ */
+let MarketingMessageSend = class MarketingMessageSend {
+};
+__decorate([
+    PrimaryKey({ type: 'uuid', defaultRaw: 'gen_random_uuid()' }),
+    __metadata("design:type", String)
+], MarketingMessageSend.prototype, "id", void 0);
+__decorate([
+    Property({ name: 'organization_id', type: 'uuid' }),
+    __metadata("design:type", String)
+], MarketingMessageSend.prototype, "organizationId", void 0);
+__decorate([
+    Property({ name: 'tenant_id', type: 'uuid' }),
+    __metadata("design:type", String)
+], MarketingMessageSend.prototype, "tenantId", void 0);
+__decorate([
+    Property({ name: 'campaign_id', type: 'uuid', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingMessageSend.prototype, "campaignId", void 0);
+__decorate([
+    Property({ name: 'run_id', type: 'uuid', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingMessageSend.prototype, "runId", void 0);
+__decorate([
+    Property({ name: 'step_id', type: 'text', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingMessageSend.prototype, "stepId", void 0);
+__decorate([
+    Property({ name: 'subject_entity_id', type: 'uuid', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingMessageSend.prototype, "subjectEntityId", void 0);
+__decorate([
+    Property({ type: 'text' }),
+    __metadata("design:type", String)
+], MarketingMessageSend.prototype, "channel", void 0);
+__decorate([
+    Property({ type: 'text', default: 'sent' }),
+    __metadata("design:type", String)
+], MarketingMessageSend.prototype, "status", void 0);
+__decorate([
+    Property({ name: 'suppression_reason', type: 'text', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingMessageSend.prototype, "suppressionReason", void 0);
+__decorate([
+    Property({ name: 'sent_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() }),
+    __metadata("design:type", typeof (_z = typeof Date !== "undefined" && Date) === "function" ? _z : Object)
+], MarketingMessageSend.prototype, "sentAt", void 0);
+__decorate([
+    Property({ name: 'created_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() }),
+    __metadata("design:type", typeof (_0 = typeof Date !== "undefined" && Date) === "function" ? _0 : Object)
+], MarketingMessageSend.prototype, "createdAt", void 0);
+__decorate([
+    Property({ name: 'updated_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date(), onUpdate: () => new Date() }),
+    __metadata("design:type", typeof (_1 = typeof Date !== "undefined" && Date) === "function" ? _1 : Object)
+], MarketingMessageSend.prototype, "updatedAt", void 0);
+MarketingMessageSend = __decorate([
+    Entity({ tableName: 'marketing_message_sends' }),
+    Index({ name: 'mkt_sends_subject_window_idx', properties: ['tenantId', 'organizationId', 'subjectEntityId', 'sentAt'] }),
+    Index({ name: 'mkt_sends_campaign_idx', properties: ['campaignId', 'sentAt'] })
+    /**
+     * The index the highest-QPS path in this module needs.
+     *
+     * Every open and every click looks this row up by `(run_id, step_id)` — the tracking token carries those and
+     * nothing else. Neither existing index leads with `run_id`, so `EXPLAIN` showed the lookup taking the
+     * `(tenant_id, organization_id)` prefix of the subject index and leaving `run_id` as a FILTER: a scan of the
+     * tenant's entire send history per pixel fetch. Tracking tokens never expire, by design — they have to keep
+     * working from a mail archive — so opens keep arriving indefinitely and this path only gets busier.
+     */
+    ,
+    Index({ name: 'mkt_sends_run_step_idx', properties: ['runId', 'stepId'] })
+], MarketingMessageSend);
+export { MarketingMessageSend };
+/**
+ * What happened to a message after it left: delivered, opened, clicked, bounced.
+ *
+ * Append-only and keyed to the SEND rather than to the person. That is the whole privacy stance of
+ * this table: it deliberately stores no IP address and no user agent, because the question it exists
+ * to answer — did this campaign work — never needs them, and a marketing module that quietly builds
+ * a device-and-location log of every recipient is a liability nobody asked for.
+ *
+ * `send_id` is resolved when the event arrives and stays nullable: the tracking token identifies the
+ * run and step, which exist before the send row is written, so an event can never be lost merely
+ * because it arrived in an unexpected order.
+ */
+let MarketingMessageSendEvent = class MarketingMessageSendEvent {
+};
+__decorate([
+    PrimaryKey({ type: 'uuid', defaultRaw: 'gen_random_uuid()' }),
+    __metadata("design:type", String)
+], MarketingMessageSendEvent.prototype, "id", void 0);
+__decorate([
+    Property({ name: 'organization_id', type: 'uuid' }),
+    __metadata("design:type", String)
+], MarketingMessageSendEvent.prototype, "organizationId", void 0);
+__decorate([
+    Property({ name: 'tenant_id', type: 'uuid' }),
+    __metadata("design:type", String)
+], MarketingMessageSendEvent.prototype, "tenantId", void 0);
+__decorate([
+    Property({ name: 'campaign_id', type: 'uuid' }),
+    __metadata("design:type", String)
+], MarketingMessageSendEvent.prototype, "campaignId", void 0);
+__decorate([
+    Property({ name: 'run_id', type: 'uuid' }),
+    __metadata("design:type", String)
+], MarketingMessageSendEvent.prototype, "runId", void 0);
+__decorate([
+    Property({ name: 'step_id', type: 'text' }),
+    __metadata("design:type", String)
+], MarketingMessageSendEvent.prototype, "stepId", void 0);
+__decorate([
+    Property({ name: 'send_id', type: 'uuid', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingMessageSendEvent.prototype, "sendId", void 0);
+__decorate([
+    Property({ type: 'text' }),
+    __metadata("design:type", String)
+], MarketingMessageSendEvent.prototype, "type", void 0);
+__decorate([
+    Property({ name: 'link_url', type: 'text', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingMessageSendEvent.prototype, "linkUrl", void 0);
+__decorate([
+    Property({ name: 'occurred_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() }),
+    __metadata("design:type", typeof (_2 = typeof Date !== "undefined" && Date) === "function" ? _2 : Object)
+], MarketingMessageSendEvent.prototype, "occurredAt", void 0);
+__decorate([
+    Property({ name: 'created_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() }),
+    __metadata("design:type", typeof (_3 = typeof Date !== "undefined" && Date) === "function" ? _3 : Object)
+], MarketingMessageSendEvent.prototype, "createdAt", void 0);
+MarketingMessageSendEvent = __decorate([
+    Entity({ tableName: 'marketing_message_send_events' }),
+    Index({ name: 'mkt_send_events_campaign_idx', properties: ['tenantId', 'organizationId', 'campaignId', 'type'] }),
+    Index({ name: 'mkt_send_events_run_step_idx', properties: ['tenantId', 'organizationId', 'runId', 'stepId'] }),
+    Index({ name: 'mkt_send_events_send_idx', properties: ['sendId', 'type'] })
+], MarketingMessageSendEvent);
+export { MarketingMessageSendEvent };
+/**
+ * One award or deduction of lead-score points, as a LEDGER rather than a running total.
+ *
+ * A total in a column would have to be incremented, and an increment is the one write that cannot be
+ * made idempotent by retrying it: a step that awards 10 points and is redelivered would award 20.
+ * Entries are keyed by the run and step that produced them, so the second attempt collides instead of
+ * double-counting, and the score is `sum(points)` — the same shape as the order aggregates the
+ * subject document already computes, which means the audience narrowing can push it down for free.
+ *
+ * The ledger also answers "why does this customer have 40 points", which a total never can.
+ */
+let MarketingCustomerScoreEntry = class MarketingCustomerScoreEntry {
+};
+__decorate([
+    PrimaryKey({ type: 'uuid', defaultRaw: 'gen_random_uuid()' }),
+    __metadata("design:type", String)
+], MarketingCustomerScoreEntry.prototype, "id", void 0);
+__decorate([
+    Property({ name: 'organization_id', type: 'uuid' }),
+    __metadata("design:type", String)
+], MarketingCustomerScoreEntry.prototype, "organizationId", void 0);
+__decorate([
+    Property({ name: 'tenant_id', type: 'uuid' }),
+    __metadata("design:type", String)
+], MarketingCustomerScoreEntry.prototype, "tenantId", void 0);
+__decorate([
+    Property({ name: 'subject_entity_id', type: 'uuid', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingCustomerScoreEntry.prototype, "subjectEntityId", void 0);
+__decorate([
+    Property({ type: 'integer' }),
+    __metadata("design:type", Number)
+], MarketingCustomerScoreEntry.prototype, "points", void 0);
+__decorate([
+    Property({ type: 'text', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingCustomerScoreEntry.prototype, "reason", void 0);
+__decorate([
+    Property({ type: 'text' }),
+    __metadata("design:type", String)
+], MarketingCustomerScoreEntry.prototype, "source", void 0);
+__decorate([
+    Property({ name: 'campaign_id', type: 'uuid', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingCustomerScoreEntry.prototype, "campaignId", void 0);
+__decorate([
+    Property({ name: 'run_id', type: 'uuid', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingCustomerScoreEntry.prototype, "runId", void 0);
+__decorate([
+    Property({ name: 'step_id', type: 'text', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingCustomerScoreEntry.prototype, "stepId", void 0);
+__decorate([
+    Property({ name: 'rule_sequence', type: 'integer', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingCustomerScoreEntry.prototype, "ruleSequence", void 0);
+__decorate([
+    Property({ name: 'occurred_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() }),
+    __metadata("design:type", typeof (_4 = typeof Date !== "undefined" && Date) === "function" ? _4 : Object)
+], MarketingCustomerScoreEntry.prototype, "occurredAt", void 0);
+__decorate([
+    Property({ name: 'created_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() }),
+    __metadata("design:type", typeof (_5 = typeof Date !== "undefined" && Date) === "function" ? _5 : Object)
+], MarketingCustomerScoreEntry.prototype, "createdAt", void 0);
+MarketingCustomerScoreEntry = __decorate([
+    Entity({ tableName: 'marketing_customer_score_entries' }),
+    Index({ name: 'mkt_score_subject_idx', properties: ['tenantId', 'organizationId', 'subjectEntityId'] }),
+    Index({ name: 'mkt_score_campaign_idx', properties: ['tenantId', 'organizationId', 'campaignId'] })
+    /**
+     * One entry per (run, step), enforced by the database.
+     *
+     * Partial, because a manual adjustment has no run and several of them are legitimate; a check in code
+     * could not hold, since two workers handed the same redelivered job would both read "not awarded yet".
+     */
+    ,
+    Index({
+        name: 'marketing_score_entry_step_uniq',
+        expression: 'create unique index "marketing_score_entry_step_uniq" on "marketing_customer_score_entries" ("tenant_id", "organization_id", "run_id", "step_id") where run_id is not null',
+    })
+    /**
+     * One rule entry per position in a subject's rule history, enforced by the database.
+     *
+     * A score rule writes the DIFFERENCE between what the rules award now and what they awarded before, and two
+     * evaluations of the same customer that overlap would both read the same "before" and both write the same
+     * difference. Numbering rule entries per subject makes the second one collide instead: both claim the same next
+     * number, and only one can have it.
+     */
+    ,
+    Index({
+        name: 'marketing_score_entry_rule_seq_uniq',
+        expression: 'create unique index "marketing_score_entry_rule_seq_uniq" on "marketing_customer_score_entries" ("tenant_id", "organization_id", "subject_entity_id", "rule_sequence") where rule_sequence is not null',
+    })
+], MarketingCustomerScoreEntry);
+export { MarketingCustomerScoreEntry };
+/**
+ * Whether a customer wants marketing on a channel.
+ *
+ * One row per (customer, channel) with the current state, plus the reason and where it came from. A
+ * LEDGER was considered and rejected here, unlike the score: what a send gate needs is the current
+ * answer, the legal requirement is to honour it immediately, and an append-only history would put the
+ * authoritative answer behind an aggregate on the hottest path in the module. The audit trail that a
+ * regulator asks for is the separate consent log below, which is append-only.
+ *
+ * Absence means "never said" — which this module treats as permitted, because the platform has no
+ * global consent model to inherit from and inventing an opt-in default here would silently disable
+ * every campaign on every existing installation. That decision is stated in the spec rather than
+ * hidden in a column default.
+ */
+let MarketingConsent = class MarketingConsent {
+};
+__decorate([
+    PrimaryKey({ type: 'uuid', defaultRaw: 'gen_random_uuid()' }),
+    __metadata("design:type", String)
+], MarketingConsent.prototype, "id", void 0);
+__decorate([
+    Property({ name: 'organization_id', type: 'uuid' }),
+    __metadata("design:type", String)
+], MarketingConsent.prototype, "organizationId", void 0);
+__decorate([
+    Property({ name: 'tenant_id', type: 'uuid' }),
+    __metadata("design:type", String)
+], MarketingConsent.prototype, "tenantId", void 0);
+__decorate([
+    Property({ name: 'subject_entity_id', type: 'uuid' }),
+    __metadata("design:type", String)
+], MarketingConsent.prototype, "subjectEntityId", void 0);
+__decorate([
+    Property({ type: 'text' }),
+    __metadata("design:type", String)
+], MarketingConsent.prototype, "channel", void 0);
+__decorate([
+    Property({ type: 'text' }),
+    __metadata("design:type", String)
+], MarketingConsent.prototype, "state", void 0);
+__decorate([
+    Property({ type: 'text', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingConsent.prototype, "reason", void 0);
+__decorate([
+    Property({ type: 'text' }),
+    __metadata("design:type", String)
+], MarketingConsent.prototype, "source", void 0);
+__decorate([
+    Property({ name: 'created_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() }),
+    __metadata("design:type", typeof (_6 = typeof Date !== "undefined" && Date) === "function" ? _6 : Object)
+], MarketingConsent.prototype, "createdAt", void 0);
+__decorate([
+    Property({ name: 'updated_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date(), onUpdate: () => new Date() }),
+    __metadata("design:type", typeof (_7 = typeof Date !== "undefined" && Date) === "function" ? _7 : Object)
+], MarketingConsent.prototype, "updatedAt", void 0);
+MarketingConsent = __decorate([
+    Entity({ tableName: 'marketing_consents' }),
+    Unique({ name: 'marketing_consents_subject_channel_uniq', properties: ['tenantId', 'organizationId', 'subjectEntityId', 'channel'] })
+], MarketingConsent);
+export { MarketingConsent };
+/**
+ * Append-only record of every consent change.
+ *
+ * Separate from the state above because the two answer different questions and have opposite access
+ * patterns: the gate needs one current row per send, a regulator needs the whole history and never in a
+ * hurry. Keeping them together would mean either an aggregate on the send path or a history that can be
+ * overwritten — and a consent audit trail that can be overwritten is not an audit trail.
+ */
+let MarketingConsentEvent = class MarketingConsentEvent {
+};
+__decorate([
+    PrimaryKey({ type: 'uuid', defaultRaw: 'gen_random_uuid()' }),
+    __metadata("design:type", String)
+], MarketingConsentEvent.prototype, "id", void 0);
+__decorate([
+    Property({ name: 'organization_id', type: 'uuid' }),
+    __metadata("design:type", String)
+], MarketingConsentEvent.prototype, "organizationId", void 0);
+__decorate([
+    Property({ name: 'tenant_id', type: 'uuid' }),
+    __metadata("design:type", String)
+], MarketingConsentEvent.prototype, "tenantId", void 0);
+__decorate([
+    Property({ name: 'subject_entity_id', type: 'uuid' }),
+    __metadata("design:type", String)
+], MarketingConsentEvent.prototype, "subjectEntityId", void 0);
+__decorate([
+    Property({ type: 'text' }),
+    __metadata("design:type", String)
+], MarketingConsentEvent.prototype, "channel", void 0);
+__decorate([
+    Property({ type: 'text' }),
+    __metadata("design:type", String)
+], MarketingConsentEvent.prototype, "state", void 0);
+__decorate([
+    Property({ type: 'text', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingConsentEvent.prototype, "reason", void 0);
+__decorate([
+    Property({ type: 'text' }),
+    __metadata("design:type", String)
+], MarketingConsentEvent.prototype, "source", void 0);
+__decorate([
+    Property({ name: 'campaign_id', type: 'uuid', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingConsentEvent.prototype, "campaignId", void 0);
+__decorate([
+    Property({ name: 'occurred_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() }),
+    __metadata("design:type", typeof (_8 = typeof Date !== "undefined" && Date) === "function" ? _8 : Object)
+], MarketingConsentEvent.prototype, "occurredAt", void 0);
+MarketingConsentEvent = __decorate([
+    Entity({ tableName: 'marketing_consent_events' }),
+    Index({ name: 'mkt_consent_events_subject_idx', properties: ['tenantId', 'organizationId', 'subjectEntityId'] })
+], MarketingConsentEvent);
+export { MarketingConsentEvent };
+/**
+ * One NPS question put to one customer, and their answer if it came.
+ *
+ * The row is created when the question is SENT rather than when it is answered, so an unanswered survey is
+ * visible: a response rate you cannot see is a response rate you will quietly assume is fine. Keyed by the
+ * run and step that asked, which is what makes a retried step reuse the row instead of asking twice.
+ */
+let MarketingSurveyPrompt = class MarketingSurveyPrompt {
+};
+__decorate([
+    PrimaryKey({ type: 'uuid', defaultRaw: 'gen_random_uuid()' }),
+    __metadata("design:type", String)
+], MarketingSurveyPrompt.prototype, "id", void 0);
+__decorate([
+    Property({ name: 'organization_id', type: 'uuid' }),
+    __metadata("design:type", String)
+], MarketingSurveyPrompt.prototype, "organizationId", void 0);
+__decorate([
+    Property({ name: 'tenant_id', type: 'uuid' }),
+    __metadata("design:type", String)
+], MarketingSurveyPrompt.prototype, "tenantId", void 0);
+__decorate([
+    Property({ name: 'subject_entity_id', type: 'uuid', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingSurveyPrompt.prototype, "subjectEntityId", void 0);
+__decorate([
+    Property({ name: 'campaign_id', type: 'uuid' }),
+    __metadata("design:type", String)
+], MarketingSurveyPrompt.prototype, "campaignId", void 0);
+__decorate([
+    Property({ name: 'run_id', type: 'uuid' }),
+    __metadata("design:type", String)
+], MarketingSurveyPrompt.prototype, "runId", void 0);
+__decorate([
+    Property({ name: 'step_id', type: 'text' }),
+    __metadata("design:type", String)
+], MarketingSurveyPrompt.prototype, "stepId", void 0);
+__decorate([
+    Property({ type: 'text' }),
+    __metadata("design:type", String)
+], MarketingSurveyPrompt.prototype, "question", void 0);
+__decorate([
+    Property({ type: 'integer', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingSurveyPrompt.prototype, "score", void 0);
+__decorate([
+    Property({ type: 'text', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingSurveyPrompt.prototype, "comment", void 0);
+__decorate([
+    Property({ name: 'asked_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() }),
+    __metadata("design:type", typeof (_9 = typeof Date !== "undefined" && Date) === "function" ? _9 : Object)
+], MarketingSurveyPrompt.prototype, "askedAt", void 0);
+__decorate([
+    Property({ name: 'sent_at', type: Date, nullable: true }),
+    __metadata("design:type", Object)
+], MarketingSurveyPrompt.prototype, "sentAt", void 0);
+__decorate([
+    Property({ name: 'answered_at', type: Date, nullable: true }),
+    __metadata("design:type", Object)
+], MarketingSurveyPrompt.prototype, "answeredAt", void 0);
+MarketingSurveyPrompt = __decorate([
+    Entity({ tableName: 'marketing_survey_prompts' }),
+    Unique({ name: 'marketing_survey_prompts_step_uniq', properties: ['tenantId', 'organizationId', 'runId', 'stepId'] }),
+    Index({ name: 'mkt_survey_subject_idx', properties: ['tenantId', 'organizationId', 'subjectEntityId'] }),
+    Index({ name: 'mkt_survey_campaign_idx', properties: ['tenantId', 'organizationId', 'campaignId'] })
+], MarketingSurveyPrompt);
+export { MarketingSurveyPrompt };
+/**
+ * A named piece of HTML an author can reuse across messages.
+ *
+ * The point is that a footer, a logo header or a seasonal banner lives in ONE place: a shop that edits its
+ * address in fourteen campaigns will get it wrong in at least one of them.
+ *
+ * `html` is trusted author content, at exactly the same trust level as a campaign's own body — both are
+ * written by somebody holding `campaigns.manage`, and both are inserted unescaped. That is why this entity
+ * is behind that permission and why a block is never built from customer input.
+ */
+let MarketingContentBlock = class MarketingContentBlock {
+};
+__decorate([
+    PrimaryKey({ type: 'uuid', defaultRaw: 'gen_random_uuid()' }),
+    __metadata("design:type", String)
+], MarketingContentBlock.prototype, "id", void 0);
+__decorate([
+    Property({ name: 'organization_id', type: 'uuid' }),
+    __metadata("design:type", String)
+], MarketingContentBlock.prototype, "organizationId", void 0);
+__decorate([
+    Property({ name: 'tenant_id', type: 'uuid' }),
+    __metadata("design:type", String)
+], MarketingContentBlock.prototype, "tenantId", void 0);
+__decorate([
+    Property({ type: 'text' }),
+    __metadata("design:type", String)
+], MarketingContentBlock.prototype, "key", void 0);
+__decorate([
+    Property({ type: 'text' }),
+    __metadata("design:type", String)
+], MarketingContentBlock.prototype, "name", void 0);
+__decorate([
+    Property({ type: 'text' }),
+    __metadata("design:type", String)
+], MarketingContentBlock.prototype, "html", void 0);
+__decorate([
+    Property({ name: 'created_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() }),
+    __metadata("design:type", typeof (_12 = typeof Date !== "undefined" && Date) === "function" ? _12 : Object)
+], MarketingContentBlock.prototype, "createdAt", void 0);
+__decorate([
+    Property({ name: 'updated_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date(), onUpdate: () => new Date() }),
+    __metadata("design:type", typeof (_13 = typeof Date !== "undefined" && Date) === "function" ? _13 : Object)
+], MarketingContentBlock.prototype, "updatedAt", void 0);
+__decorate([
+    Property({ name: 'deleted_at', type: Date, nullable: true }),
+    __metadata("design:type", Object)
+], MarketingContentBlock.prototype, "deletedAt", void 0);
+MarketingContentBlock = __decorate([
+    Entity({ tableName: 'marketing_content_blocks' })
+    /**
+     * Unique among LIVE blocks only.
+     *
+     * A plain unique constraint would burn a key on deletion: remove a footer by mistake and the word `footer`
+     * is unusable for that tenant forever, with a duplicate-key error as the only explanation.
+     */
+    ,
+    Index({
+        name: 'marketing_content_blocks_key_uniq',
+        expression: 'create unique index "marketing_content_blocks_key_uniq" on "marketing_content_blocks" ("tenant_id", "organization_id", "key") where deleted_at is null',
+    }),
+    Index({ name: 'mkt_content_blocks_scope_idx', properties: ['tenantId', 'organizationId', 'deletedAt'] })
+], MarketingContentBlock);
+export { MarketingContentBlock };
+/**
+ * A signed URL that lets something outside the platform start one campaign.
+ *
+ * The TOKEN is not stored — it is an HMAC over this row's id, so the URL can always be shown again and a
+ * copy of the database yields nothing usable without the secret. Revocation is a column, checked on every
+ * receipt, which is the part a derived token cannot do on its own.
+ */
+let MarketingInboundHook = class MarketingInboundHook {
+};
+__decorate([
+    PrimaryKey({ type: 'uuid', defaultRaw: 'gen_random_uuid()' }),
+    __metadata("design:type", String)
+], MarketingInboundHook.prototype, "id", void 0);
+__decorate([
+    Property({ name: 'organization_id', type: 'uuid' }),
+    __metadata("design:type", String)
+], MarketingInboundHook.prototype, "organizationId", void 0);
+__decorate([
+    Property({ name: 'tenant_id', type: 'uuid' }),
+    __metadata("design:type", String)
+], MarketingInboundHook.prototype, "tenantId", void 0);
+__decorate([
+    Property({ name: 'campaign_id', type: 'uuid' }),
+    __metadata("design:type", String)
+], MarketingInboundHook.prototype, "campaignId", void 0);
+__decorate([
+    Property({ type: 'text' }),
+    __metadata("design:type", String)
+], MarketingInboundHook.prototype, "name", void 0);
+__decorate([
+    Property({ name: 'revoked_at', type: Date, nullable: true }),
+    __metadata("design:type", Object)
+], MarketingInboundHook.prototype, "revokedAt", void 0);
+__decorate([
+    Property({ name: 'received_count', type: 'int', default: 0 }),
+    __metadata("design:type", Number)
+], MarketingInboundHook.prototype, "receivedCount", void 0);
+__decorate([
+    Property({ name: 'last_received_at', type: Date, nullable: true }),
+    __metadata("design:type", Object)
+], MarketingInboundHook.prototype, "lastReceivedAt", void 0);
+__decorate([
+    Property({ name: 'last_outcome', type: 'text', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingInboundHook.prototype, "lastOutcome", void 0);
+__decorate([
+    Property({ name: 'created_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() }),
+    __metadata("design:type", typeof (_17 = typeof Date !== "undefined" && Date) === "function" ? _17 : Object)
+], MarketingInboundHook.prototype, "createdAt", void 0);
+__decorate([
+    Property({ name: 'updated_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date(), onUpdate: () => new Date() }),
+    __metadata("design:type", typeof (_18 = typeof Date !== "undefined" && Date) === "function" ? _18 : Object)
+], MarketingInboundHook.prototype, "updatedAt", void 0);
+__decorate([
+    Property({ name: 'deleted_at', type: Date, nullable: true }),
+    __metadata("design:type", Object)
+], MarketingInboundHook.prototype, "deletedAt", void 0);
+MarketingInboundHook = __decorate([
+    Entity({ tableName: 'marketing_inbound_hooks' }),
+    Index({ name: 'mkt_inbound_hooks_scope_idx', properties: ['tenantId', 'organizationId', 'deletedAt'] }),
+    Index({ name: 'mkt_inbound_hooks_campaign_idx', properties: ['tenantId', 'organizationId', 'campaignId'] })
+], MarketingInboundHook);
+export { MarketingInboundHook };
+/**
+ * What a campaign looked like after each save.
+ *
+ * Two jobs in one table, because they are the same data: the audit trail of who changed a campaign and
+ * when, and the versions an author can go back to. Storing the state AFTER each save rather than before
+ * means version 1 is the first save rather than a gap, and a restore is just another save.
+ */
+let MarketingCampaignRevision = class MarketingCampaignRevision {
+};
+__decorate([
+    PrimaryKey({ type: 'uuid', defaultRaw: 'gen_random_uuid()' }),
+    __metadata("design:type", String)
+], MarketingCampaignRevision.prototype, "id", void 0);
+__decorate([
+    Property({ name: 'organization_id', type: 'uuid' }),
+    __metadata("design:type", String)
+], MarketingCampaignRevision.prototype, "organizationId", void 0);
+__decorate([
+    Property({ name: 'tenant_id', type: 'uuid' }),
+    __metadata("design:type", String)
+], MarketingCampaignRevision.prototype, "tenantId", void 0);
+__decorate([
+    Property({ name: 'campaign_id', type: 'uuid' }),
+    __metadata("design:type", String)
+], MarketingCampaignRevision.prototype, "campaignId", void 0);
+__decorate([
+    Property({ type: 'int' }),
+    __metadata("design:type", Number)
+], MarketingCampaignRevision.prototype, "version", void 0);
+__decorate([
+    Property({ type: 'text' }),
+    __metadata("design:type", String)
+], MarketingCampaignRevision.prototype, "name", void 0);
+__decorate([
+    Property({ type: 'json' }),
+    __metadata("design:type", typeof (_20 = typeof Record !== "undefined" && Record) === "function" ? _20 : Object)
+], MarketingCampaignRevision.prototype, "definition", void 0);
+__decorate([
+    Property({ type: 'json' }),
+    __metadata("design:type", Array)
+], MarketingCampaignRevision.prototype, "triggers", void 0);
+__decorate([
+    Property({ name: 'actor_id', type: 'text', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingCampaignRevision.prototype, "actorId", void 0);
+__decorate([
+    Property({ type: 'text' }),
+    __metadata("design:type", String)
+], MarketingCampaignRevision.prototype, "note", void 0);
+__decorate([
+    Property({ name: 'created_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() }),
+    __metadata("design:type", typeof (_21 = typeof Date !== "undefined" && Date) === "function" ? _21 : Object)
+], MarketingCampaignRevision.prototype, "createdAt", void 0);
+MarketingCampaignRevision = __decorate([
+    Entity({ tableName: 'marketing_campaign_revisions' }),
+    Unique({ name: 'marketing_revisions_version_uniq', properties: ['tenantId', 'organizationId', 'campaignId', 'version'] }),
+    Index({ name: 'mkt_revisions_campaign_idx', properties: ['tenantId', 'organizationId', 'campaignId'] })
+], MarketingCampaignRevision);
+export { MarketingCampaignRevision };
+/**
+ * One execution of a background job, with the numbers it produced.
+ *
+ * The question this answers is the morning-after one: did the sweep run at all, how many customers did it
+ * look at, and how many did it enrol. Counters are jsonb because each job counts different things and a
+ * column per counter would be a migration per job.
+ */
+let MarketingJobRun = class MarketingJobRun {
+};
+__decorate([
+    PrimaryKey({ type: 'uuid', defaultRaw: 'gen_random_uuid()' }),
+    __metadata("design:type", String)
+], MarketingJobRun.prototype, "id", void 0);
+__decorate([
+    Property({ name: 'organization_id', type: 'uuid' }),
+    __metadata("design:type", String)
+], MarketingJobRun.prototype, "organizationId", void 0);
+__decorate([
+    Property({ name: 'tenant_id', type: 'uuid' }),
+    __metadata("design:type", String)
+], MarketingJobRun.prototype, "tenantId", void 0);
+__decorate([
+    Property({ type: 'text' }),
+    __metadata("design:type", String)
+], MarketingJobRun.prototype, "kind", void 0);
+__decorate([
+    Property({ name: 'campaign_id', type: 'uuid', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingJobRun.prototype, "campaignId", void 0);
+__decorate([
+    Property({ name: 'started_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() }),
+    __metadata("design:type", typeof (_22 = typeof Date !== "undefined" && Date) === "function" ? _22 : Object)
+], MarketingJobRun.prototype, "startedAt", void 0);
+__decorate([
+    Property({ name: 'finished_at', type: Date, nullable: true }),
+    __metadata("design:type", Object)
+], MarketingJobRun.prototype, "finishedAt", void 0);
+__decorate([
+    Property({ type: 'text', default: 'running' }),
+    __metadata("design:type", String)
+], MarketingJobRun.prototype, "status", void 0);
+__decorate([
+    Property({ type: 'json', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingJobRun.prototype, "counters", void 0);
+__decorate([
+    Property({ type: 'text', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingJobRun.prototype, "error", void 0);
+MarketingJobRun = __decorate([
+    Entity({ tableName: 'marketing_job_runs' }),
+    Index({ name: 'mkt_job_runs_kind_idx', properties: ['tenantId', 'organizationId', 'kind', 'startedAt'] })
+], MarketingJobRun);
+export { MarketingJobRun };
+/**
+ * One customer's referral code.
+ *
+ * One live code per customer, not per campaign: a person hands out their code, and a second code for the same
+ * person would split the credit for the same word of mouth. Unique among LIVE rows so a revoked code's
+ * characters are not burnt forever.
+ */
+let MarketingReferralCode = class MarketingReferralCode {
+};
+__decorate([
+    PrimaryKey({ type: 'uuid', defaultRaw: 'gen_random_uuid()' }),
+    __metadata("design:type", String)
+], MarketingReferralCode.prototype, "id", void 0);
+__decorate([
+    Property({ name: 'organization_id', type: 'uuid' }),
+    __metadata("design:type", String)
+], MarketingReferralCode.prototype, "organizationId", void 0);
+__decorate([
+    Property({ name: 'tenant_id', type: 'uuid' }),
+    __metadata("design:type", String)
+], MarketingReferralCode.prototype, "tenantId", void 0);
+__decorate([
+    Property({ name: 'referrer_entity_id', type: 'uuid', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingReferralCode.prototype, "referrerEntityId", void 0);
+__decorate([
+    Property({ type: 'text' }),
+    __metadata("design:type", String)
+], MarketingReferralCode.prototype, "code", void 0);
+__decorate([
+    Property({ name: 'created_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() }),
+    __metadata("design:type", typeof (_25 = typeof Date !== "undefined" && Date) === "function" ? _25 : Object)
+], MarketingReferralCode.prototype, "createdAt", void 0);
+__decorate([
+    Property({ name: 'updated_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date(), onUpdate: () => new Date() }),
+    __metadata("design:type", typeof (_26 = typeof Date !== "undefined" && Date) === "function" ? _26 : Object)
+], MarketingReferralCode.prototype, "updatedAt", void 0);
+__decorate([
+    Property({ name: 'deleted_at', type: Date, nullable: true }),
+    __metadata("design:type", Object)
+], MarketingReferralCode.prototype, "deletedAt", void 0);
+MarketingReferralCode = __decorate([
+    Entity({ tableName: 'marketing_referral_codes' }),
+    Index({
+        name: 'marketing_referral_code_uniq',
+        expression: 'create unique index "marketing_referral_code_uniq" on "marketing_referral_codes" ("tenant_id", "organization_id", "code") where deleted_at is null',
+    }),
+    Index({
+        name: 'marketing_referral_referrer_uniq',
+        expression: 'create unique index "marketing_referral_referrer_uniq" on "marketing_referral_codes" ("tenant_id", "organization_id", "referrer_entity_id") where deleted_at is null',
+    })
+], MarketingReferralCode);
+export { MarketingReferralCode };
+/**
+ * One person arriving on somebody else's code, and what became of it.
+ *
+ * Two stages, because a referral is claimed before it is worth anything: `pending` when the code was entered,
+ * `converted` when that person placed their first order. The trigger fires on the second, which is the only
+ * one a shop should pay a reward for.
+ *
+ * Unique per referred customer among live rows: being referred is something that happens to a person once,
+ * and a second claim would let somebody collect twice for the same arrival.
+ */
+let MarketingReferralRedemption = class MarketingReferralRedemption {
+};
+__decorate([
+    PrimaryKey({ type: 'uuid', defaultRaw: 'gen_random_uuid()' }),
+    __metadata("design:type", String)
+], MarketingReferralRedemption.prototype, "id", void 0);
+__decorate([
+    Property({ name: 'organization_id', type: 'uuid' }),
+    __metadata("design:type", String)
+], MarketingReferralRedemption.prototype, "organizationId", void 0);
+__decorate([
+    Property({ name: 'tenant_id', type: 'uuid' }),
+    __metadata("design:type", String)
+], MarketingReferralRedemption.prototype, "tenantId", void 0);
+__decorate([
+    Property({ name: 'code_id', type: 'uuid' }),
+    __metadata("design:type", String)
+], MarketingReferralRedemption.prototype, "codeId", void 0);
+__decorate([
+    Property({ name: 'referrer_entity_id', type: 'uuid', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingReferralRedemption.prototype, "referrerEntityId", void 0);
+__decorate([
+    Property({ name: 'referred_entity_id', type: 'uuid', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingReferralRedemption.prototype, "referredEntityId", void 0);
+__decorate([
+    Property({ type: 'text', default: 'pending' }),
+    __metadata("design:type", String)
+], MarketingReferralRedemption.prototype, "status", void 0);
+__decorate([
+    Property({ name: 'order_id', type: 'uuid', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingReferralRedemption.prototype, "orderId", void 0);
+__decorate([
+    Property({ name: 'order_total', type: 'text', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingReferralRedemption.prototype, "orderTotal", void 0);
+__decorate([
+    Property({ name: 'converted_at', type: Date, nullable: true }),
+    __metadata("design:type", Object)
+], MarketingReferralRedemption.prototype, "convertedAt", void 0);
+__decorate([
+    Property({ name: 'created_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() }),
+    __metadata("design:type", typeof (_29 = typeof Date !== "undefined" && Date) === "function" ? _29 : Object)
+], MarketingReferralRedemption.prototype, "createdAt", void 0);
+MarketingReferralRedemption = __decorate([
+    Entity({ tableName: 'marketing_referral_redemptions' }),
+    Index({
+        name: 'marketing_referral_referred_uniq',
+        expression: 'create unique index "marketing_referral_referred_uniq" on "marketing_referral_redemptions" ("tenant_id", "organization_id", "referred_entity_id")',
+    }),
+    Index({ name: 'mkt_referral_redemptions_code_idx', properties: ['tenantId', 'organizationId', 'codeId'] }),
+    Index({ name: 'mkt_referral_redemptions_status_idx', properties: ['tenantId', 'organizationId', 'status'] })
+], MarketingReferralRedemption);
+export { MarketingReferralRedemption };
+/**
+ * A named audience expression, reusable across campaigns.
+ *
+ * The expression is the SAME `business_rules` condition tree a campaign audience uses — there is no second
+ * condition language here, and that is the whole reason a segment is cheap: membership is already computable
+ * for any subject document, and narrowing already knows how to push down the parts it can.
+ */
+let MarketingSegment = class MarketingSegment {
+};
+__decorate([
+    PrimaryKey({ type: 'uuid', defaultRaw: 'gen_random_uuid()' }),
+    __metadata("design:type", String)
+], MarketingSegment.prototype, "id", void 0);
+__decorate([
+    Property({ name: 'organization_id', type: 'uuid' }),
+    __metadata("design:type", String)
+], MarketingSegment.prototype, "organizationId", void 0);
+__decorate([
+    Property({ name: 'tenant_id', type: 'uuid' }),
+    __metadata("design:type", String)
+], MarketingSegment.prototype, "tenantId", void 0);
+__decorate([
+    Property({ type: 'text' }),
+    __metadata("design:type", String)
+], MarketingSegment.prototype, "slug", void 0);
+__decorate([
+    Property({ type: 'text' }),
+    __metadata("design:type", String)
+], MarketingSegment.prototype, "name", void 0);
+__decorate([
+    Property({ type: 'text', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingSegment.prototype, "description", void 0);
+__decorate([
+    Property({ type: 'json', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingSegment.prototype, "expression", void 0);
+__decorate([
+    Property({ name: 'created_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() }),
+    __metadata("design:type", typeof (_31 = typeof Date !== "undefined" && Date) === "function" ? _31 : Object)
+], MarketingSegment.prototype, "createdAt", void 0);
+__decorate([
+    Property({ name: 'updated_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date(), onUpdate: () => new Date() }),
+    __metadata("design:type", typeof (_32 = typeof Date !== "undefined" && Date) === "function" ? _32 : Object)
+], MarketingSegment.prototype, "updatedAt", void 0);
+__decorate([
+    Property({ name: 'deleted_at', type: Date, nullable: true }),
+    __metadata("design:type", Object)
+], MarketingSegment.prototype, "deletedAt", void 0);
+MarketingSegment = __decorate([
+    Entity({ tableName: 'marketing_segments' }),
+    Index({
+        name: 'marketing_segments_slug_uniq',
+        expression: 'create unique index "marketing_segments_slug_uniq" on "marketing_segments" ("tenant_id", "organization_id", "slug") where deleted_at is null',
+    }),
+    Index({ name: 'mkt_segments_scope_idx', properties: ['tenantId', 'organizationId', 'deletedAt'] })
+], MarketingSegment);
+export { MarketingSegment };
+/**
+ * How big a segment was, on a day.
+ *
+ * A segment's definition is fixed and its membership is not, so "how many people are in it" is only ever an
+ * answer about a moment. One row per segment per day is enough to see a trend — the question this answers is
+ * "is the lapsed-customer segment growing", and that is not a question with an hourly answer.
+ */
+let MarketingSegmentSnapshot = class MarketingSegmentSnapshot {
+};
+__decorate([
+    PrimaryKey({ type: 'uuid', defaultRaw: 'gen_random_uuid()' }),
+    __metadata("design:type", String)
+], MarketingSegmentSnapshot.prototype, "id", void 0);
+__decorate([
+    Property({ name: 'organization_id', type: 'uuid' }),
+    __metadata("design:type", String)
+], MarketingSegmentSnapshot.prototype, "organizationId", void 0);
+__decorate([
+    Property({ name: 'tenant_id', type: 'uuid' }),
+    __metadata("design:type", String)
+], MarketingSegmentSnapshot.prototype, "tenantId", void 0);
+__decorate([
+    Property({ name: 'segment_id', type: 'uuid' }),
+    __metadata("design:type", String)
+], MarketingSegmentSnapshot.prototype, "segmentId", void 0);
+__decorate([
+    Property({ type: 'text' }),
+    __metadata("design:type", String)
+], MarketingSegmentSnapshot.prototype, "day", void 0);
+__decorate([
+    Property({ type: 'int' }),
+    __metadata("design:type", Number)
+], MarketingSegmentSnapshot.prototype, "size", void 0);
+__decorate([
+    Property({ type: 'text' }),
+    __metadata("design:type", String)
+], MarketingSegmentSnapshot.prototype, "qualifier", void 0);
+__decorate([
+    Property({ name: 'taken_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() }),
+    __metadata("design:type", typeof (_34 = typeof Date !== "undefined" && Date) === "function" ? _34 : Object)
+], MarketingSegmentSnapshot.prototype, "takenAt", void 0);
+MarketingSegmentSnapshot = __decorate([
+    Entity({ tableName: 'marketing_segment_snapshots' }),
+    Unique({ name: 'marketing_segment_snapshot_day_uniq', properties: ['tenantId', 'organizationId', 'segmentId', 'day'] }),
+    Index({ name: 'mkt_segment_snapshots_idx', properties: ['tenantId', 'organizationId', 'segmentId', 'day'] })
+], MarketingSegmentSnapshot);
+export { MarketingSegmentSnapshot };
+/**
+ * A customer waiting for a product to get cheaper.
+ *
+ * The highest-intent signal a shop gets: somebody has told you exactly what they want and what would make
+ * them buy. Keyed on the SKU rather than a catalogue id, for the same reason the order-line snapshot is —
+ * a SKU is what a customer, an importer and a feed all agree on, and it survives a product being replaced.
+ *
+ * `watchedPriceGross` is the price when the watch started (or when the customer was last told), so a drop is
+ * measured against what THEY last saw. Measuring against an all-time low would tell somebody a price
+ * dropped when it had only returned to where they first met it.
+ */
+let MarketingProductWatch = class MarketingProductWatch {
+};
+__decorate([
+    PrimaryKey({ type: 'uuid', defaultRaw: 'gen_random_uuid()' }),
+    __metadata("design:type", String)
+], MarketingProductWatch.prototype, "id", void 0);
+__decorate([
+    Property({ name: 'organization_id', type: 'uuid' }),
+    __metadata("design:type", String)
+], MarketingProductWatch.prototype, "organizationId", void 0);
+__decorate([
+    Property({ name: 'tenant_id', type: 'uuid' }),
+    __metadata("design:type", String)
+], MarketingProductWatch.prototype, "tenantId", void 0);
+__decorate([
+    Property({ name: 'subject_entity_id', type: 'uuid' }),
+    __metadata("design:type", String)
+], MarketingProductWatch.prototype, "subjectEntityId", void 0);
+__decorate([
+    Property({ type: 'text' }),
+    __metadata("design:type", String)
+], MarketingProductWatch.prototype, "sku", void 0);
+__decorate([
+    Property({ name: 'currency_code', type: 'text' }),
+    __metadata("design:type", String)
+], MarketingProductWatch.prototype, "currencyCode", void 0);
+__decorate([
+    Property({ name: 'watched_price_gross', type: 'text', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingProductWatch.prototype, "watchedPriceGross", void 0);
+__decorate([
+    Property({ name: 'notified_at', type: Date, nullable: true }),
+    __metadata("design:type", Object)
+], MarketingProductWatch.prototype, "notifiedAt", void 0);
+__decorate([
+    Property({ name: 'last_scanned_at', type: Date, nullable: true }),
+    __metadata("design:type", Object)
+], MarketingProductWatch.prototype, "lastScannedAt", void 0);
+__decorate([
+    Property({ name: 'notified_count', type: 'int', default: 0 }),
+    __metadata("design:type", Number)
+], MarketingProductWatch.prototype, "notifiedCount", void 0);
+__decorate([
+    Property({ name: 'created_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() }),
+    __metadata("design:type", typeof (_37 = typeof Date !== "undefined" && Date) === "function" ? _37 : Object)
+], MarketingProductWatch.prototype, "createdAt", void 0);
+__decorate([
+    Property({ name: 'updated_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date(), onUpdate: () => new Date() }),
+    __metadata("design:type", typeof (_38 = typeof Date !== "undefined" && Date) === "function" ? _38 : Object)
+], MarketingProductWatch.prototype, "updatedAt", void 0);
+__decorate([
+    Property({ name: 'deleted_at', type: Date, nullable: true }),
+    __metadata("design:type", Object)
+], MarketingProductWatch.prototype, "deletedAt", void 0);
+MarketingProductWatch = __decorate([
+    Entity({ tableName: 'marketing_product_watches' }),
+    Index({
+        name: 'marketing_product_watch_uniq',
+        expression: 'create unique index "marketing_product_watch_uniq" on "marketing_product_watches" ("tenant_id", "organization_id", "subject_entity_id", "sku") where deleted_at is null',
+    }),
+    Index({ name: 'mkt_product_watches_sku_idx', properties: ['tenantId', 'organizationId', 'sku'] }),
+    Index({ name: 'mkt_watch_rotation_idx', properties: ['tenantId', 'organizationId', 'lastScannedAt'] })
+], MarketingProductWatch);
+export { MarketingProductWatch };
+/**
+ * What the recipient asked for themselves.
+ *
+ * Separate from consent, which is permission, and from the campaign's send policy, which is the shop being
+ * careful. This is a person saying "less often" or "not until March" — the middle ground whose absence is why
+ * people unsubscribe instead.
+ */
+let MarketingContactPreference = class MarketingContactPreference {
+};
+__decorate([
+    PrimaryKey({ type: 'uuid', defaultRaw: 'gen_random_uuid()' }),
+    __metadata("design:type", String)
+], MarketingContactPreference.prototype, "id", void 0);
+__decorate([
+    Property({ name: 'organization_id', type: 'uuid' }),
+    __metadata("design:type", String)
+], MarketingContactPreference.prototype, "organizationId", void 0);
+__decorate([
+    Property({ name: 'tenant_id', type: 'uuid' }),
+    __metadata("design:type", String)
+], MarketingContactPreference.prototype, "tenantId", void 0);
+__decorate([
+    Property({ name: 'subject_entity_id', type: 'uuid' }),
+    __metadata("design:type", String)
+], MarketingContactPreference.prototype, "subjectEntityId", void 0);
+__decorate([
+    Property({ name: 'max_per_week', type: 'int', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingContactPreference.prototype, "maxPerWeek", void 0);
+__decorate([
+    Property({ name: 'paused_until', type: Date, nullable: true }),
+    __metadata("design:type", Object)
+], MarketingContactPreference.prototype, "pausedUntil", void 0);
+__decorate([
+    Property({ type: 'text', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingContactPreference.prototype, "locale", void 0);
+__decorate([
+    Property({ type: 'text' }),
+    __metadata("design:type", String)
+], MarketingContactPreference.prototype, "source", void 0);
+__decorate([
+    Property({ name: 'created_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() }),
+    __metadata("design:type", typeof (_41 = typeof Date !== "undefined" && Date) === "function" ? _41 : Object)
+], MarketingContactPreference.prototype, "createdAt", void 0);
+__decorate([
+    Property({ name: 'updated_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date(), onUpdate: () => new Date() }),
+    __metadata("design:type", typeof (_42 = typeof Date !== "undefined" && Date) === "function" ? _42 : Object)
+], MarketingContactPreference.prototype, "updatedAt", void 0);
+MarketingContactPreference = __decorate([
+    Entity({ tableName: 'marketing_contact_preferences' }),
+    Unique({ name: 'marketing_contact_preference_uniq', properties: ['tenantId', 'organizationId', 'subjectEntityId'] })
+], MarketingContactPreference);
+export { MarketingContactPreference };
+/**
+ * The quintile and percentile cut points RFM is scored against, one row per tenant and organization.
+ *
+ * **Why a table and not a computation.** RFM only means something relative to the shop — a 5 for recency is
+ * "in the most recent fifth of THIS shop's buyers" — and that requires a percentile over every buyer. Running
+ * that per dispatch would put a full-table aggregate in the hot path of every send, so the sweep computes it
+ * once a day and everything else reads this row.
+ *
+ * A single jsonb column rather than a column per dimension: the shape will grow (a shop will eventually want
+ * RFM over a window rather than over all time), and the authored campaign graph is stored the same way for the
+ * same reason. `buyer_count` is a column because it is the one value a reader checks before trusting the rest.
+ */
+let MarketingValueBoundaries = class MarketingValueBoundaries {
+    constructor() {
+        /** How many buyers they were computed over. Below `MINIMUM_BUYERS_FOR_RFM` nothing is scored at all. */
+        this.buyerCount = 0;
+    }
+};
+__decorate([
+    PrimaryKey({ type: 'uuid', defaultRaw: 'gen_random_uuid()' }),
+    __metadata("design:type", String)
+], MarketingValueBoundaries.prototype, "id", void 0);
+__decorate([
+    Property({ name: 'organization_id', type: 'uuid' }),
+    __metadata("design:type", String)
+], MarketingValueBoundaries.prototype, "organizationId", void 0);
+__decorate([
+    Property({ name: 'tenant_id', type: 'uuid' }),
+    __metadata("design:type", String)
+], MarketingValueBoundaries.prototype, "tenantId", void 0);
+__decorate([
+    Property({ type: 'jsonb' }),
+    __metadata("design:type", typeof (_43 = typeof Record !== "undefined" && Record) === "function" ? _43 : Object)
+], MarketingValueBoundaries.prototype, "boundaries", void 0);
+__decorate([
+    Property({ name: 'buyer_count', type: 'int', default: 0 }),
+    __metadata("design:type", Number)
+], MarketingValueBoundaries.prototype, "buyerCount", void 0);
+__decorate([
+    Property({ name: 'computed_at', type: Date, defaultRaw: 'now()' }),
+    __metadata("design:type", typeof (_44 = typeof Date !== "undefined" && Date) === "function" ? _44 : Object)
+], MarketingValueBoundaries.prototype, "computedAt", void 0);
+__decorate([
+    Property({ name: 'created_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() }),
+    __metadata("design:type", typeof (_45 = typeof Date !== "undefined" && Date) === "function" ? _45 : Object)
+], MarketingValueBoundaries.prototype, "createdAt", void 0);
+__decorate([
+    Property({ name: 'updated_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date(), onUpdate: () => new Date() }),
+    __metadata("design:type", typeof (_46 = typeof Date !== "undefined" && Date) === "function" ? _46 : Object)
+], MarketingValueBoundaries.prototype, "updatedAt", void 0);
+MarketingValueBoundaries = __decorate([
+    Entity({ tableName: 'marketing_value_boundaries' }),
+    Unique({ name: 'mkt_value_boundaries_scope_uq', properties: ['tenantId', 'organizationId'] })
+], MarketingValueBoundaries);
+export { MarketingValueBoundaries };
+/**
+ * Points for who a customer IS, rather than for what a campaign did to them.
+ *
+ * The condition is the same `business_rules` expression a segment holds, so a rule can say anything an audience
+ * can — country, tags, order totals, NPS — with no second condition language. It may not read `score` (its own
+ * points would feed back into it) or `segments` (a segment may itself be defined on score).
+ *
+ * What a customer's rules award is kept in the score ledger as `rule` entries, one per change, so the ledger still
+ * answers "why does this customer have 40 points".
+ */
+let MarketingScoreRule = class MarketingScoreRule {
+    constructor() {
+        this.isEnabled = true;
+    }
+};
+__decorate([
+    PrimaryKey({ type: 'uuid', defaultRaw: 'gen_random_uuid()' }),
+    __metadata("design:type", String)
+], MarketingScoreRule.prototype, "id", void 0);
+__decorate([
+    Property({ name: 'organization_id', type: 'uuid' }),
+    __metadata("design:type", String)
+], MarketingScoreRule.prototype, "organizationId", void 0);
+__decorate([
+    Property({ name: 'tenant_id', type: 'uuid' }),
+    __metadata("design:type", String)
+], MarketingScoreRule.prototype, "tenantId", void 0);
+__decorate([
+    Property({ type: 'text' }),
+    __metadata("design:type", String)
+], MarketingScoreRule.prototype, "name", void 0);
+__decorate([
+    Property({ type: 'text', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingScoreRule.prototype, "description", void 0);
+__decorate([
+    Property({ type: 'json', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingScoreRule.prototype, "expression", void 0);
+__decorate([
+    Property({ type: 'integer' }),
+    __metadata("design:type", Number)
+], MarketingScoreRule.prototype, "points", void 0);
+__decorate([
+    Property({ name: 'is_enabled', type: 'boolean', default: true }),
+    __metadata("design:type", Boolean)
+], MarketingScoreRule.prototype, "isEnabled", void 0);
+__decorate([
+    Property({ name: 'created_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() }),
+    __metadata("design:type", typeof (_48 = typeof Date !== "undefined" && Date) === "function" ? _48 : Object)
+], MarketingScoreRule.prototype, "createdAt", void 0);
+__decorate([
+    Property({ name: 'updated_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date(), onUpdate: () => new Date() }),
+    __metadata("design:type", typeof (_49 = typeof Date !== "undefined" && Date) === "function" ? _49 : Object)
+], MarketingScoreRule.prototype, "updatedAt", void 0);
+__decorate([
+    Property({ name: 'deleted_at', type: Date, nullable: true }),
+    __metadata("design:type", Object)
+], MarketingScoreRule.prototype, "deletedAt", void 0);
+MarketingScoreRule = __decorate([
+    Entity({ tableName: 'marketing_score_rules' }),
+    Index({ name: 'mkt_score_rules_scope_idx', properties: ['tenantId', 'organizationId', 'deletedAt'] })
+], MarketingScoreRule);
+export { MarketingScoreRule };
+/**
+ * That a person's marketing data was erased, and when.
+ *
+ * Erasure unlinks every row rather than deleting it, so without this nothing records that it happened — and a
+ * process that derives data from the customer record, like score rules, would quietly start building a profile
+ * again for somebody who asked to be forgotten. Kept for the reason the consent record is kept: forgetting the
+ * request is how it gets undone. It holds the id and a date, nothing else, and once the platform deletes the
+ * customer row the id points at nobody.
+ */
+let MarketingSubjectErasure = class MarketingSubjectErasure {
+};
+__decorate([
+    PrimaryKey({ type: 'uuid', defaultRaw: 'gen_random_uuid()' }),
+    __metadata("design:type", String)
+], MarketingSubjectErasure.prototype, "id", void 0);
+__decorate([
+    Property({ name: 'organization_id', type: 'uuid' }),
+    __metadata("design:type", String)
+], MarketingSubjectErasure.prototype, "organizationId", void 0);
+__decorate([
+    Property({ name: 'tenant_id', type: 'uuid' }),
+    __metadata("design:type", String)
+], MarketingSubjectErasure.prototype, "tenantId", void 0);
+__decorate([
+    Property({ name: 'subject_entity_id', type: 'uuid' }),
+    __metadata("design:type", String)
+], MarketingSubjectErasure.prototype, "subjectEntityId", void 0);
+__decorate([
+    Property({ name: 'erased_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() }),
+    __metadata("design:type", typeof (_51 = typeof Date !== "undefined" && Date) === "function" ? _51 : Object)
+], MarketingSubjectErasure.prototype, "erasedAt", void 0);
+MarketingSubjectErasure = __decorate([
+    Entity({ tableName: 'marketing_subject_erasures' }),
+    Unique({ name: 'marketing_subject_erasures_subject_uniq', properties: ['tenantId', 'organizationId', 'subjectEntityId'] })
+], MarketingSubjectErasure);
+export { MarketingSubjectErasure };

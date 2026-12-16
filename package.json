@@ -1,0 +1,100 @@
+{
+  "name": "@piotrkarwatka/marketing-automation",
+  "version": "0.1.0",
+  "description": "Visual marketing automation campaigns for Open Mercato: triggers, audience conditions, and delayed action chains.",
+  "keywords": [
+    "open-mercato",
+    "open-mercato-module",
+    "marketing-automation",
+    "campaigns",
+    "journeys"
+  ],
+  "license": "MIT",
+  "type": "module",
+  "main": "./dist/index.js",
+  "files": [
+    "src",
+    "dist",
+    "types",
+    "build.cjs",
+    "README.md",
+    "LICENSE"
+  ],
+  "exports": {
+    ".": {
+      "types": "./types/index.ts",
+      "default": "./dist/index.js"
+    },
+    "./package.json": "./package.json",
+    "./*.json": "./dist/*.json",
+    "./*.ts": {
+      "types": "./types/*.ts",
+      "default": "./dist/*.js"
+    },
+    "./*.tsx": {
+      "types": "./types/*.tsx",
+      "default": "./dist/*.js"
+    },
+    "./*": {
+      "types": [
+        "./types/*.ts",
+        "./types/*.tsx"
+      ],
+      "default": "./dist/*.js"
+    }
+  },
+  "scripts": {
+    "build": "node build.cjs",
+    "test": "node --test tests/*.test.cjs",
+    "prepack": "npm run build"
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "peerDependencies": {
+    "@mikro-orm/core": ">=7.1.0",
+    "@mikro-orm/decorators": ">=7.1.0",
+    "@mikro-orm/migrations": ">=7.1.0",
+    "@mikro-orm/postgresql": ">=7.1.0",
+    "@open-mercato/ai-assistant": ">=0.10.0",
+    "@open-mercato/core": ">=0.10.0",
+    "@open-mercato/events": ">=0.10.0",
+    "@open-mercato/queue": ">=0.10.0",
+    "@open-mercato/shared": ">=0.10.0",
+    "@open-mercato/telemetry": ">=0.10.0",
+    "@open-mercato/ui": ">=0.10.0",
+    "@tanstack/react-query": ">=5.0.0",
+    "@tanstack/react-table": ">=8.0.0",
+    "ai": ">=6.0.0",
+    "next": ">=15.0.0",
+    "react": ">=19.0.0",
+    "react-dom": ">=19.0.0",
+    "zod": ">=3.23.0"
+  },
+  "peerDependenciesMeta": {
+    "@open-mercato/ai-assistant": {
+      "optional": true
+    },
+    "ai": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "typescript": "6.0.3"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/pkarw/marketing-automation.git"
+  },
+  "homepage": "https://github.com/pkarw/marketing-automation#readme",
+  "bugs": {
+    "url": "https://github.com/pkarw/marketing-automation/issues"
+  },
+  "mercatoModule": {
+    "id": "marketing_automation",
+    "formatVersion": 1
+  }
+}
