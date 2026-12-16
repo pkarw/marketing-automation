@@ -39,30 +39,32 @@ Implement the remaining phases (1b–6) of `.ai/specs/2026-09-28-marketing-autom
 
 ## Progress
 
+PR: #1
+
 > Convention: `- [ ]` pending, `- [x]` done. Append ` — <commit sha>` when a step lands. Do not rename step titles.
 
 ### Phase 1: Pure Engine, Validators & Unit Tests
 
-- [ ] 1.1 Implement pure engine modules (`lib/engine/*`) and save-time validators (`lib/validators.ts`)
-- [ ] 1.2 Add comprehensive pure engine, token, split, audience, narrowing, and validator unit tests
+- [x] 1.1 Implement pure engine modules (`lib/engine/*`) and save-time validators (`lib/validators.ts`) — `b3735eb`
+- [x] 1.2 Add comprehensive pure engine, token, split, audience, narrowing, and validator unit tests — `b3735eb`
 
 ### Phase 2: Runtime Services, Subscribers, Workers & AI Tools
 
-- [ ] 2.1 Implement subject document, consent/preferences, durable runs, and dispatcher services
-- [ ] 2.2 Implement analytics, segments, score rules, tiers, referrals, watches, inbound hooks, and propose-only AI tools
-- [ ] 2.3 Implement event subscribers, queue workers, and enable module schedules in `setup.ts`
+- [x] 2.1 Implement subject document, consent/preferences, durable runs, and dispatcher services — `bc78d67`
+- [x] 2.2 Implement analytics, segments, score rules, tiers, referrals, watches, inbound hooks, and propose-only AI tools — `bc78d67`
+- [x] 2.3 Implement event subscribers, queue workers, and enable module schedules in `setup.ts` — `bc78d67`
 
 ### Phase 3: Authenticated & Public API Routes
 
-- [ ] 3.1 Implement campaign, palette, runs, and consent API routes
-- [ ] 3.2 Implement segments, score rules, content blocks, inbound hooks, profile, and public tracking/unsubscribe/NPS routes
+- [x] 3.1 Implement campaign, palette, runs, and consent API routes — `0b149a5`
+- [x] 3.2 Implement segments, score rules, content blocks, inbound hooks, profile, and public tracking/unsubscribe/NPS routes — `0b149a5`
 
 ### Phase 4: Backend UI Screens & Visual Journey Canvas
 
-- [ ] 4.1 Implement campaigns list, visual journey canvas editor, journey preview, and analytics views
-- [ ] 4.2 Implement runs, consents, segments, score rules, content blocks, and inbound hooks screens
+- [x] 4.1 Implement campaigns list, visual journey canvas editor, journey preview, and analytics views — `34a6858`, `a0504e3`
+- [x] 4.2 Implement runs, consents, segments, score rules, content blocks, and inbound hooks screens — `34a6858`
 
 ### Phase 5: Build, Live Open Mercato Verification & Screenshots
 
-- [ ] 5.1 Rebuild `dist/` & `types/`, verify `npm run build` and `npm test`, and test live inside Open Mercato with Playwright screenshots
-- [ ] 5.2 Complete code review pass, attach screenshots to PR, and finalize
+- [x] 5.1 Rebuild `dist/` & `types/`, verify `npm run build` and `npm test`, and test live inside Open Mercato with Playwright screenshots — `a0504e3`
+- [x] 5.2 Complete code review pass, attach screenshots to PR, and finalize — `a0504e3`
