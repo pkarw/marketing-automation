@@ -34,7 +34,7 @@ export type AudienceValueKind =
  | 'inList';
 /** Where a `choice` or `inList` field gets its options. Resolved per tenant, never hardcoded. */
 export type AudienceOptionSource = 'segments' | 'tags' | 'categories' | 'channels' | 'tiers' | 'locales' | 'consentStates';
-export type AudienceFieldGroup = 'lists' | 'consent' | 'orders' | 'value' | 'loyalty' | 'engagement' | 'location' | 'survey' | 'customer';
+export type AudienceFieldGroup = 'journey' | 'lists' | 'consent' | 'orders' | 'value' | 'loyalty' | 'engagement' | 'location' | 'survey' | 'customer';
 export type AudienceField = {
     path: string;
     group: AudienceFieldGroup;
@@ -42,6 +42,8 @@ export type AudienceField = {
     kind: AudienceValueKind;
     operators: AudienceOperator[];
     optionSource?: AudienceOptionSource;
+    /** Offered to exit criteria, not to the entry audience. */
+    exitOnly?: boolean;
     /** A sentence under the row, for a field whose meaning is not obvious from its name. */
     hintKey?: string;
     /** Bounds for a numeric control, where the field has natural ones. */
@@ -58,6 +60,9 @@ const key = (path: string) => `marketing_automation.audience.field.${path}`;
  * first, because that is what most campaigns target; the rarely-used identity fields last.
  */
 export const AUDIENCE_FIELDS: AudienceField[] = [
+    { path: 'since.orders.count', group: 'journey', labelKey: key('since.orders.count'), kind: 'number', operators: COUNT, exitOnly: true, hintKey: key('since.orders.count.hint') },
+    { path: 'since.orders.totalGross', group: 'journey', labelKey: key('since.orders.totalGross'), kind: 'money', operators: AMOUNT, exitOnly: true, hintKey: key('since.orders.totalGross.hint') },
+    { path: 'since.days', group: 'journey', labelKey: key('since.days'), kind: 'days', operators: COUNT, exitOnly: true, hintKey: key('since.days.hint') },
     { path: 'segments', group: 'lists', labelKey: key('segments'), kind: 'inList', operators: MEMBERSHIP, optionSource: 'segments' },
     { path: 'tags', group: 'lists', labelKey: key('tags'), kind: 'inList', operators: MEMBERSHIP, optionSource: 'tags' },
     {
@@ -154,8 +159,15 @@ export const AUDIENCE_FIELDS: AudienceField[] = [
     { path: 'customer.displayName', group: 'customer', labelKey: key('customer.displayName'), kind: 'text', operators: ['=', '!=', 'CONTAINS'] },
 ];
 export const AUDIENCE_FIELD_GROUPS: AudienceFieldGroup[] = [
-    'lists', 'consent', 'orders', 'value', 'loyalty', 'engagement', 'location', 'survey', 'customer',
+    'journey', 'lists', 'consent', 'orders', 'value', 'loyalty', 'engagement', 'location', 'survey', 'customer',
 ];
+/** Exit criteria see `since.*` first. The entry audience does not see those fields at all. */
+export function fieldsForExit(fields: AudienceField[] = AUDIENCE_FIELDS): AudienceField[] {
+    return [...fields].sort((left, right) => Number(right.exitOnly === true) - Number(left.exitOnly === true));
+}
+export function fieldsForAudience(fields: AudienceField[] = AUDIENCE_FIELDS): AudienceField[] {
+    return fields.filter((field) => field.exitOnly !== true);
+}
 /** The three email-consent states an audience can name. Labels come from i18n, not from here. */
 export const CONSENT_EMAIL_STATES = ['subscribed', 'unsubscribed', 'unrecorded'] as const;
 export function findAudienceField(path: string): AudienceField | undefined {

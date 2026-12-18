@@ -11,6 +11,7 @@ import { Button } from "@open-mercato/ui/primitives/button";
 import { Input } from "@open-mercato/ui/primitives/input";
 import { Label } from "@open-mercato/ui/primitives/label";
 import { EmailComposer } from "../../../components/EmailComposer.js";
+import { CONTENT_TABS, MarketingSubNav } from "../../../components/MarketingSubNav.js";
 import { Spinner } from "@open-mercato/ui/primitives/spinner";
 import { useConfirmDialog } from "@open-mercato/ui/backend/confirm-dialog";
 import { flash } from "@open-mercato/ui/backend/FlashMessages";
@@ -166,6 +167,7 @@ export default function ContentBlocksPage() {
     ], [t, remove, startEdit]);
     return (<Page>
       <PageBody>
+        <MarketingSubNav items={CONTENT_TABS}/>
         {ConfirmDialogElement}
         {loadFailed ? (<div className="mb-3">
             <ErrorMessage label={t('marketing_automation.blocks.loadFailed', 'Could not load the blocks.')} action={(<Button variant="outline" size="sm" onClick={() => { void load(); }}>

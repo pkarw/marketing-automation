@@ -1201,7 +1201,7 @@ export class MarketingReferralRedemption {
 })
 @Index({ name: 'mkt_segments_scope_idx', properties: ['tenantId', 'organizationId', 'deletedAt'] })
 export class MarketingSegment {
-  [OptionalProps]?: 'createdAt' | 'updatedAt'
+  [OptionalProps]?: 'createdAt' | 'updatedAt' | 'origin' | 'reviewedAt'
 
   @PrimaryKey({ type: 'uuid', defaultRaw: 'gen_random_uuid()' })
   id!: string
@@ -1225,6 +1225,12 @@ export class MarketingSegment {
   /** A `ConditionExpression`; null means "everybody", which is a legitimate if unusual segment. */
   @Property({ type: 'json', nullable: true })
   expression?: Record<string, unknown> | null
+
+  @Property({ type: 'text', nullable: true })
+  origin?: 'ai' | 'mcp' | null
+
+  @Property({ name: 'reviewed_at', type: Date, nullable: true })
+  reviewedAt?: Date | null
 
   @Property({ name: 'created_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() })
   createdAt!: Date

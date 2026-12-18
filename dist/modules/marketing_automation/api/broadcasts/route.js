@@ -25,16 +25,52 @@ export async function GET(req) {
         mode: 'broadcast',
         deletedAt: null,
     }, { orderBy: { updatedAt: 'DESC' }, limit: 50 });
+    const ids = rows.map((row) => row.id);
+    const sentByCampaign = new Map();
+    const openedByCampaign = new Map();
+    const clickedByCampaign = new Map();
+    if (ids.length > 0) {
+        const sentRows = await em.execute(`select campaign_id, count(*)::int as sent
+         from marketing_message_sends
+        where tenant_id = ? and organization_id = ? and campaign_id = any(?::uuid[])
+        group by campaign_id`, [auth.tenantId, organizationId, ids]);
+        for (const row of sentRows)
+            sentByCampaign.set(row.campaign_id, Number(row.sent));
+        const eventRows = await em.execute(`select campaign_id, type, count(distinct run_id)::int as people
+         from marketing_message_send_events
+        where tenant_id = ? and organization_id = ? and campaign_id = any(?::uuid[])
+          and type in ('opened', 'clicked')
+        group by campaign_id, type`, [auth.tenantId, organizationId, ids]);
+        for (const row of eventRows) {
+            const target = row.type === 'opened' ? openedByCampaign : clickedByCampaign;
+            target.set(row.campaign_id, Number(row.people));
+        }
+    }
     return NextResponse.json({
-        items: rows.map((row) => ({
-            id: row.id,
-            name: row.name,
-            isEnabled: row.isEnabled,
-            origin: row.origin ?? null,
-            reviewedAt: row.reviewedAt?.toISOString() ?? null,
-            broadcastConfig: row.broadcastConfig ?? null,
-            updatedAt: row.updatedAt.toISOString(),
-        })),
+        items: rows.map((row) => {
+            const steps = row.definition?.steps ?? [];
+            const subject = steps.find((step) => step.type === 'send_email')?.params?.subject ?? '';
+            const sent = sentByCampaign.get(row.id) ?? 0;
+            const opened = openedByCampaign.get(row.id) ?? 0;
+            const clicked = clickedByCampaign.get(row.id) ?? 0;
+            return {
+                id: row.id,
+                name: row.name,
+                subject,
+                isEnabled: row.isEnabled,
+                origin: row.origin ?? null,
+                reviewedAt: row.reviewedAt?.toISOString() ?? null,
+                broadcastConfig: row.broadcastConfig ?? null,
+                updatedAt: row.updatedAt.toISOString(),
+                metrics: {
+                    sent,
+                    opened,
+                    clicked,
+                    openRate: sent > 0 ? opened / sent : null,
+                    ctr: sent > 0 ? clicked / sent : null,
+                },
+            };
+        }),
     });
 }
 export async function POST(req) {

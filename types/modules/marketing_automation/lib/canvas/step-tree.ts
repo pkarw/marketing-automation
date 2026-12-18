@@ -82,6 +82,44 @@ export function updateStepParams(steps: CampaignStep[], stepId: string, params: 
 export function removeStep(steps: CampaignStep[], stepId: string): CampaignStep[] {
     return mapChains(steps, (chain) => chain.filter((step) => step.id !== stepId));
 }
+/** Every id a branching step owns, including itself. */
+export function subtreeIds(step: CampaignStep, depth = 0): string[] {
+    if (depth > MAX_DEPTH)
+        return [step.id];
+    const ids = [step.id];
+    if (!isForkStep(step))
+        return ids;
+    for (const chain of readChildChains(step)) {
+        for (const child of chain.steps)
+            ids.push(...subtreeIds(child, depth + 1));
+    }
+    return ids;
+}
+/**
+ * A branching step cannot be dropped inside its own subtree.
+ *
+ * A linear step can move into any lane. Dropping an `if_else` into its own Yes branch would
+ * make the tree a cycle, which the executor would walk until the depth cap and then drop.
+ */
+export function canPlaceStep(steps: CampaignStep[], stepId: string, targetLane: StepLocation['lane']): boolean {
+    const located = locateStep(steps, stepId);
+    if (!located)
+        return false;
+    if (!targetLane || !isForkStep(located.step))
+        return true;
+    return !subtreeIds(located.step).includes(targetLane.splitId);
+}
+/** Removes a step and inserts it at `target`. Refuses a drop into that step's own subtree. */
+export function relocateStep(steps: CampaignStep[], stepId: string, target: InsertTarget): CampaignStep[] {
+    if (target.afterStepId === stepId)
+        return steps;
+    if (!canPlaceStep(steps, stepId, target.lane))
+        return steps;
+    const located = locateStep(steps, stepId);
+    if (!located)
+        return steps;
+    return insertStepAt(removeStep(steps, stepId), located.step, target);
+}
 /** Moves a step within its own chain. A step never moves between lanes by accident. */
 export function moveStep(steps: CampaignStep[], stepId: string, delta: -1 | 1): CampaignStep[] {
     return mapChains(steps, (chain) => {

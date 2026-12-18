@@ -1,0 +1,190 @@
+import { EMAIL_LOCALES } from "./schema.js";
+const WIDTHS = {
+    '100': [100],
+    '50-50': [50, 50],
+    '33-67': [33, 67],
+    '67-33': [67, 33],
+    '33-33-33': [33, 33, 34],
+};
+export function newEmailId(prefix) {
+    return `${prefix}-${Math.random().toString(36).slice(2, 10)}`;
+}
+export function emptyBlock(type, id = newEmailId('block')) {
+    switch (type) {
+        case 'heading': return { id, type, level: 'h1', text: '' };
+        case 'text': return { id, type, text: '' };
+        case 'image': return { id, type, src: '', alt: '' };
+        case 'button': return { id, type, label: '', href: '' };
+        case 'product_card': return { id, type, title: '', priceText: '', ctaLabel: '', ctaUrl: '', productId: null };
+        case 'divider': return { id, type };
+        case 'social': return { id, type, useBrandKitLinks: true };
+        case 'footer': return { id, type, companyLine: '', unsubscribeLabel: '{{unsubscribeUrl}}', includePreferencesLink: true };
+        default: return { id, type: 'text', text: '' };
+    }
+}
+export function emptySection(layout = '100', id = newEmailId('section')) {
+    return {
+        id,
+        layout,
+        columns: WIDTHS[layout].map((widthPct) => ({ id: newEmailId('col'), widthPct, blocks: [] })),
+    };
+}
+/** An existing HTML email opens in code mode. Nothing is parsed into blocks. */
+export function documentFromHtml(bodyHtml, subject = '', preheader = '') {
+    const locale = 'en';
+    return {
+        version: 1,
+        editorMode: 'html',
+        defaultLocale: locale,
+        sections: [],
+        localeOverrides: {
+            [locale]: {
+                ...(subject ? { subject } : {}),
+                ...(preheader ? { preheader } : {}),
+                ...(bodyHtml ? { bodyHtml } : {}),
+            },
+        },
+    };
+}
+export function emptyBlocksDocument() {
+    return {
+        version: 1,
+        editorMode: 'blocks',
+        defaultLocale: 'en',
+        sections: [emptySection('100')],
+        localeOverrides: { en: { subject: '', preheader: '' } },
+    };
+}
+export function activeCopy(document, locale) {
+    const override = document.localeOverrides?.[locale];
+    const inherited = locale !== document.defaultLocale && !override;
+    const sections = override?.sections ?? document.sections;
+    const bodyHtml = override?.bodyHtml ?? document.localeOverrides?.[document.defaultLocale]?.bodyHtml ?? '';
+    const subject = override?.subject ?? document.localeOverrides?.[document.defaultLocale]?.subject ?? '';
+    const preheader = override?.preheader ?? document.localeOverrides?.[document.defaultLocale]?.preheader ?? '';
+    return { inherited, sections, bodyHtml, subject, preheader };
+}
+export function documentHasUnsubscribe(document) {
+    return JSON.stringify(document).includes('{{unsubscribeUrl}}');
+}
+export function withFooter(document) {
+    if (documentHasUnsubscribe(document))
+        return document;
+    const footer = emptyBlock('footer');
+    const sections = document.sections.length > 0 ? document.sections : [emptySection('100')];
+    const last = sections[sections.length - 1];
+    const columns = last.columns.map((column, index) => (index === 0 ? { ...column, blocks: [...column.blocks, footer] } : column));
+    return { ...document, sections: [...sections.slice(0, -1), { ...last, columns }] };
+}
+export function setEditorMode(document, editorMode) {
+    if (editorMode === document.editorMode)
+        return document;
+    if (editorMode === 'blocks' && document.sections.length === 0) {
+        return { ...document, editorMode, sections: [emptySection('100')] };
+    }
+    return { ...document, editorMode };
+}
+export function copyLocaleFromDefault(document, locale) {
+    const source = activeCopy(document, document.defaultLocale);
+    return {
+        ...document,
+        localeOverrides: {
+            ...(document.localeOverrides ?? {}),
+            [locale]: {
+                subject: source.subject,
+                preheader: source.preheader,
+                sections: structuredClone(source.sections),
+                ...(source.bodyHtml ? { bodyHtml: source.bodyHtml } : {}),
+            },
+        },
+    };
+}
+export function resetLocale(document, locale) {
+    if (locale === document.defaultLocale)
+        return document;
+    const overrides = { ...(document.localeOverrides ?? {}) };
+    delete overrides[locale];
+    return { ...document, localeOverrides: overrides };
+}
+export function writeLocaleField(document, locale, patch) {
+    const copy = { ...(document.localeOverrides?.[locale] ?? {}) };
+    if (patch.subject !== undefined)
+        copy.subject = patch.subject;
+    if (patch.preheader !== undefined)
+        copy.preheader = patch.preheader;
+    if (patch.bodyHtml !== undefined)
+        copy.bodyHtml = patch.bodyHtml;
+    if (patch.sections !== undefined) {
+        if (locale === document.defaultLocale) {
+            return {
+                ...document,
+                sections: patch.sections,
+                localeOverrides: { ...(document.localeOverrides ?? {}), [locale]: copy },
+            };
+        }
+        copy.sections = patch.sections;
+    }
+    return {
+        ...document,
+        localeOverrides: { ...(document.localeOverrides ?? {}), [locale]: copy },
+    };
+}
+export function updateBlock(sections, blockId, patch) {
+    return sections.map((section) => ({
+        ...section,
+        columns: section.columns.map((column) => ({
+            ...column,
+            blocks: column.blocks.map((block) => (block.id === blockId ? { ...block, ...patch } : block)),
+        })),
+    }));
+}
+export function insertBlock(sections, sectionId, columnIndex, block, index) {
+    return sections.map((section) => {
+        if (section.id !== sectionId)
+            return section;
+        return {
+            ...section,
+            columns: section.columns.map((column, position) => {
+                if (position !== columnIndex)
+                    return column;
+                const blocks = column.blocks.slice();
+                blocks.splice(index ?? blocks.length, 0, block);
+                return { ...column, blocks };
+            }),
+        };
+    });
+}
+export function moveBlock(sections, blockId, direction) {
+    return sections.map((section) => ({
+        ...section,
+        columns: section.columns.map((column) => {
+            const index = column.blocks.findIndex((block) => block.id === blockId);
+            const target = index + direction;
+            if (index < 0 || target < 0 || target >= column.blocks.length)
+                return column;
+            const blocks = column.blocks.slice();
+            const [moved] = blocks.splice(index, 1);
+            blocks.splice(target, 0, moved);
+            return { ...column, blocks };
+        }),
+    }));
+}
+export function removeBlock(sections, blockId) {
+    return sections.map((section) => ({
+        ...section,
+        columns: section.columns.map((column) => ({
+            ...column,
+            blocks: column.blocks.filter((block) => block.id !== blockId),
+        })),
+    }));
+}
+export function setSectionLayout(sections, sectionId, layout) {
+    return sections.map((section) => {
+        if (section.id !== sectionId)
+            return section;
+        const widths = WIDTHS[layout];
+        const columns = widths.map((widthPct, index) => section.columns[index] ?? { id: newEmailId('col'), widthPct, blocks: [] });
+        return { ...section, layout, columns: columns.map((column, index) => ({ ...column, widthPct: widths[index] })) };
+    });
+}
+export const STUDIO_LOCALES = EMAIL_LOCALES;

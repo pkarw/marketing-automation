@@ -2,7 +2,7 @@
 import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
 import * as React from "react";
 import { Handle, Position } from "@xyflow/react";
-import { Bell, Clock, Copy, Gift, GitBranch, Mail, MessageSquareHeart, Plus, Radio, Star, Tag, UserCheck, Users, Zap, AlertTriangle, CircleAlert, } from "lucide-react";
+import { Bell, Clock, Copy, Gift, GitBranch, GripVertical, Mail, MessageSquareHeart, Plus, Radio, Star, Tag, UserCheck, Users, Zap, AlertTriangle, CircleAlert, } from "lucide-react";
 import { useT } from "@open-mercato/shared/lib/i18n/context";
 import { formatDuration } from "../lib/canvas/duration.js";
 import { immediateTriggerCaptionKey } from "../lib/canvas/trigger-caption.js";
@@ -27,7 +27,9 @@ function iconFor(type) {
         case 'send_email': return Mail;
         case 'nps_survey': return MessageSquareHeart;
         case 'wait': return Clock;
-        case 'split': return GitBranch;
+        case 'split':
+        case 'if_else': return GitBranch;
+        case 'wait_for_event': return Clock;
         case 'add_points': return Star;
         case 'add_tag': return Tag;
         case 'assign_owner': return UserCheck;
@@ -43,7 +45,11 @@ function NodeFrame({ kind, title, summary, selected, issues, metric, stepId, wid
     const error = issues?.some((issue) => issue.severity === 'error');
     const warning = !error && (issues?.length ?? 0) > 0;
     const border = error ? 'border-destructive' : warning ? 'border-amber-400' : selected ? 'border-primary ring-2 ring-primary' : 'border-border';
-    return (_jsxs("div", { className: ['rounded-xl border bg-card text-left shadow-sm', width, border].join(' '), children: [_jsx(Handle, { type: "target", position: Position.Top, className: "!bg-muted-foreground" }), _jsxs("div", { className: "flex items-start gap-2 px-3 py-2", children: [_jsx("span", { className: ['flex h-8 w-8 shrink-0 items-center justify-center rounded-md', ACCENT[kind] ?? 'bg-muted text-foreground'].join(' '), children: _jsx(Icon, { className: "h-4 w-4" }) }), _jsxs("div", { className: "min-w-0 flex-1", children: [_jsx("div", { className: "truncate text-sm font-medium text-foreground", children: title }), summary ? _jsx("div", { className: "line-clamp-2 text-xs text-muted-foreground", children: summary }) : null] }), stepId ? (_jsx("button", { type: "button", className: "rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-foreground", title: t('marketing_automation.canvas.duplicate', 'Duplicate'), onClick: (event) => {
+    return (_jsxs("div", { className: ['rounded-xl border bg-card text-left shadow-sm', width, border].join(' '), children: [_jsx(Handle, { type: "target", position: Position.Top, className: "!bg-muted-foreground" }), _jsxs("div", { className: "flex items-start gap-2 px-3 py-2", children: [_jsx("span", { className: ['flex h-8 w-8 shrink-0 items-center justify-center rounded-md', ACCENT[kind] ?? 'bg-muted text-foreground'].join(' '), children: _jsx(Icon, { className: "h-4 w-4" }) }), _jsxs("div", { className: "min-w-0 flex-1", children: [_jsx("div", { className: "truncate text-sm font-medium text-foreground", children: title }), summary ? _jsx("div", { className: "line-clamp-2 text-xs text-muted-foreground", children: summary }) : null] }), stepId ? (_jsx("button", { type: "button", draggable: true, className: "nodrag nopan cursor-grab rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-foreground", title: t('marketing_automation.canvas.reorder', 'Drag to reorder'), onDragStart: (event) => {
+                            event.stopPropagation();
+                            event.dataTransfer.setData('application/x-marketing-step-id', stepId);
+                            event.dataTransfer.effectAllowed = 'move';
+                        }, children: _jsx(GripVertical, { className: "h-3.5 w-3.5" }) })) : null, stepId ? (_jsx("button", { type: "button", className: "rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-foreground", title: t('marketing_automation.canvas.duplicate', 'Duplicate'), onClick: (event) => {
                             event.stopPropagation();
                             window.dispatchEvent(new CustomEvent('marketing-canvas-duplicate', { detail: stepId }));
                         }, children: _jsx(Copy, { className: "h-3.5 w-3.5" }) })) : null, error ? _jsx(CircleAlert, { className: "h-4 w-4 text-destructive" }) : null, warning ? _jsx(AlertTriangle, { className: "h-4 w-4 text-amber-500" }) : null] }), children, metric ? (_jsx("div", { className: "border-t border-border px-3 py-1.5 text-xs text-muted-foreground", children: metric })) : null, issues && issues.length > 0 ? (_jsx("div", { className: "border-t border-border px-3 py-1 text-xs text-muted-foreground", children: issues.slice(0, 2).map((issue) => t(issue.messageKey, issue.messageKey)).join(' · ') })) : null, _jsx(Handle, { type: "source", position: Position.Bottom, className: "!bg-muted-foreground" })] }));

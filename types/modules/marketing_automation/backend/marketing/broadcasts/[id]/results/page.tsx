@@ -1,0 +1,87 @@
+'use client';
+import * as React from "react";
+import { useParams } from "next/navigation";
+import { Page, PageBody } from "@open-mercato/ui/backend/Page";
+import { KpiCard } from "@open-mercato/ui/backend/charts";
+import { StatusBadge } from "@open-mercato/ui/primitives/status-badge";
+import { Spinner } from "@open-mercato/ui/primitives/spinner";
+import { apiCall } from "@open-mercato/ui/backend/utils/apiCall";
+import { useT } from "@open-mercato/shared/lib/i18n/context";
+type Tracking = {
+    sends?: {
+        sent: number;
+    };
+    events?: {
+        opened: number;
+        clicked: number;
+        delivered: number;
+    };
+    uniqueRecipients?: {
+        opened: number;
+        clicked: number;
+    };
+    stoppedEarly?: number;
+};
+type Campaign = {
+    name?: string;
+    broadcastConfig?: {
+        abTest?: {
+            enabled?: boolean;
+            metric?: string;
+            winnerVariantId?: string | null;
+            variants?: Array<{
+                id: string;
+                label: string;
+                subject: string;
+            }>;
+        } | null;
+    } | null;
+};
+export default function BroadcastResultsPage() {
+    const t = useT();
+    const params = useParams<{
+        id: string;
+    }>();
+    const id = params?.id;
+    const [tracking, setTracking] = React.useState<Tracking | null>(null);
+    const [campaign, setCampaign] = React.useState<Campaign | null>(null);
+    React.useEffect(() => {
+        if (!id)
+            return;
+        void Promise.all([
+            apiCall<Tracking>(`/api/marketing_automation/campaigns/${id}/tracking`),
+            apiCall<Campaign>(`/api/marketing_automation/campaigns/${id}`),
+        ]).then(([metrics, record]) => {
+            if (metrics.ok)
+                setTracking(metrics.result ?? null);
+            if (record.ok)
+                setCampaign(record.result ?? null);
+        });
+    }, [id]);
+    if (!tracking || !campaign)
+        return <Page><PageBody><Spinner /></PageBody></Page>;
+    const sent = tracking.sends?.sent ?? 0;
+    const opened = tracking.uniqueRecipients?.opened ?? 0;
+    const clicked = tracking.uniqueRecipients?.clicked ?? 0;
+    const ab = campaign.broadcastConfig?.abTest;
+    return (<Page>
+      <PageBody>
+        <h1 className="mb-3 text-lg font-medium text-foreground">{campaign.name}</h1>
+        <div className="grid gap-3 md:grid-cols-4">
+          <KpiCard title={t('marketing_automation.results.kpi.sent', 'Sent')} value={sent}/>
+          <KpiCard title={t('marketing_automation.broadcast.column.openRate', 'Open rate')} value={sent > 0 ? (opened / sent) * 100 : 0} formatValue={(value) => `${value.toFixed(1)}%`}/>
+          <KpiCard title={t('marketing_automation.broadcast.column.ctr', 'CTR')} value={sent > 0 ? (clicked / sent) * 100 : 0} formatValue={(value) => `${value.toFixed(1)}%`}/>
+          <KpiCard title={t('marketing_automation.results.stoppedEarly', 'Stopped early')} value={tracking.stoppedEarly ?? 0}/>
+        </div>
+        {ab?.enabled ? (<div className="mt-4 space-y-2">
+            <div className="text-sm font-medium text-foreground">{t('marketing_automation.broadcast.abCompare', 'A/B variants')}</div>
+            {(ab.variants ?? []).map((variant) => (<div key={variant.id} className="flex items-center gap-2 rounded-md border border-border p-3 text-sm">
+                <span className="font-medium text-foreground">{variant.label}</span>
+                <span className="text-muted-foreground">{variant.subject}</span>
+                {ab.winnerVariantId === variant.id ? <StatusBadge variant="success">{t('marketing_automation.broadcast.winner', 'Winner')}</StatusBadge> : null}
+              </div>))}
+            <p className="text-xs text-muted-foreground">{t('marketing_automation.broadcast.delivery', 'Delivery uses the sent count above. Variant rates appear once a winner is recorded.')}</p>
+          </div>) : null}
+      </PageBody>
+    </Page>);
+}

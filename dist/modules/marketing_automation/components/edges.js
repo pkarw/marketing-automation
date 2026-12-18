@@ -4,6 +4,12 @@ import * as React from "react";
 import { BaseEdge, EdgeLabelRenderer, getSmoothStepPath } from "@xyflow/react";
 import { Plus } from "lucide-react";
 import { useT } from "@open-mercato/shared/lib/i18n/context";
+const BRANCH_LABELS = {
+    yes: ['marketing_automation.canvas.branch.yes', 'Yes'],
+    no: ['marketing_automation.canvas.branch.no', 'No'],
+    matched: ['marketing_automation.canvas.branch.matched', 'Event matched'],
+    timeout: ['marketing_automation.canvas.branch.timeout', 'Timed out'],
+};
 export function InsertableEdge({ id, sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition, data, markerEnd, }) {
     const t = useT();
     const [path, labelX, labelY] = getSmoothStepPath({
@@ -15,13 +21,31 @@ export function InsertableEdge({ id, sourceX, sourceY, targetX, targetY, sourceP
         targetPosition,
         borderRadius: 16,
     });
-    const share = typeof data?.variantShare === 'number' ? `${Math.round(data.variantShare * 100)}%` : null;
-    const variantText = data?.variantLabel
-        ? `${data.variantLabel}${share ? ` · ${share}` : ''}`
-        : data?.variantKey
-            ? `${t('marketing_automation.canvas.variant.letter', 'Variant {letter}').replace('{letter}', data.variantKey.toUpperCase())}${share ? ` · ${share}` : ''}`
-            : null;
-    return (_jsxs(_Fragment, { children: [_jsx(BaseEdge, { id: id, path: path, markerEnd: markerEnd }), _jsx(EdgeLabelRenderer, { children: _jsxs("div", { className: "nodrag nopan pointer-events-auto absolute", style: { transform: `translate(-50%, -50%) translate(${labelX}px, ${labelY}px)` }, children: [variantText ? (_jsxs("div", { className: "mb-1 max-w-56 truncate rounded-full border border-border bg-card px-2 py-0.5 text-xs text-foreground shadow-sm", title: variantText, children: [variantText, data?.isWinner ? ' 🏆' : ''] })) : null, data?.insert ? (_jsx("button", { type: "button", "data-insert": "true", className: "flex h-6 w-6 items-center justify-center rounded-full border border-border bg-card text-foreground shadow-sm", title: t('marketing_automation.canvas.insert', 'Add a step here'), onClick: (event) => {
+    const branchKey = data?.variantKey && BRANCH_LABELS[data.variantKey] ? data.variantKey : null;
+    const share = !branchKey && typeof data?.variantShare === 'number' ? `${Math.round(data.variantShare * 100)}%` : null;
+    const variantText = branchKey
+        ? t(BRANCH_LABELS[branchKey][0], BRANCH_LABELS[branchKey][1])
+        : data?.variantLabel && !data.variantLabel.startsWith('marketing_automation.')
+            ? `${data.variantLabel}${share ? ` · ${share}` : ''}`
+            : data?.variantKey
+                ? `${t('marketing_automation.canvas.variant.letter', 'Variant {letter}').replace('{letter}', data.variantKey.toUpperCase())}${share ? ` · ${share}` : ''}`
+                : null;
+    return (_jsxs(_Fragment, { children: [_jsx(BaseEdge, { id: id, path: path, markerEnd: markerEnd }), _jsx(EdgeLabelRenderer, { children: _jsxs("div", { className: "nodrag nopan pointer-events-auto absolute", style: { transform: `translate(-50%, -50%) translate(${labelX}px, ${labelY}px)` }, children: [variantText ? (_jsxs("div", { className: "mb-1 max-w-56 truncate rounded-full border border-border bg-card px-2 py-0.5 text-xs text-foreground shadow-sm", title: variantText, children: [variantText, data?.isWinner ? ' 🏆' : ''] })) : null, data?.insert ? (_jsx("button", { type: "button", "data-insert": "true", className: "flex h-6 w-6 items-center justify-center rounded-full border border-border bg-card text-foreground shadow-sm", title: t('marketing_automation.canvas.insert', 'Add a step here'), onDragOver: (event) => {
+                                if (event.dataTransfer.types.includes('application/x-marketing-step') || event.dataTransfer.types.includes('application/x-marketing-step-id')) {
+                                    event.preventDefault();
+                                }
+                            }, onDrop: (event) => {
+                                event.preventDefault();
+                                event.stopPropagation();
+                                const target = data.insert;
+                                if (!target)
+                                    return;
+                                const stepType = event.dataTransfer.getData('application/x-marketing-step');
+                                const moveStepId = event.dataTransfer.getData('application/x-marketing-step-id');
+                                window.dispatchEvent(new CustomEvent('marketing-canvas-insert', {
+                                    detail: { ...target, ...(stepType ? { stepType } : {}), ...(moveStepId ? { moveStepId } : {}) },
+                                }));
+                            }, onClick: (event) => {
                                 event.stopPropagation();
                                 const target = data.insert;
                                 if (!target)

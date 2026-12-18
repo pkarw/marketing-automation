@@ -1,11 +1,12 @@
 'use client';
 import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
 import * as React from "react";
-import { Background, Controls, MiniMap, ReactFlow, ReactFlowProvider, useEdgesState, useNodesState, useReactFlow, } from "@xyflow/react";
+import { Background, MiniMap, ReactFlow, ReactFlowProvider, useEdgesState, useNodesState, useReactFlow, } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 import { useTheme } from "@open-mercato/ui/theme";
 import { campaignNodeTypes } from "./nodes.js";
 import { campaignEdgeTypes } from "./edges.js";
+import { CanvasControlsBar } from "./canvas/CanvasControlsBar.js";
 function Canvas({ nodes: incomingNodes, edges: incomingEdges, selectedNodeId, onSelectNode, onPositionsChange, inspectorOpen = false, height = 'calc(100vh - 8rem)', }) {
     const [nodes, setNodes, onNodesChange] = useNodesState(incomingNodes);
     const [edges, setEdges] = useEdgesState(incomingEdges);
@@ -47,8 +48,9 @@ function Canvas({ nodes: incomingNodes, edges: incomingEdges, selectedNodeId, on
         return () => window.cancelAnimationFrame(frame);
     }, [inspectorOpen, selectedNodeId, fitView, setCenter, getNode, incomingNodes]);
     const { resolvedTheme } = useTheme();
+    const [minimap, setMinimap] = React.useState(false);
     const nodesWithSelection = React.useMemo(() => nodes.map((node) => ({ ...node, selected: node.id === selectedNodeId })), [nodes, selectedNodeId]);
-    return (_jsx("div", { style: { height, paddingRight: inspectorOpen ? 444 : 0, transition: 'padding-right 200ms' }, className: "rounded-md border border-border bg-background", children: _jsxs(ReactFlow, { nodes: nodesWithSelection, edges: edges, nodeTypes: campaignNodeTypes, edgeTypes: campaignEdgeTypes, onNodesChange: handleNodesChange, onNodeClick: (_event, node) => onSelectNode(node.id), onPaneClick: () => onSelectNode(null), nodesConnectable: false, edgesFocusable: false, deleteKeyCode: null, fitView: true, fitViewOptions: { padding: 0.2, maxZoom: 1, minZoom: 0.45 }, minZoom: 0.45, colorMode: resolvedTheme, proOptions: { hideAttribution: true }, defaultEdgeOptions: { type: 'smoothstep' }, children: [_jsx(Background, { gap: 16 }), _jsx(Controls, { showInteractive: false }), _jsx(MiniMap, { pannable: true, zoomable: true, className: "!bg-card" })] }) }));
+    return (_jsx("div", { style: { height, paddingRight: inspectorOpen ? 444 : 0, transition: 'padding-right 200ms' }, className: "rounded-md border border-border bg-background", children: _jsxs(ReactFlow, { nodes: nodesWithSelection, edges: edges, nodeTypes: campaignNodeTypes, edgeTypes: campaignEdgeTypes, onNodesChange: handleNodesChange, onNodeClick: (_event, node) => onSelectNode(node.id), onPaneClick: () => onSelectNode(null), nodesConnectable: false, edgesFocusable: false, deleteKeyCode: null, fitView: true, fitViewOptions: { padding: 0.2, maxZoom: 1, minZoom: 0.45 }, minZoom: 0.45, colorMode: resolvedTheme, proOptions: { hideAttribution: true }, defaultEdgeOptions: { type: 'smoothstep' }, children: [_jsx(Background, { gap: 16 }), minimap ? _jsx(MiniMap, { pannable: true, zoomable: true, className: "!bg-card" }) : null, _jsx(CanvasControlsBar, { minimap: minimap, onToggleMinimap: () => setMinimap((open) => !open) })] }) }));
 }
 export default function CampaignCanvasImpl(props) {
     return (_jsx(ReactFlowProvider, { children: _jsx(Canvas, { ...props }) }));

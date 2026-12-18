@@ -1,5 +1,5 @@
 "use client";
-import { jsx as _jsx, Fragment as _Fragment, jsxs as _jsxs } from "react/jsx-runtime";
+import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "react/jsx-runtime";
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import { Page, PageBody } from "@open-mercato/ui/backend/Page";
@@ -10,6 +10,9 @@ import { StatusBadge } from "@open-mercato/ui/primitives/status-badge";
 import { ListEmptyState } from "@open-mercato/ui/backend/filters/ListEmptyState";
 import { RowActions } from "@open-mercato/ui/backend/RowActions";
 import { Button } from "@open-mercato/ui/primitives/button";
+import { SegmentedControl, SegmentedControlItem } from "@open-mercato/ui/primitives/segmented-control";
+import { BroadcastListView } from "../../../components/broadcast/BroadcastListView.js";
+import { AiDraftBadge } from "../../../components/ai/AiDraftBadge.js";
 import { apiCall, apiCallOrThrow } from "@open-mercato/ui/backend/utils/apiCall";
 import { CampaignTemplateGallery } from "../../../components/CampaignTemplateGallery.js";
 import { extractOptimisticLockConflict } from "@open-mercato/ui/backend/utils/optimisticLock";
@@ -27,6 +30,16 @@ export default function CampaignsListPage() {
     const scopeVersion = useOrganizationScopeVersion();
     const { confirm, ConfirmDialogElement } = useConfirmDialog();
     const [rows, setRows] = React.useState([]);
+    const [tab, setTab] = React.useState('automations');
+    React.useEffect(() => {
+        const sync = () => {
+            const value = new URLSearchParams(window.location.search).get('tab');
+            setTab(value === 'broadcasts' ? 'broadcasts' : 'automations');
+        };
+        sync();
+        window.addEventListener('popstate', sync);
+        return () => window.removeEventListener('popstate', sync);
+    }, []);
     const [loading, setLoading] = React.useState(true);
     const [loadFailed, setLoadFailed] = React.useState(false);
     /**
@@ -95,6 +108,9 @@ export default function CampaignsListPage() {
                             .filter(Boolean)
                             .join(', '),
                         updatedAt: typeof item.updatedAt === 'string' ? item.updatedAt : '',
+                        mode: typeof item.mode === 'string' ? item.mode : 'journey',
+                        origin: item.origin === 'ai' || item.origin === 'mcp' ? item.origin : null,
+                        reviewedAt: typeof item.reviewedAt === 'string' ? item.reviewedAt : null,
                     }];
             }));
         }
@@ -110,6 +126,20 @@ export default function CampaignsListPage() {
         // the trigger column in the previous language until something else refetched the list.
     }, [t, page, pageSize]);
     React.useEffect(() => { void load(); }, [load, scopeVersion]);
+    const createBroadcast = async () => {
+        try {
+            const created = await runMutation(() => apiCallOrThrow('/api/marketing_automation/broadcasts', {
+                method: 'POST',
+                headers: { 'content-type': 'application/json' },
+                body: JSON.stringify({ name: t('marketing_automation.broadcast.new', 'New broadcast') }),
+            }));
+            if (created.result?.id)
+                router.push(`/backend/marketing/broadcasts/${created.result.id}`);
+        }
+        catch {
+            flash(t('marketing_automation.errors.saveFailed', 'Could not save the campaign.'), 'error');
+        }
+    };
     const createCampaign = async () => {
         try {
             // Guarded like every other write on this page: a mutation guard that covers delete and not create is
@@ -236,6 +266,7 @@ export default function CampaignsListPage() {
         {
             accessorKey: 'name',
             header: t('marketing_automation.list.columns.name', 'Name'),
+            cell: ({ row }) => (_jsxs("span", { className: "inline-flex items-center gap-2", children: [row.original.name, _jsx(AiDraftBadge, { origin: row.original.origin, reviewedAt: row.original.reviewedAt })] })),
         },
         {
             accessorKey: 'isEnabled',
@@ -294,10 +325,18 @@ export default function CampaignsListPage() {
                                     event.target.value = '';
                                     if (file)
                                         void importFromFile(file);
-                                } }), _jsx(Button, { variant: "outline", disabled: importing, onClick: () => fileInput.current?.click(), children: t('marketing_automation.action.import', 'Import') }), _jsx(Button, { onClick: () => void createCampaign(), children: t('marketing_automation.action.create', 'New campaign') })] }), loadFailed ? (_jsx("div", { className: "mb-3", children: _jsx(ErrorMessage, { label: t('marketing_automation.errors.loadListFailed', 'Could not load the campaigns.'), action: (_jsx(Button, { variant: "outline", size: "sm", onClick: () => { void load(); }, children: t('marketing_automation.runs.retry', 'Try again') })) }) })) : null, loadFailed ? null : (_jsx(DataTable, { title: t('marketing_automation.list.title', 'Campaigns'), titleHeadingLevel: 1, titleHelp: {
+                                } }), _jsx(Button, { variant: "outline", disabled: importing, onClick: () => fileInput.current?.click(), children: t('marketing_automation.action.import', 'Import') }), _jsx(Button, { onClick: () => void (tab === 'broadcasts' ? createBroadcast() : createCampaign()), children: tab === 'broadcasts'
+                                    ? t('marketing_automation.broadcast.new', '+ New broadcast')
+                                    : t('marketing_automation.action.create', 'New campaign') })] }), _jsxs(SegmentedControl, { value: tab, onValueChange: (next) => {
+                            const value = next === 'broadcasts' ? 'broadcasts' : 'automations';
+                            setTab(value);
+                            const url = new URL(window.location.href);
+                            url.searchParams.set('tab', value);
+                            window.history.replaceState(null, '', url);
+                        }, children: [_jsx(SegmentedControlItem, { value: "automations", children: t('marketing_automation.broadcast.tab.automations', 'Automations') }), _jsx(SegmentedControlItem, { value: "broadcasts", children: t('marketing_automation.broadcast.tab.broadcasts', 'Broadcasts') })] }), loadFailed ? (_jsx("div", { className: "mb-3", children: _jsx(ErrorMessage, { label: t('marketing_automation.errors.loadListFailed', 'Could not load the campaigns.'), action: (_jsx(Button, { variant: "outline", size: "sm", onClick: () => { void load(); }, children: t('marketing_automation.runs.retry', 'Try again') })) }) })) : null, loadFailed || tab === 'broadcasts' ? null : (_jsx(DataTable, { title: t('marketing_automation.list.title', 'Campaigns'), titleHeadingLevel: 1, titleHelp: {
                             title: t('marketing_automation.list.title', 'Campaigns'),
                             body: t('marketing_automation.help.page.campaigns'),
-                        }, columns: columns, data: rows, isLoading: loading, pagination: {
+                        }, columns: columns, data: rows.filter((row) => row.mode !== 'broadcast'), isLoading: loading, pagination: {
                             page,
                             pageSize,
                             total,
@@ -306,7 +345,7 @@ export default function CampaignsListPage() {
                             onPageChange: setPage,
                             pageSizeOptions: [10, 25, 50, 100],
                             onPageSizeChange: (next) => { setPageSize(next); setPage(1); },
-                        }, emptyState: emptyState })), ConfirmDialogElement] }), _jsx(CampaignTemplateGallery, { open: galleryOpen, onOpenChange: setGalleryOpen, busy: importing, onPick: (template) => {
+                        }, emptyState: emptyState })), tab === 'broadcasts' ? _jsx(BroadcastListView, {}) : null, ConfirmDialogElement] }), _jsx(CampaignTemplateGallery, { open: galleryOpen, onOpenChange: setGalleryOpen, busy: importing, onPick: (template) => {
                     setGalleryOpen(false);
                     void importDocument(template.document, 'marketing_automation.template.created', 'Campaign created from a template, and left disabled.');
                 } })] }));

@@ -9,6 +9,7 @@ import { ListEmptyState } from "@open-mercato/ui/backend/filters/ListEmptyState"
 import { ErrorMessage } from "@open-mercato/ui/backend/detail";
 import { SectionHeader } from "@open-mercato/ui/backend/SectionHeader";
 import { RecordRow } from "../../../components/RecordRow.js";
+import { AiDraftBadge } from "../../../components/ai/AiDraftBadge.js";
 import type { LegacyColumnDef as ColumnDef } from "@tanstack/react-table/legacy";
 import { Button } from "@open-mercato/ui/primitives/button";
 import { Input } from "@open-mercato/ui/primitives/input";
@@ -37,6 +38,8 @@ type SegmentRow = {
     description: string | null;
     expression: GroupCondition | null;
     updatedAt: string;
+    origin?: 'ai' | 'mcp' | null;
+    reviewedAt?: string | null;
 };
 type HistoryPoint = {
     day: string;
@@ -344,7 +347,14 @@ export default function SegmentsPage() {
         }
     };
     const columns = React.useMemo<ColumnDef<SegmentRow>[]>(() => [
-        { accessorKey: 'name', header: t('marketing_automation.segments.columns.name', 'Name') },
+        {
+            accessorKey: 'name',
+            header: t('marketing_automation.segments.columns.name', 'Name'),
+            cell: ({ row }) => (<span className="inline-flex items-center gap-2">
+          {row.original.name}
+          <AiDraftBadge origin={row.original.origin} reviewedAt={row.original.reviewedAt}/>
+        </span>),
+        },
         {
             accessorKey: 'slug',
             header: t('marketing_automation.segments.columns.reference', 'Reference'),

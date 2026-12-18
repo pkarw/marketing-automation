@@ -4,7 +4,7 @@ import type { Edge, Node } from "@xyflow/react";
 import { Page, PageBody } from "@open-mercato/ui/backend/Page";
 import { ErrorMessage, LoadingMessage } from "@open-mercato/ui/backend/detail";
 import { IconButton } from "@open-mercato/ui/primitives/icon-button";
-import { ArrowDown, ArrowUp } from "lucide-react";
+import { ArrowDown, ArrowUp, Redo2, Undo2 } from "lucide-react";
 import { Button } from "@open-mercato/ui/primitives/button";
 import { Input } from "@open-mercato/ui/primitives/input";
 import { Label } from "@open-mercato/ui/primitives/label";
@@ -32,7 +32,7 @@ import { ParamFields } from "../../../../components/ParamFields.js";
 import type { UiFieldSpec } from "../../../../components/ParamFields.js";
 import { AUDIENCE_NODE_ID, TRIGGER_ENTRY_NODE_ID, definitionToGraph, autoArrange, triggerNodeId, slotNodeId } from "../../../../lib/canvas/graph-mapping.js";
 import type { InsertTarget } from "../../../../lib/canvas/graph-mapping.js";
-import { addVariant, appendStep, collectStepIds, duplicateStep, insertStepAt, locateStep, moveStep as moveStepInTree, removeStep, removeVariant, updateStepParams, updateVariant, } from "../../../../lib/canvas/step-tree.js";
+import { addVariant, appendStep, collectStepIds, duplicateStep, insertStepAt, locateStep, moveStep as moveStepInTree, relocateStep, removeStep, removeVariant, updateStepParams, updateVariant, } from "../../../../lib/canvas/step-tree.js";
 import type { StepLocation } from "../../../../lib/canvas/step-tree.js";
 import { makeSplitStep, readVariants, SPLIT_STEP_TYPE } from "../../../../lib/engine/split.js";
 import type { CampaignDefinition, CampaignStep } from "../../../../lib/engine/types.js";
@@ -40,6 +40,12 @@ import type { CampaignTriggerInput } from "../../../../data/validators.js";
 import { readApiErrorField } from "../../../../components/apiError.js";
 import { campaignTabs, MarketingSubNav } from "../../../../components/MarketingSubNav.js";
 import { StepQuickAddPopover } from "../../../../components/StepQuickAddPopover.js";
+import { useCanvasHistory } from "../../../../components/canvas/useCanvasHistory.js";
+import { StepPaletteSidebar } from "../../../../components/canvas/StepPaletteSidebar.js";
+import { ExitAndReentryDrawer } from "../../../../components/canvas/ExitAndReentryDrawer.js";
+import { EmailStudioModal } from "../../../../components/email/EmailStudioModal.js";
+import { AiReviewBanner } from "../../../../components/ai/AiReviewBanner.js";
+import type { EmailDocumentV1 } from "../../../../lib/email/schema.js";
 import { EmailComposer } from "../../../../components/EmailComposer.js";
 import { stepSummary } from "../../../../components/nodes.js";
 import { validateCampaign } from "../../../../components/validation.js";
@@ -72,7 +78,14 @@ type Palette = {
     contentBlocks: PaletteContentBlock[];
     segments: PaletteSegment[];
     audienceFields: AudienceField[];
+    exitFields?: AudienceField[];
     audienceOptions: AudienceOptions;
+    capabilities?: {
+        sales?: boolean;
+        catalog?: boolean;
+        hasCatalog?: boolean;
+        hasAttachments?: boolean;
+    };
 };
 type PaletteSweepSource = {
     id: string;
@@ -131,6 +144,8 @@ type CampaignResponse = {
     definition: CampaignDefinition;
     triggers: CampaignTriggerInput[];
     updatedAt: string;
+    origin?: 'ai' | 'mcp' | null;
+    reviewedAt?: string | null;
 };
 /** Hours are 0–23; anything else would make a window that never opens or never closes. */
 function clampHour(raw: string, fallback: number): number {
@@ -219,12 +234,17 @@ export default function CampaignEditorPage({ params }: {
     const [saving, setSaving] = React.useState(false);
     const [error, setError] = React.useState<string | null>(null);
     const [dirty, setDirty] = React.useState(false);
+    const [origin, setOrigin] = React.useState<'ai' | 'mcp' | null>(null);
+    const [reviewedAt, setReviewedAt] = React.useState<string | null>(null);
+    const [studioOpen, setStudioOpen] = React.useState(false);
+    const [exitOpen, setExitOpen] = React.useState(false);
     const [name, setName] = React.useState('');
     const [description, setDescription] = React.useState<string | null>(null);
     const [isEnabled, setIsEnabled] = React.useState(false);
     const [updatedAt, setUpdatedAt] = React.useState('');
     const [triggers, setTriggers] = React.useState<CampaignTriggerInput[]>([]);
     const [definition, setDefinition] = React.useState<CampaignDefinition>({ version: 1, audience: null, steps: [] });
+    const history = useCanvasHistory(definition, dirty, (next) => setDefinition(next));
     const [palette, setPalette] = React.useState<Palette | null>(null);
     /**
      * Off by default, and remembered for the session only.
@@ -276,6 +296,8 @@ export default function CampaignEditorPage({ params }: {
                 setDescription(campaign.result.description ?? null);
                 setIsEnabled(campaign.result.isEnabled);
                 setUpdatedAt(campaign.result.updatedAt);
+                setOrigin(campaign.result.origin ?? null);
+                setReviewedAt(campaign.result.reviewedAt ?? null);
                 setTriggers(campaign.result.triggers ?? []);
                 setDefinition(campaign.result.definition);
                 /**
@@ -509,7 +531,17 @@ export default function CampaignEditorPage({ params }: {
     const placeStep = (type: string, target: InsertTarget | null) => {
         const step = type === SPLIT_STEP_TYPE
             ? makeSplitStep(newStepId())
-            : { id: newStepId(), type, params: type === 'wait' ? { minutes: 60 } : {} } satisfies CampaignStep;
+            : {
+                id: newStepId(),
+                type,
+                params: type === 'wait'
+                    ? { minutes: 60 }
+                    : type === 'if_else'
+                        ? { condition: { operator: 'AND', rules: [{ field: 'orders.count', operator: '>=', value: 1 }] }, yesSteps: [], noSteps: [] }
+                        : type === 'wait_for_event'
+                            ? { eventId: 'marketing_automation.email.opened', timeoutValue: 1, timeoutUnit: 'days', matchedSteps: [], timeoutSteps: [] }
+                            : {},
+            } satisfies CampaignStep;
         const steps = target
             ? insertStepAt(definition.steps, step, target)
             : appendStep(definition.steps, step, addTarget);
@@ -521,18 +553,49 @@ export default function CampaignEditorPage({ params }: {
     const addStep = (type: string) => placeStep(type, null);
     React.useEffect(() => {
         const onInsert = (event: Event) => {
-            const detail = (event as CustomEvent<InsertTarget>).detail;
-            if (detail)
-                setPendingInsert(detail);
+            const detail = (event as CustomEvent<InsertTarget & {
+                stepType?: string;
+                moveStepId?: string;
+            }>).detail;
+            if (!detail)
+                return;
+            if (detail.moveStepId) {
+                if (detail.moveStepId === detail.afterStepId)
+                    return;
+                mutate({ definition: { ...definition, steps: relocateStep(definition.steps, detail.moveStepId, detail) } });
+                return;
+            }
+            if (detail.stepType) {
+                placeStep(detail.stepType, detail);
+                return;
+            }
+            setPendingInsert(detail);
         };
         const onDuplicate = (event: Event) => {
             const id = (event as CustomEvent<string>).detail;
             if (typeof id === 'string')
                 duplicateSelected(id);
         };
+        const onKey = (event: KeyboardEvent) => {
+            if (!event.altKey || !selectedNodeId)
+                return;
+            const target = event.target;
+            if (target instanceof HTMLElement && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA'))
+                return;
+            if (event.key === 'ArrowUp') {
+                event.preventDefault();
+                moveStep(selectedNodeId, -1);
+            }
+            if (event.key === 'ArrowDown') {
+                event.preventDefault();
+                moveStep(selectedNodeId, 1);
+            }
+        };
+        window.addEventListener('keydown', onKey);
         window.addEventListener('marketing-canvas-insert', onInsert);
         window.addEventListener('marketing-canvas-duplicate', onDuplicate);
         return () => {
+            window.removeEventListener('keydown', onKey);
             window.removeEventListener('marketing-canvas-insert', onInsert);
             window.removeEventListener('marketing-canvas-duplicate', onDuplicate);
         };
@@ -981,6 +1044,7 @@ export default function CampaignEditorPage({ params }: {
     return (<Page>
       <PageBody>
         <MarketingSubNav items={campaignTabs(campaignId)}/>
+        <AiReviewBanner kind="campaign" id={campaignId} origin={origin} reviewedAt={reviewedAt} updatedAt={updatedAt} current={definition} onApproved={() => setReviewedAt(new Date().toISOString())} onDiscarded={() => window.location.reload()}/>
         <div className="mb-4 flex flex-wrap items-end gap-3">
           <div className="min-w-64 flex-1 space-y-1">
             <Label htmlFor="campaign-name">{t('marketing_automation.list.columns.name', 'Name')}</Label>
@@ -1011,6 +1075,15 @@ export default function CampaignEditorPage({ params }: {
           </Button>
           <Button variant="outline" asChild>
             <a href={`/backend/marketing/campaigns/${campaignId}/runs`}>{t('marketing_automation.runs.title', 'Runs')}</a>
+          </Button>
+          <Button type="button" variant="outline" size="sm" disabled={!history.canUndo} onClick={() => history.undo()} aria-label={t('marketing_automation.canvas.undo', 'Undo')}>
+            <Undo2 className="h-4 w-4"/>
+          </Button>
+          <Button type="button" variant="outline" size="sm" disabled={!history.canRedo} onClick={() => history.redo()} aria-label={t('marketing_automation.canvas.redo', 'Redo')}>
+            <Redo2 className="h-4 w-4"/>
+          </Button>
+          <Button type="button" variant="outline" size="sm" onClick={() => setExitOpen(true)}>
+            {t('marketing_automation.exit.title', 'Exit and re-entry')}
           </Button>
           <Button onClick={save} disabled={saving || !dirty}>
             {saving ? <Spinner /> : t('marketing_automation.action.save', 'Save')}
@@ -1069,25 +1142,7 @@ export default function CampaignEditorPage({ params }: {
               {addTarget ? (<div className="mb-2 text-xs text-muted-foreground">
                   {t('marketing_automation.canvas.palette.addsToVariant', 'Adds to variant {key}').replace('{key}', addTarget.laneKey)}
                 </div>) : null}
-              <div className="space-y-1">
-                {(palette?.steps ?? []).map((step) => {
-                const blocked = step.available === false;
-                return (<div key={step.type}>
-                      <Button variant="outline" className="w-full justify-start" disabled={blocked} onClick={() => addStep(step.type)}>
-                        <span className="truncate">{t(step.labelKey, step.type)}</span>
-                      </Button>
-                      {/*
-                      The reason is VISIBLE, not a tooltip.
-                      
-                      A blocked trigger explains itself through `title`, which is hover-only and therefore
-                      invisible on a touch screen and to anybody who does not think to hover a disabled
-                      control. An author who cannot see why "Send email" is greyed out will assume the module
-                      is broken. Two lines of text beat a tooltip here.
-                    */}
-                      {blocked && step.blockedReasonKey ? (<div className="mt-1 text-xs text-muted-foreground">{t(step.blockedReasonKey, '')}</div>) : null}
-                    </div>);
-            })}
-              </div>
+              <StepPaletteSidebar steps={palette?.steps ?? []} onInsert={addStep}/>
             </div>
           </aside>) : null}
 
@@ -1312,6 +1367,9 @@ export default function CampaignEditorPage({ params }: {
 
                 {selectedStep.type === 'send_email' || selectedStep.type === 'nps_survey' ? (<Button type="button" variant="outline" onClick={() => setComposerOpen(true)}>
                     {t('marketing_automation.composer.open', 'Edit message')}
+                  </Button>) : null}
+                {selectedStep.type === 'send_email' ? (<Button type="button" variant="outline" onClick={() => setStudioOpen(true)}>
+                    {t('marketing_automation.studio.open', 'Open in Email Studio')}
                   </Button>) : null}
                 {selectedStepMeta?.channel === 'email' ? (<Button variant="outline" disabled={testSending || dirty} title={dirty ? t('marketing_automation.canvas.unsavedChanges', 'Unsaved changes') : undefined} onClick={() => void sendTest(selectedStep.id)}>
                     {testSending ? <Spinner /> : t('marketing_automation.testSend.run', 'Send a test to me')}
@@ -1581,6 +1639,17 @@ export default function CampaignEditorPage({ params }: {
             </div>
           </div>
         </div>) : null}
+      {studioOpen && selectedStep?.type === 'send_email' ? (<EmailStudioModal open subject={typeof selectedStep.params.subject === 'string' ? selectedStep.params.subject : ''} bodyHtml={typeof selectedStep.params.bodyHtml === 'string' ? selectedStep.params.bodyHtml : ''} document={(selectedStep.params.emailDocument as EmailDocumentV1 | undefined) ?? null} hasCatalog={palette?.capabilities?.hasCatalog} hasAttachments={palette?.capabilities?.hasAttachments} onClose={() => setStudioOpen(false)} onSave={(next) => {
+                updateStep(selectedStep.id, { ...selectedStep.params, ...next });
+                setStudioOpen(false);
+            }}/>) : null}
+      <ExitAndReentryDrawer open={exitOpen} campaignId={campaignId} isEnabled={isEnabled} exit={(definition.exit as never) ?? null} reentry={{
+            mode: definition.reentryPolicy?.mode === 'after_cooldown' ? 'after_cooldown' : 'once',
+            reentryAfterDays: definition.reentryPolicy?.reentryAfterDays ?? 30,
+        }} fields={palette?.exitFields ?? palette?.audienceFields ?? []} options={palette?.audienceOptions ?? {}} onClose={() => setExitOpen(false)} onSave={(next) => {
+            mutate({ definition: { ...definition, exit: next.exit, reentryPolicy: next.reentry } });
+            setExitOpen(false);
+        }}/>
       {ConfirmDialogElement}
     </Page>);
 }
