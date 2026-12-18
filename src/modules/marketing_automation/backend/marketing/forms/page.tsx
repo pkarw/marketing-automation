@@ -11,11 +11,13 @@ import { Spinner } from '@open-mercato/ui/primitives/spinner'
 import { apiCall, apiCallOrThrow } from '@open-mercato/ui/backend/utils/apiCall'
 import { useT } from '@open-mercato/shared/lib/i18n/context'
 import { ACQUISITION_TABS, MarketingSubNav } from '../../../components/MarketingSubNav'
+import { useMarketingMutation } from '../../../components/useMarketingMutation'
 
 type Row = { id: string; title: string; slug: string; status: string; doubleOptInEnabled: boolean }
 
 export default function FormsPage() {
   const t = useT()
+  const runMutation = useMarketingMutation('forms')
   const [rows, setRows] = React.useState<Row[]>([])
   const [loading, setLoading] = React.useState(true)
   const [title, setTitle] = React.useState('')
@@ -43,7 +45,7 @@ export default function FormsPage() {
             <Input id="form-slug" value={slug} onChange={(event) => setSlug(event.target.value)} />
           </div>
           <Button disabled={!title || !slug} onClick={() => {
-            void apiCallOrThrow('/api/marketing_automation/forms', {
+            void runMutation(() => apiCallOrThrow('/api/marketing_automation/forms', {
               method: 'POST',
               headers: { 'content-type': 'application/json' },
               body: JSON.stringify({ title, slug }),

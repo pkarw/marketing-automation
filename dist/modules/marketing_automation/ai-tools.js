@@ -9,7 +9,9 @@
  * Requires `yarn generate` to be discovered.
  */
 import marketingAuthoringAiTools from "./ai-tools/authoring-pack.js";
+import { marketingGrowthAiTools } from "./ai-tools/growth-pack.js";
 export const aiTools = [
     ...marketingAuthoringAiTools,
+    ...marketingGrowthAiTools,
 ];
 export default aiTools;

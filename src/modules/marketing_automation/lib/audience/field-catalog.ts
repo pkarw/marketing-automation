@@ -80,7 +80,7 @@ export const AUDIENCE_FIELDS: AudienceField[] = [
   { path: 'staticLists', group: 'lists', labelKey: key('staticLists'), kind: 'text', operators: ['CONTAINS', 'NOT_CONTAINS'], hintKey: key('staticLists.hint') },
   { path: 'deals.openCount', group: 'deals', labelKey: key('deals.openCount'), kind: 'number', operators: COUNT, min: 0, hintKey: key('deals.openCount.hint') },
   { path: 'deals.openValue', group: 'deals', labelKey: key('deals.openValue'), kind: 'money', operators: AMOUNT, min: 0 },
-  { path: 'deals.lastOutcome', group: 'deals', labelKey: key('deals.lastOutcome'), kind: 'choice', operators: EXACT },
+  { path: 'deals.lastOutcome', group: 'deals', labelKey: key('deals.lastOutcome'), kind: 'text', operators: EXACT },
   { path: 'deals.daysSinceClosed', group: 'deals', labelKey: key('deals.daysSinceClosed'), kind: 'days', operators: AMOUNT, min: 0, hintKey: key('deals.daysSinceClosed.hint') },
 
   {
@@ -185,7 +185,7 @@ export const AUDIENCE_FIELDS: AudienceField[] = [
 ]
 
 export const AUDIENCE_FIELD_GROUPS: AudienceFieldGroup[] = [
-  'journey', 'lists', 'consent', 'orders', 'value', 'loyalty', 'engagement', 'location', 'survey', 'customer',
+  'journey', 'lists', 'deals', 'consent', 'orders', 'value', 'loyalty', 'engagement', 'location', 'survey', 'customer',
 ]
 
 /** Exit criteria see `since.*` first. The entry audience does not see those fields at all. */

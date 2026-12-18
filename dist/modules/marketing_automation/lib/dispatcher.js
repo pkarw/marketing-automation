@@ -1,6 +1,9 @@
 import { MarketingCampaign, MarketingCampaignRun, MarketingMessageSendEvent } from "../data/entities.js";
 import { campaignDefinitionSchema } from "../data/validators.js";
 import { matchesAudience } from "./engine/audience.js";
+import { dealTriggerFiltersMatch, readDealTriggerFilters } from "./engine/deal-filters.js";
+import { subjectHasOpenDeal } from "./crm/deal-read.js";
+import { resolvePauseOnOpenDeal } from "./deal-guard-policy.js";
 import { executeRun } from "./engine/executor.js";
 import { getMarketingStep } from "./engine/registry.js";
 import { buildCampaignCommandContext } from "./command-context.js";
@@ -52,13 +55,24 @@ export function readSendPolicyOf(definition) {
 export function readDefinition(campaign) {
     return campaignDefinitionSchema.parse(campaign.definition);
 }
-function readSendPolicy(definition) {
+function readSendPolicy(definition, pauseOnOpenDeal = false) {
     return {
         frequencyCap: definition.sendPolicy?.frequencyCap ?? null,
         quietHours: definition.sendPolicy?.quietHours ?? null,
         optimizeSendTime: definition.sendPolicy?.optimizeSendTime === true,
         sendHour: definition.sendPolicy?.sendHour ?? null,
+        pauseOnOpenDeal,
+        openDealHoldDays: definition.sendPolicy?.openDealHoldDays,
     };
+}
+async function policyFor(deps, campaign, definition) {
+    const broadcast = campaign.mode === 'broadcast'
+        ? broadcastConfigSchema.safeParse(campaign.broadcastConfig ?? {})
+        : null;
+    const broadcastFlag = broadcast?.success ? broadcast.data.pauseOnOpenDeal : undefined;
+    const explicit = definition.sendPolicy?.pauseOnOpenDeal ?? broadcastFlag;
+    const pauseOnOpenDeal = await resolvePauseOnOpenDeal(deps.container, deps.scope, explicit);
+    return readSendPolicy(definition, pauseOnOpenDeal);
 }
 /**
  * The executor's side effects for a real run.
@@ -121,6 +135,11 @@ export function buildEffects(deps, run) {
             : Promise.resolve('UTC'),
         // Only ever called when the policy asked for it — see the executor's gate chain. One query per
         // send is affordable; one query per send nobody wanted is not.
+        hasOpenActiveDeal: async (subjectEntityId) => {
+            if (!subjectEntityId)
+                return false;
+            return subjectHasOpenDeal(deps.em, subjectEntityId, deps.scope);
+        },
         resolvePreferredSendHour: async (subjectEntityId) => {
             if (!subjectEntityId)
                 return null;
@@ -198,8 +217,9 @@ async function persist(deps, run, claimToken, steps, policy, state, exit) {
         context: state.context,
     };
     try {
+        let stop = false;
         if (exit?.expression && run.subjectEntityId) {
-            const stop = await campaignExitMatches(deps.em, deps.scope, {
+            stop = await campaignExitMatches(deps.em, deps.scope, {
                 campaignId: run.campaignId,
                 subjectEntityId: run.subjectEntityId,
                 expression: exit.expression,
@@ -207,24 +227,27 @@ async function persist(deps, run, claimToken, steps, policy, state, exit) {
                 now: deps.now,
                 logger: deps.logger,
             });
-            if (stop) {
-                await applyTransition(deps.em, run.id, deps.scope, claimToken, {
-                    kind: 'exited',
-                    stepId: state.currentStepId ?? null,
-                    stepLog: [
-                        ...state.stepLog,
-                        {
-                            stepId: state.currentStepId ?? '-',
-                            type: 'exit',
-                            status: 'skipped',
-                            at: deps.now.toISOString(),
-                            detail: 'exit condition matched',
-                        },
-                    ],
-                    context: state.context,
-                }, deps.now);
-                return 'completed';
-            }
+        }
+        const openDealExit = exit?.pauseOnOpenDeal === true && run.subjectEntityId
+            ? await subjectHasOpenDeal(deps.em, run.subjectEntityId, deps.scope).catch(() => false)
+            : false;
+        if (stop || openDealExit) {
+            await applyTransition(deps.em, run.id, deps.scope, claimToken, {
+                kind: 'exited',
+                stepId: state.currentStepId ?? null,
+                stepLog: [
+                    ...state.stepLog,
+                    {
+                        stepId: state.currentStepId ?? '-',
+                        type: 'exit',
+                        status: 'skipped',
+                        at: deps.now.toISOString(),
+                        detail: openDealExit && !stop ? 'open active deal' : 'exit condition matched',
+                    },
+                ],
+                context: state.context,
+            }, deps.now);
+            return 'completed';
         }
         const transition = await executeRun({ id: run.id, campaignId: run.campaignId, subjectEntityId: run.subjectEntityId, ...state }, steps, policy, buildStepDeps(deps), { ...buildEffects(deps, run), reportProgress: (latest) => { progress = latest; } });
         if (transition.kind === 'failed') {
@@ -425,7 +448,11 @@ export async function startCampaignForSubject(campaign, input, jobDeps) {
     // two: it skipped the first five-minute backoff and burned one of the five attempts, dead-lettering
     // after four. The resume path passes the stored value, so this is also the only place the two
     // disagreed.
-    { id: run.id, campaignId: campaign.id, subjectEntityId: input.subjectEntityId, attempts: 0 }, claimToken, definition.steps, readSendPolicy(definition), { currentStepIndex: 0, stepLog: [], context }, definition.exit ? { expression: definition.exit, startedAt: deps.now } : undefined);
+    { id: run.id, campaignId: campaign.id, subjectEntityId: input.subjectEntityId, attempts: 0 }, claimToken, definition.steps, await policyFor(deps, campaign, definition), { currentStepIndex: 0, stepLog: [], context }, {
+        expression: definition.exit,
+        startedAt: deps.now,
+        pauseOnOpenDeal: definition.exitCriteria?.pauseOnOpenDeal === true,
+    });
     return 'started';
 }
 async function planBroadcastEnrolment(campaign, subjectEntityId, batchIndex, deps) {
@@ -475,9 +502,10 @@ export async function dispatchEvent(input, deps) {
     // repeated emission of the same fact both arrive at the same key.
     const occurrenceKey = occurrenceKeyFor(input.eventId, deps.scope, input.eventPayload);
     const allCandidates = await findCampaignsForEvent(deps.em, input.eventId, deps.scope);
-    const candidates = input.restrictToCampaignId
+    const scoped = input.restrictToCampaignId
         ? allCandidates.filter((entry) => entry.campaign.id === input.restrictToCampaignId)
         : allCandidates;
+    const candidates = scoped.filter((entry) => dealTriggerFiltersMatch(readDealTriggerFilters(entry.trigger.sweepParams), input.triggerContext));
     if (!candidates.length)
         return result;
     // Loaded once for the whole dispatch: every campaign reacting to this event sees the same ladder and the
@@ -571,10 +599,14 @@ export async function resumeRun(runId, jobDeps) {
             context.broadcastBucket = 'winner';
         }
     }
-    return persist(deps, { id: run.id, campaignId: run.campaignId, subjectEntityId: run.subjectEntityId ?? null, attempts: run.attempts }, claimToken, definition.steps, readSendPolicy(definition), {
+    return persist(deps, { id: run.id, campaignId: run.campaignId, subjectEntityId: run.subjectEntityId ?? null, attempts: run.attempts }, claimToken, definition.steps, await policyFor(deps, campaign, definition), {
         currentStepIndex: run.currentStepIndex,
         currentStepId: run.currentStepId ?? null,
         stepLog: run.stepLog,
         context,
-    }, definition.exit ? { expression: definition.exit, startedAt: run.startedAt } : undefined);
+    }, {
+        expression: definition.exit,
+        startedAt: run.startedAt,
+        pauseOnOpenDeal: definition.exitCriteria?.pauseOnOpenDeal === true,
+    });
 }

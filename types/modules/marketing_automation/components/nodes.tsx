@@ -1,7 +1,7 @@
 'use client';
 import * as React from "react";
 import { Handle, Position } from "@xyflow/react";
-import { Bell, Clock, Copy, Gift, GitBranch, GripVertical, Mail, MessageSquareHeart, Plus, Radio, Star, Tag, UserCheck, Users, Zap, AlertTriangle, CircleAlert, } from "lucide-react";
+import { Bell, Briefcase, CheckSquare, Clock, Copy, FileText, Gift, GitBranch, GripVertical, Mail, MessageSquare, MessageSquareHeart, Plus, Radio, Webhook, Star, Tag, UserCheck, Users, Zap, AlertTriangle, CircleAlert, } from "lucide-react";
 import { useT } from "@open-mercato/shared/lib/i18n/context";
 import type { SplitVariantShare } from "../lib/canvas/graph-mapping.js";
 import type { CampaignStep } from "../lib/engine/types.js";
@@ -40,6 +40,11 @@ function iconFor(type: string) {
         case 'issue_referral_code': return Gift;
         case 'notify': return Bell;
         case 'send_signal': return Radio;
+        case 'create_deal': return Briefcase;
+        case 'create_task': return CheckSquare;
+        case 'add_note': return FileText;
+        case 'http_webhook': return Webhook;
+        case 'send_sms': return MessageSquare;
         default: return Mail;
     }
 }

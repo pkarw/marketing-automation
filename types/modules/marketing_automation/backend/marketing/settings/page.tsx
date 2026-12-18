@@ -35,6 +35,7 @@ type Settings = {
     valueHorizonYears: number;
     unrecordedConsentAllowsSending?: boolean;
     consentPolicyLegacyDefault?: boolean;
+    pauseOnOpenDeal?: boolean;
 };
 /**
  * The two settings the engine already honoured and nothing could change.
@@ -210,6 +211,10 @@ export default function MarketingSettingsPage() {
           <CheckboxField checked={settings.unrecordedConsentAllowsSending === true} onCheckedChange={(checked) => setSettings({ ...settings, unrecordedConsentAllowsSending: checked === true })} label={t('marketing_automation.settings.unrecordedAllows', 'Allow sending when no email consent is recorded')}/>
           <div className="text-xs text-muted-foreground">
             {t('marketing_automation.settings.unrecordedAllowsHelp', 'Off means strict opt-in: only people with a subscribed record receive email. On keeps the v0.1 behaviour.')}
+          </div>
+          <CheckboxField checked={settings.pauseOnOpenDeal === true} onCheckedChange={(checked) => setSettings({ ...settings, pauseOnOpenDeal: checked === true })} label={t('marketing_automation.settings.pauseOnOpenDeal', 'Pause promotional sends while an open deal exists')}/>
+          <div className="text-xs text-muted-foreground">
+            {t('marketing_automation.settings.pauseOnOpenDealHelp', 'Off by default. A journey or broadcast can override this. Double opt-in mail is never held.')}
           </div>
           <SectionHeader title={t('marketing_automation.settings.title', 'Marketing settings')} help={{
             title: t('marketing_automation.settings.title', 'Marketing settings'),

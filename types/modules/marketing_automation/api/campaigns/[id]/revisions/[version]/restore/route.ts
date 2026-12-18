@@ -77,7 +77,14 @@ function readTriggers(raw: unknown): SaveTrigger[] {
         }).eventId;
         if (typeof eventId !== 'string' || !eventId)
             return [];
-        return [{ kind: 'event', eventId }];
+        const filters = (trigger as {
+            filters?: unknown;
+        }).filters;
+        return [{
+                kind: 'event',
+                eventId,
+                ...(filters && typeof filters === 'object' ? { filters } : {}),
+            }];
     });
 }
 export async function POST(req: Request) {

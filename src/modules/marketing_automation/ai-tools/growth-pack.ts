@@ -46,6 +46,19 @@ export const marketingGrowthAiTools: MarketingAiToolDefinition[] = [
     inputSchema: z.object({ id: z.string().uuid(), title: z.string().optional(), thankYouMessage: z.string().optional() }),
     requiredFeatures: ['marketing_automation.campaigns.manage'],
     isMutation: true,
+    async loadBeforeRecord(input, context) {
+      const scope = requireToolScope(context)
+      const id = (input as { id: string }).id
+      const em = context.container.resolve<EntityManager>('em')
+      const row = await em.findOne(MarketingForm, { id, ...scope })
+      if (!row) return null
+      return {
+        recordId: row.id,
+        entityType: 'marketing_automation.form',
+        recordVersion: row.updatedAt.toISOString(),
+        before: { title: row.title, status: row.status },
+      }
+    },
     async handler(input, context) {
       const scope = requireToolScope(context)
       const commandBus = context.container.resolve<CommandBus>('commandBus')

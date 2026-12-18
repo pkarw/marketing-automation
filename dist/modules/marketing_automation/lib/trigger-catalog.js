@@ -1,5 +1,6 @@
 import { SalesOrder, SalesQuote } from "@open-mercato/core/modules/sales/data/entities";
-import { CUSTOMER_DEAL_PERSON_LINKS, CUSTOMER_ENTITIES, SALES_INVOICES, SALES_ORDERS, SALES_PAYMENTS, } from "./external/tables.js";
+import { SALES_INVOICES, SALES_ORDERS, SALES_PAYMENTS, } from "./external/tables.js";
+import { dealTriggerContext, loadDealSnapshot } from "./crm/deal-read.js";
 function readString(value) {
     return typeof value === 'string' && value.trim().length > 0 ? value.trim() : null;
 }
@@ -447,41 +448,54 @@ async function hydratePayment(paymentId, em, scope) {
  *
  * The event's payload carries the deal's title and value already; only the contact needs looking up.
  */
-function dealClosure(won) {
-    const outcome = won ? 'won' : 'lost';
+const DEAL_CONTEXT_KEYS = [
+    'trigger.dealId', 'trigger.dealTitle', 'trigger.dealValue', 'trigger.currencyCode', 'trigger.outcome',
+    'trigger.dealStage', 'trigger.dealOwner', 'trigger.pipelineId', 'trigger.pipelineStageId', 'trigger.pipelineStage',
+];
+/**
+ * Deal lifecycle triggers share one loader.
+ *
+ * `customers.deal.created` and `customers.deal.updated` carry only the id and the scope, so the
+ * stage, the status and the primary person are read from `customer_deals` / `customer_deal_people`.
+ * `stage_changed` is not an event core emits: the subscriber forwards it when the active stage
+ * transition is fresh. Won and lost keep the payload's title and value when the row read fails.
+ */
+function dealEvent(eventId, signal) {
     return {
-        eventId: `customers.deal.${outcome}`,
-        labelKey: `marketing_automation.trigger.customers.deal.${outcome}.label`,
+        eventId,
+        labelKey: `marketing_automation.trigger.${eventId}.label`,
         available: true,
-        contextKeys: ['trigger.dealId', 'trigger.dealTitle', 'trigger.dealValue', 'trigger.currencyCode', 'trigger.outcome'],
+        contextKeys: DEAL_CONTEXT_KEYS,
         async build(payload, em, scope) {
             const dealId = readString(payload.id);
             if (!dealId)
                 return { subjectEntityId: null, trigger: {} };
-            const rows = await em.getConnection().execute(`select l.person_entity_id
-           from ${CUSTOMER_DEAL_PERSON_LINKS} l
-           join ${CUSTOMER_ENTITIES} e on e.id = l.person_entity_id
-          where l.deal_id = ?
-            and l.is_primary = true
-            and e.tenant_id = ? and e.organization_id = ?
-            and e.deleted_at is null
-            and e.kind = 'person'
-          limit 1`, [dealId, scope.tenantId, scope.organizationId]);
+            const deal = await loadDealSnapshot(em, dealId, scope);
+            if (!deal) {
+                return {
+                    subjectEntityId: null,
+                    trigger: {
+                        dealId,
+                        dealTitle: readString(payload.title),
+                        dealValue: readAmount(payload.valueAmount),
+                        currencyCode: readString(payload.valueCurrency),
+                        outcome: signal === 'won' || signal === 'lost' ? signal : null,
+                        dealSignal: signal,
+                    },
+                };
+            }
             return {
-                subjectEntityId: readString(rows[0]?.person_entity_id),
-                trigger: {
-                    dealId,
-                    dealTitle: readString(payload.title),
-                    dealValue: readAmount(payload.valueAmount),
-                    currencyCode: readString(payload.valueCurrency),
-                    outcome,
-                },
+                subjectEntityId: deal.primaryPersonId,
+                trigger: dealTriggerContext(deal, signal),
             };
         },
     };
 }
-const dealWon = dealClosure(true);
-const dealLost = dealClosure(false);
+const dealWon = dealEvent('customers.deal.won', 'won');
+const dealLost = dealEvent('customers.deal.lost', 'lost');
+const dealCreated = dealEvent('customers.deal.created', 'created');
+const dealUpdated = dealEvent('customers.deal.updated', 'updated');
+const dealStageChanged = dealEvent('customers.deal.stage_changed', 'stage_changed');
 export const TRIGGER_CATALOG = [
     personCreated,
     tagAssigned,
@@ -498,6 +512,9 @@ export const TRIGGER_CATALOG = [
     invoiceCreated,
     paymentCaptured,
     paymentCreated,
+    dealCreated,
+    dealUpdated,
+    dealStageChanged,
     dealWon,
     dealLost,
     reorderDue,

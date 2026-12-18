@@ -2,7 +2,7 @@
 import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
 import * as React from "react";
 import { Handle, Position } from "@xyflow/react";
-import { Bell, Clock, Copy, Gift, GitBranch, GripVertical, Mail, MessageSquareHeart, Plus, Radio, Star, Tag, UserCheck, Users, Zap, AlertTriangle, CircleAlert, } from "lucide-react";
+import { Bell, Briefcase, CheckSquare, Clock, Copy, FileText, Gift, GitBranch, GripVertical, Mail, MessageSquare, MessageSquareHeart, Plus, Radio, Webhook, Star, Tag, UserCheck, Users, Zap, AlertTriangle, CircleAlert, } from "lucide-react";
 import { useT } from "@open-mercato/shared/lib/i18n/context";
 import { branchSummary } from "../lib/canvas/branch-summary.js";
 import { formatDuration } from "../lib/canvas/duration.js";
@@ -37,6 +37,11 @@ function iconFor(type) {
         case 'issue_referral_code': return Gift;
         case 'notify': return Bell;
         case 'send_signal': return Radio;
+        case 'create_deal': return Briefcase;
+        case 'create_task': return CheckSquare;
+        case 'add_note': return FileText;
+        case 'http_webhook': return Webhook;
+        case 'send_sms': return MessageSquare;
         default: return Mail;
     }
 }

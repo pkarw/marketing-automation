@@ -5,14 +5,25 @@ import { createRequestContainer } from '@open-mercato/shared/lib/di/container'
 import { MarketingDoiToken, MarketingForm, MarketingFormSubmission } from '../../../../data/entities.js'
 import { completeSubmission } from '../../forms/[slug]/submit/route.js'
 import { emitMarketingAutomationEvent } from '../../../../events.js'
+import { enforceMarketingRateLimit, optOutRateLimitConfig } from '../../../../lib/rate-limit.js'
 
 export const metadata = { GET: { requireAuth: false } }
 
 export async function GET(req: Request) {
   const token = new URL(req.url).searchParams.get('token') ?? ''
+  const container = await createRequestContainer()
+  const limited = await enforceMarketingRateLimit({
+    req,
+    container,
+    config: optOutRateLimitConfig,
+    namespace: 'doi-confirm',
+    credential: new URL(req.url).searchParams.get('token'),
+    errorMessage: 'Too many confirmation attempts',
+    posture: 'fail-closed',
+  })
+  if (limited) return limited
   if (!token) return NextResponse.json({ ok: false }, { status: 400 })
   const tokenHash = createHash('sha256').update(token).digest('hex')
-  const container = await createRequestContainer()
   const em = container.resolve<EntityManager>('em')
   const row = await em.findOne(MarketingDoiToken, { tokenHash })
   if (!row || row.consumedAt || row.expiresAt.getTime() < Date.now()) {

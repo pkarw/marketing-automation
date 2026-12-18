@@ -99,6 +99,46 @@ export async function executeRun(run, steps, policy, deps, effects) {
              * than deferring it, and records the suppression so the reason is visible in reporting instead of
              * the message simply never appearing.
              */
+            if (policy.pauseOnOpenDeal && effects.hasOpenActiveDeal) {
+                let open = false;
+                try {
+                    open = await effects.hasOpenActiveDeal(run.subjectEntityId);
+                }
+                catch (error) {
+                    logger.warn('[internal] open-deal guard could not be read, sending', {
+                        campaignId: run.campaignId,
+                        error: error instanceof Error ? error.message : String(error),
+                    });
+                }
+                if (open) {
+                    const heldRaw = context.openDealHeldSince;
+                    const heldSince = typeof heldRaw === 'string' ? new Date(heldRaw) : now;
+                    const maxDays = policy.openDealHoldDays && policy.openDealHoldDays > 0 ? policy.openDealHoldDays : 90;
+                    if (Number.isFinite(heldSince.getTime()) && now.getTime() - heldSince.getTime() >= maxDays * 86400000) {
+                        await effects.recordSend({
+                            channel: handler.channel,
+                            status: 'suppressed',
+                            stepId: step.id,
+                            suppressionReason: 'open_deal_expired',
+                        });
+                        stepLog.push(outcome(step, 'skipped', now, 'open active deal hold expired'));
+                        continue;
+                    }
+                    if (typeof context.openDealHeldSince !== 'string')
+                        context.openDealHeldSince = now.toISOString();
+                    return {
+                        kind: 'waiting',
+                        reason: 'open_deal',
+                        resumeAt: new Date(now.getTime() + 60 * 60000),
+                        nextStepIndex: index,
+                        nextStepId: step.id,
+                        stepLog,
+                        context,
+                    };
+                }
+                if (typeof context.openDealHeldSince === 'string')
+                    delete context.openDealHeldSince;
+            }
             if (await effects.isChannelSuppressed(run.subjectEntityId, handler.channel)) {
                 await effects.recordSend({
                     channel: handler.channel,

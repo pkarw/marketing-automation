@@ -69,9 +69,9 @@ export async function POST(req: Request) {
     container,
     config: optOutRateLimitConfig,
     namespace: 'form-submit',
-    credential: slug,
+    credential: new URL(req.url).pathname,
     errorMessage: 'Too many submissions',
-    posture: 'fail-open',
+    posture: 'fail-closed',
   })
   if (limited) return limited
   const orgSlug = new URL(req.url).searchParams.get('org') ?? ''

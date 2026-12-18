@@ -185,6 +185,10 @@ describe('eraseSubjectData', () => {
     ])
     for (const entry of updates) {
       if (entry.entity.startsWith('MarketingReferral')) continue
+      if (entry.entity === 'MarketingStaticListMember') {
+        expect(entry.data).toMatchObject({ contactId: null })
+        continue
+      }
       expect(entry.data).toMatchObject({ subjectEntityId: null })
       expect(entry.where).toMatchObject({ tenantId: 't1', organizationId: 'o1', subjectEntityId: 'c1' })
     }

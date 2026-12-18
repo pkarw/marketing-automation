@@ -14,11 +14,13 @@ import { StepIndicator } from '@open-mercato/ui/primitives/step-indicator'
 import { apiCall, apiCallOrThrow } from '@open-mercato/ui/backend/utils/apiCall'
 import { useT } from '@open-mercato/shared/lib/i18n/context'
 import { AUDIENCE_TABS, MarketingSubNav } from '../../../components/MarketingSubNav'
+import { useMarketingMutation } from '../../../components/useMarketingMutation'
 
 type ListRow = { id: string; name: string; description: string | null; memberCount: number; source: string }
 
 export default function ListsPage() {
   const t = useT()
+  const runMutation = useMarketingMutation('lists')
   const [rows, setRows] = React.useState<ListRow[]>([])
   const [loading, setLoading] = React.useState(true)
   const [failed, setFailed] = React.useState(false)
@@ -42,7 +44,7 @@ export default function ListsPage() {
   React.useEffect(() => { void load() }, [load])
 
   const create = async () => {
-    const result = await apiCallOrThrow<{ id: string }>('/api/marketing_automation/lists', {
+    const result = await runMutation(() => apiCallOrThrow<{ id: string }>('/api/marketing_automation/lists', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ name }),
@@ -54,7 +56,7 @@ export default function ListsPage() {
 
   const runImport = async (dryRun: boolean) => {
     if (!listId) return
-    const result = await apiCall<Record<string, unknown>>(`/api/marketing_automation/lists/${listId}/import`, {
+    const result = await runMutation(() => apiCall<Record<string, unknown>>(`/api/marketing_automation/lists/${listId}/import`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ csv, consentMode, consentSource, dryRun }),

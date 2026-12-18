@@ -217,6 +217,8 @@ export const broadcastConfigSchema = z.object({
     /** Audience subtracted from the include set. Absent means nobody is excluded. */
     includeAudience: z.unknown().nullable().optional(),
     excludeAudience: z.unknown().nullable().optional(),
+    /** Pause this broadcast while the recipient has an open deal. Absent inherits the tenant default. */
+    pauseOnOpenDeal: z.boolean().optional(),
     abTest: z.object({
         enabled: z.boolean(),
         metric: z.enum(['open_rate', 'click_rate', 'conversion_rate']),

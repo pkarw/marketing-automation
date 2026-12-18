@@ -1,0 +1,57 @@
+import { NextResponse } from "next/server";
+import { z } from "zod";
+import { getAuthFromRequest } from "@open-mercato/shared/lib/auth/server";
+import { organizationScopeRequiredResponse, resolveActiveOrganizationId } from "@open-mercato/shared/lib/auth/organizationScope";
+import { createRequestContainer } from "@open-mercato/shared/lib/di/container";
+import { MarketingForm } from "../../data/entities.js";
+import { buildRequestCommandContext, commandErrorResponse } from "../shared.js";
+export const metadata = {
+    GET: { requireAuth: true, requireFeatures: ['marketing_automation.campaigns.view'] },
+    POST: { requireAuth: true, requireFeatures: ['marketing_automation.campaigns.manage'] },
+};
+export async function GET(req) {
+    const auth = await getAuthFromRequest(req);
+    if (!auth?.tenantId)
+        return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    const organizationId = resolveActiveOrganizationId(auth);
+    if (!organizationId)
+        return organizationScopeRequiredResponse();
+    const container = await createRequestContainer();
+    const em = container.resolve('em');
+    const rows = await em.find(MarketingForm, { tenantId: auth.tenantId, organizationId }, { orderBy: { updatedAt: 'DESC' } });
+    return NextResponse.json({
+        items: rows.map((row) => ({
+            id: row.id,
+            title: row.title,
+            slug: row.slug,
+            status: row.status,
+            doubleOptInEnabled: row.doubleOptInEnabled,
+            updatedAt: row.updatedAt.toISOString(),
+        })),
+    });
+}
+const body = z.object({
+    title: z.string().min(1),
+    slug: z.string().min(1),
+    description: z.string().optional(),
+});
+export async function POST(req) {
+    const auth = await getAuthFromRequest(req);
+    if (!auth?.tenantId)
+        return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    const organizationId = resolveActiveOrganizationId(auth);
+    if (!organizationId)
+        return organizationScopeRequiredResponse();
+    const parsed = body.safeParse(await req.json().catch(() => null));
+    if (!parsed.success)
+        return NextResponse.json({ error: 'Invalid request body' }, { status: 400 });
+    const container = await createRequestContainer();
+    const commandBus = container.resolve('commandBus');
+    try {
+        const { result } = await commandBus.execute('marketing_automation.forms.create', { input: parsed.data, ctx: buildRequestCommandContext(container, auth, req) });
+        return NextResponse.json({ id: result.id }, { status: 201 });
+    }
+    catch (error) {
+        return commandErrorResponse(error);
+    }
+}

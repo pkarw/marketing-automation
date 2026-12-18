@@ -1,6 +1,6 @@
 import type { EntityManager } from "@mikro-orm/postgresql";
 import { findWithDecryption } from "@open-mercato/shared/lib/encryption/find";
-import { MarketingCampaignRun, MarketingConsent, MarketingDispatchDeadLetter, MarketingConsentEvent, MarketingContactPreference, MarketingCustomerScoreEntry, MarketingInboundRequest, MarketingSubjectErasure, MarketingMessageSend, MarketingMessageSendEvent, MarketingProductWatch, MarketingReferralCode, MarketingReferralRedemption, MarketingSurveyPrompt, MarketingEmailIndex, MarketingRunWait, } from "../data/entities.js";
+import { MarketingCampaignRun, MarketingConsent, MarketingDispatchDeadLetter, MarketingConsentEvent, MarketingContactPreference, MarketingCustomerScoreEntry, MarketingInboundRequest, MarketingSubjectErasure, MarketingMessageSend, MarketingMessageSendEvent, MarketingProductWatch, MarketingReferralCode, MarketingReferralRedemption, MarketingSurveyPrompt, MarketingEmailIndex, MarketingRunWait, MarketingStaticListMember, } from "../data/entities.js";
 import type { SubjectScope } from "./subject-document.js";
 /**
  * Everything this module holds about one person, and how to stop holding it.
@@ -461,6 +461,7 @@ async function eraseWithin(em: EntityManager, subjectEntityId: string, scope: Su
     const referralsMade = await em.nativeUpdate(MarketingReferralRedemption, { tenantId: scope.tenantId, organizationId: scope.organizationId, referrerEntityId: subjectEntityId }, { referrerEntityId: null });
     const referralsReceived = await em.nativeUpdate(MarketingReferralRedemption, { tenantId: scope.tenantId, organizationId: scope.organizationId, referredEntityId: subjectEntityId }, { referredEntityId: null });
     const emailIndex = await em.nativeUpdate(MarketingEmailIndex, scoped, { subjectEntityId: null });
+    await em.nativeUpdate(MarketingStaticListMember, { ...scoped, contactId: subjectEntityId }, { contactId: null, email: '' });
     const runWaits = await em.nativeUpdate(MarketingRunWait, scoped, { subjectEntityId: null });
     const consentKept = await em.count(MarketingConsent, scoped);
     /**
@@ -524,4 +525,5 @@ export const SUBJECT_DATA_TABLES = [
     'marketing_inbound_requests',
     'marketing_email_index',
     'marketing_run_waits',
+    'marketing_static_list_members',
 ] as const;

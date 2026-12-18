@@ -6,6 +6,7 @@ import { MarketingEmailSuppression, MarketingEspEvent } from '../../../../data/e
 import { providerSecret, verifyHmacSha256 } from '../../../../lib/esp/verify.js'
 import { emitMarketingAutomationEvent } from '../../../../events.js'
 import { emailHash } from '../../../../lib/lists/import-plan.js'
+import { enforceMarketingRateLimit, optOutRateLimitConfig } from '../../../../lib/rate-limit.js'
 
 export const metadata = { POST: { requireAuth: false } }
 
@@ -15,6 +16,17 @@ function readProvider(req: Request): string {
 }
 
 export async function POST(req: Request) {
+  const container = await createRequestContainer()
+  const limited = await enforceMarketingRateLimit({
+    req,
+    container,
+    config: optOutRateLimitConfig,
+    namespace: 'esp-webhook',
+    credential: new URL(req.url).pathname,
+    errorMessage: 'Too many webhook deliveries',
+    posture: 'fail-closed',
+  })
+  if (limited) return limited
   const provider = readProvider(req)
   if (!['resend', 'postmark', 'ses'].includes(provider)) {
     return NextResponse.json({ error: 'Unknown provider' }, { status: 404 })
@@ -42,7 +54,6 @@ export async function POST(req: Request) {
   const type = String(body.type ?? body.event ?? '')
   const kind = /complaint/i.test(type) ? 'spam_complaint' : /bounce/i.test(type) ? 'hard_bounce' : 'other'
   const eventKey = typeof body.id === 'string' ? body.id : createHash('sha256').update(raw).digest('hex')
-  const container = await createRequestContainer()
   const em = container.resolve<EntityManager>('em')
   const scope = { tenantId, organizationId }
   const seen = await em.findOne(MarketingEspEvent, { ...scope, provider, eventKey })

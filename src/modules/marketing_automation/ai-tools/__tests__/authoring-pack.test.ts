@@ -1,4 +1,5 @@
 import { marketingAuthoringAiTools } from '../authoring-pack'
+import { marketingGrowthAiTools } from '../growth-pack'
 import { requireToolScope } from '../types'
 import aiTools from '../../ai-tools'
 
@@ -15,7 +16,10 @@ describe('the marketing AI tool pack', () => {
     // The root spreads the pack into a new array, so compare CONTENTS: what matters is that the
     // generator sees every tool the pack defines, not that it sees the same array object.
     const rootNames = (aiTools as unknown as Array<{ name: string }>).map((tool) => tool.name)
-    expect(rootNames).toEqual(tools.map((tool) => tool.name))
+    expect(rootNames).toEqual([
+      ...tools.map((tool) => tool.name),
+      ...marketingGrowthAiTools.map((tool) => tool.name),
+    ])
     expect(tools.length).toBeGreaterThan(0)
   })
 

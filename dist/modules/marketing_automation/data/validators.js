@@ -44,6 +44,12 @@ export const campaignSendPolicySchema = z.object({
      * outranks a guess. When both are set the authored hour applies and the learned one is ignored.
      */
     sendHour: z.number().int().min(0).max(23).nullable().default(null),
+    /**
+     * Pause promotional sends while an open deal exists. Absent inherits the tenant default,
+     * which is off.
+     */
+    pauseOnOpenDeal: z.boolean().optional(),
+    openDealHoldDays: z.number().int().positive().max(365).optional(),
 }).superRefine((policy, ctx) => {
     /**
      * An authored hour inside the campaign's OWN quiet window is refused at save time.
@@ -87,6 +93,10 @@ export const campaignDefinitionSchema = z.object({
      * saved before this key existed.
      */
     exit: audienceSchema.optional(),
+    /** Leave the journey when the subject has an open deal. Absent means do not. */
+    exitCriteria: z.object({
+        pauseOnOpenDeal: z.boolean().optional(),
+    }).optional(),
     reentryPolicy: campaignReentrySchema.optional(),
     steps: z.array(campaignStepSchema).default([]),
     canvas: campaignCanvasSchema.optional(),
@@ -97,6 +107,16 @@ export const campaignTriggerSchema = z.discriminatedUnion('kind', [
     z.object({
         kind: z.literal('event'),
         eventId: z.string().min(1),
+        /**
+         * Deal triggers can name a pipeline or a stage. Stored on the trigger row and applied
+         * when the event arrives. Absent matches every deal.
+         */
+        filters: z.object({
+            pipelineId: z.string().uuid().optional(),
+            pipelineStageId: z.string().uuid().optional(),
+            pipelineStage: z.string().trim().min(1).max(100).optional(),
+            outcome: z.string().trim().min(1).max(40).optional(),
+        }).optional(),
     }),
     z.object({
         kind: z.literal('schedule'),
