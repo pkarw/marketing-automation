@@ -7,6 +7,7 @@ import type { SplitVariantShare } from "../lib/canvas/graph-mapping.js";
 import type { CampaignStep } from "../lib/engine/types.js";
 import type { CampaignTriggerInput } from "../data/validators.js";
 import { formatDuration } from "../lib/canvas/duration.js";
+import { immediateTriggerCaptionKey } from "../lib/canvas/trigger-caption.js";
 import type { NodeIssue } from "./validation.js";
 const ACCENT: Record<string, string> = {
     triggerEntry: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300',
@@ -96,7 +97,8 @@ export function TriggerEntryNode({ data, selected }: {
     const extra = data.lines.length > 1
         ? t('marketing_automation.canvas.trigger.more', '+{count} more').replace('{count}', String(data.lines.length - 1))
         : null;
-    return (<NodeFrame kind="triggerEntry" width="w-[320px]" title={t('marketing_automation.canvas.node.trigger.title', 'Trigger')} summary={[summary, extra].filter(Boolean).join(' · ')} selected={selected} issues={data.triggers.length === 0 ? [{ nodeId: 'trigger-entry', severity: 'error', messageKey: 'marketing_automation.validation.noTriggers' }] : undefined}/>);
+    const captionKey = immediateTriggerCaptionKey(data.triggers);
+    return (<NodeFrame kind="triggerEntry" width="w-[320px]" title={t('marketing_automation.canvas.node.trigger.title', 'Trigger')} summary={[summary, extra, captionKey ? t(captionKey, 'as it happens') : null].filter(Boolean).join(' · ')} selected={selected} issues={data.triggers.length === 0 ? [{ nodeId: 'trigger-entry', severity: 'error', messageKey: 'marketing_automation.validation.noTriggers' }] : undefined}/>);
 }
 export type AudienceNodeData = {
     isEveryone: boolean;

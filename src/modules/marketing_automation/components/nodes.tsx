@@ -11,6 +11,7 @@ import type { SplitVariantShare } from '../lib/canvas/graph-mapping'
 import type { CampaignStep } from '../lib/engine/types'
 import type { CampaignTriggerInput } from '../data/validators'
 import { formatDuration } from '../lib/canvas/duration'
+import { immediateTriggerCaptionKey } from '../lib/canvas/trigger-caption'
 import type { NodeIssue } from './validation'
 
 const ACCENT: Record<string, string> = {
@@ -125,12 +126,13 @@ export function TriggerEntryNode({ data, selected }: { data: TriggerEntryData; s
   const extra = data.lines.length > 1
     ? t('marketing_automation.canvas.trigger.more', '+{count} more').replace('{count}', String(data.lines.length - 1))
     : null
+  const captionKey = immediateTriggerCaptionKey(data.triggers)
   return (
     <NodeFrame
       kind="triggerEntry"
       width="w-[320px]"
       title={t('marketing_automation.canvas.node.trigger.title', 'Trigger')}
-      summary={[summary, extra].filter(Boolean).join(' · ')}
+      summary={[summary, extra, captionKey ? t(captionKey, 'as it happens') : null].filter(Boolean).join(' · ')}
       selected={selected}
       issues={data.triggers.length === 0 ? [{ nodeId: 'trigger-entry', severity: 'error', messageKey: 'marketing_automation.validation.noTriggers' }] : undefined}
     />

@@ -5,6 +5,7 @@ import { Handle, Position } from "@xyflow/react";
 import { Bell, Clock, Copy, Gift, GitBranch, Mail, MessageSquareHeart, Plus, Radio, Star, Tag, UserCheck, Users, Zap, AlertTriangle, CircleAlert, } from "lucide-react";
 import { useT } from "@open-mercato/shared/lib/i18n/context";
 import { formatDuration } from "../lib/canvas/duration.js";
+import { immediateTriggerCaptionKey } from "../lib/canvas/trigger-caption.js";
 const ACCENT = {
     triggerEntry: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300',
     audience: 'bg-indigo-500/15 text-indigo-700 dark:text-indigo-300',
@@ -54,7 +55,8 @@ export function TriggerEntryNode({ data, selected }) {
     const extra = data.lines.length > 1
         ? t('marketing_automation.canvas.trigger.more', '+{count} more').replace('{count}', String(data.lines.length - 1))
         : null;
-    return (_jsx(NodeFrame, { kind: "triggerEntry", width: "w-[320px]", title: t('marketing_automation.canvas.node.trigger.title', 'Trigger'), summary: [summary, extra].filter(Boolean).join(' · '), selected: selected, issues: data.triggers.length === 0 ? [{ nodeId: 'trigger-entry', severity: 'error', messageKey: 'marketing_automation.validation.noTriggers' }] : undefined }));
+    const captionKey = immediateTriggerCaptionKey(data.triggers);
+    return (_jsx(NodeFrame, { kind: "triggerEntry", width: "w-[320px]", title: t('marketing_automation.canvas.node.trigger.title', 'Trigger'), summary: [summary, extra, captionKey ? t(captionKey, 'as it happens') : null].filter(Boolean).join(' · '), selected: selected, issues: data.triggers.length === 0 ? [{ nodeId: 'trigger-entry', severity: 'error', messageKey: 'marketing_automation.validation.noTriggers' }] : undefined }));
 }
 export function AudienceNode({ data, selected }) {
     const t = useT();
