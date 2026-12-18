@@ -35,6 +35,8 @@ export type NarrowingPredicate =
   | { kind: 'npsScore'; op: ComparisonOp; value: number }
   | { kind: 'engagedEvent'; type: 'opened' | 'clicked' }
   | { kind: 'silentSince'; days: number }
+  | { kind: 'staticList'; listId: string }
+  | { kind: 'openDeal' }
 
 export type Narrowing =
   /** Every subject is a candidate — the expression said nothing the database can answer. */
@@ -107,6 +109,21 @@ type LeafTranslation = { predicate: NarrowingPredicate; exact: boolean } | null
 function translateLeaf(leaf: SimpleCondition): LeafTranslation {
   const field = typeof leaf.field === 'string' ? leaf.field : ''
   const operator = String(leaf.operator ?? '')
+
+  if (field === 'staticLists' && (operator === 'CONTAINS' || operator === 'in_list')) {
+    const listId = typeof leaf.value === 'string' ? leaf.value.trim() : ''
+    return listId ? { predicate: { kind: 'staticList', listId }, exact: true } : null
+  }
+
+  if (field === 'deals.openCount') {
+    const op = normalizeOp(operator)
+    const value = numericValue(leaf.value)
+    if (!op || value === null) return null
+    const requiresOne = (op === '=' || op === '>=') ? value >= 1 : op === '>' && value >= 0
+    if (!requiresOne) return null
+    const exact = (op === '>=' && value === 1) || (op === '>' && value === 0)
+    return { predicate: { kind: 'openDeal' }, exact }
+  }
 
   if (field === 'tags') {
     // Only the positive forms. `NOT_CONTAINS` and `IS_EMPTY` describe an absence, which a
@@ -372,6 +389,8 @@ export function describeNarrowing(plan: NarrowingPlan): string {
       if (predicate.kind === 'npsScore') return `survey.nps${predicate.op}${predicate.value}`
       if (predicate.kind === 'engagedEvent') return `engagement.${predicate.type}>=1`
       if (predicate.kind === 'silentSince') return `engagement.daysSinceEngaged>=${predicate.days}`
+      if (predicate.kind === 'staticList') return `staticLists:${predicate.listId}`
+      if (predicate.kind === 'openDeal') return 'deals.openCount>=1'
       return `orders.${predicate.metric}${predicate.op}${predicate.value}`
     })
     .join(plan.narrowing.kind === 'or' ? '|' : '&')

@@ -48,6 +48,11 @@ export type CampaignDefinition = {
     quietHours?: { startHour: number; endHour: number } | null
     optimizeSendTime?: boolean
     sendHour?: number | null
+    pauseOnOpenDeal?: boolean
+    openDealHoldDays?: number
+  }
+  exitCriteria?: {
+    pauseOnOpenDeal?: boolean
   }
   /**
    * Stop when this becomes true. Optional, and absent is the previous behaviour exactly.
@@ -251,6 +256,26 @@ export type SubjectDocument = {
    * segments: it would evaluate against a key that is still being built.
    */
   segments: string[]
+  /**
+   * Static lists this person is on, by list id.
+   *
+   * Always present. An empty array means "on no list", which is a real answer. `in_list` / `not_in_list`
+   * compare against it.
+   */
+  staticLists: string[]
+  /**
+   * CRM deals for this person and the companies they work at.
+   *
+   * Omitted when the deals tables are not there. Present, with `openCount: 0`, when they are and the
+   * person has no open deal — zero is a count, not missing data.
+   */
+  deals?: {
+    openCount: number
+    openValue: number
+    lastOutcome?: 'won' | 'lost' | 'closed'
+    daysSinceClosed?: number
+    stage?: string
+  }
   /** Scalars the triggering event contributed. */
   trigger: Record<string, unknown>
   /**

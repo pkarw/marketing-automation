@@ -80,7 +80,15 @@ function evaluateNode(
 
   if (hasMissingMagnitudeOperand(expression, subject)) return false
 
-  return evaluateExpression(expression, subject, context)
+  const rawOperator = String(expression.operator)
+  const operator = expression.field === 'staticLists' && rawOperator === 'in_list'
+    ? 'CONTAINS'
+    : expression.field === 'staticLists' && rawOperator === 'not_in_list'
+      ? 'NOT_CONTAINS'
+      : expression.operator
+  const leaf = operator === expression.operator ? expression : { ...expression, operator }
+
+  return evaluateExpression(leaf, subject, context)
 }
 
 /**

@@ -57,4 +57,12 @@ export const CUSTOMER_ENTITIES = 'customer_entities'
 export const CUSTOMER_PEOPLE = 'customer_people'
 export const CUSTOMER_TAGS = 'customer_tags'
 export const CUSTOMER_TAG_ASSIGNMENTS = 'customer_tag_assignments'
-export const CUSTOMER_DEAL_PERSON_LINKS = 'customer_deal_person_links'
+/**
+ * Deal ↔ person links. Open Mercato `0.11.1-develop` names this table `customer_deal_people`
+ * (`CustomerDealPersonLink` in `customers/data/entities.ts`). A different spelling matches no relation.
+ */
+export const CUSTOMER_DEAL_PEOPLE = 'customer_deal_people'
+export const CUSTOMER_DEALS = 'customer_deals'
+export const CUSTOMER_DEAL_COMPANIES = 'customer_deal_companies'
+export const CUSTOMER_PERSON_COMPANY_LINKS = 'customer_person_company_links'
+export const CUSTOMER_DEAL_STAGE_TRANSITIONS = 'customer_deal_stage_transitions'

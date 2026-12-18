@@ -12,6 +12,7 @@ import { LEAD_ROUTING_CONFIG } from '../../lib/lead-routing.js'
 import { AUTO_APPLY_CONFIG_NAME, AUTO_APPLY_MARGIN_CONFIG_NAME } from '../../lib/auto-winner.js'
 import { VALUE_HORIZON_CONFIG_NAME } from '../../lib/value-horizon.js'
 import { DEFAULT_WINNER_METRIC, WINNER_METRIC_CONFIG_NAME } from '../../lib/winner-metric.js'
+import { PAUSE_ON_OPEN_DEAL_CONFIG } from '../../lib/deal-guard-policy.js'
 import {
   CONSENT_POLICY_LEGACY_CONFIG,
   CONSENT_POLICY_VERSION,
@@ -134,6 +135,8 @@ const bodySchema = z.object({
    * the operator has now answered the question the migration asked for them.
    */
   unrecordedConsentAllowsSending: z.boolean().optional(),
+  /** Tenant default for pausing promotional sends while an open deal exists. Off when omitted on read. */
+  pauseOnOpenDeal: z.boolean().optional(),
 })
 
 type ConfigScope = { tenantId?: string | null; organizationId?: string | null }
@@ -184,7 +187,7 @@ export async function GET(req: Request) {
     organizationId: scope.organizationId ?? '',
   })
 
-  const [template, tiers, brandVoice, referralTemplate, routingPool, autoApply, autoApplyMargin, horizon, winnerMetric] = await Promise.all([
+  const [template, tiers, brandVoice, referralTemplate, routingPool, autoApply, autoApplyMargin, horizon, winnerMetric, pauseOnOpenDeal] = await Promise.all([
     service.getValue<unknown>(MODULE_ID, PRODUCT_URL_TEMPLATE_CONFIG, { scope }),
     service.getValue<unknown>(MODULE_ID, TIER_CONFIG_NAME, { scope }),
     service.getValue<unknown>(MODULE_ID, BRAND_VOICE_CONFIG, { scope }),
@@ -194,6 +197,7 @@ export async function GET(req: Request) {
     service.getValue<unknown>(MODULE_ID, AUTO_APPLY_MARGIN_CONFIG_NAME, { scope }),
     service.getValue<unknown>(MODULE_ID, VALUE_HORIZON_CONFIG_NAME, { scope }),
     service.getValue<unknown>(MODULE_ID, WINNER_METRIC_CONFIG_NAME, { scope }),
+    service.getValue<unknown>(MODULE_ID, PAUSE_ON_OPEN_DEAL_CONFIG, { defaultValue: false, scope }),
   ])
 
   const readNumber = (value: unknown, fallback: number): number => {
@@ -218,6 +222,7 @@ export async function GET(req: Request) {
     // Anything unrecognised reads as the default rather than being echoed back: the screen offers two choices.
     splitWinnerMetric: winnerMetric === 'revenue' ? 'revenue' : DEFAULT_WINNER_METRIC,
     unrecordedConsentAllowsSending: policy.unrecordedConsentAllowsSending,
+    pauseOnOpenDeal: pauseOnOpenDeal === true || pauseOnOpenDeal === 'true',
     consentPolicyLegacyDefault: policy.legacyUpgrade,
   })
 }
@@ -263,6 +268,9 @@ export async function PUT(req: Request) {
   }
   if (parsed.data.valueHorizonYears !== undefined) {
     await service.setValue(MODULE_ID, VALUE_HORIZON_CONFIG_NAME, parsed.data.valueHorizonYears, scope)
+  }
+  if (parsed.data.pauseOnOpenDeal !== undefined) {
+    await service.setValue(MODULE_ID, PAUSE_ON_OPEN_DEAL_CONFIG, parsed.data.pauseOnOpenDeal, scope)
   }
   if (parsed.data.unrecordedConsentAllowsSending !== undefined) {
     await service.setValue(MODULE_ID, UNRECORDED_CONSENT_CONFIG, parsed.data.unrecordedConsentAllowsSending, scope)

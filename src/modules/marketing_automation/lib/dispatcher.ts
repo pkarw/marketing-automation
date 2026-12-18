@@ -5,6 +5,9 @@ import { campaignDefinitionSchema } from '../data/validators.js'
 import type { CampaignTriggerInput } from '../data/validators.js'
 import type { StepDeps } from '../steps/deps.js'
 import { matchesAudience } from './engine/audience.js'
+import { dealTriggerFiltersMatch, readDealTriggerFilters } from './engine/deal-filters.js'
+import { subjectHasOpenDeal } from './crm/deal-read.js'
+import { resolvePauseOnOpenDeal } from './deal-guard-policy.js'
 import { executeRun } from './engine/executor.js'
 import type { ExecutorSideEffects, SendPolicy } from './engine/executor.js'
 import { getMarketingStep } from './engine/registry.js'
@@ -106,13 +109,29 @@ export function readDefinition(campaign: MarketingCampaign): CampaignDefinition 
   return campaignDefinitionSchema.parse(campaign.definition) as CampaignDefinition
 }
 
-function readSendPolicy(definition: CampaignDefinition): SendPolicy {
+function readSendPolicy(definition: CampaignDefinition, pauseOnOpenDeal = false): SendPolicy {
   return {
     frequencyCap: definition.sendPolicy?.frequencyCap ?? null,
     quietHours: definition.sendPolicy?.quietHours ?? null,
     optimizeSendTime: definition.sendPolicy?.optimizeSendTime === true,
     sendHour: definition.sendPolicy?.sendHour ?? null,
+    pauseOnOpenDeal,
+    openDealHoldDays: definition.sendPolicy?.openDealHoldDays,
   }
+}
+
+async function policyFor(
+  deps: DispatchDeps,
+  campaign: MarketingCampaign,
+  definition: CampaignDefinition,
+): Promise<SendPolicy> {
+  const broadcast = campaign.mode === 'broadcast'
+    ? broadcastConfigSchema.safeParse(campaign.broadcastConfig ?? {})
+    : null
+  const broadcastFlag = broadcast?.success ? broadcast.data.pauseOnOpenDeal : undefined
+  const explicit = definition.sendPolicy?.pauseOnOpenDeal ?? broadcastFlag
+  const pauseOnOpenDeal = await resolvePauseOnOpenDeal(deps.container, deps.scope, explicit)
+  return readSendPolicy(definition, pauseOnOpenDeal)
 }
 
 /**
@@ -177,6 +196,10 @@ export function buildEffects(
       : Promise.resolve('UTC'),
     // Only ever called when the policy asked for it — see the executor's gate chain. One query per
     // send is affordable; one query per send nobody wanted is not.
+    hasOpenActiveDeal: async (subjectEntityId) => {
+      if (!subjectEntityId) return false
+      return subjectHasOpenDeal(deps.em, subjectEntityId, deps.scope)
+    },
     resolvePreferredSendHour: async (subjectEntityId) => {
       if (!subjectEntityId) return null
       const timeZone = await loadSubjectTimeZone(deps.em, subjectEntityId, deps.scope)
@@ -249,7 +272,7 @@ async function persist(
     stepLog: StepOutcome[]
     context: AutomationContext
   },
-  exit?: { expression: CampaignDefinition['exit']; startedAt: Date },
+  exit?: { expression: CampaignDefinition['exit']; startedAt: Date; pauseOnOpenDeal?: boolean },
 ): Promise<'completed' | 'waiting' | 'retrying' | 'dead'> {
   /**
    * Where a retry resumes if the ORCHESTRATION throws rather than a step.
@@ -266,8 +289,9 @@ async function persist(
   }
 
   try {
+    let stop = false
     if (exit?.expression && run.subjectEntityId) {
-      const stop = await campaignExitMatches(deps.em, deps.scope, {
+      stop = await campaignExitMatches(deps.em, deps.scope, {
         campaignId: run.campaignId,
         subjectEntityId: run.subjectEntityId,
         expression: exit.expression,
@@ -275,7 +299,11 @@ async function persist(
         now: deps.now,
         logger: deps.logger,
       })
-      if (stop) {
+    }
+    const openDealExit = exit?.pauseOnOpenDeal === true && run.subjectEntityId
+      ? await subjectHasOpenDeal(deps.em, run.subjectEntityId, deps.scope).catch(() => false)
+      : false
+    if (stop || openDealExit) {
         await applyTransition(deps.em, run.id, deps.scope, claimToken, {
           kind: 'exited',
           stepId: state.currentStepId ?? null,
@@ -286,13 +314,12 @@ async function persist(
               type: 'exit',
               status: 'skipped',
               at: deps.now.toISOString(),
-              detail: 'exit condition matched',
+              detail: openDealExit && !stop ? 'open active deal' : 'exit condition matched',
             },
           ],
           context: state.context,
         }, deps.now)
         return 'completed'
-      }
     }
 
     const transition = await executeRun(
@@ -571,9 +598,13 @@ export async function startCampaignForSubject(
     { id: run.id, campaignId: campaign.id, subjectEntityId: input.subjectEntityId, attempts: 0 },
     claimToken,
     definition.steps,
-    readSendPolicy(definition),
+    await policyFor(deps, campaign, definition),
     { currentStepIndex: 0, stepLog: [], context },
-    definition.exit ? { expression: definition.exit, startedAt: deps.now } : undefined,
+    {
+      expression: definition.exit,
+      startedAt: deps.now,
+      pauseOnOpenDeal: definition.exitCriteria?.pauseOnOpenDeal === true,
+    },
   )
   return 'started'
 }
@@ -651,9 +682,13 @@ export async function dispatchEvent(
   // repeated emission of the same fact both arrive at the same key.
   const occurrenceKey = occurrenceKeyFor(input.eventId, deps.scope, input.eventPayload)
   const allCandidates = await findCampaignsForEvent(deps.em, input.eventId, deps.scope)
-  const candidates = input.restrictToCampaignId
+  const scoped = input.restrictToCampaignId
     ? allCandidates.filter((entry) => entry.campaign.id === input.restrictToCampaignId)
     : allCandidates
+  const candidates = scoped.filter((entry) => dealTriggerFiltersMatch(
+    readDealTriggerFilters(entry.trigger.sweepParams),
+    input.triggerContext,
+  ))
   if (!candidates.length) return result
 
   // Loaded once for the whole dispatch: every campaign reacting to this event sees the same ladder and the
@@ -769,13 +804,17 @@ export async function resumeRun(
     { id: run.id, campaignId: run.campaignId, subjectEntityId: run.subjectEntityId ?? null, attempts: run.attempts },
     claimToken,
     definition.steps,
-    readSendPolicy(definition),
+    await policyFor(deps, campaign, definition),
     {
       currentStepIndex: run.currentStepIndex,
       currentStepId: run.currentStepId ?? null,
       stepLog: run.stepLog as unknown as StepOutcome[],
       context,
     },
-    definition.exit ? { expression: definition.exit, startedAt: run.startedAt } : undefined,
+    {
+      expression: definition.exit,
+      startedAt: run.startedAt,
+      pauseOnOpenDeal: definition.exitCriteria?.pauseOnOpenDeal === true,
+    },
   )
 }

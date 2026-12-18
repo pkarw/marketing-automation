@@ -42,7 +42,7 @@ export type AudienceValueKind =
 export type AudienceOptionSource = 'segments' | 'tags' | 'categories' | 'channels' | 'tiers' | 'locales' | 'consentStates'
 
 export type AudienceFieldGroup =
-  | 'journey' | 'lists' | 'consent' | 'orders' | 'value' | 'loyalty' | 'engagement' | 'location' | 'survey' | 'customer'
+  | 'journey' | 'lists' | 'deals' | 'consent' | 'orders' | 'value' | 'loyalty' | 'engagement' | 'location' | 'survey' | 'customer'
 
 export type AudienceField = {
   path: string
@@ -77,6 +77,11 @@ export const AUDIENCE_FIELDS: AudienceField[] = [
   { path: 'since.days', group: 'journey', labelKey: key('since.days'), kind: 'days', operators: COUNT, exitOnly: true, hintKey: key('since.days.hint') },
   { path: 'segments', group: 'lists', labelKey: key('segments'), kind: 'inList', operators: MEMBERSHIP, optionSource: 'segments' },
   { path: 'tags', group: 'lists', labelKey: key('tags'), kind: 'inList', operators: MEMBERSHIP, optionSource: 'tags' },
+  { path: 'staticLists', group: 'lists', labelKey: key('staticLists'), kind: 'text', operators: ['CONTAINS', 'NOT_CONTAINS'], hintKey: key('staticLists.hint') },
+  { path: 'deals.openCount', group: 'deals', labelKey: key('deals.openCount'), kind: 'number', operators: COUNT, min: 0, hintKey: key('deals.openCount.hint') },
+  { path: 'deals.openValue', group: 'deals', labelKey: key('deals.openValue'), kind: 'money', operators: AMOUNT, min: 0 },
+  { path: 'deals.lastOutcome', group: 'deals', labelKey: key('deals.lastOutcome'), kind: 'choice', operators: EXACT },
+  { path: 'deals.daysSinceClosed', group: 'deals', labelKey: key('deals.daysSinceClosed'), kind: 'days', operators: AMOUNT, min: 0, hintKey: key('deals.daysSinceClosed.hint') },
 
   {
     path: 'consent.email',

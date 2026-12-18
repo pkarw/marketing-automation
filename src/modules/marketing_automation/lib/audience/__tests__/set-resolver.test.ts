@@ -49,6 +49,14 @@ function fakeSource(data: {
       calls.push(`nps:${key}`)
       return data.nps?.[key] ?? []
     },
+    async staticListMembers(listId: string) {
+      calls.push(`list:${listId}`)
+      return []
+    },
+    async openDealMembers() {
+      calls.push('open-deal')
+      return []
+    },
   }
 }
 

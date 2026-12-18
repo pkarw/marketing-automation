@@ -6,6 +6,10 @@ import type { SubjectScope } from '../subject-document.js'
 import {
   CATALOG_PRODUCT_CATEGORIES,
   CATALOG_PRODUCT_CATEGORY_ASSIGNMENTS,
+  CUSTOMER_DEAL_COMPANIES,
+  CUSTOMER_DEAL_PEOPLE,
+  CUSTOMER_DEALS,
+  CUSTOMER_PERSON_COMPANY_LINKS,
   CUSTOMER_TAGS,
   CUSTOMER_TAG_ASSIGNMENTS,
   SALES_CHANNELS,
@@ -38,6 +42,8 @@ export type CandidateSource = {
   npsMembers(op: ComparisonOp, value: number): Promise<string[]>
   engagedMembers(type: 'opened' | 'clicked'): Promise<string[]>
   silentSinceMembers(days: number): Promise<string[]>
+  staticListMembers(listId: string): Promise<string[]>
+  openDealMembers(): Promise<string[]>
 }
 
 /**
@@ -83,7 +89,11 @@ async function resolvePredicate(
             ? await source.silentSinceMembers(predicate.days)
           : predicate.kind === 'npsScore'
             ? await source.npsMembers(predicate.op, predicate.value)
-            : await source.orderMetricMembers(predicate.metric, predicate.op, predicate.value)
+            : predicate.kind === 'staticList'
+              ? await source.staticListMembers(predicate.listId)
+              : predicate.kind === 'openDeal'
+                ? await source.openDealMembers()
+                : await source.orderMetricMembers(predicate.metric, predicate.op, predicate.value)
 
   if (rows.length > state.maxSet) return { ids: null, abandoned: true }
   return { ids: new Set(rows), abandoned: false }
@@ -437,6 +447,55 @@ export function createSqlCandidateSource(
         [scope.tenantId, scope.organizationId, value, CANDIDATE_ROW_CEILING],
       )
       return rows.map((row) => row.subject_entity_id).filter(Boolean)
+    },
+
+    async staticListMembers(listId: string): Promise<string[]> {
+      const rows = await em.getConnection().execute<{ contact_id: string }[]>(
+        `select distinct contact_id
+           from marketing_static_list_members
+          where tenant_id = ? and organization_id = ?
+            and list_id = ?
+            and contact_id is not null
+            and consent_status = 'subscribed'
+          limit ?`,
+        [scope.tenantId, scope.organizationId, listId, CANDIDATE_ROW_CEILING],
+      )
+      return rows.map((row) => row.contact_id).filter(Boolean)
+    },
+
+    async openDealMembers(): Promise<string[]> {
+      const rows = await em.getConnection().execute<{ entity_id: string }[]>(
+        `select distinct person_id as entity_id
+           from (
+             select p.person_entity_id as person_id
+               from ${CUSTOMER_DEAL_PEOPLE} p
+               join ${CUSTOMER_DEALS} d on d.id = p.deal_id
+              where d.tenant_id = ? and d.organization_id = ?
+                and d.deleted_at is null
+                and d.closure_outcome is null
+                and lower(d.status) not in ('win', 'won', 'lost', 'loose', 'closed')
+             union
+             select link.person_entity_id as person_id
+               from ${CUSTOMER_DEAL_COMPANIES} c
+               join ${CUSTOMER_DEALS} d on d.id = c.deal_id
+               join ${CUSTOMER_PERSON_COMPANY_LINKS} link
+                 on link.company_entity_id = c.company_entity_id
+                and link.deleted_at is null
+                and link.tenant_id = d.tenant_id
+                and link.organization_id = d.organization_id
+              where d.tenant_id = ? and d.organization_id = ?
+                and d.deleted_at is null
+                and d.closure_outcome is null
+                and lower(d.status) not in ('win', 'won', 'lost', 'loose', 'closed')
+           ) people
+          limit ?`,
+        [
+          scope.tenantId, scope.organizationId,
+          scope.tenantId, scope.organizationId,
+          CANDIDATE_ROW_CEILING,
+        ],
+      )
+      return rows.map((row) => row.entity_id).filter(Boolean)
     },
   }
 }

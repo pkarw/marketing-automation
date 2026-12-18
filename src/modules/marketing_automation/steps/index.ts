@@ -12,6 +12,9 @@ import { ifElseStep } from './if-else.js'
 import { splitStep } from './split.js'
 import { waitForEventStep } from './wait-for-event.js'
 import { waitStep } from './wait.js'
+import { createDealStep } from './create-deal.js'
+import { createTaskStep } from './create-task.js'
+import { addNoteStep } from './add-note.js'
 
 /** Step types this module ships. Other modules add their own through the registry. */
 export const builtInSteps: StepHandler<StepDeps>[] = [
@@ -27,6 +30,9 @@ export const builtInSteps: StepHandler<StepDeps>[] = [
   assignOwnerStep,
   notifyStep,
   sendSignalStep,
+  createDealStep,
+  createTaskStep,
+  addNoteStep,
 ]
 
 export {
