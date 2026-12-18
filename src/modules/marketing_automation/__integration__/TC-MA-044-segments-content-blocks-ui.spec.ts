@@ -87,6 +87,30 @@ function segmentRow(page: Page, name: string) {
 }
 
 /**
+ * The guided audience editor. The first catalogued field is "Saved segment"; a click before the
+ * catalogue has loaded does nothing, so this retries until the rule is actually on the screen.
+ */
+async function addCondition(page: Page): Promise<void> {
+  const rule = page.getByRole('combobox').filter({ hasText: 'Saved segment' })
+  for (let attempt = 0; attempt < 8; attempt += 1) {
+    if (await rule.isVisible().catch(() => false)) return
+    await page.getByRole('button', { name: 'Add a condition' }).click()
+    if (await rule.isVisible().catch(() => false)) return
+    await page.waitForTimeout(250)
+  }
+  await expect(rule).toBeVisible()
+}
+
+/** The value box of the guided rule, after the name and description inputs. */
+function conditionValue(page: Page) {
+  return page.locator('aside').locator('input[type="text"]').last()
+}
+
+function blockHtml(page: Page) {
+  return page.locator('textarea')
+}
+
+/**
  * TC-MA-044: the segments and content blocks screens, driven as an operator would.
  *
  * Every segment the bulk action touches is narrowed to this spec's own fixture by display name — other specs
@@ -116,14 +140,15 @@ test.describe('TC-MA-044 segments and content blocks screens', () => {
 
       await expect(page.getByText('New segment').first()).toBeVisible()
       await expect(page.getByRole('button', { name: 'Save' })).toBeDisabled()
-      await expect(page.getByText('No conditions defined')).toBeVisible()
+      await expect(page.getByText('Everyone the trigger produces. Add a condition to narrow it down.')).toBeVisible()
 
       await fillControlledInput(page.locator('#segment-name'), name)
       await fillControlledInput(page.locator('#segment-description'), 'Made by TC-MA-044')
-      await page.getByRole('button', { name: 'Add First Condition' }).click()
-      await fillControlledInput(page.getByPlaceholder('e.g., status, user.email'), 'customer.displayName')
-      await fillControlledInput(page.getByPlaceholder('e.g., "ACTIVE" or ["A","B"]'), marker)
-      await expect(page.getByPlaceholder('e.g., status, user.email')).toHaveValue('customer.displayName')
+      await addCondition(page)
+      await page.getByRole('combobox').filter({ hasText: 'Saved segment' }).click()
+      await page.getByRole('option', { name: 'Name', exact: true }).click()
+      await fillControlledInput(conditionValue(page), marker)
+      await expect(page.getByRole('combobox').filter({ hasText: 'Name' })).toBeVisible()
       await page.getByRole('button', { name: 'Save' }).click()
 
       await expect(page.getByText('Segment saved.')).toBeVisible({ timeout: 20_000 })
@@ -141,7 +166,7 @@ test.describe('TC-MA-044 segments and content blocks screens', () => {
       await expect(page.getByText(`Editing ${name}`)).toBeVisible()
       await expect(page.locator('#segment-name')).toHaveValue(name)
       await expect(page.getByText(`Referenced in an audience as ${created!.slug}. It does not change when the name does.`)).toBeVisible()
-      await expect(page.getByPlaceholder('e.g., "ACTIVE" or ["A","B"]')).toHaveValue(marker)
+      await expect(conditionValue(page)).toHaveValue(marker)
 
       // Unsaved work is not thrown away without asking.
       await fillControlledInput(page.locator('#segment-description'), 'Edited by TC-MA-044')
@@ -246,12 +271,12 @@ test.describe('TC-MA-044 segments and content blocks screens', () => {
       await expect(row).toBeVisible({ timeout: 20_000 })
 
       await fillControlledInput(page.locator('#segment-name'), draftName)
-      await page.getByRole('button', { name: 'Add First Condition' }).click()
+      await addCondition(page)
 
       await clickRowAction(page, row, 'Edit')
       await confirmDialog(page, 'Cancel', 'This segment has changes that have not been saved.')
       await expect(page.locator('#segment-name')).toHaveValue(draftName)
-      await expect(page.getByPlaceholder('e.g., status, user.email')).toBeVisible()
+      await expect(page.getByRole('combobox').filter({ hasText: 'Saved segment' })).toBeVisible()
 
       const url = page.url()
       const away = page.locator('a[href^="/backend"]:not([href^="/backend/marketing/segments"])').filter({ visible: true }).first()
@@ -287,7 +312,7 @@ test.describe('TC-MA-044 segments and content blocks screens', () => {
       await expect(save).toBeDisabled()
       await fillControlledInput(page.locator('#block-name'), 'QA UI footer')
       await expect(save).toBeEnabled()
-      await fillControlledInput(page.locator('#block-html'), '<p>QA footer</p>')
+      await fillControlledInput(blockHtml(page), '<p>QA footer</p>')
       await save.click()
       await expect(page.getByText('Saved.')).toBeVisible({ timeout: 20_000 })
 
@@ -302,8 +327,8 @@ test.describe('TC-MA-044 segments and content blocks screens', () => {
       // The reference is immutable once created: messages point at it.
       await expect(page.locator('#block-key')).toBeDisabled()
       await expect(page.locator('#block-key')).toHaveValue(key)
-      await expect(page.locator('#block-html')).toHaveValue('<p>QA footer</p>')
-      await fillControlledInput(page.locator('#block-html'), '<p>QA footer, edited</p>')
+      await expect(blockHtml(page)).toHaveValue('<p>QA footer</p>')
+      await fillControlledInput(blockHtml(page), '<p>QA footer, edited</p>')
       await save.click()
       await expect.poll(async () => (await findBlock(request, token, key))?.html, { timeout: 20_000 })
         .toBe('<p>QA footer, edited</p>')
@@ -351,11 +376,8 @@ test.describe('TC-MA-044 segments and content blocks screens', () => {
       await login(page, 'admin')
       await openScreen(page, '/backend/marketing/segments', SEGMENTS_PATH)
       await fillControlledInput(page.locator('#segment-name'), name)
-      await page.getByRole('button', { name: 'Add First Condition' }).click()
-      await fillControlledInput(page.getByPlaceholder('e.g., status, user.email'), 'segments')
-      await page.getByRole('combobox').filter({ hasText: 'Equals' }).click()
-      await page.getByRole('option', { name: 'Contains', exact: true }).click()
-      await fillControlledInput(page.getByPlaceholder('e.g., "ACTIVE" or ["A","B"]'), 'anything')
+      // The guided editor's first field is "Saved segment", which is the reference the server refuses.
+      await addCondition(page)
       const refused = page.waitForResponse((response) =>
         response.url().includes(SEGMENTS_PATH) && response.request().method() === 'POST')
       await page.getByRole('button', { name: 'Save' }).click()

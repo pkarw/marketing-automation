@@ -87,6 +87,35 @@ describe('the unsubscribe link', () => {
    * A test send has no run, so it can have no unsubscribe link — and must not grow a footer pointing at a
    * URL that would 404 for the author who clicks it to check.
    */
+  test('a preview shows {{preferencesUrl}} as the preference centre, including inside a content block', () => {
+    const link = 'https://shop.example/nordic/portal/marketing-preferences'
+    const { subject, html } = renderEmail(
+      {
+        subject: 'Manage {{preferencesUrl}}',
+        bodyHtml: '<p>Hi</p>{{block:footer}}',
+        track: false,
+      },
+      ctx,
+      {
+        blocks: { footer: '<p><a href="{{preferencesUrl}}">Preferences</a></p>' },
+        preferencesUrl: link,
+      },
+    )
+    expect(subject).toBe(`Manage ${link}`)
+    expect(html).toContain(`href="${link}"`)
+    expect(html).not.toContain('{{preferencesUrl}}')
+  })
+
+  test('a real send resolves {{preferencesUrl}} instead of mailing the braces', () => {
+    const { html } = renderEmail(
+      { subject: 'x', bodyHtml: '<p><a href="{{preferencesUrl}}">Preferences</a></p>' },
+      ctx,
+      { preferencesUrl: 'https://shop.example/nordic/portal/marketing-preferences' },
+    )
+    expect(html).not.toContain('{{preferencesUrl}}')
+    expect(html).toContain('/track/click')
+  })
+
   test('no run means no footer at all', () => {
     const { html } = renderEmail(
       { subject: 'Hello', bodyHtml: '<p>Hi</p>' },

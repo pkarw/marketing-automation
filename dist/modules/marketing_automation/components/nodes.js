@@ -1,90 +1,121 @@
 'use client';
-import { jsx as _jsx, jsxs as _jsxs, Fragment as _Fragment } from "react/jsx-runtime";
+import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
 import * as React from "react";
 import { Handle, Position } from "@xyflow/react";
+import { Bell, Clock, Copy, Gift, GitBranch, Mail, MessageSquareHeart, Plus, Radio, Star, Tag, UserCheck, Users, Zap, AlertTriangle, CircleAlert, } from "lucide-react";
 import { useT } from "@open-mercato/shared/lib/i18n/context";
-/**
- * Node shells.
- *
- * All three share one frame so the canvas reads as one system, and none of them carries a
- * status colour: a campaign node is not a status, and the DS status tokens are reserved for
- * things that actually have one.
- */
-function NodeShell({ title, subtitle, children, selected, hasSource = true, hasTarget = true, }) {
-    return (_jsxs("div", { className: [
-            'min-w-56 max-w-72 rounded-md border bg-card px-3 py-2 text-left shadow-sm',
-            selected ? 'border-primary' : 'border-border',
-        ].join(' '), children: [hasTarget ? _jsx(Handle, { type: "target", position: Position.Left, className: "!bg-muted-foreground" }) : null, _jsx("div", { className: "text-sm font-medium text-foreground", children: title }), subtitle ? _jsx("div", { className: "mt-1 text-xs text-muted-foreground", children: subtitle }) : null, children ? _jsx("div", { className: "mt-2 space-y-1", children: children }) : null, hasSource ? _jsx(Handle, { type: "source", position: Position.Right, className: "!bg-muted-foreground" }) : null] }));
+import { formatDuration } from "../lib/canvas/duration.js";
+import { immediateTriggerCaptionKey } from "../lib/canvas/trigger-caption.js";
+const ACCENT = {
+    triggerEntry: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300',
+    audience: 'bg-indigo-500/15 text-indigo-700 dark:text-indigo-300',
+    send_email: 'bg-blue-500/15 text-blue-700 dark:text-blue-300',
+    nps_survey: 'bg-pink-500/15 text-pink-700 dark:text-pink-300',
+    wait: 'bg-amber-500/15 text-amber-700 dark:text-amber-300',
+    split: 'bg-violet-500/15 text-violet-700 dark:text-violet-300',
+    add_points: 'bg-yellow-500/15 text-yellow-700 dark:text-yellow-300',
+    add_tag: 'bg-teal-500/15 text-teal-700 dark:text-teal-300',
+    assign_owner: 'bg-cyan-500/15 text-cyan-700 dark:text-cyan-300',
+    issue_referral_code: 'bg-rose-500/15 text-rose-700 dark:text-rose-300',
+    notify: 'bg-orange-500/15 text-orange-700 dark:text-orange-300',
+    send_signal: 'bg-purple-500/15 text-purple-700 dark:text-purple-300',
+};
+function iconFor(type) {
+    switch (type) {
+        case 'triggerEntry': return Zap;
+        case 'audience': return Users;
+        case 'send_email': return Mail;
+        case 'nps_survey': return MessageSquareHeart;
+        case 'wait': return Clock;
+        case 'split': return GitBranch;
+        case 'add_points': return Star;
+        case 'add_tag': return Tag;
+        case 'assign_owner': return UserCheck;
+        case 'issue_referral_code': return Gift;
+        case 'notify': return Bell;
+        case 'send_signal': return Radio;
+        default: return Mail;
+    }
 }
-export function TriggerNode({ data, selected }) {
+function NodeFrame({ kind, title, summary, selected, issues, metric, stepId, width = 'w-[300px]', children, }) {
     const t = useT();
-    const trigger = data.trigger;
-    const title = trigger.kind === 'event'
-        ? t(data.labelKey ?? `marketing_automation.trigger.${trigger.eventId}.label`, trigger.eventId)
-        : t(data.sourceLabelKey ?? 'marketing_automation.trigger.schedule.label', 'On a schedule');
-    /**
-     * A schedule says WHAT it iterates and HOW OFTEN; either alone is ambiguous on a canvas with several
-     * scheduled triggers. An event says WHEN, which is the one thing the title does not already say.
-     *
-     * It used to print the event id — `customers.person.created` under "Customer registered", which tells
-     * the author nothing they cannot already read and tells a non-technical one that they are looking at
-     * something they were not meant to touch. The contrast that does carry information is the one between
-     * the two kinds: an event fires as it happens, a sweep comes round every so often.
-     */
-    const subtitle = trigger.kind === 'event'
-        ? t('marketing_automation.trigger.event.immediate', 'as it happens')
-        : t('marketing_automation.trigger.schedule.every', 'every {interval}').replace('{interval}', trigger.scheduleValue);
-    return _jsx(NodeShell, { title: title, subtitle: subtitle, selected: selected, hasTarget: false });
+    const Icon = iconFor(kind);
+    const error = issues?.some((issue) => issue.severity === 'error');
+    const warning = !error && (issues?.length ?? 0) > 0;
+    const border = error ? 'border-destructive' : warning ? 'border-amber-400' : selected ? 'border-primary ring-2 ring-primary' : 'border-border';
+    return (_jsxs("div", { className: ['rounded-xl border bg-card text-left shadow-sm', width, border].join(' '), children: [_jsx(Handle, { type: "target", position: Position.Top, className: "!bg-muted-foreground" }), _jsxs("div", { className: "flex items-start gap-2 px-3 py-2", children: [_jsx("span", { className: ['flex h-8 w-8 shrink-0 items-center justify-center rounded-md', ACCENT[kind] ?? 'bg-muted text-foreground'].join(' '), children: _jsx(Icon, { className: "h-4 w-4" }) }), _jsxs("div", { className: "min-w-0 flex-1", children: [_jsx("div", { className: "truncate text-sm font-medium text-foreground", children: title }), summary ? _jsx("div", { className: "line-clamp-2 text-xs text-muted-foreground", children: summary }) : null] }), stepId ? (_jsx("button", { type: "button", className: "rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-foreground", title: t('marketing_automation.canvas.duplicate', 'Duplicate'), onClick: (event) => {
+                            event.stopPropagation();
+                            window.dispatchEvent(new CustomEvent('marketing-canvas-duplicate', { detail: stepId }));
+                        }, children: _jsx(Copy, { className: "h-3.5 w-3.5" }) })) : null, error ? _jsx(CircleAlert, { className: "h-4 w-4 text-destructive" }) : null, warning ? _jsx(AlertTriangle, { className: "h-4 w-4 text-amber-500" }) : null] }), children, metric ? (_jsx("div", { className: "border-t border-border px-3 py-1.5 text-xs text-muted-foreground", children: metric })) : null, issues && issues.length > 0 ? (_jsx("div", { className: "border-t border-border px-3 py-1 text-xs text-muted-foreground", children: issues.slice(0, 2).map((issue) => t(issue.messageKey, issue.messageKey)).join(' · ') })) : null, _jsx(Handle, { type: "source", position: Position.Bottom, className: "!bg-muted-foreground" })] }));
+}
+export function TriggerEntryNode({ data, selected }) {
+    const t = useT();
+    const summary = data.lines[0]
+        ?? t('marketing_automation.canvas.trigger.none', 'Add a trigger');
+    const extra = data.lines.length > 1
+        ? t('marketing_automation.canvas.trigger.more', '+{count} more').replace('{count}', String(data.lines.length - 1))
+        : null;
+    const captionKey = immediateTriggerCaptionKey(data.triggers);
+    return (_jsx(NodeFrame, { kind: "triggerEntry", width: "w-[320px]", title: t('marketing_automation.canvas.node.trigger.title', 'Trigger'), summary: [summary, extra, captionKey ? t(captionKey, 'as it happens') : null].filter(Boolean).join(' · '), selected: selected, issues: data.triggers.length === 0 ? [{ nodeId: 'trigger-entry', severity: 'error', messageKey: 'marketing_automation.validation.noTriggers' }] : undefined }));
 }
 export function AudienceNode({ data, selected }) {
     const t = useT();
-    const visible = data.summary.slice(0, 3);
-    const hidden = data.summary.length - visible.length;
-    return (_jsxs(NodeShell, { title: t('marketing_automation.canvas.node.audience.title', 'Audience'), subtitle: 
-        // "Not configured" and "send to everyone" are indistinguishable in storage, so the node
-        // says which one this is out loud rather than rendering an empty box.
-        data.isEveryone
-            ? t('marketing_automation.canvas.node.audience.everyone', 'Everyone the trigger produces')
-            : data.logic ?? undefined, selected: selected, children: [visible.map((line) => (_jsx("div", { className: "truncate rounded-sm bg-muted px-2 py-1 text-xs text-muted-foreground", children: line }, line))), hidden > 0 ? (_jsx("div", { className: "text-xs text-muted-foreground", children: t('marketing_automation.canvas.node.audience.moreConditions', '+{count} more').replace('{count}', String(hidden)) })) : null, data.estimate ? (_jsx("div", { className: "text-xs font-medium text-foreground", children: data.estimate.qualifier === 'exact'
-                    ? t('marketing_automation.canvas.node.audience.estimateExact', '{count} customers match')
-                        .replace('{count}', String(data.estimate.count))
-                    : t('marketing_automation.canvas.node.audience.estimateAtMostShort', 'up to {count} customers')
-                        .replace('{count}', String(data.estimate.count)) })) : null] }));
-}
-/** A step inside a lane says which lane, because otherwise two nodes read as the same step. */
-function LaneBadge({ laneKey }) {
-    const t = useT();
-    if (!laneKey)
-        return null;
-    return (_jsx("span", { className: "ml-2 rounded-sm bg-muted px-2 py-1 text-xs font-normal text-muted-foreground", children: t('marketing_automation.canvas.node.split.variant', 'Variant {key}').replace('{key}', laneKey) }));
+    const summary = data.isEveryone
+        ? t('marketing_automation.canvas.node.audience.everyone', 'Everyone the trigger produces')
+        : data.summary.slice(0, 2).join(' · ');
+    const estimate = data.estimate
+        ? (data.estimate.qualifier === 'exact'
+            ? t('marketing_automation.canvas.node.audience.estimateExact', '{count} customers match').replace('{count}', String(data.estimate.count))
+            : t('marketing_automation.canvas.node.audience.estimateAtMostShort', 'up to {count} customers').replace('{count}', String(data.estimate.count)))
+        : null;
+    return (_jsx(NodeFrame, { kind: "audience", width: "w-[320px]", title: t('marketing_automation.canvas.node.audience.title', 'Audience'), summary: [summary, estimate].filter(Boolean).join(' · '), selected: selected }));
 }
 export function StepNode({ data, selected }) {
     const t = useT();
-    const { step, index } = data;
-    const title = (_jsxs(_Fragment, { children: [t(data.labelKey ?? `marketing_automation.step.${step.type}.label`, step.type), _jsx(LaneBadge, { laneKey: data.laneKey })] }));
-    const ordinal = t('marketing_automation.canvas.node.step.ordinal', 'Step {index}').replace('{index}', String(index + 1));
-    const detail = step.type === 'wait'
-        ? `${String(step.params.minutes ?? '')} min`
-        : typeof step.params.subject === 'string'
-            ? step.params.subject
-            : null;
-    return (_jsx(NodeShell, { title: title, subtitle: ordinal, selected: selected, children: detail ? (_jsx("div", { className: "truncate rounded-sm bg-muted px-2 py-1 text-xs text-muted-foreground", children: detail })) : null }));
+    const title = t(data.labelKey ?? `marketing_automation.step.${data.step.type}.label`, data.step.type);
+    const lane = data.laneName ? ` · ${data.laneName}` : '';
+    return (_jsx(NodeFrame, { kind: data.step.type, title: `${title}${lane}`, summary: data.summary, selected: selected, issues: data.issues, metric: data.metric, stepId: data.step.id }));
 }
-/**
- * The split node.
- *
- * It shows the share each lane will receive rather than the raw weights: `[3, 1]` and `[75, 25]`
- * are the same campaign, and the author is deciding a split, not a ratio.
- */
 export function SplitNode({ data, selected }) {
     const t = useT();
-    const title = (_jsxs(_Fragment, { children: [t(data.labelKey ?? 'marketing_automation.step.split.label', 'A/B split'), _jsx(LaneBadge, { laneKey: data.laneKey })] }));
-    const ordinal = t('marketing_automation.canvas.node.step.ordinal', 'Step {index}').replace('{index}', String(data.index + 1));
-    return (_jsxs(NodeShell, { title: title, subtitle: ordinal, selected: selected, children: [data.variants.length === 0 ? (_jsx("div", { className: "text-xs text-muted-foreground", children: t('marketing_automation.canvas.node.split.noVariants', 'No variants yet') })) : null, data.variants.map((variant) => (_jsxs("div", { className: "flex items-center justify-between gap-2 rounded-sm bg-muted px-2 py-1 text-xs text-muted-foreground", children: [_jsx("span", { className: "truncate", children: variant.key }), _jsxs("span", { className: "tabular-nums", children: [Math.round(variant.share * 100), "%"] })] }, variant.key)))] }));
+    const names = data.variants.map((variant, index) => {
+        const letter = t('marketing_automation.canvas.variant.letter', 'Variant {letter}')
+            .replace('{letter}', String.fromCharCode(65 + index));
+        return variant.label ? `${letter} — ${variant.label}` : letter;
+    });
+    return (_jsx(NodeFrame, { kind: "split", title: t(data.labelKey ?? 'marketing_automation.step.split.label', 'A/B split'), summary: names.join(' / ') || t('marketing_automation.canvas.node.split.noVariants', 'No variants yet'), selected: selected, issues: data.issues, metric: data.metric, stepId: data.step.id }));
+}
+export function MergeNode() {
+    return (_jsxs("div", { className: "flex h-6 w-6 items-center justify-center rounded-full border border-border bg-muted", children: [_jsx(Handle, { type: "target", position: Position.Top, className: "!bg-muted-foreground" }), _jsx(Handle, { type: "source", position: Position.Bottom, className: "!bg-muted-foreground" })] }));
+}
+export function SlotNode({ data }) {
+    const t = useT();
+    return (_jsxs("div", { className: "flex w-[300px] items-center justify-center rounded-xl border border-dashed border-border bg-card px-3 py-3 text-xs text-muted-foreground", children: [_jsx(Handle, { type: "target", position: Position.Top, className: "!bg-muted-foreground" }), _jsx(Plus, { className: "mr-1 h-3.5 w-3.5" }), data.variantKey
+                ? t('marketing_automation.canvas.slot.variant', 'Add a step in this variant')
+                : t('marketing_automation.canvas.slot.trunk', 'Add a step'), _jsx(Handle, { type: "source", position: Position.Bottom, className: "!bg-muted-foreground" })] }));
+}
+export function stepSummary(step, locale) {
+    if (step.type === 'wait') {
+        const minutes = typeof step.params.minutes === 'number' ? step.params.minutes : Number(step.params.minutes);
+        if (!Number.isFinite(minutes))
+            return null;
+        return formatDuration(minutes, locale);
+    }
+    if (typeof step.params.subject === 'string' && step.params.subject.trim())
+        return step.params.subject;
+    if (typeof step.params.message === 'string' && step.params.message.trim())
+        return step.params.message;
+    if (typeof step.params.tag === 'string')
+        return step.params.tag;
+    if (typeof step.params.points === 'number')
+        return `+${step.params.points}`;
+    return null;
 }
 export const campaignNodeTypes = {
-    trigger: TriggerNode,
+    triggerEntry: TriggerEntryNode,
     audience: AudienceNode,
     step: StepNode,
     split: SplitNode,
+    merge: MergeNode,
+    slot: SlotNode,
 };

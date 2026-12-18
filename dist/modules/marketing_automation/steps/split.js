@@ -3,6 +3,11 @@ import { SPLIT_STEP_TYPE } from "../lib/engine/split.js";
 const variantSchema = z.object({
     key: z.string().min(1),
     weight: z.number().positive(),
+    /**
+     * A human name for the lane. The key stays the identity; this is only what the canvas and the
+     * results table print. Capped so a label cannot become a second body of copy.
+     */
+    label: z.string().trim().max(60).optional(),
     steps: z.array(z.object({
         id: z.string().min(1),
         type: z.string().min(1),

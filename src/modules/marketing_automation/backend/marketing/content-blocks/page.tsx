@@ -11,7 +11,7 @@ import type { LegacyColumnDef as ColumnDef } from '@tanstack/react-table/legacy'
 import { Button } from '@open-mercato/ui/primitives/button'
 import { Input } from '@open-mercato/ui/primitives/input'
 import { Label } from '@open-mercato/ui/primitives/label'
-import { Textarea } from '@open-mercato/ui/primitives/textarea'
+import { EmailComposer } from '../../../components/EmailComposer'
 import { Spinner } from '@open-mercato/ui/primitives/spinner'
 import { useConfirmDialog } from '@open-mercato/ui/backend/confirm-dialog'
 import { flash } from '@open-mercato/ui/backend/FlashMessages'
@@ -240,13 +240,11 @@ export default function ContentBlocksPage() {
               <Label htmlFor="block-name">{t('marketing_automation.blocks.columns.name', 'Name')}</Label>
               <Input id="block-name" value={draft.name} onChange={(event) => setDraft({ ...draft, name: event.target.value })} />
             </div>
-            <div className="space-y-1">
-              <Label htmlFor="block-html">{t('marketing_automation.blocks.html', 'HTML')}</Label>
-              <Textarea
-                id="block-html"
-                rows={10}
-                value={draft.html}
-                onChange={(event) => setDraft({ ...draft, html: event.target.value })}
+            <div className="min-h-[32rem]">
+              <EmailComposer
+                showSubject={false}
+                value={{ bodyHtml: draft.html }}
+                onChange={(next) => setDraft({ ...draft, html: next.bodyHtml })}
               />
             </div>
             <div className="flex gap-2">

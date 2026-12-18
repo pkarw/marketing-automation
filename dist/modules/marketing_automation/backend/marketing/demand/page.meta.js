@@ -6,8 +6,9 @@ export const metadata = {
     pageGroupKey: 'marketing_automation.nav.group',
     pageTitle: 'Price watches',
     pageTitleKey: 'marketing_automation.demand.title',
-    pageOrder: 50,
+    navHidden: true,
     breadcrumb: [
+        { label: 'Acquisition and programs', labelKey: 'marketing_automation.nav.acquisition' },
         { label: 'Price watches', labelKey: 'marketing_automation.demand.title' },
     ],
 };

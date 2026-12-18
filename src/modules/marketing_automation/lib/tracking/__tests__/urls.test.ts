@@ -1,4 +1,4 @@
-import { clickUrl, openPixelUrl, TRACKING_TOKEN_PARAM } from '../urls'
+import { clickUrl, openPixelUrl, preferencesUrl, TRACKING_TOKEN_PARAM } from '../urls'
 import { verifyTrackingToken } from '../token'
 import { resolveTrackingBaseUrl } from '../secret'
 
@@ -33,6 +33,13 @@ describe('tracking urls', () => {
     const url = clickUrl('https://shop.test', claims, SECRET, 'https://x.test/a?b=1&c=2')
     expect(url.split('?')).toHaveLength(2)
     expect(url.includes('&')).toBe(false)
+  })
+
+  test('the preference centre needs an organization slug', () => {
+    expect(preferencesUrl('https://shop.test/', 'nordic')).toBe('https://shop.test/nordic/portal/marketing-preferences')
+    expect(preferencesUrl('https://shop.test', '  ')).toBeNull()
+    expect(preferencesUrl('https://shop.test', null)).toBeNull()
+    expect(preferencesUrl('', 'nordic')).toBeNull()
   })
 
   test('a trailing slash on the base does not double up', () => {

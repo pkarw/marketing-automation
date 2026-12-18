@@ -39,10 +39,10 @@ export type AudienceValueKind =
   | 'inList'
 
 /** Where a `choice` or `inList` field gets its options. Resolved per tenant, never hardcoded. */
-export type AudienceOptionSource = 'segments' | 'tags' | 'categories' | 'channels' | 'tiers' | 'locales'
+export type AudienceOptionSource = 'segments' | 'tags' | 'categories' | 'channels' | 'tiers' | 'locales' | 'consentStates'
 
 export type AudienceFieldGroup =
-  | 'lists' | 'orders' | 'value' | 'loyalty' | 'engagement' | 'location' | 'survey' | 'customer'
+  | 'lists' | 'consent' | 'orders' | 'value' | 'loyalty' | 'engagement' | 'location' | 'survey' | 'customer'
 
 export type AudienceField = {
   path: string
@@ -72,6 +72,16 @@ const key = (path: string) => `marketing_automation.audience.field.${path}`
 export const AUDIENCE_FIELDS: AudienceField[] = [
   { path: 'segments', group: 'lists', labelKey: key('segments'), kind: 'inList', operators: MEMBERSHIP, optionSource: 'segments' },
   { path: 'tags', group: 'lists', labelKey: key('tags'), kind: 'inList', operators: MEMBERSHIP, optionSource: 'tags' },
+
+  {
+    path: 'consent.email',
+    group: 'consent',
+    labelKey: key('consent.email'),
+    kind: 'choice',
+    operators: EXACT,
+    optionSource: 'consentStates',
+    hintKey: `${key('consent.email')}.hint`,
+  },
 
   { path: 'orders.count', group: 'orders', labelKey: key('orders.count'), kind: 'number', operators: COUNT, min: 0 },
   { path: 'orders.totalGross', group: 'orders', labelKey: key('orders.totalGross'), kind: 'money', operators: AMOUNT, min: 0 },
@@ -165,8 +175,11 @@ export const AUDIENCE_FIELDS: AudienceField[] = [
 ]
 
 export const AUDIENCE_FIELD_GROUPS: AudienceFieldGroup[] = [
-  'lists', 'orders', 'value', 'loyalty', 'engagement', 'location', 'survey', 'customer',
+  'lists', 'consent', 'orders', 'value', 'loyalty', 'engagement', 'location', 'survey', 'customer',
 ]
+
+/** The three email-consent states an audience can name. Labels come from i18n, not from here. */
+export const CONSENT_EMAIL_STATES = ['subscribed', 'unsubscribed', 'unrecorded'] as const
 
 export function findAudienceField(path: string): AudienceField | undefined {
   return AUDIENCE_FIELDS.find((field) => field.path === path)

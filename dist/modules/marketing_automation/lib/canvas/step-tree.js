@@ -1,5 +1,9 @@
 import { readVariants, SPLIT_STEP_TYPE, writeVariants } from "../engine/split.js";
 const MAX_DEPTH = 5;
+/** A fresh step id. Content-free on purpose: the id is an identity, not a label. */
+export function newStepId() {
+    return `step-${Math.random().toString(36).slice(2, 10)}`;
+}
 function isSplit(step) {
     return step.type === SPLIT_STEP_TYPE;
 }
@@ -100,8 +104,89 @@ export function updateVariant(steps, splitId, laneKey, patch) {
         }
         if (patch.weight !== undefined && (!Number.isFinite(patch.weight) || patch.weight <= 0))
             return variants;
-        return variants.map((variant) => (variant.key === laneKey ? { ...variant, ...patch } : variant));
+        return variants.map((variant) => {
+            if (variant.key !== laneKey)
+                return variant;
+            const next = { ...variant };
+            if (patch.key !== undefined)
+                next.key = patch.key;
+            if (patch.weight !== undefined)
+                next.weight = patch.weight;
+            if (patch.label !== undefined) {
+                const label = typeof patch.label === 'string' ? patch.label.trim().slice(0, 60) : '';
+                if (label)
+                    next.label = label;
+                else
+                    delete next.label;
+            }
+            return next;
+        });
     });
+}
+function lanesMatch(left, right) {
+    if (left === null || right === null)
+        return left === right;
+    return left.splitId === right.splitId && left.laneKey === right.laneKey;
+}
+/**
+ * Inserts a step at one exact place in the tree.
+ *
+ * The canvas `+` on an edge names that place: which chain, and which step it follows. Inserting by
+ * appending would put the new step at the end of the lane no matter which edge was clicked.
+ */
+export function insertStepAt(steps, step, target) {
+    const visit = (chain, lane, depth) => {
+        if (depth > MAX_DEPTH)
+            return chain;
+        const descended = chain.map((candidate) => {
+            if (!isSplit(candidate))
+                return candidate;
+            const variants = readVariants(candidate).map((variant) => ({
+                ...variant,
+                steps: visit(variant.steps, { splitId: candidate.id, laneKey: variant.key }, depth + 1),
+            }));
+            return writeVariants(candidate, variants);
+        });
+        if (!lanesMatch(lane, target.lane))
+            return descended;
+        if (!target.afterStepId)
+            return [step, ...descended];
+        const index = descended.findIndex((candidate) => candidate.id === target.afterStepId);
+        if (index < 0)
+            return descended;
+        const next = descended.slice();
+        next.splice(index + 1, 0, step);
+        return next;
+    };
+    return visit(steps, null, 0);
+}
+function cloneStep(step, ids) {
+    // The copy's own id first, so the id handed back to the editor is the step the author duplicated
+    // and not a step buried inside one of its lanes.
+    const id = ids();
+    if (!isSplit(step))
+        return { id, type: step.type, params: { ...step.params } };
+    const variants = readVariants(step).map((variant) => ({
+        ...variant,
+        steps: variant.steps.map((nested) => cloneStep(nested, ids)),
+    }));
+    return writeVariants({ id, type: step.type, params: { ...step.params } }, variants);
+}
+/**
+ * A deep copy of one step, placed immediately after the original in the same chain.
+ *
+ * A split copies every step inside every lane, each with a new id — two steps that share an id are
+ * one step to the executor, and the copy would then be invisible or, worse, the same node twice.
+ */
+export function duplicateStep(steps, stepId, ids = newStepId) {
+    const located = locateStep(steps, stepId);
+    if (!located)
+        return { steps, copyId: null };
+    const copy = cloneStep(located.step, ids);
+    return {
+        copyId: copy.id,
+        steps: insertStepAt(steps, copy, { lane: located.lane, afterStepId: stepId }),
+    };
 }
 /** Removes a lane and everything authored inside it. */
 export function removeVariant(steps, splitId, laneKey) {

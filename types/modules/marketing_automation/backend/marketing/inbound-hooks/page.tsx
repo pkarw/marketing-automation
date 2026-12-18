@@ -1,6 +1,7 @@
 "use client";
 import * as React from "react";
 import { Page, PageBody } from "@open-mercato/ui/backend/Page";
+import { ACQUISITION_TABS, MarketingSubNav } from "../../../components/MarketingSubNav.js";
 import { DataTable } from "@open-mercato/ui/backend/DataTable";
 import { ListEmptyState } from "@open-mercato/ui/backend/filters/ListEmptyState";
 import { RowActions, type RowActionItem } from "@open-mercato/ui/backend/RowActions";
@@ -215,59 +216,59 @@ export default function InboundHooksPage() {
         </span>),
         },
         {
-            id: 'actions',
+            id: 'urlNote',
             header: '',
             /**
-             * The actions go through `RowActions`; the two EXPLANATIONS stay as text.
+             * The two EXPLANATIONS stay as text, outside the actions menu.
              *
-             * "URL hidden — needs campaign management rights" and "No signing secret configured" are not actions and
-             * must not become menu items somebody can click: they are why there is nothing to click. Three distinct
-             * states, because "you may not see it" and "it does not exist" are different facts, and hiding either
-             * inside a dropdown would answer neither.
+             * "URL hidden — needs campaign management rights" and "No signing secret configured" are not actions.
+             * They used to share a flex cell with the kebab, which pushed Revoke out of the clickable column on a
+             * narrow table. The menu lives in DataTable's own `rowActions` cell instead.
              */
-            cell: ({ row }) => {
-                const actions: RowActionItem[] = [];
-                if (row.original.url) {
-                    actions.push({
-                        id: 'copy',
-                        label: t('marketing_automation.hooks.copyUrl', 'Copy URL'),
-                        onSelect: () => { void copyUrl(row.original.url as string); },
-                    });
-                    actions.push({
-                        id: 'requests',
-                        label: t('marketing_automation.hooks.showRequests', 'Show what arrived'),
-                        onSelect: () => { window.location.href = `/backend/marketing/inbound-requests?hookId=${row.original.id}`; },
-                    });
-                    actions.push({
-                        id: 'copy-curl',
-                        label: t('marketing_automation.hooks.copyCurl', 'Copy curl command'),
-                        onSelect: () => { void copyCurl(row.original.url as string); },
-                    });
-                }
-                if (canManage) {
-                    actions.push({
-                        id: 'revoked',
-                        label: row.original.revokedAt
-                            ? t('marketing_automation.hooks.restore', 'Restore')
-                            : t('marketing_automation.hooks.revoke', 'Revoke'),
-                        // Revoking stops every caller posting to that URL immediately; restoring does not.
-                        destructive: !row.original.revokedAt,
-                        onSelect: () => { void setRevoked(row.original, !row.original.revokedAt); },
-                    });
-                }
-                return (<div className="flex items-center justify-end gap-2">
-            {!row.original.url ? (<span className="text-xs text-muted-foreground">
-                {row.original.hasUrl
-                            ? t('marketing_automation.hooks.urlHidden', 'URL hidden — needs campaign management rights')
-                            : t('marketing_automation.hooks.noSecret', 'No signing secret configured')}
-              </span>) : null}
-            {actions.length > 0 ? <RowActions items={actions}/> : null}
-          </div>);
-            },
+            cell: ({ row }) => row.original.url ? null : (<span className="text-xs text-muted-foreground">
+          {row.original.hasUrl
+                    ? t('marketing_automation.hooks.urlHidden', 'URL hidden — needs campaign management rights')
+                    : t('marketing_automation.hooks.noSecret', 'No signing secret configured')}
+        </span>),
         },
-    ], [t, canManage]);
+    ], [t]);
+    const rowActions = (row: HookRow) => {
+        const actions: RowActionItem[] = [];
+        if (row.url) {
+            actions.push({
+                id: 'copy',
+                label: t('marketing_automation.hooks.copyUrl', 'Copy URL'),
+                onSelect: () => { void copyUrl(row.url as string); },
+            });
+            actions.push({
+                id: 'requests',
+                label: t('marketing_automation.hooks.showRequests', 'Show what arrived'),
+                onSelect: () => { window.location.href = `/backend/marketing/inbound-requests?hookId=${row.id}`; },
+            });
+            actions.push({
+                id: 'copy-curl',
+                label: t('marketing_automation.hooks.copyCurl', 'Copy curl command'),
+                onSelect: () => { void copyCurl(row.url as string); },
+            });
+        }
+        if (canManage) {
+            actions.push({
+                id: 'revoke',
+                label: row.revokedAt
+                    ? t('marketing_automation.hooks.restore', 'Restore')
+                    : t('marketing_automation.hooks.revoke', 'Revoke'),
+                // Revoking stops every caller posting to that URL immediately; restoring does not.
+                destructive: !row.revokedAt,
+                onSelect: () => { void setRevoked(row, !row.revokedAt); },
+            });
+        }
+        if (actions.length === 0)
+            return null;
+        return <RowActions items={actions}/>;
+    };
     return (<Page>
       <PageBody>
+        <MarketingSubNav items={ACQUISITION_TABS}/>
         {ConfirmDialogElement}
         {/*
           * The retry matters here: the create form below is useless without the campaign list, which came
@@ -355,7 +356,7 @@ export default function InboundHooksPage() {
         {loadFailed ? null : (<DataTable title={t('marketing_automation.hooks.title', 'Inbound hooks')} titleHeadingLevel={1} titleHelp={{
                 title: t('marketing_automation.hooks.title', 'Inbound hooks'),
                 body: t('marketing_automation.help.page.hooks'),
-            }} columns={columns} data={rows} isLoading={loading} emptyState={(<ListEmptyState title={t('marketing_automation.hooks.emptyTitle', 'No inbound hooks yet')} description={t('marketing_automation.hooks.emptyBody', 'A hook is a signed URL another system posts to in order to start a campaign.')}/>)}/>)}
+            }} columns={columns} data={rows} rowActions={rowActions} isLoading={loading} emptyState={(<ListEmptyState title={t('marketing_automation.hooks.emptyTitle', 'No inbound hooks yet')} description={t('marketing_automation.hooks.emptyBody', 'A hook is a signed URL another system posts to in order to start a campaign.')}/>)}/>)}
         {truncated ? (<div className="mt-2 text-xs text-muted-foreground">
             {t('marketing_automation.list.truncated', 'This screen lists at most {count} — there are probably more. Narrow what you are looking for rather than scrolling.')
                 .replace('{count}', String(LIST_LIMIT))}

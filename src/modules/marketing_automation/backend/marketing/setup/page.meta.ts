@@ -4,8 +4,8 @@ export const metadata = {
   requireFeatures: ['marketing_automation.campaigns.view'],
   pageGroup: 'Marketing',
   pageGroupKey: 'marketing_automation.nav.group',
-  pageTitle: 'Getting started',
-  pageTitleKey: 'marketing_automation.setup.title',
+  pageTitle: 'Overview',
+  pageTitleKey: 'marketing_automation.nav.overview',
   /**
    * First in the group, ahead of Campaigns.
    *

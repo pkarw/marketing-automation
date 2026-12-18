@@ -15,6 +15,7 @@ import { DEFAULT_RECOMMENDATION_COUNT, renderEmail } from "../../../../steps/sen
 import { loadProductUrlTemplate, recommendForSubject, referencesRecommendations, renderRecommendationsHtml, } from "../../../../lib/recommendations.js";
 import { buildSubjectDocument } from "../../../../lib/subject-document.js";
 import { renderValuesFromDocument } from "../../../../lib/render-values.js";
+import { resolvePreferencesUrl } from "../../../../lib/preferences-link.js";
 import { loadTierThresholds } from "../../../../lib/tiers.js";
 import { redactEmails } from "../../../../lib/redact.js";
 import { applyContentBlocks, loadContentBlocks, referencedBlockKeys } from "../../../../lib/content-blocks.js";
@@ -136,7 +137,10 @@ export async function POST(req: Request) {
         bodyHtml: string;
         bodyText?: string;
     };
-    const blocks = await loadContentBlocks(em, scope, referencedBlockKeys(stepParams.bodyHtml));
+    const [blocks, preferencesLink] = await Promise.all([
+        loadContentBlocks(em, scope, referencedBlockKeys(stepParams.bodyHtml)),
+        resolvePreferencesUrl(em, scope),
+    ]);
     /**
      * The recommendations the real send would compute, for the caller as the subject.
      *
@@ -163,7 +167,7 @@ export async function POST(req: Request) {
      * what the customer gets, so the two paths take their values from one shared mapper rather than each
      * assembling a shape of its own.
      */
-    { blocks, recommendationsHtml, values: renderValuesFromDocument(subject) });
+    { blocks, recommendationsHtml, values: renderValuesFromDocument(subject), preferencesUrl: preferencesLink });
     try {
         await sendEmail({
             to: recipient,

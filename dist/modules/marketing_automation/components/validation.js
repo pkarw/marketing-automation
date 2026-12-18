@@ -1,0 +1,172 @@
+/**
+ * What is wrong with a campaign, computed from the definition the author is looking at.
+ *
+ * Client-side on purpose. Publishing already refuses a campaign the server will not run; this is
+ * the same news, on the node, before they press the button. It does not replace that check.
+ */
+import { readVariants, SPLIT_STEP_TYPE } from "../lib/engine/split.js";
+import { COPY_PLACEHOLDERS } from "../lib/interpolate.js";
+const KNOWN_PATHS = new Set([
+    ...COPY_PLACEHOLDERS.map((token) => token.slice(2, -2)),
+    'referral.code',
+    'referral.url',
+    'recommendations',
+    'survey.nps',
+]);
+const PLACEHOLDER = /\{\{\s*([\w.:-]+)(?:\s*\|\s*default:\s*(?:"[^"]*"|'[^']*'))?\s*\}\}/g;
+const FALLBACK = /\{\{\s*[\w.]+\s*\|\s*default:\s*(?:"[^"]*"|'[^']*')\s*\}\}/;
+const BROKEN_FALLBACK = /\{\{\s*[\w.]+\s*\|\s*default:[^}]*\}\}/g;
+const UNSUBSCRIBE_LINK = /\{\{\s*unsubscribeUrl\s*\}\}/;
+/**
+ * Whether the message, once known content blocks are filled in, contains an unsubscribe link.
+ *
+ * One level, the same depth a send expands. A block that is not in `blocks` is left as written, so a
+ * missing footer still warns rather than being treated as a link that is not there to read.
+ */
+export function containsUnsubscribeLink(html, blocks = {}) {
+    const expanded = html.replace(/\{\{\s*block:([a-z0-9][a-z0-9_-]{0,63})\s*\}\}/gi, (match, key) => {
+        const body = blocks[key.toLowerCase()];
+        return body === undefined ? match : body;
+    });
+    return UNSUBSCRIBE_LINK.test(expanded);
+}
+function isBlank(value) {
+    return value === undefined || value === null || (typeof value === 'string' && value.trim() === '');
+}
+function walk(steps, visit, depth = 0) {
+    if (depth > 5)
+        return;
+    for (const step of steps) {
+        visit(step, null);
+        if (step.type !== SPLIT_STEP_TYPE)
+            continue;
+        for (const variant of readVariants(step)) {
+            const inner = (nested, level) => {
+                if (level > 5)
+                    return;
+                for (const child of nested) {
+                    visit(child, variant.key);
+                    if (child.type === SPLIT_STEP_TYPE) {
+                        for (const nestedVariant of readVariants(child))
+                            inner(nestedVariant.steps, level + 1);
+                    }
+                }
+            };
+            if (variant.steps.length === 0) {
+                // Empty lane is a warning on the split itself, recorded below.
+            }
+            inner(variant.steps, depth + 1);
+        }
+    }
+}
+function placeholderIssues(step, html, blockKeys, blockHtml) {
+    const issues = [];
+    const seen = new Set();
+    for (const match of html.matchAll(PLACEHOLDER)) {
+        const token = match[1];
+        if (token.startsWith('block:')) {
+            const key = token.slice('block:'.length).toLowerCase();
+            if (!blockKeys.has(key) && !seen.has(`block:${key}`)) {
+                seen.add(`block:${key}`);
+                issues.push({ nodeId: step.id, severity: 'error', messageKey: 'marketing_automation.validation.unknownBlock' });
+            }
+            continue;
+        }
+        const path = token.split('|')[0].trim();
+        if (path.startsWith('trigger.') || KNOWN_PATHS.has(path))
+            continue;
+        const withFallback = new RegExp(`\\{\\{\\s*${path.replace(/\./g, '\\.')}\\s*\\|\\s*default:`).test(match[0]);
+        if (!withFallback && !seen.has(path)) {
+            seen.add(path);
+            issues.push({ nodeId: step.id, severity: 'warning', messageKey: 'marketing_automation.validation.unknownPlaceholder' });
+        }
+    }
+    for (const match of html.matchAll(BROKEN_FALLBACK)) {
+        if (FALLBACK.test(match[0]))
+            continue;
+        issues.push({ nodeId: step.id, severity: 'warning', messageKey: 'marketing_automation.validation.badFallback' });
+        break;
+    }
+    if (!containsUnsubscribeLink(html, blockHtml)) {
+        issues.push({ nodeId: step.id, severity: 'warning', messageKey: 'marketing_automation.validation.missingUnsubscribe' });
+    }
+    return issues;
+}
+export const TRIGGER_ENTRY_NODE_ID = 'trigger-entry';
+export function validateCampaign(input) {
+    const issues = [];
+    const meta = new Map((input.stepsMeta ?? []).map((entry) => [entry.type, entry]));
+    const blocks = new Set((input.blockKeys ?? []).map((key) => key.toLowerCase()));
+    const blockHtml = Object.fromEntries(Object.entries(input.blockHtml ?? {}).map(([key, html]) => [key.toLowerCase(), html]));
+    if (input.triggers.length === 0) {
+        issues.push({
+            nodeId: TRIGGER_ENTRY_NODE_ID,
+            severity: 'error',
+            messageKey: 'marketing_automation.validation.noTriggers',
+        });
+    }
+    for (const trigger of input.triggers) {
+        if (trigger.kind === 'event' && input.unavailableEventIds?.includes(trigger.eventId)) {
+            issues.push({
+                nodeId: TRIGGER_ENTRY_NODE_ID,
+                severity: 'warning',
+                messageKey: 'marketing_automation.validation.triggerUnavailable',
+            });
+            break;
+        }
+    }
+    const seen = new Set();
+    walk(input.steps, (step) => {
+        if (seen.has(step.id))
+            return;
+        seen.add(step.id);
+        const fields = meta.get(step.type)?.uiFields ?? [];
+        for (const field of fields) {
+            if (!field.required)
+                continue;
+            if (isBlank(step.params[field.name])) {
+                issues.push({ nodeId: step.id, severity: 'error', messageKey: 'marketing_automation.validation.missingParam' });
+                break;
+            }
+        }
+        if (step.type === 'send_email' || step.type === 'nps_survey') {
+            if (isBlank(step.params.subject) || (step.type === 'send_email' && isBlank(step.params.bodyHtml) && isBlank(step.params.bodyText))) {
+                issues.push({ nodeId: step.id, severity: 'error', messageKey: 'marketing_automation.validation.missingCopy' });
+            }
+            else if (step.type === 'nps_survey' && isBlank(step.params.question)) {
+                issues.push({ nodeId: step.id, severity: 'error', messageKey: 'marketing_automation.validation.missingCopy' });
+            }
+            const html = `${typeof step.params.subject === 'string' ? step.params.subject : ''}\n${typeof step.params.bodyHtml === 'string' ? step.params.bodyHtml : ''}`;
+            issues.push(...placeholderIssues(step, html, blocks, blockHtml));
+        }
+        if (step.type === 'wait') {
+            const minutes = typeof step.params.minutes === 'number' ? step.params.minutes : Number(step.params.minutes);
+            if (!Number.isFinite(minutes) || minutes <= 0) {
+                issues.push({ nodeId: step.id, severity: 'error', messageKey: 'marketing_automation.validation.waitPositive' });
+            }
+        }
+        if (step.type === SPLIT_STEP_TYPE) {
+            const variants = readVariants(step);
+            if (variants.length < 2) {
+                issues.push({ nodeId: step.id, severity: 'error', messageKey: 'marketing_automation.validation.splitNeedsTwo' });
+            }
+            if (variants.some((variant) => variant.steps.length === 0)) {
+                issues.push({ nodeId: step.id, severity: 'warning', messageKey: 'marketing_automation.validation.emptyBranch' });
+            }
+        }
+        if (step.type === 'issue_referral_code' && input.referralTemplateConfigured === false) {
+            issues.push({ nodeId: step.id, severity: 'warning', messageKey: 'marketing_automation.validation.referralTemplate' });
+        }
+    });
+    return issues;
+}
+export function issuesForNode(issues, nodeId) {
+    return issues.filter((issue) => issue.nodeId === nodeId);
+}
+export function worstSeverity(issues) {
+    if (issues.some((issue) => issue.severity === 'error'))
+        return 'error';
+    if (issues.some((issue) => issue.severity === 'warning'))
+        return 'warning';
+    return null;
+}

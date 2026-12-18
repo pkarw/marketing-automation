@@ -10,6 +10,7 @@ import { ErrorMessage } from '@open-mercato/ui/backend/detail'
 import { apiCall, apiCallOrThrow } from '@open-mercato/ui/backend/utils/apiCall'
 import { useT } from '@open-mercato/shared/lib/i18n/context'
 import { formatDateTime } from '@open-mercato/shared/lib/time'
+import { deferControlSave } from '../../../../lib/defer-control-save'
 
 const PREFERENCES_PATH = '/api/marketing_automation/portal/preferences'
 const NOT_LINKED_CODE = 'marketing_automation.errors.portalNotLinked'
@@ -126,7 +127,7 @@ export default function MarketingPreferencesPage() {
               ? t('marketing_automation.portal.unsubscribed', 'Unsubscribed')
               : t('marketing_automation.portal.subscribed', 'Subscribed')}
           </StatusBadge>
-          <Button variant="outline" disabled={saving} onClick={() => void save({ subscribed: unsubscribed })}>
+          <Button variant="outline" disabled={saving} onClick={() => { deferControlSave(() => { void save({ subscribed: unsubscribed }) }) }}>
             {unsubscribed
               ? t('marketing_automation.portal.resubscribe', 'Start receiving them again')
               : t('marketing_automation.portal.unsubscribe', 'Unsubscribe')}
@@ -138,7 +139,10 @@ export default function MarketingPreferencesPage() {
         <Label htmlFor="max-per-week">{t('marketing_automation.portal.frequency', 'How often at most')}</Label>
         <Select
           value={maxPerWeek === null ? 'any' : String(maxPerWeek)}
-          onValueChange={(value) => void save({ maxPerWeek: value === 'any' ? null : Number.parseInt(value, 10) })}
+          onValueChange={(value) => {
+            const maxPerWeek = value === 'any' ? null : Number.parseInt(value, 10)
+            deferControlSave(() => { void save({ maxPerWeek }) })
+          }}
         >
           <SelectTrigger id="max-per-week" className="w-full">
             <SelectValue />
@@ -160,7 +164,10 @@ export default function MarketingPreferencesPage() {
             language they do not read, so the default is "not said" rather than a country's. */}
         <Select
           value={answer?.preference?.locale ?? 'unset'}
-          onValueChange={(value) => void save({ locale: value === 'unset' ? null : value })}
+          onValueChange={(value) => {
+            const locale = value === 'unset' ? null : value
+            deferControlSave(() => { void save({ locale }) })
+          }}
         >
           <SelectTrigger id="preferred-locale" className="w-full">
             <SelectValue />
@@ -184,14 +191,14 @@ export default function MarketingPreferencesPage() {
               {t('marketing_automation.portal.pausedUntil', 'Paused until {date}')
                 .replace('{date}', formatDateTime(pausedUntil) ?? pausedUntil)}
             </div>
-            <Button variant="outline" disabled={saving} onClick={() => void save({ pauseDays: null })}>
+            <Button variant="outline" disabled={saving} onClick={() => { deferControlSave(() => { void save({ pauseDays: null }) }) }}>
               {t('marketing_automation.portal.resume', 'Resume now')}
             </Button>
           </div>
         ) : (
           <div className="flex flex-wrap gap-2">
             {[30, 90, 180].map((days) => (
-              <Button key={days} variant="outline" disabled={saving} onClick={() => void save({ pauseDays: days })}>
+              <Button key={days} variant="outline" disabled={saving} onClick={() => { deferControlSave(() => { void save({ pauseDays: days }) }) }}>
                 {t('marketing_automation.portal.pauseDays', 'Pause {days} days').replace('{days}', String(days))}
               </Button>
             ))}

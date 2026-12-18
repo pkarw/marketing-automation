@@ -6,8 +6,9 @@ export const metadata = {
   pageGroupKey: 'marketing_automation.nav.group',
   pageTitle: 'Lead routing',
   pageTitleKey: 'marketing_automation.routing.title',
-  pageOrder: 70,
+  navHidden: true,
   breadcrumb: [
+    { label: 'Acquisition and programs', labelKey: 'marketing_automation.nav.acquisition' },
     { label: 'Lead routing', labelKey: 'marketing_automation.routing.title' },
   ],
 }

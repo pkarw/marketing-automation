@@ -6,7 +6,7 @@ import { triggerCatalogFor } from '../../lib/trigger-catalog.js'
 import { sweepSourceCatalog } from '../../lib/sweep-sources.js'
 import { listContentBlockKeys } from '../../lib/content-blocks.js'
 import { loadSegmentDefinitions } from '../../lib/segments.js'
-import { AUDIENCE_FIELDS } from '../../lib/audience/field-catalog.js'
+import { AUDIENCE_FIELDS, CONSENT_EMAIL_STATES } from '../../lib/audience/field-catalog.js'
 import { loadCategoryOptions, loadChannelOptions, loadTagOptions } from '../../lib/audience/field-options.js'
 import { loadTierThresholds } from '../../lib/tiers.js'
 import { getSupportedLocales } from '@open-mercato/shared/lib/i18n/locale-set'
@@ -108,6 +108,8 @@ export async function GET(req: Request) {
       // The languages this installation actually serves, so a per-language campaign offers the ones whose
       // copy can exist rather than every language there is.
       locales: getSupportedLocales().map((locale) => ({ value: locale, label: locale })),
+      // Static: the three states are the field, not a query. Labels are translated on the client.
+      consentStates: CONSENT_EMAIL_STATES.map((value) => ({ value })),
     },
     /**
      * Steps carry availability now, like triggers and sweep sources already did.

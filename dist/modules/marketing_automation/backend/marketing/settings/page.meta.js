@@ -4,10 +4,10 @@ export const metadata = {
     requireFeatures: ['marketing_automation.campaigns.manage'],
     pageGroup: 'Marketing',
     pageGroupKey: 'marketing_automation.nav.group',
-    pageTitle: 'Marketing settings',
-    pageTitleKey: 'marketing_automation.settings.title',
-    pageOrder: 100,
+    pageTitle: 'Settings',
+    pageTitleKey: 'marketing_automation.nav.settings',
+    pageOrder: 50,
     breadcrumb: [
-        { label: 'Marketing settings', labelKey: 'marketing_automation.settings.title' },
+        { label: 'Settings', labelKey: 'marketing_automation.nav.settings' },
     ],
 };

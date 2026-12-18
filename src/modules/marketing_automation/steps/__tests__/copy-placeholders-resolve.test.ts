@@ -49,7 +49,11 @@ afterAll(() => { process.env = { ...originalEnv } })
 describe('the placeholders the editor offers', () => {
   test('all of them resolve against a real run context plus send-time values', () => {
     const body = COPY_PLACEHOLDERS.join(' | ')
-    const { html } = renderEmail({ subject: 'x', bodyHtml: `<p>${body}</p>` }, REAL_CONTEXT, { values: VALUES })
+    const { html } = renderEmail(
+      { subject: 'x', bodyHtml: `<p>${body}</p>` },
+      REAL_CONTEXT,
+      { values: VALUES, preferencesUrl: 'https://shop.example/nordic/portal/marketing-preferences' },
+    )
 
     // Not one survives. A surviving placeholder is a pair of literal braces in somebody's inbox.
     const survivors = COPY_PLACEHOLDERS.filter((placeholder) => html.includes(placeholder))

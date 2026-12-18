@@ -23,6 +23,7 @@ import {
 } from '../lib/recommendations.js'
 import { applyTracking } from '../lib/tracking/rewrite.js'
 import { resolveTrackingBaseUrl, resolveTrackingSecret } from '../lib/tracking/secret.js'
+import { resolvePreferencesUrl } from '../lib/preferences-link.js'
 import { clickUrl, openPixelUrl, unsubscribeUrl } from '../lib/tracking/urls.js'
 import { MAX_RECOMMENDATIONS } from '../lib/engine/recommendations.js'
 import type { StepHandler } from '../lib/engine/registry.js'
@@ -220,16 +221,26 @@ export function renderEmail(
      * link at all.
      */
     unsubscribeLabel?: string
+    /**
+     * The preference centre for this organization.
+     *
+     * Built by the caller, which can read the organization's slug. Offered beside `unsubscribeUrl` so a
+     * footer that links to "manage what you receive" does not go out with the braces still in it.
+     */
+    preferencesUrl?: string | null
   } = {},
 ): { subject: string; html: string; text?: string } {
   const unsubscribe = unsubscribeLinkFor(ctx)
   // The customer's values first, then the run context, so nothing supplied here can shadow the ids and
   // scope the context carries.
   const withValues: AutomationContext = { ...(resolved.values ?? {}), ...ctx } as AutomationContext
-  // Offered as a substitution so the author can place it; appended below only if they did not.
-  const withUnsubscribeAvailable: AutomationContext = unsubscribe
-    ? { ...withValues, unsubscribeUrl: unsubscribe }
-    : withValues
+  // Offered as substitutions so the author can place them. The unsubscribe footer below is appended
+  // only when they did not place that one themselves.
+  const withLinks: AutomationContext = {
+    ...withValues,
+    ...(unsubscribe ? { unsubscribeUrl: unsubscribe } : {}),
+    ...(resolved.preferencesUrl ? { preferencesUrl: resolved.preferencesUrl } : {}),
+  }
 
   /**
    * Blocks and recommendations first, then interpolation, then tracking.
@@ -245,7 +256,7 @@ export function renderEmail(
       applyContentBlocks(params.bodyHtml, resolved.blocks ?? {}),
       resolved.recommendationsHtml ?? '',
     ),
-    withUnsubscribeAvailable,
+    withLinks,
     'html',
   )
 
@@ -260,11 +271,11 @@ export function renderEmail(
   const tracked = withTracking(interpolated, ctx, params.track !== false, unsubscribe)
 
   return {
-    subject: interpolate(params.subject, withValues),
+    subject: interpolate(params.subject, withLinks),
     html: authorPlacedUnsubscribe
       ? tracked
       : withUnsubscribeFooter(tracked, unsubscribe, resolved.unsubscribeLabel ?? DEFAULT_UNSUBSCRIBE_LABEL),
-    text: params.bodyText ? interpolate(params.bodyText, withUnsubscribeAvailable) : undefined,
+    text: params.bodyText ? interpolate(params.bodyText, withLinks) : undefined,
   }
 }
 
@@ -407,21 +418,30 @@ export const sendEmailStep: StepHandler<StepDeps> = {
      * so the common case costs no extra query. A message quoting somebody's order count or loyalty tier pays
      * for exactly that and nothing more.
      */
-    const values = await loadRenderValues(
-      deps.em,
-      deps.container,
-      ctx,
-      deps.scope,
-      neededRenderRoots([params.subject, params.bodyHtml, params.bodyText]),
-      entity,
-      deps.now ?? new Date(),
-    )
+    const [values, unsubscribeLabel, preferencesLink] = await Promise.all([
+      loadRenderValues(
+        deps.em,
+        deps.container,
+        ctx,
+        deps.scope,
+        neededRenderRoots([params.subject, params.bodyHtml, params.bodyText]),
+        entity,
+        deps.now ?? new Date(),
+      ),
+      resolveUnsubscribeLabel(deps.em, deps.scope, ctx.subjectEntityId ?? null),
+      resolvePreferencesUrl(deps.em, deps.scope),
+    ])
 
     try {
-      const unsubscribeLabel = await resolveUnsubscribeLabel(deps.em, deps.scope, ctx.subjectEntityId ?? null)
       await sendEmail({
         to,
-        ...renderEmail(params, ctx, { blocks, recommendationsHtml, values, unsubscribeLabel }),
+        ...renderEmail(params, ctx, {
+          blocks,
+          recommendationsHtml,
+          values,
+          unsubscribeLabel,
+          preferencesUrl: preferencesLink,
+        }),
         // Non-null by here: the guard above refuses a marketing send that cannot build one.
         headers: oneClickUnsubscribeHeaders(unsubscribeLinkFor(ctx)),
         tenantId: deps.scope.tenantId,

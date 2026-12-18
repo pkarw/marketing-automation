@@ -18,6 +18,7 @@ import {
 } from '../../../../lib/recommendations.js'
 import { buildSubjectDocument } from '../../../../lib/subject-document.js'
 import { renderValuesFromDocument } from '../../../../lib/render-values.js'
+import { resolvePreferencesUrl } from '../../../../lib/preferences-link.js'
 import { loadTierThresholds } from '../../../../lib/tiers.js'
 import type { AutomationContext } from '../../../../lib/engine/types.js'
 import { mayReadSubjectPii, readPathUuid } from '../../../shared.js'
@@ -52,6 +53,18 @@ const bodySchema = z.object({
   stepId: z.string().min(1).max(128),
   /** Whose data to fill in. Optional: without one the placeholders resolve to nothing, which is also worth seeing. */
   subjectEntityId: z.string().uuid().nullish(),
+  /**
+   * Copy the author has not saved yet.
+   *
+   * The preview has to match the textarea, not the last save. Only the fields a message is made of
+   * are accepted; anything else stays the stored step, so a draft cannot change who the step writes to.
+   */
+  draftParams: z.object({
+    subject: z.string().max(500).optional(),
+    bodyHtml: z.string().max(200_000).optional(),
+    bodyText: z.string().max(200_000).optional(),
+    recommendationCount: z.coerce.number().int().min(1).max(10).optional(),
+  }).optional(),
 })
 
 export async function POST(req: Request) {
@@ -98,7 +111,14 @@ export async function POST(req: Request) {
     )
   }
 
-  const params = handler.paramsSchema.safeParse(located.step.params)
+  const draft = parsed.data.draftParams
+  const params = handler.paramsSchema.safeParse({
+    ...located.step.params,
+    ...(draft?.subject !== undefined ? { subject: draft.subject } : {}),
+    ...(draft?.bodyHtml !== undefined ? { bodyHtml: draft.bodyHtml } : {}),
+    ...(draft?.bodyText !== undefined ? { bodyText: draft.bodyText } : {}),
+    ...(draft?.recommendationCount !== undefined ? { recommendationCount: draft.recommendationCount } : {}),
+  })
   if (!params.success) {
     // The same answer the test send gives, and for the same reason: "not filled in yet" is a state an author can
     // act on, while a rendering failure is not.
@@ -139,7 +159,10 @@ export async function POST(req: Request) {
   }
 
   const stepParams = params.data as { subject: string; bodyHtml: string; bodyText?: string }
-  const blocks = await loadContentBlocks(em, scope, referencedBlockKeys(stepParams.bodyHtml))
+  const [blocks, preferencesLink] = await Promise.all([
+    loadContentBlocks(em, scope, referencedBlockKeys(stepParams.bodyHtml)),
+    resolvePreferencesUrl(em, scope),
+  ])
   const bodyWithBlocks = applyContentBlocks(stepParams.bodyHtml, blocks)
 
   let recommendationsHtml = ''
@@ -165,7 +188,7 @@ export async function POST(req: Request) {
   const rendered = renderEmail(
     { ...stepParams, track: false },
     context,
-    { blocks, recommendationsHtml, values: renderValuesFromDocument(subject) },
+    { blocks, recommendationsHtml, values: renderValuesFromDocument(subject), preferencesUrl: preferencesLink },
   )
 
   return NextResponse.json({

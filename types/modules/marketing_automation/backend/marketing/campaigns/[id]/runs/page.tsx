@@ -1,6 +1,7 @@
 "use client";
 import * as React from "react";
 import { Page, PageBody } from "@open-mercato/ui/backend/Page";
+import { campaignTabs, MarketingSubNav } from "../../../../../components/MarketingSubNav.js";
 import { DataTable } from "@open-mercato/ui/backend/DataTable";
 import { ListEmptyState } from "@open-mercato/ui/backend/filters/ListEmptyState";
 import { ErrorMessage } from "@open-mercato/ui/backend/detail";
@@ -309,6 +310,7 @@ export default function CampaignRunsPage({ params }: {
         : row.stepLog.map((entry, index) => ({ ...row, id: `${row.id}:step:${index}`, stepEntry: entry }))), []);
     return (<Page>
       <PageBody>
+        <MarketingSubNav items={campaignTabs(campaignId)}/>
         <div className="mb-3">
           {/* The numbers this list produces live one screen away; a run list with no way to reach
             them leaves the author counting rows by hand. */}

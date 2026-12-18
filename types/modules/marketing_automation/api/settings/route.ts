@@ -12,6 +12,8 @@ import { LEAD_ROUTING_CONFIG } from "../../lib/lead-routing.js";
 import { AUTO_APPLY_CONFIG_NAME, AUTO_APPLY_MARGIN_CONFIG_NAME } from "../../lib/auto-winner.js";
 import { VALUE_HORIZON_CONFIG_NAME } from "../../lib/value-horizon.js";
 import { DEFAULT_WINNER_METRIC, WINNER_METRIC_CONFIG_NAME } from "../../lib/winner-metric.js";
+import { CONSENT_POLICY_LEGACY_CONFIG, CONSENT_POLICY_VERSION, CONSENT_POLICY_VERSION_CONFIG, UNRECORDED_CONSENT_CONFIG, resolveConsentPolicy, } from "../../lib/consent-policy.js";
+import type { EntityManager } from "@mikro-orm/postgresql";
 import { DEFAULT_VALUE_HORIZON_YEARS } from "../../lib/engine/rfm.js";
 import { DEFAULT_WINNER_MARGIN } from "../../lib/engine/auto-winner.js";
 /**
@@ -117,6 +119,13 @@ const bodySchema = z.object({
     splitWinnerMetric: z.enum(['clicks', 'revenue']).optional(),
     /** How many years a value projection looks ahead. Bounded: a projection is only as good as its cadence. */
     valueHorizonYears: z.coerce.number().min(0.5).max(5).optional(),
+    /**
+     * Whether a customer with no consent row may still be emailed.
+     *
+     * New installations start at false. Saving this — either way — clears the upgrade banner, because
+     * the operator has now answered the question the migration asked for them.
+     */
+    unrecordedConsentAllowsSending: z.boolean().optional(),
 });
 type ConfigScope = {
     tenantId?: string | null;
@@ -159,13 +168,18 @@ async function resolve(req: Request) {
         // says so rather than silently accepting a save that goes nowhere.
         return { error: NextResponse.json({ error: 'Configuration service unavailable', code: 'marketing_automation.errors.configUnavailable' }, { status: 503 }) };
     }
-    return { service, scope: { tenantId: auth.tenantId, organizationId } };
+    return { service, container, scope: { tenantId: auth.tenantId, organizationId } };
 }
 export async function GET(req: Request) {
     const resolved = await resolve(req);
     if ('error' in resolved)
         return resolved.error;
-    const { service, scope } = resolved;
+    const { service, scope, container } = resolved;
+    const em = container.resolve<EntityManager>('em');
+    const policy = await resolveConsentPolicy(service, em, {
+        tenantId: scope.tenantId ?? '',
+        organizationId: scope.organizationId ?? '',
+    });
     const [template, tiers, brandVoice, referralTemplate, routingPool, autoApply, autoApplyMargin, horizon, winnerMetric] = await Promise.all([
         service.getValue<unknown>(MODULE_ID, PRODUCT_URL_TEMPLATE_CONFIG, { scope }),
         service.getValue<unknown>(MODULE_ID, TIER_CONFIG_NAME, { scope }),
@@ -197,6 +211,8 @@ export async function GET(req: Request) {
         valueHorizonYears: readNumber(horizon, DEFAULT_VALUE_HORIZON_YEARS),
         // Anything unrecognised reads as the default rather than being echoed back: the screen offers two choices.
         splitWinnerMetric: winnerMetric === 'revenue' ? 'revenue' : DEFAULT_WINNER_METRIC,
+        unrecordedConsentAllowsSending: policy.unrecordedConsentAllowsSending,
+        consentPolicyLegacyDefault: policy.legacyUpgrade,
     });
 }
 export async function PUT(req: Request) {
@@ -236,6 +252,12 @@ export async function PUT(req: Request) {
     }
     if (parsed.data.valueHorizonYears !== undefined) {
         await service.setValue(MODULE_ID, VALUE_HORIZON_CONFIG_NAME, parsed.data.valueHorizonYears, scope);
+    }
+    if (parsed.data.unrecordedConsentAllowsSending !== undefined) {
+        await service.setValue(MODULE_ID, UNRECORDED_CONSENT_CONFIG, parsed.data.unrecordedConsentAllowsSending, scope);
+        await service.setValue(MODULE_ID, CONSENT_POLICY_VERSION_CONFIG, CONSENT_POLICY_VERSION, scope);
+        // Saving the answer retires the upgrade banner. The operator has now chosen.
+        await service.setValue(MODULE_ID, CONSENT_POLICY_LEGACY_CONFIG, false, scope);
     }
     if (parsed.data.loyaltyTiers !== undefined) {
         // Stored normalised: the ladder is read on every profile and every tier comparison, and sorting it

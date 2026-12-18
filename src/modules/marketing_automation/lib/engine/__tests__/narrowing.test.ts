@@ -127,6 +127,7 @@ function subjectOf(input: {
       : { country: input.country, region: null, city: null, postalCode: null },
     survey: { nps: input.nps ?? null, answeredAt: input.nps === undefined || input.nps === null ? null : '2026-09-01T00:00:00.000Z' },
     trigger: {},
+    consent: { email: 'unrecorded' },
   }
 }
 

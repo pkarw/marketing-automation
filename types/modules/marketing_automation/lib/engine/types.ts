@@ -20,6 +20,14 @@ export type CampaignCanvasLayout = {
         x: number;
         y: number;
     }>;
+    /**
+     * Which algorithm produced `nodePositions`.
+     *
+     * Absent or `column` is the v0.1 layout. Those coordinates are ignored: they were computed for a
+     * different graph (one node per trigger, no merge) and applying them on the vertical layout
+     * strands the new nodes. `dagre` means the author, or auto-arrange, placed THIS graph.
+     */
+    layout?: 'column' | 'dagre';
 };
 /**
  * The authored campaign graph, stored as one jsonb column.
@@ -248,6 +256,17 @@ export type SubjectDocument = {
     segments: string[];
     /** Scalars the triggering event contributed. */
     trigger: Record<string, unknown>;
+    /**
+     * Email consent as one of three explicit states.
+     *
+     * Always present. `unrecorded` is a real answer — there is no row — and omitting the key would
+     * make `consent.email = "unrecorded"` match nobody, which is the bug this field exists to close.
+     * It is not the send gate. Whether an unrecorded customer may still be mailed is a per-tenant
+     * setting read at send time; this value only says what was stored.
+     */
+    consent: {
+        email: 'subscribed' | 'unsubscribed' | 'unrecorded';
+    };
 };
 /**
  * Dispatch context, threaded through a run and persisted to jsonb when a wait parks it.

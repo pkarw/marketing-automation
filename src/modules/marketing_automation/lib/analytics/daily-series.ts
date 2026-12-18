@@ -1,5 +1,7 @@
 import type { EntityManager } from '@mikro-orm/postgresql'
 import type { SubjectScope } from '../subject-document.js'
+import { PLACED_ORDER_FILTER_SQL_ALIASED } from '../order-filter.js'
+import { SALES_ORDERS } from '../external/tables.js'
 
 /**
  * Sends, opens and clicks per day, for a campaign.
@@ -20,6 +22,14 @@ export type DailyPoint = {
   sent: number
   opened: number
   clicked: number
+  /**
+   * People who clicked and then ordered, counted on the day of the order.
+   *
+   * Omitted when this installation has no `sales` module — a zero series would read as "nobody
+   * bought", which is not what an absent table means. Same definition as the funnel's `converted`
+   * stage, including the attribution window.
+   */
+  converted?: number
 }
 
 /**
@@ -72,26 +82,84 @@ const DAILY_SQL = `
    order by days.day asc
 `
 
-type DailyRow = { date: string; sent: number; opened: number; clicked: number }
+type DailyRow = { date: string; sent: number; opened: number; clicked: number; converted?: number }
+
+/**
+ * Conversions, bucketed on the day the order was placed.
+ *
+ * Appended only when the caller has already established that `sales_orders` exists. The join is the
+ * same one the funnel uses, so the chart and the stage cannot disagree about who "converted".
+ */
+const CONVERTED_CTE = `
+  converted as (
+    select (date_trunc('day', o.placed_at at time zone 'UTC'))::date as day,
+           count(distinct e.run_id)::int as total
+      from marketing_message_send_events e
+      join marketing_campaign_runs r on r.id = e.run_id
+      join ${SALES_ORDERS} o
+        on o.customer_entity_id = r.subject_entity_id
+       and o.placed_at > e.occurred_at
+       and o.placed_at <= e.occurred_at + make_interval(days => ?)
+     where e.campaign_id = ? and e.tenant_id = ? and e.organization_id = ?
+       and e.type = 'clicked'
+       and r.subject_entity_id is not null
+       and ${PLACED_ORDER_FILTER_SQL_ALIASED}
+     group by 1
+  )`
+
+function seriesSql(includeConverted: boolean): string {
+  if (!includeConverted) return DAILY_SQL
+  const withConverted = DAILY_SQL
+    .replace('  clicks as (', `${CONVERTED_CTE.trim()},\n  clicks as (`)
+    .replace(
+      'coalesce(clicks.total, 0)::int as clicked',
+      'coalesce(clicks.total, 0)::int as clicked,\n         coalesce(converted.total, 0)::int as converted',
+    )
+    .replace(
+      'left join clicks on clicks.day = days.day',
+      'left join clicks on clicks.day = days.day\n    left join converted on converted.day = days.day',
+    )
+  return withConverted
+}
 
 export async function loadDailySeries(
   em: EntityManager,
   campaignId: string,
   scope: SubjectScope,
   window: { from: Date; to: Date },
+  /**
+   * Pass `conversionWindowDays` only when `sales` is installed. Omitting it leaves the series as
+   * sent/opened/clicked, which is what every caller before conversions asked for.
+   */
+  options?: { conversionWindowDays?: number },
 ): Promise<DailyPoint[]> {
-  const rows = await em.getConnection().execute<DailyRow[]>(DAILY_SQL, [
+  const includeConverted = typeof options?.conversionWindowDays === 'number'
+  const params: unknown[] = [
     window.from, window.to,
     campaignId, scope.tenantId, scope.organizationId,
     campaignId, scope.tenantId, scope.organizationId,
     campaignId, scope.tenantId, scope.organizationId,
-  ])
-  return trimLeadingSilence(rows.map((row) => ({
-    date: row.date,
-    sent: row.sent ?? 0,
-    opened: row.opened ?? 0,
-    clicked: row.clicked ?? 0,
-  })))
+  ]
+  if (includeConverted) {
+    // The converted CTE is interpolated ahead of `clicks`, and its placeholders sit in that
+    // position in the statement — window, then campaign scope, then the order's own tenant scope.
+    params.splice(8, 0,
+      options.conversionWindowDays,
+      campaignId, scope.tenantId, scope.organizationId,
+      scope.tenantId, scope.organizationId,
+    )
+  }
+  const rows = await em.getConnection().execute<DailyRow[]>(seriesSql(includeConverted), params)
+  return trimLeadingSilence(rows.map((row) => {
+    const point: DailyPoint = {
+      date: row.date,
+      sent: row.sent ?? 0,
+      opened: row.opened ?? 0,
+      clicked: row.clicked ?? 0,
+    }
+    if (includeConverted) point.converted = row.converted ?? 0
+    return point
+  }))
 }
 
 /** One day of flat line before the first activity, so the rise reads as a rise rather than as the y-axis. */
@@ -110,7 +178,7 @@ const LEAD_IN_DAYS = 1
  * messaged — and trimming those would flatter the campaign by hiding them.
  */
 export function trimLeadingSilence(points: DailyPoint[]): DailyPoint[] {
-  const firstActive = points.findIndex((point) => point.sent > 0 || point.opened > 0 || point.clicked > 0)
+  const firstActive = points.findIndex((point) => point.sent > 0 || point.opened > 0 || point.clicked > 0 || (point.converted ?? 0) > 0)
   // Nothing ever happened: the screen hides the chart entirely rather than drawing a flat line at zero.
   if (firstActive === -1) return []
   return points.slice(Math.max(0, firstActive - LEAD_IN_DAYS))

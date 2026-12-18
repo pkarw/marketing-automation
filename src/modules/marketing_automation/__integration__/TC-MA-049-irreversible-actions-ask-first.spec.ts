@@ -124,7 +124,8 @@ test.describe('TC-MA-049 actions nothing can undo ask first', () => {
 
       const listed = page.waitForResponse((response) =>
         response.url().includes(`${CAMPAIGNS_PATH}/${campaignId}/revisions`) && response.request().method() === 'GET')
-      await page.getByRole('button', { name: 'Show saved versions' }).click()
+      await page.locator('aside').filter({ has: page.getByText('History', { exact: true }) })
+        .getByRole('button', { name: 'Show saved versions' }).click()
       await listed
 
       const versionOne = page.locator('li').filter({ hasText: 'v1' }).first()

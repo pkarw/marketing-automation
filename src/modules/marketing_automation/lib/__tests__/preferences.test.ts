@@ -1,4 +1,5 @@
-import { MAX_PER_WEEK, normalizeLocale } from '../preferences'
+import { UniqueConstraintViolationException } from '@mikro-orm/core'
+import { MAX_PER_WEEK, normalizeLocale, saveContactPreference } from '../preferences'
 import { MAX_PAUSE_DAYS } from '../engine/gates'
 
 /**
@@ -40,5 +41,51 @@ describe('normalizeLocale', () => {
   it('forgives a trailing separator, which cannot produce a wrong language', () => {
     // `en-` is unambiguously `en`; refusing it would fail a form for a stray keystroke.
     expect(normalizeLocale('en-')).toBe('en')
+  })
+})
+
+describe('saveContactPreference', () => {
+  function racingEm() {
+    let cleared = false
+    const row: {
+      source: string
+      _maxPerWeek: number | null
+      pausedUntil: Date | null
+      locale: string | null
+    } = {
+      source: '',
+      _maxPerWeek: null,
+      pausedUntil: null,
+      locale: null,
+    }
+    Object.defineProperty(row, 'maxPerWeek', {
+      get() {
+        if (cleared) throw new Error('read a preference after em.clear()')
+        return this._maxPerWeek
+      },
+      set(value: number | null) {
+        this._maxPerWeek = value
+      },
+    })
+    return {
+      findOne: async () => null,
+      create: () => row,
+      persist: () => undefined,
+      flush: async () => {
+        throw new UniqueConstraintViolationException(new Error('duplicate preference'))
+      },
+      clear: () => { cleared = true },
+    }
+  }
+
+  it('answers with the intended preference when the insert loses the unique race', async () => {
+    const saved = await saveContactPreference(
+      racingEm() as never,
+      { tenantId: 'tenant', organizationId: 'org' },
+      'subject',
+      { maxPerWeek: 2, locale: 'pl', source: 'portal' },
+      new Date('2026-09-28T12:00:00.000Z'),
+    )
+    expect(saved).toEqual({ maxPerWeek: 2, pausedUntil: null, locale: 'pl' })
   })
 })

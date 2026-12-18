@@ -62,10 +62,21 @@ describe('consent as a send gate', () => {
    * installation the moment this shipped — a behaviour change delivered as a bug report. An installation
    * that needs opt-in imports its consent, which is what the `import` source is for.
    */
-  test('never having said anything is treated as permitted', async () => {
+  test('never having said anything is treated as permitted when no policy is passed', async () => {
     const { em } = fakeEm(null)
+    // The constant is the v0.1 answer. Callers that omit the policy keep it; the send path does not omit it.
     expect(await isSuppressedByConsent(em, 'c1', scope, 'email')).toBe(false)
     expect(UNRECORDED_CONSENT_ALLOWS_SENDING).toBe(true)
+  })
+
+  test('a strict tenant policy refuses a customer with no record', async () => {
+    const { em } = fakeEm(null)
+    expect(await isSuppressedByConsent(em, 'c1', scope, 'email', { unrecordedAllowsSending: false })).toBe(true)
+  })
+
+  test('a strict policy still sends to somebody who subscribed', async () => {
+    const { em } = fakeEm({ state: 'subscribed' })
+    expect(await isSuppressedByConsent(em, 'c1', scope, 'email', { unrecordedAllowsSending: false })).toBe(false)
   })
 
   test('is looked up per channel, scoped', async () => {

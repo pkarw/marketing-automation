@@ -52,6 +52,17 @@ describe('loadDailySeries', () => {
     ])
   })
 
+  test('adds a converted series, on the order day, when a conversion window is asked for', async () => {
+    const { em, executed } = fakeEm([
+      { date: '2026-09-01', sent: 2, opened: 1, clicked: 1, converted: 1 },
+    ])
+    const series = await loadDailySeries(em, 'camp-1', scope, window, { conversionWindowDays: 7 })
+    expect(series[0].converted).toBe(1)
+    expect(executed[0].sql).toContain('sales_orders')
+    expect(executed[0].sql).toContain('count(distinct e.run_id)')
+    expect(executed[0].params).toContain(7)
+  })
+
   test('a null from the database becomes a zero, never a gap in the line', async () => {
     /**
      * The quiet day sits AFTER an active one, deliberately.

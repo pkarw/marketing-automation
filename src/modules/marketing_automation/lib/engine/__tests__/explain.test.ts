@@ -22,6 +22,7 @@ const subject = (overrides: Partial<SubjectDocument> = {}): SubjectDocument => (
   engagement: { sent: 0, opened: 0, clicked: 0 },
   segments: [],
   trigger: {},
+  consent: { email: 'unrecorded' },
   ...overrides,
 })
 

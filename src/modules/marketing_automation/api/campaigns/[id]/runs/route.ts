@@ -10,6 +10,7 @@ import { MarketingCampaign, MarketingCampaignRun } from '../../../../data/entiti
 import type { StepOutcome } from '../../../../lib/engine/types.js'
 import { findTrigger } from '../../../../lib/trigger-catalog.js'
 import { readPathUuid } from '../../../shared.js'
+import { toIso } from '../../../../lib/iso-timestamp.js'
 import { retryDeadRun } from '../../../../lib/runs.js'
 import { buildEngagementRunFilter, type RunEngagement } from '../../../../lib/analytics/engagement-filter.js'
 import { z } from 'zod'
@@ -238,9 +239,11 @@ export async function GET(req: Request) {
         currentStepIndex: run.currentStepIndex,
         attempts: run.attempts,
         lastError: run.lastError ?? null,
-        startedAt: run.startedAt.toISOString(),
-        resumeAt: run.resumeAt ? run.resumeAt.toISOString() : null,
-        completedAt: run.completedAt ? run.completedAt.toISOString() : null,
+        // `em.execute` returns timestamptz as text. A Date method on that string is the 500 this list had
+        // the moment it contained a row.
+        startedAt: toIso(run.startedAt),
+        resumeAt: toIso(run.resumeAt),
+        completedAt: toIso(run.completedAt),
         stepsDone: stepLog.filter((entry) => entry.status === 'done').length,
         stepsSkipped: stepLog.filter((entry) => entry.status === 'skipped').length,
         stepLog: stepLog.map((entry) => ({

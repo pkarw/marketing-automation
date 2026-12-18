@@ -2,6 +2,8 @@ import {
   addVariant,
   appendStep,
   collectStepIds,
+  duplicateStep,
+  insertStepAt,
   locateStep,
   moveStep,
   removeStep,
@@ -159,6 +161,49 @@ describe('variant editing', () => {
   test('removeVariant drops the lane and its steps', () => {
     const next = removeVariant(tree(), 'split-1', 'a')
     expect(collectStepIds(next)).toEqual(['trunk-1', 'split-1', 'b-1', 'trunk-2'])
+  })
+})
+
+describe('labels survive a lane edit', () => {
+  test('updating a step inside a lane does not drop the variant label', () => {
+    const labelled = splitWith('split-1', { a: [step('a-1')], b: [step('b-1')] })
+    labelled.params = {
+      variants: [
+        { key: 'a', weight: 1, label: '10% off', steps: [step('a-1')] },
+        { key: 'b', weight: 1, steps: [step('b-1')] },
+      ],
+    }
+    const next = updateStepParams([labelled], 'a-1', { subject: 'Hello' })
+    expect(readVariants(next[0]).find((variant) => variant.key === 'a')?.label).toBe('10% off')
+  })
+
+  test('updateVariant stores and clears a label without touching the key', () => {
+    const next = updateVariant(tree(), 'split-1', 'a', { label: 'Free shipping' })
+    expect(readVariants(locateStep(next, 'split-1')!.step)[0].label).toBe('Free shipping')
+    const cleared = updateVariant(next, 'split-1', 'a', { label: '   ' })
+    expect(readVariants(locateStep(cleared, 'split-1')!.step)[0].label).toBeUndefined()
+  })
+})
+
+describe('insertStepAt and duplicateStep', () => {
+  test('inserts after a named step in the trunk and at the start of a lane', () => {
+    const ids = insertStepAt(tree(), step('fresh'), { lane: null, afterStepId: 'trunk-1' }).map((item) => item.id)
+    expect(ids.slice(0, 3)).toEqual(['trunk-1', 'fresh', 'split-1'])
+    const inLane = insertStepAt(tree(), step('fresh'), { lane: { splitId: 'split-1', laneKey: 'b' }, afterStepId: null })
+    const lane = readVariants(locateStep(inLane, 'split-1')!.step).find((variant) => variant.key === 'b')
+    expect(lane?.steps.map((item) => item.id)).toEqual(['fresh', 'b-1'])
+  })
+
+  test('duplicates a step after the original, and a split copies its lanes with new ids', () => {
+    const sequence = ['copy-1', 'copy-2', 'copy-3', 'copy-4']
+    let cursor = 0
+    const { steps, copyId } = duplicateStep(tree(), 'split-1', () => sequence[cursor++]!)
+    expect(copyId).toBe('copy-1')
+    expect(steps.map((item) => item.id)).toEqual(['trunk-1', 'split-1', 'copy-1', 'trunk-2'])
+    const copy = readVariants(locateStep(steps, 'copy-1')!.step)
+    expect(copy.map((variant) => variant.key)).toEqual(['a', 'b'])
+    expect(copy[0].steps.map((item) => item.id)).toEqual(['copy-2', 'copy-3'])
+    expect(collectStepIds(steps).filter((id) => id.startsWith('a-'))).toEqual(['a-1', 'a-2'])
   })
 })
 

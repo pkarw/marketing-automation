@@ -1,5 +1,5 @@
 "use client";
-import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
+import { jsx as _jsx, Fragment as _Fragment, jsxs as _jsxs } from "react/jsx-runtime";
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import { Page, PageBody } from "@open-mercato/ui/backend/Page";
@@ -44,6 +44,7 @@ export default function CampaignsListPage() {
      * Without this flag the footer reads the floor as the whole set and the last pages look empty.
      */
     const [totalIsCapped, setTotalIsCapped] = React.useState(false);
+    const [selectedIds, setSelectedIds] = React.useState([]);
     const load = React.useCallback(async () => {
         setLoading(true);
         setLoadFailed(false);
@@ -197,7 +198,41 @@ export default function CampaignsListPage() {
             }
         }
     };
+    const runBulk = async (action) => {
+        if (selectedIds.length === 0)
+            return;
+        const confirmed = await confirm({
+            text: action === 'delete'
+                ? t('marketing_automation.bulk.confirmDelete', 'Delete the selected campaigns? People waiting in them will stop.')
+                : action === 'enable'
+                    ? t('marketing_automation.bulk.confirmEnable', 'Enable the selected campaigns? People who match them can start receiving messages.')
+                    : t('marketing_automation.bulk.confirmDisable', 'Disable the selected campaigns?'),
+            variant: action === 'delete' ? 'destructive' : 'default',
+        });
+        if (!confirmed)
+            return;
+        try {
+            await runMutation(() => apiCallOrThrow('/api/marketing_automation/campaigns/bulk', {
+                method: 'POST',
+                headers: { 'content-type': 'application/json' },
+                body: JSON.stringify({ action, ids: selectedIds }),
+            }));
+            setSelectedIds([]);
+            await load();
+        }
+        catch {
+            flash(t('marketing_automation.bulk.failed', 'The bulk action could not be completed.'), 'error');
+        }
+    };
     const columns = React.useMemo(() => [
+        {
+            id: 'select',
+            header: '',
+            cell: ({ row }) => (_jsx("input", { type: "checkbox", "aria-label": t('marketing_automation.bulk.select', 'Select'), checked: selectedIds.includes(row.original.id), onChange: (event) => {
+                    const id = row.original.id;
+                    setSelectedIds((current) => event.target.checked ? [...current, id] : current.filter((item) => item !== id));
+                } })),
+        },
         {
             accessorKey: 'name',
             header: t('marketing_automation.list.columns.name', 'Name'),
@@ -243,7 +278,7 @@ export default function CampaignsListPage() {
                 return _jsx(RowActions, { items: actions });
             },
         },
-    ], [t, router]);
+    ], [t, router, selectedIds]);
     /**
      * The empty state is ROUTED to the readiness checklist, not merely descriptive.
      *
@@ -253,7 +288,7 @@ export default function CampaignsListPage() {
      * guessing it was in the nav.
      */
     const emptyState = (_jsx(ListEmptyState, { title: t('marketing_automation.list.empty.title', 'No campaigns yet'), description: t('marketing_automation.list.empty.description', 'A campaign reacts to something that happens, decides who it applies to, and then runs a series of steps.'), createHref: "/backend/marketing/setup", createLabel: t('marketing_automation.list.empty.action', 'Check what this installation needs') }));
-    return (_jsxs(Page, { children: [_jsxs(PageBody, { children: [_jsxs("div", { className: "mb-3 flex flex-wrap items-center justify-end gap-2", children: [_jsx(Button, { type: "button", variant: "outline", disabled: importing, onClick: () => setGalleryOpen(true), children: t('marketing_automation.action.fromTemplate', 'Start from a template…') }), _jsx("input", { ref: fileInput, type: "file", accept: "application/json,.json", className: "hidden", onChange: (event) => {
+    return (_jsxs(Page, { children: [_jsxs(PageBody, { children: [_jsxs("div", { className: "mb-3 flex flex-wrap items-center justify-end gap-2", children: [selectedIds.length > 0 ? (_jsxs(_Fragment, { children: [_jsx(Button, { type: "button", variant: "outline", onClick: () => void runBulk('enable'), children: t('marketing_automation.bulk.enable', 'Enable selected') }), _jsx(Button, { type: "button", variant: "outline", onClick: () => void runBulk('disable'), children: t('marketing_automation.bulk.disable', 'Disable selected') }), _jsx(Button, { type: "button", variant: "outline", onClick: () => void runBulk('delete'), children: t('marketing_automation.bulk.delete', 'Delete selected') })] })) : null, _jsx(Button, { type: "button", variant: "outline", disabled: importing, onClick: () => setGalleryOpen(true), children: t('marketing_automation.action.fromTemplate', 'Start from a template…') }), _jsx("input", { ref: fileInput, type: "file", accept: "application/json,.json", className: "hidden", onChange: (event) => {
                                     const file = event.target.files?.[0];
                                     // Cleared so choosing the same file twice still fires a change.
                                     event.target.value = '';
