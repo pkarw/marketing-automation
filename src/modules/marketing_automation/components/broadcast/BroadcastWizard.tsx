@@ -250,6 +250,7 @@ export function BroadcastWizard({ campaignId }: { campaignId: string }) {
                 onChange={(next) => { setExclude(next); setDirty(true) }}
                 fields={fieldsForAudience(palette?.audienceFields)}
                 options={palette?.audienceOptions ?? {}}
+                emptyLabel={t('marketing_automation.broadcast.excludeEmpty', 'No exclusions. Add a condition to skip a specific group.')}
               />
             </div>
             <p className="text-xs text-muted-foreground">{t('marketing_automation.broadcast.suppressed', 'Unsubscribed and suppressed addresses are left out automatically.')}</p>

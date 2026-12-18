@@ -250,7 +250,7 @@ export function BroadcastWizard({ campaignId }: {
             {allSubscribed ? null : (<AudienceBuilder value={definition.audience as never} onChange={(audience) => { setDefinition({ ...definition, audience }); setDirty(true); }} fields={fieldsForAudience(palette?.audienceFields)} options={palette?.audienceOptions ?? {}}/>)}
             <div>
               <div className="mb-1 text-sm text-foreground">{t('marketing_automation.broadcast.exclude', 'Exclude segments')}</div>
-              <AudienceBuilder value={exclude as never} onChange={(next) => { setExclude(next); setDirty(true); }} fields={fieldsForAudience(palette?.audienceFields)} options={palette?.audienceOptions ?? {}}/>
+              <AudienceBuilder value={exclude as never} onChange={(next) => { setExclude(next); setDirty(true); }} fields={fieldsForAudience(palette?.audienceFields)} options={palette?.audienceOptions ?? {}} emptyLabel={t('marketing_automation.broadcast.excludeEmpty', 'No exclusions. Add a condition to skip a specific group.')}/>
             </div>
             <p className="text-xs text-muted-foreground">{t('marketing_automation.broadcast.suppressed', 'Unsubscribed and suppressed addresses are left out automatically.')}</p>
           </div>

@@ -10,6 +10,7 @@ import { useT } from '@open-mercato/shared/lib/i18n/context'
 import type { SplitVariantShare } from '../lib/canvas/graph-mapping'
 import type { CampaignStep } from '../lib/engine/types'
 import type { CampaignTriggerInput } from '../data/validators'
+import { branchSummary } from '../lib/canvas/branch-summary'
 import { formatDuration } from '../lib/canvas/duration'
 import { immediateTriggerCaptionKey } from '../lib/canvas/trigger-caption'
 import type { NodeIssue } from './validation'
@@ -215,11 +216,7 @@ export type SplitNodeData = StepNodeData & { variants: SplitVariantShare[] }
 
 export function SplitNode({ data, selected }: { data: SplitNodeData; selected?: boolean }) {
   const t = useT()
-  const names = data.variants.map((variant, index) => {
-    const letter = t('marketing_automation.canvas.variant.letter', 'Variant {letter}')
-      .replace('{letter}', String.fromCharCode(65 + index))
-    return variant.label ? `${letter} — ${variant.label}` : letter
-  })
+  const names = branchSummary(data.step.type, data.variants, (key, fallback) => t(key, fallback)).split(' / ')
   return (
     <NodeFrame
       kind="split"

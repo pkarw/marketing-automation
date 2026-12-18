@@ -16,6 +16,8 @@ export type AudienceBuilderProps = {
     onChange: (value: GroupCondition) => void;
     fields: AudienceField[];
     options: AudienceOptions;
+    /** Replaces the "everyone matching the trigger" line when this builder is an exclusion. */
+    emptyLabel?: string;
 };
 const isGroup = (rule: ConditionExpression): rule is GroupCondition => !!rule && typeof rule === 'object' && 'rules' in rule && Array.isArray((rule as GroupCondition).rules);
 const EMPTY: GroupCondition = { operator: 'AND', rules: [] };
@@ -40,7 +42,7 @@ const EMPTY: GroupCondition = { operator: 'AND', rules: [] };
  * somebody's audience into something the screen happens to understand would change who gets messaged, and
  * that is a worse outcome than admitting one rule needs the advanced view.
  */
-export function AudienceBuilder({ value, onChange, fields, options }: AudienceBuilderProps) {
+export function AudienceBuilder({ value, onChange, fields, options, emptyLabel }: AudienceBuilderProps) {
     const t = useT();
     const group = value && isGroup(value) ? value : EMPTY;
     const byGroup = React.useMemo(() => {
@@ -82,7 +84,7 @@ export function AudienceBuilder({ value, onChange, fields, options }: AudienceBu
         </div>) : null}
 
       {group.rules.length === 0 ? (<div className="rounded-md border border-dashed p-4 text-sm text-muted-foreground">
-          {t('marketing_automation.audience.empty', 'Everyone the trigger produces. Add a condition to narrow it down.')}
+          {emptyLabel ?? t('marketing_automation.audience.empty', 'Everyone the trigger produces. Add a condition to narrow it down.')}
         </div>) : null}
 
       {group.rules.map((rule, at) => {

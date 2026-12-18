@@ -1,4 +1,5 @@
 import { validateCampaign } from '../validation'
+import { starterTemplate } from '../../lib/email/starter-templates'
 
 const email = (id: string, params: Record<string, unknown> = {}) => ({
   id,
@@ -110,6 +111,18 @@ describe('validateCampaign', () => {
     })
     expect(issues.some((issue) => issue.messageKey.endsWith('unknownPlaceholder'))).toBe(false)
     expect(issues.some((issue) => issue.messageKey.endsWith('missingUnsubscribe'))).toBe(false)
+  })
+
+  test('a starter block email does not wear an unrecognized-placeholder badge', () => {
+    const issues = validateCampaign({
+      triggers: [{ kind: 'event', eventId: 'customers.person.created' }],
+      steps: [email('welcome', {
+        bodyHtml: '',
+        subject: 'Welcome, {{firstName}}',
+        emailDocument: starterTemplate('welcome'),
+      })],
+    })
+    expect(issues.filter((issue) => issue.nodeId === 'welcome')).toEqual([])
   })
 
   test('a content block that also has no unsubscribe link still warns', () => {

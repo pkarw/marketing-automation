@@ -1489,5 +1489,8 @@
   "marketing_automation.studio.var.unsubscribeUrl": "Link wypisania",
   "marketing_automation.studio.var.preferencesUrl": "Link preferencji",
   "marketing_automation.broadcast.estimateExact": "{count} z {total}",
-  "marketing_automation.broadcast.estimateAtMost": "co najwyżej {count} z {total}"
+  "marketing_automation.broadcast.estimateAtMost": "co najwyżej {count} z {total}",
+  "marketing_automation.studio.footer.unsubscribe": "Wypisz się",
+  "marketing_automation.studio.footer.preferences": "Zarządzaj preferencjami",
+  "marketing_automation.broadcast.excludeEmpty": "Brak wykluczeń. Dodaj warunek, żeby pominąć wybraną grupę."
 }

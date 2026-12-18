@@ -65,7 +65,7 @@ function Canvas({
   React.useEffect(() => {
     const frame = window.requestAnimationFrame(() => {
       if (!userMoved.current) {
-        void fitView({ padding: 0.2, duration: 250, maxZoom: 1 })
+        void fitView({ padding: 0.2, duration: 250, maxZoom: 1, minZoom: 0.8 })
         return
       }
       if (!selectedNodeId) return

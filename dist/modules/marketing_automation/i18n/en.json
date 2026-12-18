@@ -1489,5 +1489,8 @@
   "marketing_automation.studio.var.unsubscribeUrl": "Unsubscribe link",
   "marketing_automation.studio.var.preferencesUrl": "Preferences link",
   "marketing_automation.broadcast.estimateExact": "{count} of {total}",
-  "marketing_automation.broadcast.estimateAtMost": "at most {count} of {total}"
+  "marketing_automation.broadcast.estimateAtMost": "at most {count} of {total}",
+  "marketing_automation.studio.footer.unsubscribe": "Unsubscribe",
+  "marketing_automation.studio.footer.preferences": "Manage preferences",
+  "marketing_automation.broadcast.excludeEmpty": "No exclusions. Add a condition to skip a specific group."
 }

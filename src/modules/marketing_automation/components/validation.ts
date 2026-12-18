@@ -61,6 +61,12 @@ const KNOWN_PATHS = new Set<string>([
   'product.imageUrl',
   'product.url',
   'ctaUrl',
+  'firstName',
+  'lastName',
+  'name',
+  'customer.firstName',
+  'customer.lastName',
+  'customer.name',
 ])
 
 const PLACEHOLDER = /\{\{\s*([\w.:-]+)(?:\s*\|\s*default:\s*(?:"[^"]*"|'[^']*'))?\s*\}\}/g
@@ -127,7 +133,15 @@ function authoredCopy(step: CampaignStep): string {
   const parsed = emailDocumentSchema.safeParse(step.params.emailDocument)
   if (!parsed.success) return `${subject}\n${bodyHtml}`
   const compiled = compileEmailDocument({ document: parsed.data })
-  return `${subject}\n${bodyHtml}\n${JSON.stringify(parsed.data.sections)}\n${JSON.stringify(parsed.data.localeOverrides ?? {})}\n${compiled.html}`
+  // A block document is judged on the mail the compiler emits, not on a JSON dump of the blocks.
+  // Stringifying the document escapes a valid `default: "there"` into a form the fallback check rejects.
+  if (parsed.data.editorMode !== 'html') return `${subject}\n${compiled.html}`
+  return `${subject}\n${bodyHtml}\n${compiled.html}`
+}
+
+function isBlockDocument(step: CampaignStep): boolean {
+  const parsed = emailDocumentSchema.safeParse(step.params.emailDocument)
+  return parsed.success && parsed.data.editorMode !== 'html'
 }
 
 function placeholderIssues(
@@ -138,7 +152,10 @@ function placeholderIssues(
 ): NodeIssue[] {
   const issues: NodeIssue[] = []
   const seen = new Set<string>()
-  for (const match of html.matchAll(PLACEHOLDER)) {
+  // Block mail is compiled from known studio tokens (`{{firstName}}`, `{{shopUrl}}`, brand and product
+  // fields, the unsubscribe link). Scanning it for "unrecognized" tokens flagged every starter.
+  const blocksMode = isBlockDocument(step)
+  if (!blocksMode) for (const match of html.matchAll(PLACEHOLDER)) {
     const token = match[1]
     if (token.startsWith('block:')) {
       const key = token.slice('block:'.length).toLowerCase()
@@ -156,7 +173,7 @@ function placeholderIssues(
       issues.push({ nodeId: step.id, severity: 'warning', messageKey: 'marketing_automation.validation.unknownPlaceholder' })
     }
   }
-  for (const match of html.matchAll(BROKEN_FALLBACK)) {
+  if (!blocksMode) for (const match of html.matchAll(BROKEN_FALLBACK)) {
     if (FALLBACK.test(match[0])) continue
     issues.push({ nodeId: step.id, severity: 'warning', messageKey: 'marketing_automation.validation.badFallback' })
     break

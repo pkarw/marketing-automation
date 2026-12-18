@@ -1489,5 +1489,8 @@
   "marketing_automation.studio.var.unsubscribeUrl": "수신 거부 링크",
   "marketing_automation.studio.var.preferencesUrl": "환경설정 링크",
   "marketing_automation.broadcast.estimateExact": "{count} / {total}",
-  "marketing_automation.broadcast.estimateAtMost": "최대 {count} / {total}"
+  "marketing_automation.broadcast.estimateAtMost": "최대 {count} / {total}",
+  "marketing_automation.studio.footer.unsubscribe": "수신 거부",
+  "marketing_automation.studio.footer.preferences": "환경설정 관리",
+  "marketing_automation.broadcast.excludeEmpty": "제외 없음. 특정 그룹을 건너뛰려면 조건을 추가하세요."
 }

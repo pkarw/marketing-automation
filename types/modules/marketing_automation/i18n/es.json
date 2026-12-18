@@ -1489,5 +1489,8 @@
   "marketing_automation.studio.var.unsubscribeUrl": "Enlace de baja",
   "marketing_automation.studio.var.preferencesUrl": "Enlace de preferencias",
   "marketing_automation.broadcast.estimateExact": "{count} de {total}",
-  "marketing_automation.broadcast.estimateAtMost": "como máximo {count} de {total}"
+  "marketing_automation.broadcast.estimateAtMost": "como máximo {count} de {total}",
+  "marketing_automation.studio.footer.unsubscribe": "Darse de baja",
+  "marketing_automation.studio.footer.preferences": "Gestionar preferencias",
+  "marketing_automation.broadcast.excludeEmpty": "Sin exclusiones. Añade una condición para omitir un grupo."
 }

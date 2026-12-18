@@ -1489,5 +1489,8 @@
   "marketing_automation.studio.var.unsubscribeUrl": "Abmeldelink",
   "marketing_automation.studio.var.preferencesUrl": "Einstellungen-Link",
   "marketing_automation.broadcast.estimateExact": "{count} von {total}",
-  "marketing_automation.broadcast.estimateAtMost": "höchstens {count} von {total}"
+  "marketing_automation.broadcast.estimateAtMost": "höchstens {count} von {total}",
+  "marketing_automation.studio.footer.unsubscribe": "Abmelden",
+  "marketing_automation.studio.footer.preferences": "Einstellungen verwalten",
+  "marketing_automation.broadcast.excludeEmpty": "Keine Ausschlüsse. Fügen Sie eine Bedingung hinzu, um eine Gruppe zu überspringen."
 }

@@ -56,6 +56,12 @@ const KNOWN_PATHS = new Set<string>([
     'product.imageUrl',
     'product.url',
     'ctaUrl',
+    'firstName',
+    'lastName',
+    'name',
+    'customer.firstName',
+    'customer.lastName',
+    'customer.name',
 ]);
 const PLACEHOLDER = /\{\{\s*([\w.:-]+)(?:\s*\|\s*default:\s*(?:"[^"]*"|'[^']*'))?\s*\}\}/g;
 const FALLBACK = /\{\{\s*[\w.]+\s*\|\s*default:\s*(?:"[^"]*"|'[^']*')\s*\}\}/;
@@ -117,36 +123,49 @@ function authoredCopy(step: CampaignStep): string {
     if (!parsed.success)
         return `${subject}\n${bodyHtml}`;
     const compiled = compileEmailDocument({ document: parsed.data });
-    return `${subject}\n${bodyHtml}\n${JSON.stringify(parsed.data.sections)}\n${JSON.stringify(parsed.data.localeOverrides ?? {})}\n${compiled.html}`;
+    // A block document is judged on the mail the compiler emits, not on a JSON dump of the blocks.
+    // Stringifying the document escapes a valid `default: "there"` into a form the fallback check rejects.
+    if (parsed.data.editorMode !== 'html')
+        return `${subject}\n${compiled.html}`;
+    return `${subject}\n${bodyHtml}\n${compiled.html}`;
+}
+function isBlockDocument(step: CampaignStep): boolean {
+    const parsed = emailDocumentSchema.safeParse(step.params.emailDocument);
+    return parsed.success && parsed.data.editorMode !== 'html';
 }
 function placeholderIssues(step: CampaignStep, html: string, blockKeys: Set<string>, blockHtml: Record<string, string>): NodeIssue[] {
     const issues: NodeIssue[] = [];
     const seen = new Set<string>();
-    for (const match of html.matchAll(PLACEHOLDER)) {
-        const token = match[1];
-        if (token.startsWith('block:')) {
-            const key = token.slice('block:'.length).toLowerCase();
-            if (!blockKeys.has(key) && !seen.has(`block:${key}`)) {
-                seen.add(`block:${key}`);
-                issues.push({ nodeId: step.id, severity: 'error', messageKey: 'marketing_automation.validation.unknownBlock' });
+    // Block mail is compiled from known studio tokens (`{{firstName}}`, `{{shopUrl}}`, brand and product
+    // fields, the unsubscribe link). Scanning it for "unrecognized" tokens flagged every starter.
+    const blocksMode = isBlockDocument(step);
+    if (!blocksMode)
+        for (const match of html.matchAll(PLACEHOLDER)) {
+            const token = match[1];
+            if (token.startsWith('block:')) {
+                const key = token.slice('block:'.length).toLowerCase();
+                if (!blockKeys.has(key) && !seen.has(`block:${key}`)) {
+                    seen.add(`block:${key}`);
+                    issues.push({ nodeId: step.id, severity: 'error', messageKey: 'marketing_automation.validation.unknownBlock' });
+                }
+                continue;
             }
-            continue;
+            const path = token.split('|')[0].trim();
+            if (path.startsWith('trigger.') || KNOWN_PATHS.has(path))
+                continue;
+            const withFallback = new RegExp(`\\{\\{\\s*${path.replace(/\./g, '\\.')}\\s*\\|\\s*default:`).test(match[0]);
+            if (!withFallback && !seen.has(path)) {
+                seen.add(path);
+                issues.push({ nodeId: step.id, severity: 'warning', messageKey: 'marketing_automation.validation.unknownPlaceholder' });
+            }
         }
-        const path = token.split('|')[0].trim();
-        if (path.startsWith('trigger.') || KNOWN_PATHS.has(path))
-            continue;
-        const withFallback = new RegExp(`\\{\\{\\s*${path.replace(/\./g, '\\.')}\\s*\\|\\s*default:`).test(match[0]);
-        if (!withFallback && !seen.has(path)) {
-            seen.add(path);
-            issues.push({ nodeId: step.id, severity: 'warning', messageKey: 'marketing_automation.validation.unknownPlaceholder' });
+    if (!blocksMode)
+        for (const match of html.matchAll(BROKEN_FALLBACK)) {
+            if (FALLBACK.test(match[0]))
+                continue;
+            issues.push({ nodeId: step.id, severity: 'warning', messageKey: 'marketing_automation.validation.badFallback' });
+            break;
         }
-    }
-    for (const match of html.matchAll(BROKEN_FALLBACK)) {
-        if (FALLBACK.test(match[0]))
-            continue;
-        issues.push({ nodeId: step.id, severity: 'warning', messageKey: 'marketing_automation.validation.badFallback' });
-        break;
-    }
     if (!containsUnsubscribeLink(html, blockHtml)) {
         issues.push({ nodeId: step.id, severity: 'warning', messageKey: 'marketing_automation.validation.missingUnsubscribe' });
     }

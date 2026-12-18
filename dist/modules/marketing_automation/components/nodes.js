@@ -4,6 +4,7 @@ import * as React from "react";
 import { Handle, Position } from "@xyflow/react";
 import { Bell, Clock, Copy, Gift, GitBranch, GripVertical, Mail, MessageSquareHeart, Plus, Radio, Star, Tag, UserCheck, Users, Zap, AlertTriangle, CircleAlert, } from "lucide-react";
 import { useT } from "@open-mercato/shared/lib/i18n/context";
+import { branchSummary } from "../lib/canvas/branch-summary.js";
 import { formatDuration } from "../lib/canvas/duration.js";
 import { immediateTriggerCaptionKey } from "../lib/canvas/trigger-caption.js";
 const ACCENT = {
@@ -84,11 +85,7 @@ export function StepNode({ data, selected }) {
 }
 export function SplitNode({ data, selected }) {
     const t = useT();
-    const names = data.variants.map((variant, index) => {
-        const letter = t('marketing_automation.canvas.variant.letter', 'Variant {letter}')
-            .replace('{letter}', String.fromCharCode(65 + index));
-        return variant.label ? `${letter} — ${variant.label}` : letter;
-    });
+    const names = branchSummary(data.step.type, data.variants, (key, fallback) => t(key, fallback)).split(' / ');
     return (_jsx(NodeFrame, { kind: "split", title: t(data.labelKey ?? 'marketing_automation.step.split.label', 'A/B split'), summary: names.join(' / ') || t('marketing_automation.canvas.node.split.noVariants', 'No variants yet'), selected: selected, issues: data.issues, metric: data.metric, stepId: data.step.id }));
 }
 export function MergeNode() {
