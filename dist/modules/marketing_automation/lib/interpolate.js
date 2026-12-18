@@ -71,4 +71,5 @@ export const COPY_PLACEHOLDERS = [
     '{{orders.totalGross}}',
     '{{orders.daysSinceLast}}',
     '{{unsubscribeUrl}}',
+    '{{preferencesUrl}}',
 ];

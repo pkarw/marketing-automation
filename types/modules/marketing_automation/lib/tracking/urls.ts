@@ -21,6 +21,20 @@ export function clickUrl(baseUrl: string, claims: Omit<TrackingClaims, 'purpose'
     return withToken(baseUrl, TRACK_CLICK_PATH, signTrackingToken({ ...claims, purpose: 'click', target }, secret));
 }
 /**
+ * The recipient's preference centre.
+ *
+ * Not a signed token: the page is the portal the customer is already allowed to open, and the
+ * organization slug is what mounts it. A slugless URL 404s, so callers that cannot resolve one
+ * should leave `{{preferencesUrl}}` unset rather than publish a link that goes nowhere.
+ */
+export function preferencesUrl(baseUrl: string, orgSlug: string | null | undefined): string | null {
+    const base = baseUrl.trim().replace(/\/+$/, '');
+    const slug = typeof orgSlug === 'string' ? orgSlug.trim() : '';
+    if (!base || !slug)
+        return null;
+    return `${base}/${encodeURIComponent(slug)}/portal/marketing-preferences`;
+}
+/**
  * The one-click unsubscribe URL for a message.
  *
  * Carries no identity: the token names the run, and the endpoint resolves the customer from it. That keeps

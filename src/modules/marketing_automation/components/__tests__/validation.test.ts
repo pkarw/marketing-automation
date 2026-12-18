@@ -47,6 +47,26 @@ describe('validateCampaign', () => {
     expect(issues.some((issue) => issue.messageKey.endsWith('unknownBlock'))).toBe(true)
   })
 
+  test('an unsubscribe link inside a known content block is enough', () => {
+    const issues = validateCampaign({
+      triggers: [{ kind: 'event', eventId: 'customers.person.created' }],
+      steps: [email('e', { bodyHtml: '<p>Hello</p>{{block:brand-footer}}' })],
+      blockKeys: ['brand-footer'],
+      blockHtml: { 'brand-footer': '<p><a href="{{unsubscribeUrl}}">Unsubscribe</a></p>' },
+    })
+    expect(issues.some((issue) => issue.messageKey.endsWith('missingUnsubscribe'))).toBe(false)
+  })
+
+  test('a content block that also has no unsubscribe link still warns', () => {
+    const issues = validateCampaign({
+      triggers: [{ kind: 'event', eventId: 'customers.person.created' }],
+      steps: [email('e', { bodyHtml: '<p>Hello</p>{{block:brand-footer}}' })],
+      blockKeys: ['brand-footer'],
+      blockHtml: { 'brand-footer': '<p>Thanks for reading.</p>' },
+    })
+    expect(issues.some((issue) => issue.nodeId === 'e' && issue.messageKey.endsWith('missingUnsubscribe'))).toBe(true)
+  })
+
   test('a split with one readable lane is an error', () => {
     const issues = validateCampaign({
       triggers: [{ kind: 'event', eventId: 'customers.person.created' }],

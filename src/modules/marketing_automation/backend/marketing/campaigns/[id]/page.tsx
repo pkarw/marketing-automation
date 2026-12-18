@@ -310,6 +310,11 @@ export default function CampaignEditorPage({ params }: { params?: { id?: string 
     steps: definition.steps,
     stepsMeta: palette?.steps,
     blockKeys: (palette?.contentBlocks ?? []).map((block) => block.key),
+    blockHtml: Object.fromEntries(
+      (palette?.contentBlocks ?? [])
+        .filter((block) => typeof block.html === 'string')
+        .map((block) => [block.key, block.html as string]),
+    ),
     unavailableEventIds: (palette?.triggers ?? []).filter((item) => item.available === false).map((item) => item.eventId),
   }), [triggers, definition.steps, palette])
 
@@ -1178,14 +1183,16 @@ export default function CampaignEditorPage({ params }: { params?: { id?: string 
               if (nodeId === TRIGGER_ENTRY_NODE_ID && triggers[0]) setActiveTriggerId(triggerNodeId(triggers[0]))
             }}
             onPositionsChange={onPositionsChange}
-            inspectorOpen={Boolean(selectedNodeId)}
+            inspectorOpen
           />
           </div>
 
-          <aside className={[
-            'absolute inset-y-0 right-0 z-20 w-full space-y-3 overflow-auto border-l border-border bg-card p-4 shadow-xl lg:w-[420px]',
-            selectedNodeId ? '' : 'hidden',
-          ].join(' ')}>
+          {/*
+            Open with or without a selection. A selected node fills it with that node's fields; with
+            nothing selected it is the campaign's own panel — history, preview and send rules. Hiding
+            it in that second state took those controls off the screen.
+          */}
+          <aside className="absolute inset-y-0 right-0 z-20 w-full space-y-3 overflow-auto border-l border-border bg-card p-4 shadow-xl lg:w-[420px]">
             {audienceSelected ? (
               <div className="space-y-2">
                 <PanelLabel>

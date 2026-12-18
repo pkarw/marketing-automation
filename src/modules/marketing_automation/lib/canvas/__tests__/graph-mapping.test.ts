@@ -254,6 +254,14 @@ describe('definitionToGraph — splits', () => {
     expect(y('a-1')).toBeLessThan(y(mergeNodeId('split-1')))
     expect(x('a-1')).not.toBe(x('b-1'))
   })
+
+  test('sibling lanes leave room for the labels on the edges between them', () => {
+    const { nodes } = definitionToGraph(splitDefinition(), [])
+    const x = (id: string) => nodes.find((node) => node.id === id)!.position.x
+    // Labels are drawn at the midpoint of each edge out of the split. Those midpoints only stay
+    // apart when the lane cards themselves are more than a label-width apart.
+    expect(Math.abs(x('a-1') - x('b-1'))).toBeGreaterThanOrEqual(480)
+  })
 })
 
 describe('definitionToGraph — more than two lanes', () => {

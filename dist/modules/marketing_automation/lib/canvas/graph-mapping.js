@@ -119,7 +119,10 @@ entryEdge) {
 function layoutWithDagre(nodes, edges) {
     const graph = new dagre.graphlib.Graph();
     graph.setDefaultEdgeLabel(() => ({}));
-    graph.setGraph({ rankdir: 'TB', nodesep: 56, ranksep: 72, align: 'UL', marginx: 16, marginy: 16 });
+    // Wide enough that the labels on the two edges leaving a split — which sit halfway between the
+    // split and each lane — do not land on top of each other. A 300px card plus this gap puts those
+    // midpoints further apart than a truncated label is wide.
+    graph.setGraph({ rankdir: 'TB', nodesep: 220, ranksep: 72, align: 'UL', marginx: 16, marginy: 16 });
     for (const node of nodes) {
         const size = NODE_SIZE[node.type];
         graph.setNode(node.id, { width: size.width, height: size.height });

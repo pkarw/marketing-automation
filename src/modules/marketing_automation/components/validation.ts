@@ -30,6 +30,13 @@ export type ValidationInput = {
   stepsMeta?: ValidationStepMeta[]
   /** Content-block keys that exist, so `{{block:missing}}` can be told apart from a real one. */
   blockKeys?: string[]
+  /**
+   * HTML of the blocks this tenant has, keyed by block key.
+   *
+   * The unsubscribe check reads the message AFTER these are expanded. A footer that holds
+   * `{{unsubscribeUrl}}` is a real link; warning on the raw `{{block:brand-footer}}` is a false alarm.
+   */
+  blockHtml?: Record<string, string>
   /** False when no referral link template is configured. Omitted means "unknown, do not warn". */
   referralTemplateConfigured?: boolean
   /** Event ids the palette currently marks unavailable. */
@@ -47,6 +54,24 @@ const KNOWN_PATHS = new Set<string>([
 const PLACEHOLDER = /\{\{\s*([\w.:-]+)(?:\s*\|\s*default:\s*(?:"[^"]*"|'[^']*'))?\s*\}\}/g
 const FALLBACK = /\{\{\s*[\w.]+\s*\|\s*default:\s*(?:"[^"]*"|'[^']*')\s*\}\}/
 const BROKEN_FALLBACK = /\{\{\s*[\w.]+\s*\|\s*default:[^}]*\}\}/g
+const UNSUBSCRIBE_LINK = /\{\{\s*unsubscribeUrl\s*\}\}/
+
+/**
+ * Whether the message, once known content blocks are filled in, contains an unsubscribe link.
+ *
+ * One level, the same depth a send expands. A block that is not in `blocks` is left as written, so a
+ * missing footer still warns rather than being treated as a link that is not there to read.
+ */
+export function containsUnsubscribeLink(html: string, blocks: Record<string, string> = {}): boolean {
+  const expanded = html.replace(
+    /\{\{\s*block:([a-z0-9][a-z0-9_-]{0,63})\s*\}\}/gi,
+    (match, key: string) => {
+      const body = blocks[key.toLowerCase()]
+      return body === undefined ? match : body
+    },
+  )
+  return UNSUBSCRIBE_LINK.test(expanded)
+}
 
 function isBlank(value: unknown): boolean {
   return value === undefined || value === null || (typeof value === 'string' && value.trim() === '')
@@ -79,7 +104,12 @@ function walk(
   }
 }
 
-function placeholderIssues(step: CampaignStep, html: string, blockKeys: Set<string>): NodeIssue[] {
+function placeholderIssues(
+  step: CampaignStep,
+  html: string,
+  blockKeys: Set<string>,
+  blockHtml: Record<string, string>,
+): NodeIssue[] {
   const issues: NodeIssue[] = []
   const seen = new Set<string>()
   for (const match of html.matchAll(PLACEHOLDER)) {
@@ -105,7 +135,7 @@ function placeholderIssues(step: CampaignStep, html: string, blockKeys: Set<stri
     issues.push({ nodeId: step.id, severity: 'warning', messageKey: 'marketing_automation.validation.badFallback' })
     break
   }
-  if (!html.includes('{{unsubscribeUrl}}') && !html.includes('{{ unsubscribeUrl }}')) {
+  if (!containsUnsubscribeLink(html, blockHtml)) {
     issues.push({ nodeId: step.id, severity: 'warning', messageKey: 'marketing_automation.validation.missingUnsubscribe' })
   }
   return issues
@@ -117,6 +147,9 @@ export function validateCampaign(input: ValidationInput): NodeIssue[] {
   const issues: NodeIssue[] = []
   const meta = new Map((input.stepsMeta ?? []).map((entry) => [entry.type, entry]))
   const blocks = new Set((input.blockKeys ?? []).map((key) => key.toLowerCase()))
+  const blockHtml = Object.fromEntries(
+    Object.entries(input.blockHtml ?? {}).map(([key, html]) => [key.toLowerCase(), html]),
+  )
 
   if (input.triggers.length === 0) {
     issues.push({
@@ -156,7 +189,7 @@ export function validateCampaign(input: ValidationInput): NodeIssue[] {
         issues.push({ nodeId: step.id, severity: 'error', messageKey: 'marketing_automation.validation.missingCopy' })
       }
       const html = `${typeof step.params.subject === 'string' ? step.params.subject : ''}\n${typeof step.params.bodyHtml === 'string' ? step.params.bodyHtml : ''}`
-      issues.push(...placeholderIssues(step, html, blocks))
+      issues.push(...placeholderIssues(step, html, blocks, blockHtml))
     }
 
     if (step.type === 'wait') {

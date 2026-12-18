@@ -70,7 +70,7 @@ test.describe('TC-MA-043 campaign results and runs screens', () => {
       for (const kpi of ['Sent', 'Opened', 'Clicked', 'Attributed revenue']) {
         await expect(page.getByText(kpi, { exact: true }).first()).toBeVisible()
       }
-      await expect(page.getByText('unique recipients').first()).toBeVisible()
+      await expect(page.getByText('0 of 0 recipients').first()).toBeVisible()
       await expect(page.getByText(/linear split, \d+-day window/)).toBeVisible()
       await expect(page.getByText('A/B results')).toBeVisible()
       await expect(page.getByText('This campaign has no A/B split, or nobody has entered one yet.')).toBeVisible()
@@ -240,7 +240,7 @@ test.describe('TC-MA-043 campaign results and runs screens', () => {
       for (const column of ['Variant', 'Entered', 'Sent', 'Reached', 'Open rate', 'Click rate', 'Revenue', 'Per recipient']) {
         await expect(splitCard.getByRole('columnheader', { name: column, exact: true })).toBeVisible()
       }
-      const variantRows = splitCard.getByRole('row').filter({ has: page.getByRole('cell', { name: /^(a|b)$/ }) })
+      const variantRows = splitCard.getByRole('row').filter({ has: page.getByRole('cell', { name: /^Variant [AB]$/ }) })
       await expect(variantRows).toHaveCount(2)
       await expect(variantRows.filter({ has: page.getByRole('cell', { name: '1', exact: true }) })).toHaveCount(1)
     } finally {

@@ -212,6 +212,9 @@ export default function CampaignEditorPage({ params }) {
         steps: definition.steps,
         stepsMeta: palette?.steps,
         blockKeys: (palette?.contentBlocks ?? []).map((block) => block.key),
+        blockHtml: Object.fromEntries((palette?.contentBlocks ?? [])
+            .filter((block) => typeof block.html === 'string')
+            .map((block) => [block.key, block.html])),
         unavailableEventIds: (palette?.triggers ?? []).filter((item) => item.available === false).map((item) => item.eventId),
     }), [triggers, definition.steps, palette]);
     const nodes = React.useMemo(() => graph.nodes.map((node) => {
@@ -836,10 +839,7 @@ export default function CampaignEditorPage({ params }) {
                                             setSelectedNodeId(nodeId);
                                             if (nodeId === TRIGGER_ENTRY_NODE_ID && triggers[0])
                                                 setActiveTriggerId(triggerNodeId(triggers[0]));
-                                        }, onPositionsChange: onPositionsChange, inspectorOpen: Boolean(selectedNodeId) })] }), _jsxs("aside", { className: [
-                                    'absolute inset-y-0 right-0 z-20 w-full space-y-3 overflow-auto border-l border-border bg-card p-4 shadow-xl lg:w-[420px]',
-                                    selectedNodeId ? '' : 'hidden',
-                                ].join(' '), children: [audienceSelected ? (_jsxs("div", { className: "space-y-2", children: [_jsx(PanelLabel, { children: t('marketing_automation.canvas.node.audience.title', 'Audience') }), advancedAudience ? (_jsx(ConditionBuilder, { value: definition.audience, onChangeAction: (value) => {
+                                        }, onPositionsChange: onPositionsChange, inspectorOpen: true })] }), _jsxs("aside", { className: "absolute inset-y-0 right-0 z-20 w-full space-y-3 overflow-auto border-l border-border bg-card p-4 shadow-xl lg:w-[420px]", children: [audienceSelected ? (_jsxs("div", { className: "space-y-2", children: [_jsx(PanelLabel, { children: t('marketing_automation.canvas.node.audience.title', 'Audience') }), advancedAudience ? (_jsx(ConditionBuilder, { value: definition.audience, onChangeAction: (value) => {
                                                     // The previous number describes the previous audience, so it stops being shown
                                                     // the moment the expression changes rather than lingering as a wrong answer.
                                                     setEstimate(null);

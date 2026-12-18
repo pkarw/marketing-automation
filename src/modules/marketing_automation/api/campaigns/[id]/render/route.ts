@@ -18,6 +18,7 @@ import {
 } from '../../../../lib/recommendations.js'
 import { buildSubjectDocument } from '../../../../lib/subject-document.js'
 import { renderValuesFromDocument } from '../../../../lib/render-values.js'
+import { resolvePreferencesUrl } from '../../../../lib/preferences-link.js'
 import { loadTierThresholds } from '../../../../lib/tiers.js'
 import type { AutomationContext } from '../../../../lib/engine/types.js'
 import { mayReadSubjectPii, readPathUuid } from '../../../shared.js'
@@ -158,7 +159,10 @@ export async function POST(req: Request) {
   }
 
   const stepParams = params.data as { subject: string; bodyHtml: string; bodyText?: string }
-  const blocks = await loadContentBlocks(em, scope, referencedBlockKeys(stepParams.bodyHtml))
+  const [blocks, preferencesLink] = await Promise.all([
+    loadContentBlocks(em, scope, referencedBlockKeys(stepParams.bodyHtml)),
+    resolvePreferencesUrl(em, scope),
+  ])
   const bodyWithBlocks = applyContentBlocks(stepParams.bodyHtml, blocks)
 
   let recommendationsHtml = ''
@@ -184,7 +188,7 @@ export async function POST(req: Request) {
   const rendered = renderEmail(
     { ...stepParams, track: false },
     context,
-    { blocks, recommendationsHtml, values: renderValuesFromDocument(subject) },
+    { blocks, recommendationsHtml, values: renderValuesFromDocument(subject), preferencesUrl: preferencesLink },
   )
 
   return NextResponse.json({

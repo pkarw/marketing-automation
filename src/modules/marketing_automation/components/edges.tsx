@@ -54,7 +54,10 @@ export function InsertableEdge({
           style={{ transform: `translate(-50%, -50%) translate(${labelX}px, ${labelY}px)` }}
         >
           {variantText ? (
-            <div className="mb-1 max-w-56 truncate rounded-full border border-border bg-card px-2 py-0.5 text-xs text-foreground shadow-sm">
+            <div
+              className="mb-1 max-w-56 truncate rounded-full border border-border bg-card px-2 py-0.5 text-xs text-foreground shadow-sm"
+              title={variantText}
+            >
               {variantText}
               {data?.isWinner ? ' 🏆' : ''}
             </div>

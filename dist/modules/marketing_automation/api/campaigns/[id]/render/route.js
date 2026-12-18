@@ -12,6 +12,7 @@ import { applyContentBlocks, loadContentBlocks, referencedBlockKeys } from "../.
 import { loadProductUrlTemplate, recommendForSubject, referencesRecommendations, renderRecommendationsHtml, } from "../../../../lib/recommendations.js";
 import { buildSubjectDocument } from "../../../../lib/subject-document.js";
 import { renderValuesFromDocument } from "../../../../lib/render-values.js";
+import { resolvePreferencesUrl } from "../../../../lib/preferences-link.js";
 import { loadTierThresholds } from "../../../../lib/tiers.js";
 import { mayReadSubjectPii, readPathUuid } from "../../../shared.js";
 /**
@@ -133,7 +134,10 @@ export async function POST(req) {
         trigger: {},
     };
     const stepParams = params.data;
-    const blocks = await loadContentBlocks(em, scope, referencedBlockKeys(stepParams.bodyHtml));
+    const [blocks, preferencesLink] = await Promise.all([
+        loadContentBlocks(em, scope, referencedBlockKeys(stepParams.bodyHtml)),
+        resolvePreferencesUrl(em, scope),
+    ]);
     const bodyWithBlocks = applyContentBlocks(stepParams.bodyHtml, blocks);
     let recommendationsHtml = '';
     if (referencesRecommendations(bodyWithBlocks)) {
@@ -154,7 +158,7 @@ export async function POST(req) {
      *
      * One mapper now, so a preview and a send cannot disagree in either direction.
      */
-    const rendered = renderEmail({ ...stepParams, track: false }, context, { blocks, recommendationsHtml, values: renderValuesFromDocument(subject) });
+    const rendered = renderEmail({ ...stepParams, track: false }, context, { blocks, recommendationsHtml, values: renderValuesFromDocument(subject), preferencesUrl: preferencesLink });
     return NextResponse.json({
         stepId: located.step.id,
         subject: rendered.subject,

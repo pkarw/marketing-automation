@@ -16,6 +16,20 @@ const KNOWN_PATHS = new Set([
 const PLACEHOLDER = /\{\{\s*([\w.:-]+)(?:\s*\|\s*default:\s*(?:"[^"]*"|'[^']*'))?\s*\}\}/g;
 const FALLBACK = /\{\{\s*[\w.]+\s*\|\s*default:\s*(?:"[^"]*"|'[^']*')\s*\}\}/;
 const BROKEN_FALLBACK = /\{\{\s*[\w.]+\s*\|\s*default:[^}]*\}\}/g;
+const UNSUBSCRIBE_LINK = /\{\{\s*unsubscribeUrl\s*\}\}/;
+/**
+ * Whether the message, once known content blocks are filled in, contains an unsubscribe link.
+ *
+ * One level, the same depth a send expands. A block that is not in `blocks` is left as written, so a
+ * missing footer still warns rather than being treated as a link that is not there to read.
+ */
+export function containsUnsubscribeLink(html, blocks = {}) {
+    const expanded = html.replace(/\{\{\s*block:([a-z0-9][a-z0-9_-]{0,63})\s*\}\}/gi, (match, key) => {
+        const body = blocks[key.toLowerCase()];
+        return body === undefined ? match : body;
+    });
+    return UNSUBSCRIBE_LINK.test(expanded);
+}
 function isBlank(value) {
     return value === undefined || value === null || (typeof value === 'string' && value.trim() === '');
 }
@@ -45,7 +59,7 @@ function walk(steps, visit, depth = 0) {
         }
     }
 }
-function placeholderIssues(step, html, blockKeys) {
+function placeholderIssues(step, html, blockKeys, blockHtml) {
     const issues = [];
     const seen = new Set();
     for (const match of html.matchAll(PLACEHOLDER)) {
@@ -73,7 +87,7 @@ function placeholderIssues(step, html, blockKeys) {
         issues.push({ nodeId: step.id, severity: 'warning', messageKey: 'marketing_automation.validation.badFallback' });
         break;
     }
-    if (!html.includes('{{unsubscribeUrl}}') && !html.includes('{{ unsubscribeUrl }}')) {
+    if (!containsUnsubscribeLink(html, blockHtml)) {
         issues.push({ nodeId: step.id, severity: 'warning', messageKey: 'marketing_automation.validation.missingUnsubscribe' });
     }
     return issues;
@@ -83,6 +97,7 @@ export function validateCampaign(input) {
     const issues = [];
     const meta = new Map((input.stepsMeta ?? []).map((entry) => [entry.type, entry]));
     const blocks = new Set((input.blockKeys ?? []).map((key) => key.toLowerCase()));
+    const blockHtml = Object.fromEntries(Object.entries(input.blockHtml ?? {}).map(([key, html]) => [key.toLowerCase(), html]));
     if (input.triggers.length === 0) {
         issues.push({
             nodeId: TRIGGER_ENTRY_NODE_ID,
@@ -122,7 +137,7 @@ export function validateCampaign(input) {
                 issues.push({ nodeId: step.id, severity: 'error', messageKey: 'marketing_automation.validation.missingCopy' });
             }
             const html = `${typeof step.params.subject === 'string' ? step.params.subject : ''}\n${typeof step.params.bodyHtml === 'string' ? step.params.bodyHtml : ''}`;
-            issues.push(...placeholderIssues(step, html, blocks));
+            issues.push(...placeholderIssues(step, html, blocks, blockHtml));
         }
         if (step.type === 'wait') {
             const minutes = typeof step.params.minutes === 'number' ? step.params.minutes : Number(step.params.minutes);

@@ -5,6 +5,7 @@ import { Input } from "@open-mercato/ui/primitives/input";
 import { Textarea } from "@open-mercato/ui/primitives/textarea";
 import { useT } from "@open-mercato/shared/lib/i18n/context";
 import { COPY_PLACEHOLDERS, interpolate } from "../lib/interpolate.js";
+import { containsUnsubscribeLink } from "./validation.js";
 function applyBlocks(html: string, blocks: Record<string, string>): string {
     return html.replace(/\{\{\s*block:([a-z0-9][a-z0-9_-]{0,63})\s*\}\}/gi, (_match, key: string) => blocks[key.toLowerCase()] ?? '');
 }
@@ -27,6 +28,7 @@ const VARIABLE_LABELS: Record<string, string> = {
     '{{orders.totalGross}}': 'marketing_automation.composer.var.spend',
     '{{orders.daysSinceLast}}': 'marketing_automation.composer.var.days',
     '{{unsubscribeUrl}}': 'marketing_automation.composer.var.unsubscribe',
+    '{{preferencesUrl}}': 'marketing_automation.composer.var.preferences',
 };
 /**
  * Split-view HTML editor.
@@ -61,11 +63,12 @@ export function EmailComposer({ value, onChange, blocks = [], showSubject = true
             score: { points: 640, tier: 'gold' },
             orders: { count: 6, totalGross: '1240.00', daysSinceLast: 14 },
             unsubscribeUrl: 'https://example.com/unsubscribe',
+            preferencesUrl: 'https://example.com/nordic/portal/marketing-preferences',
             referral: { code: 'ANNA-15', url: 'https://example.com/r/ANNA-15' },
         }
         : {};
     const blockHtml = Object.fromEntries(blocks.filter((block) => block.html).map((block) => [block.key, block.html as string]));
-    const localHtml = applyBlocks(interpolate(value.bodyHtml, demo, 'html'), blockHtml);
+    const localHtml = interpolate(applyBlocks(value.bodyHtml, blockHtml), demo, 'html');
     const localSubject = interpolate(value.subject ?? '', demo, 'text');
     const previewHtml = serverPreview?.html ?? localHtml;
     const previewSubject = serverPreview?.subject ?? localSubject;
@@ -85,7 +88,7 @@ export function EmailComposer({ value, onChange, blocks = [], showSubject = true
             onChange({ ...value, bodyHtml: next });
         setPicker(false);
     };
-    const missingUnsubscribe = !value.bodyHtml.includes('{{unsubscribeUrl}}');
+    const missingUnsubscribe = !containsUnsubscribeLink(value.bodyHtml, blockHtml);
     const unknownBlock = [...value.bodyHtml.matchAll(/\{\{\s*block:([a-z0-9][a-z0-9_-]{0,63})\s*\}\}/gi)]
         .some((match) => !blocks.some((block) => block.key.toLowerCase() === match[1].toLowerCase()));
     return (<div className="grid h-full min-h-0 gap-4 lg:grid-cols-2">
@@ -100,6 +103,9 @@ export function EmailComposer({ value, onChange, blocks = [], showSubject = true
           </Button>
           <Button type="button" variant="outline" size="sm" onClick={() => insert('{{unsubscribeUrl}}')}>
             {t('marketing_automation.composer.unsubscribe', 'Unsubscribe link')}
+          </Button>
+          <Button type="button" variant="outline" size="sm" onClick={() => insert('{{preferencesUrl}}')}>
+            {t('marketing_automation.composer.preferences', 'Preferences link')}
           </Button>
           <Button type="button" variant="outline" size="sm" onClick={() => insert('{{recommendations}}')}>
             {t('marketing_automation.composer.recommendations', '+ Recommendations')}

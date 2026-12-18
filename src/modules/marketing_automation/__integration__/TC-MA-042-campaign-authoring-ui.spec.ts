@@ -26,9 +26,31 @@ function node(page: Page, text: string | RegExp) {
   return page.locator('.react-flow__node').filter({ hasText: text }).first()
 }
 
-/** Palette labels are unique on the editor; the app's own sidebar is an `aside` too, so no `aside` scoping. */
-function paletteButton(page: Page, name: string) {
-  return page.getByRole('button', { name, exact: true })
+/** The campaign tabs. The toolbar repeats Results and Runs, so an unscoped link is two matches. */
+function campaignNav(page: Page) {
+  return page.getByRole('navigation').filter({ has: page.getByRole('link', { name: 'Journey', exact: true }) })
+}
+
+/**
+ * The step palette is closed until "+ Add step".
+ *
+ * Opening it when it is already open would click "Hide steps" and close it again, so this only
+ * presses the show button while that is what the control says.
+ */
+async function openPalette(page: Page): Promise<void> {
+  const show = page.getByRole('button', { name: '+ Add step', exact: true })
+  if (await show.isVisible()) await show.click()
+  await expect(page.getByRole('button', { name: 'Hide steps', exact: true })).toBeVisible()
+}
+
+async function clickPalette(page: Page, name: string): Promise<void> {
+  await openPalette(page)
+  await page.getByRole('button', { name, exact: true }).click()
+}
+
+/** History, preview and send rules, shown when no node is selected. */
+function campaignSettings(page: Page) {
+  return page.locator('aside').filter({ has: page.getByText('Send rules', { exact: true }) })
 }
 
 async function saveAndRead(page: Page, request: APIRequestContext, token: string, campaignId: string): Promise<CampaignDetail> {
@@ -109,8 +131,8 @@ test.describe('TC-MA-042 campaign authoring on the canvas', () => {
       await page.waitForURL(`**/backend/marketing/campaigns/${campaignId}/runs`, { timeout: 20_000 })
 
       await openEditor(page, campaignId)
-      await expect(page.getByRole('link', { name: 'Results', exact: true })).toHaveAttribute('href', `/backend/marketing/campaigns/${campaignId}/results`)
-      await page.getByRole('link', { name: 'Runs', exact: true }).click()
+      await expect(campaignNav(page).getByRole('link', { name: 'Results', exact: true })).toHaveAttribute('href', `/backend/marketing/campaigns/${campaignId}/results`)
+      await campaignNav(page).getByRole('link', { name: 'Runs', exact: true }).click()
       await page.waitForURL(`**/backend/marketing/campaigns/${campaignId}/runs`, { timeout: 20_000 })
     } finally {
       await deleteCampaignIfExists(request, token, campaignId)
@@ -126,23 +148,23 @@ test.describe('TC-MA-042 campaign authoring on the canvas', () => {
       await openEditor(page, campaignId)
 
       await fillControlledInput(page.locator('#campaign-name'), `TC-MA-042 authored ${stamp}`)
-      await paletteButton(page, 'Customer registered').click()
+      await clickPalette(page, 'Customer registered')
       // By the name, not the event id. The node used to print `customers.person.created` under its title;
       // it now says when the trigger fires, because the id was the engine talking to itself.
       await expect(node(page, 'Customer registered')).toBeVisible()
       await expect(node(page, 'as it happens')).toBeVisible()
 
       // A campaign that ends on a wait is refused, and the editor says why instead of "could not save".
-      await paletteButton(page, 'Wait').click()
+      await clickPalette(page, 'Wait')
       const refused = page.waitForResponse((response) =>
         response.url().includes(`${CAMPAIGNS_PATH}/${campaignId}/save-graph`) && response.request().method() === 'PUT')
       await page.getByRole('button', { name: 'Save', exact: true }).click()
       expect((await refused).status()).toBe(400)
       await expect(page.getByText('The last step is a wait, which has nothing to wait for.').first()).toBeVisible()
 
-      await paletteButton(page, 'Add score points').click()
+      await clickPalette(page, 'Add score points')
       await fillControlledInput(page.locator('#param-points'), '5')
-      await paletteButton(page, 'Add score points').click()
+      await clickPalette(page, 'Add score points')
       await fillControlledInput(page.locator('#param-points'), '7')
 
       let saved = await saveAndRead(page, request, token, campaignId)
@@ -240,16 +262,18 @@ test.describe('TC-MA-042 campaign authoring on the canvas', () => {
       await login(page, 'admin')
       await openEditor(page, campaignId)
 
-      await paletteButton(page, 'Customer registered').click()
-      await paletteButton(page, 'A/B split').click()
+      await clickPalette(page, 'Customer registered')
+      await clickPalette(page, 'A/B split')
       const addHere = page.getByRole('button', { name: 'Add steps here' })
       await expect(addHere.first()).toBeVisible()
       const lanes = await addHere.count()
       expect(lanes).toBeGreaterThanOrEqual(2)
 
       await addHere.first().click()
+      // The "adds to variant" note lives in the palette, which closes after the split is added.
+      await openPalette(page)
       await expect(page.getByText(/Adds to variant/)).toBeVisible()
-      await paletteButton(page, 'Add score points').click()
+      await page.getByRole('button', { name: 'Add score points', exact: true }).click()
       await fillControlledInput(page.locator('#param-points'), '3')
 
       const saved = await saveAndRead(page, request, token, campaignId)
@@ -273,10 +297,11 @@ test.describe('TC-MA-042 campaign authoring on the canvas', () => {
       await login(page, 'admin')
       await openEditor(page, campaignId)
 
-      await page.getByText('Do not send during quiet hours').click()
+      const settings = campaignSettings(page)
+      await settings.getByText('Do not send during quiet hours').click()
       await expect(page.locator('#policy-quiet-start')).toHaveValue('21')
       await fillControlledInput(page.locator('#policy-quiet-start'), '22')
-      await page.getByText('Limit how many messages one customer receives').click()
+      await settings.getByText('Limit how many messages one customer receives').click()
       await expect(page.locator('#policy-cap-max')).toHaveValue('3')
 
       const saved = await saveAndRead(page, request, token, campaignId)
