@@ -44,7 +44,8 @@ export default function ListsPage() {
             method: 'POST',
             headers: { 'content-type': 'application/json' },
             body: JSON.stringify({ name }),
-        }), setName(''));
+        }));
+        setName('');
         if (result.result?.id)
             setListId(result.result.id);
         await load();
@@ -56,7 +57,8 @@ export default function ListsPage() {
             method: 'POST',
             headers: { 'content-type': 'application/json' },
             body: JSON.stringify({ csv, consentMode, consentSource, dryRun }),
-        }), setPreview(JSON.stringify(result.result ?? result, null, 2)));
+        }));
+        setPreview(JSON.stringify(result.result ?? result, null, 2));
         if (!dryRun && result.ok)
             await load();
     };

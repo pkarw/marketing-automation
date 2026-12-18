@@ -49,7 +49,7 @@ export default function FormsPage() {
               method: 'POST',
               headers: { 'content-type': 'application/json' },
               body: JSON.stringify({ title, slug }),
-            }).then(() => { setTitle(''); setSlug(''); return load() })
+            }).then(() => { setTitle(''); setSlug(''); return load() }))
           }}>{t('marketing_automation.forms.create', 'New form')}</Button>
         </div>
         {loading ? <Spinner /> : null}
