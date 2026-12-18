@@ -6,8 +6,9 @@ export const metadata = {
     pageGroupKey: 'marketing_automation.nav.group',
     pageTitle: 'Referrals',
     pageTitleKey: 'marketing_automation.referrals.title',
-    pageOrder: 60,
+    navHidden: true,
     breadcrumb: [
+        { label: 'Acquisition and programs', labelKey: 'marketing_automation.nav.acquisition' },
         { label: 'Referrals', labelKey: 'marketing_automation.referrals.title' },
     ],
 };

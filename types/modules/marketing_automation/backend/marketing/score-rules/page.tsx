@@ -20,7 +20,8 @@ import { extractOptimisticLockConflict } from "@open-mercato/ui/backend/utils/op
 import { useT } from "@open-mercato/shared/lib/i18n/context";
 import { useLockedMarketingMutation, useMarketingMutation } from "../../../components/useMarketingMutation.js";
 import { useOrganizationScopeVersion } from "@open-mercato/shared/lib/frontend/useOrganizationScope";
-import { ConditionBuilder } from "@open-mercato/core/modules/business_rules/components/ConditionBuilder";
+import { AudienceEditor } from "../../../components/AudienceEditor.js";
+import { AUDIENCE_TABS, MarketingSubNav } from "../../../components/MarketingSubNav.js";
 import type { GroupCondition } from "@open-mercato/core/modules/business_rules/lib/expression-evaluator";
 import { useUnsavedGuard } from "../../../components/useUnsavedGuard.js";
 import { readApiErrorField } from "../../../components/apiError.js";
@@ -235,6 +236,7 @@ export default function ScoreRulesPage() {
     ], [t, startEdit, remove]);
     return (<Page>
       <PageBody>
+        <MarketingSubNav items={AUDIENCE_TABS}/>
         {ConfirmDialogElement}
         {loadFailed ? (<div className="mb-3">
             <ErrorMessage label={t('marketing_automation.scoreRules.loadFailed', 'Could not load the score rules.')} action={(<Button variant="outline" size="sm" onClick={() => { void load(); }}>
@@ -287,7 +289,7 @@ export default function ScoreRulesPage() {
             </div>
             <div className="space-y-1">
               <Label>{t('marketing_automation.scoreRules.definition', 'Who gets the points')}</Label>
-              <ConditionBuilder value={draft.expression} onChangeAction={(value) => setDraft({ ...draft, expression: value })}/>
+              <AudienceEditor value={draft.expression} onChange={(value) => setDraft({ ...draft, expression: value })} excludeScore/>
               <div className="text-xs text-muted-foreground">
                 {t('marketing_automation.scoreRules.definitionHint', 'Anything a campaign audience can use except the score itself and segments. With no condition, everybody gets the points.')}
               </div>

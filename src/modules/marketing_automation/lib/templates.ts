@@ -232,6 +232,121 @@ const birthday: CampaignTemplate = {
   },
 }
 
+const abPromo: CampaignTemplate = {
+  id: 'ab_promo',
+  labelKey: 'marketing_automation.template.abPromo.label',
+  descriptionKey: 'marketing_automation.template.abPromo.description',
+  requiresKey: 'marketing_automation.template.requires.emailChannel',
+  document: {
+    formatVersion: PORTABLE_FORMAT_VERSION,
+    name: 'A/B promotion test',
+    description: 'Announces a promotion, then tests two offers against each other.',
+    definition: {
+      version: 1,
+      audience: null,
+      steps: [
+        {
+          id: 'ab-announce',
+          type: 'send_email',
+          params: {
+            subject: 'Something new for you, {{customer.displayName}}',
+            bodyHtml: '<p>We are trying two offers. You will see one of them next.</p>',
+          },
+        },
+        {
+          id: 'ab-split',
+          type: 'split',
+          params: {
+            variants: [
+              {
+                key: 'a',
+                weight: 1,
+                label: '10% off',
+                steps: [{
+                  id: 'ab-offer-a',
+                  type: 'send_email',
+                  params: {
+                    subject: '10% off, this week',
+                    bodyHtml: '<p>Here is 10% off your next order. It is one of two offers we are testing.</p>',
+                  },
+                }],
+              },
+              {
+                key: 'b',
+                weight: 1,
+                label: 'Free shipping',
+                steps: [{
+                  id: 'ab-offer-b',
+                  type: 'send_email',
+                  params: {
+                    subject: 'Free shipping, this week',
+                    bodyHtml: '<p>Shipping is on us this week. It is one of two offers we are testing.</p>',
+                  },
+                }],
+              },
+            ],
+          },
+        },
+        {
+          id: 'ab-thanks',
+          type: 'send_email',
+          params: {
+            subject: 'Thanks for taking a look',
+            bodyHtml: '<p>Whichever offer you saw, thank you for reading. Reply if you want a person instead.</p>',
+          },
+        },
+      ],
+    },
+    triggers: [{ kind: 'event', eventId: 'customers.tag.assigned' }],
+  },
+}
+
+const postPurchase: CampaignTemplate = {
+  id: 'post_purchase',
+  labelKey: 'marketing_automation.template.postPurchase.label',
+  descriptionKey: 'marketing_automation.template.postPurchase.description',
+  requiresKey: 'marketing_automation.template.requires.emailChannel',
+  document: {
+    formatVersion: PORTABLE_FORMAT_VERSION,
+    name: 'After the purchase',
+    description: 'Asks for a review, then an NPS score, then shares a referral code.',
+    definition: {
+      version: 1,
+      audience: null,
+      steps: [
+        { id: 'post-wait-review', type: 'wait', params: { minutes: 4320 } },
+        {
+          id: 'post-review',
+          type: 'send_email',
+          params: {
+            subject: 'How was your order?',
+            bodyHtml: '<p>It has been a few days. If you have a minute, telling other people what you thought helps more than anything we could write.</p>',
+          },
+        },
+        { id: 'post-wait-nps', type: 'wait', params: { minutes: 5760 } },
+        {
+          id: 'post-nps',
+          type: 'nps_survey',
+          params: {
+            subject: 'One question',
+            question: 'How likely are you to recommend us to somebody you know?',
+          },
+        },
+        { id: 'post-referral', type: 'issue_referral_code', params: {} },
+        {
+          id: 'post-referral-email',
+          type: 'send_email',
+          params: {
+            subject: 'A code for someone you like',
+            bodyHtml: '<p>Your code is {{referral.code}}. Share it with somebody who would like what you bought.</p>',
+          },
+        },
+      ],
+    },
+    triggers: [{ kind: 'schedule', scheduleValue: '1d', sweepSource: 'fulfilled_orders', sweepParams: { withinDays: 3 }, reentryAfterDays: null }],
+  },
+}
+
 export const CAMPAIGN_TEMPLATES: CampaignTemplate[] = [
   welcome,
   winBack,
@@ -239,6 +354,8 @@ export const CAMPAIGN_TEMPLATES: CampaignTemplate[] = [
   npsFollowUp,
   reorder,
   birthday,
+  abPromo,
+  postPurchase,
 ]
 
 export function findCampaignTemplate(id: string): CampaignTemplate | undefined {

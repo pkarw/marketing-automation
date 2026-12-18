@@ -14,6 +14,7 @@ import { findCampaignsForEvent } from "./campaign-lookup.js";
 import { describeVariantChoices } from "./engine/split.js";
 import { loadPreferredSendHour } from "./analytics/send-time.js";
 import { isSuppressedByConsent } from "./consent.js";
+import { loadConsentPolicy } from "./consent-policy.js";
 import { occurrenceKeyFor } from "./occurrence.js";
 import { loadTierThresholds } from "./tiers.js";
 import { recordDeadLetter } from "./dead-letter.js";
@@ -103,6 +104,7 @@ export function buildEffects(deps: DispatchDeps, run: {
     campaignId: string;
     subjectEntityId: string | null;
 }): ExecutorSideEffects<StepDeps> {
+    let consentPolicy: ReturnType<typeof loadConsentPolicy> | null = null;
     return {
         getStep: (type) => getMarketingStep(type) as ReturnType<ExecutorSideEffects<StepDeps>['getStep']>,
         countSendsSince: (subjectEntityId, since) => countSendsSince(deps.em, subjectEntityId, deps.scope, since),
@@ -142,7 +144,13 @@ export function buildEffects(deps: DispatchDeps, run: {
             // Only the channels consent is modelled for; an unknown channel is not silently refused.
             if (channel !== 'email' && channel !== 'sms' && channel !== 'push')
                 return false;
-            return isSuppressedByConsent(deps.em, subjectEntityId, deps.scope, channel);
+            // Loaded once per run, not once per step: the policy is a tenant setting, and a chain of
+            // three emails should not re-read it three times.
+            consentPolicy ??= loadConsentPolicy(deps.container, deps.em, deps.scope);
+            const policy = await consentPolicy;
+            return isSuppressedByConsent(deps.em, subjectEntityId, deps.scope, channel, {
+                unrecordedAllowsSending: policy.unrecordedConsentAllowsSending,
+            });
         },
         resolveTimeZone: (subjectEntityId) => subjectEntityId
             ? loadSubjectTimeZone(deps.em, subjectEntityId, deps.scope)

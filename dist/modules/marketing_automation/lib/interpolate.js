@@ -5,8 +5,13 @@
  * by marketers in a text field, and a template language here would be a template language to
  * secure. An unresolved placeholder is left verbatim rather than blanked, so a typo is visible
  * in the sent message instead of producing a silently empty sentence.
+ *
+ * One addition is a quoted fallback: `{{customer.displayName | default: "there"}}`. It applies
+ * when the path is missing, null, an empty string or an object. The fallback is escaped for the
+ * sink exactly like a resolved value, so a default cannot inject markup either. A path with no
+ * fallback still stays literal — that visibility is the point of the original rule.
  */
-const PLACEHOLDER = /\{\{\s*([\w.]+)\s*\}\}/g;
+const PLACEHOLDER = /\{\{\s*([\w.]+)(?:\s*\|\s*default:\s*(?:"([^"]*)"|'([^']*)'))?\s*\}\}/g;
 const HTML_ESCAPES = {
     '&': '&amp;',
     '<': '&lt;',
@@ -36,12 +41,16 @@ function readPath(source, path) {
  * reputation. Subjects and plain-text bodies are not HTML sinks and are left verbatim.
  */
 export function interpolate(template, values, sink = 'text') {
-    return template.replace(PLACEHOLDER, (match, path) => {
+    return template.replace(PLACEHOLDER, (match, path, doubleQuoted, singleQuoted) => {
+        const fallback = doubleQuoted !== undefined ? doubleQuoted : singleQuoted;
+        const hasFallback = fallback !== undefined;
         const value = readPath(values, path);
-        if (value === null || value === undefined)
-            return match;
-        if (typeof value === 'object')
-            return match;
+        const missing = value === null || value === undefined || value === '' || typeof value === 'object';
+        if (missing) {
+            if (!hasFallback)
+                return match;
+            return sink === 'html' ? escapeHtml(fallback) : fallback;
+        }
         const rendered = String(value);
         return sink === 'html' ? escapeHtml(rendered) : rendered;
     });

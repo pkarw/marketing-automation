@@ -1,0 +1,73 @@
+'use client'
+
+import * as React from 'react'
+import Link from 'next/link'
+import { usePathname } from 'next/navigation'
+import { useT } from '@open-mercato/shared/lib/i18n/context'
+
+export type SubNavItem = {
+  href: string
+  labelKey: string
+  fallback: string
+  /** When set, the tab is active for this prefix as well as its own href. */
+  match?: string[]
+}
+
+/**
+ * The tabs that replaced twelve sidebar entries.
+ *
+ * The routes themselves did not move. This only groups the screens a marketer already had, and
+ * hides a tab the current user cannot open by simply not being given it.
+ */
+export function MarketingSubNav({ items }: { items: SubNavItem[] }) {
+  const t = useT()
+  const pathname = usePathname() ?? ''
+  return (
+    <nav className="mb-4 flex flex-wrap gap-1 border-b border-border">
+      {items.map((item) => {
+        const active = pathname === item.href || pathname.startsWith(`${item.href}/`)
+          || (item.match ?? []).some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`))
+        return (
+          <Link
+            key={item.href}
+            href={item.href}
+            className={[
+              'border-b-2 px-3 py-2 text-sm',
+              active ? 'border-primary text-foreground' : 'border-transparent text-muted-foreground hover:text-foreground',
+            ].join(' ')}
+          >
+            {t(item.labelKey, item.fallback)}
+          </Link>
+        )
+      })}
+    </nav>
+  )
+}
+
+export const AUDIENCE_TABS: SubNavItem[] = [
+  { href: '/backend/marketing/segments', labelKey: 'marketing_automation.nav.tab.segments', fallback: 'Segments' },
+  { href: '/backend/marketing/score-rules', labelKey: 'marketing_automation.nav.tab.scoring', fallback: 'Scoring and tiers' },
+  { href: '/backend/marketing/consents', labelKey: 'marketing_automation.nav.tab.consents', fallback: 'Consent and suppression' },
+]
+
+export const ACQUISITION_TABS: SubNavItem[] = [
+  { href: '/backend/marketing/signup-form', labelKey: 'marketing_automation.nav.tab.signup', fallback: 'Signup form' },
+  { href: '/backend/marketing/inbound-hooks', labelKey: 'marketing_automation.nav.tab.inbound', fallback: 'Inbound hooks and requests', match: ['/backend/marketing/inbound-requests'] },
+  { href: '/backend/marketing/referrals', labelKey: 'marketing_automation.nav.tab.referrals', fallback: 'Referrals' },
+  { href: '/backend/marketing/demand', labelKey: 'marketing_automation.nav.tab.watches', fallback: 'Price watches' },
+  { href: '/backend/marketing/lead-routing', labelKey: 'marketing_automation.nav.tab.routing', fallback: 'Lead routing' },
+]
+
+export const SETTINGS_TABS: SubNavItem[] = [
+  { href: '/backend/marketing/settings', labelKey: 'marketing_automation.nav.tab.general', fallback: 'General' },
+  { href: '/backend/marketing/jobs', labelKey: 'marketing_automation.nav.tab.diagnostics', fallback: 'Diagnostics' },
+]
+
+export function campaignTabs(campaignId: string): SubNavItem[] {
+  const base = `/backend/marketing/campaigns/${campaignId}`
+  return [
+    { href: base, labelKey: 'marketing_automation.nav.tab.path', fallback: 'Journey' },
+    { href: `${base}/results`, labelKey: 'marketing_automation.nav.tab.results', fallback: 'Results' },
+    { href: `${base}/runs`, labelKey: 'marketing_automation.nav.tab.runs', fallback: 'Runs' },
+  ]
+}

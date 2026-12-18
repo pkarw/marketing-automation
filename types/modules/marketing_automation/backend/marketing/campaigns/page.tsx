@@ -73,6 +73,7 @@ export default function CampaignsListPage() {
      * Without this flag the footer reads the floor as the whole set and the last pages look empty.
      */
     const [totalIsCapped, setTotalIsCapped] = React.useState(false);
+    const [selectedIds, setSelectedIds] = React.useState<string[]>([]);
     const load = React.useCallback(async () => {
         setLoading(true);
         setLoadFailed(false);
@@ -234,7 +235,43 @@ export default function CampaignsListPage() {
             }
         }
     };
+    const runBulk = async (action: 'enable' | 'disable' | 'delete') => {
+        if (selectedIds.length === 0)
+            return;
+        const confirmed = await confirm({
+            text: action === 'delete'
+                ? t('marketing_automation.bulk.confirmDelete', 'Delete the selected campaigns? People waiting in them will stop.')
+                : action === 'enable'
+                    ? t('marketing_automation.bulk.confirmEnable', 'Enable the selected campaigns? People who match them can start receiving messages.')
+                    : t('marketing_automation.bulk.confirmDisable', 'Disable the selected campaigns?'),
+            variant: action === 'delete' ? 'destructive' : 'default',
+        });
+        if (!confirmed)
+            return;
+        try {
+            await runMutation(() => apiCallOrThrow<{
+                failed: number;
+            }>('/api/marketing_automation/campaigns/bulk', {
+                method: 'POST',
+                headers: { 'content-type': 'application/json' },
+                body: JSON.stringify({ action, ids: selectedIds }),
+            }));
+            setSelectedIds([]);
+            await load();
+        }
+        catch {
+            flash(t('marketing_automation.bulk.failed', 'The bulk action could not be completed.'), 'error');
+        }
+    };
     const columns = React.useMemo<ColumnDef<CampaignRow>[]>(() => [
+        {
+            id: 'select',
+            header: '',
+            cell: ({ row }) => (<input type="checkbox" aria-label={t('marketing_automation.bulk.select', 'Select')} checked={selectedIds.includes(row.original.id)} onChange={(event) => {
+                    const id = row.original.id;
+                    setSelectedIds((current) => event.target.checked ? [...current, id] : current.filter((item) => item !== id));
+                }}/>),
+        },
         {
             accessorKey: 'name',
             header: t('marketing_automation.list.columns.name', 'Name'),
@@ -282,7 +319,7 @@ export default function CampaignsListPage() {
                 return <RowActions items={actions}/>;
             },
         },
-    ], [t, router]);
+    ], [t, router, selectedIds]);
     /**
      * The empty state is ROUTED to the readiness checklist, not merely descriptive.
      *
@@ -295,6 +332,11 @@ export default function CampaignsListPage() {
     return (<Page>
       <PageBody>
         <div className="mb-3 flex flex-wrap items-center justify-end gap-2">
+          {selectedIds.length > 0 ? (<>
+              <Button type="button" variant="outline" onClick={() => void runBulk('enable')}>{t('marketing_automation.bulk.enable', 'Enable selected')}</Button>
+              <Button type="button" variant="outline" onClick={() => void runBulk('disable')}>{t('marketing_automation.bulk.disable', 'Disable selected')}</Button>
+              <Button type="button" variant="outline" onClick={() => void runBulk('delete')}>{t('marketing_automation.bulk.delete', 'Delete selected')}</Button>
+            </>) : null}
           {/* A template is the difference between an installed module and a used one: an empty canvas asks the
             author what a good campaign looks like, while a welcome sequence asks whether they agree with it.
             The gallery exists because the `Select` this replaced showed the label and discarded the

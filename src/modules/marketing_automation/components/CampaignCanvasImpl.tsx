@@ -4,15 +4,18 @@ import * as React from 'react'
 import {
   Background,
   Controls,
+  MiniMap,
   ReactFlow,
   ReactFlowProvider,
   useEdgesState,
   useNodesState,
+  useReactFlow,
 } from '@xyflow/react'
 import type { Edge, Node, NodeChange } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
 import { useTheme } from '@open-mercato/ui/theme'
 import { campaignNodeTypes } from './nodes'
+import { campaignEdgeTypes } from './edges'
 
 export type CampaignCanvasProps = {
   nodes: Node[]
@@ -20,6 +23,8 @@ export type CampaignCanvasProps = {
   selectedNodeId: string | null
   onSelectNode: (nodeId: string | null) => void
   onPositionsChange: (positions: Record<string, { x: number; y: number }>) => void
+  /** When the inspector drawer is open the canvas keeps a margin so the right branch stays visible. */
+  inspectorOpen?: boolean
   height?: string
 }
 
@@ -29,31 +34,25 @@ function Canvas({
   selectedNodeId,
   onSelectNode,
   onPositionsChange,
-  height = '70vh',
+  inspectorOpen = false,
+  height = 'calc(100vh - 8rem)',
 }: CampaignCanvasProps) {
   const [nodes, setNodes, onNodesChange] = useNodesState(incomingNodes)
   const [edges, setEdges] = useEdgesState(incomingEdges)
+  const { fitView, setCenter, getNode } = useReactFlow()
+  const userMoved = React.useRef(false)
 
-  // The graph is a rendering of the definition, so when the definition changes the canvas is
-  // rebuilt from it rather than merged into — there is no canvas-only state worth preserving
-  // except positions, which travel inside the definition itself.
   React.useEffect(() => { setNodes(incomingNodes) }, [incomingNodes, setNodes])
   React.useEffect(() => { setEdges(incomingEdges) }, [incomingEdges, setEdges])
 
-  // The updater passed to `setNodes` must be pure. Calling the parent's setState from inside it
-  // updated a different component while React was computing this one's state, which React warns
-  // about and StrictMode makes fire twice. A ref holds the latest nodes so the report happens
-  // outside any updater.
   const latestNodes = React.useRef(nodes)
   React.useEffect(() => { latestNodes.current = nodes }, [nodes])
 
   const handleNodesChange = React.useCallback((changes: NodeChange[]) => {
     onNodesChange(changes)
-    // Only a finished drag is reported. Reporting every intermediate position would mark the
-    // campaign dirty on a one-pixel nudge and flood the parent with renders.
     const settled = changes.some((change) => change.type === 'position' && change.dragging === false)
     if (!settled) return
-
+    userMoved.current = true
     const moved = new Map(latestNodes.current.map((node) => [node.id, node.position]))
     for (const change of changes) {
       if (change.type === 'position' && change.position) moved.set(change.id, change.position)
@@ -63,36 +62,55 @@ function Canvas({
     ))
   }, [onNodesChange, onPositionsChange])
 
-  // xyflow ships one stylesheet for both themes and picks between them by `colorMode`. Without it the
-  // control buttons keep their light-theme white background while their icons inherit the dark theme's
-  // white `currentColor` — white on white, which reads as three blank squares.
-  const { resolvedTheme } = useTheme()
+  React.useEffect(() => {
+    const frame = window.requestAnimationFrame(() => {
+      if (!userMoved.current) {
+        void fitView({ padding: 0.2, duration: 250, maxZoom: 1 })
+        return
+      }
+      if (!selectedNodeId) return
+      const node = getNode(selectedNodeId)
+      if (!node) return
+      void setCenter(node.position.x + (node.measured?.width ?? 300) / 2, node.position.y + 48, {
+        duration: 250,
+        zoom: 1,
+      })
+    })
+    return () => window.cancelAnimationFrame(frame)
+  }, [inspectorOpen, selectedNodeId, fitView, setCenter, getNode, incomingNodes])
 
+  const { resolvedTheme } = useTheme()
   const nodesWithSelection = React.useMemo(
     () => nodes.map((node) => ({ ...node, selected: node.id === selectedNodeId })),
     [nodes, selectedNodeId],
   )
 
   return (
-    <div style={{ height }} className="rounded-md border border-border bg-background">
+    <div
+      style={{ height, paddingRight: inspectorOpen ? 444 : 0, transition: 'padding-right 200ms' }}
+      className="rounded-md border border-border bg-background"
+    >
       <ReactFlow
         nodes={nodesWithSelection}
         edges={edges}
         nodeTypes={campaignNodeTypes as never}
+        edgeTypes={campaignEdgeTypes as never}
         onNodesChange={handleNodesChange}
         onNodeClick={(_event, node) => onSelectNode(node.id)}
         onPaneClick={() => onSelectNode(null)}
-        // A campaign is a spine, not a free graph: there is no branching for a user-drawn edge
-        // to mean, so connecting and deleting edges is off and the edge set stays derived.
         nodesConnectable={false}
         edgesFocusable={false}
         deleteKeyCode={null}
         fitView
+        fitViewOptions={{ padding: 0.2, maxZoom: 1, minZoom: 0.45 }}
+        minZoom={0.45}
         colorMode={resolvedTheme}
         proOptions={{ hideAttribution: true }}
+        defaultEdgeOptions={{ type: 'smoothstep' }}
       >
         <Background gap={16} />
         <Controls showInteractive={false} />
+        <MiniMap pannable zoomable className="!bg-card" />
       </ReactFlow>
     </div>
   )

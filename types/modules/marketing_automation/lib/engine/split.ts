@@ -4,6 +4,13 @@ export type SplitVariant = {
     key: string;
     weight: number;
     steps: CampaignStep[];
+    /**
+     * What an author calls this lane. Optional, and never the identity.
+     *
+     * `key` stays the stable id the engine, the run log and the results table compare on. A label is
+     * display copy ("10% off") and may be renamed without moving anybody between lanes.
+     */
+    label?: string;
 };
 /**
  * Deterministic 32-bit FNV-1a.
@@ -49,6 +56,7 @@ export function readVariants(step: CampaignStep): SplitVariant[] {
             key?: unknown;
             weight?: unknown;
             steps?: unknown;
+            label?: unknown;
         };
         if (typeof entry.key !== 'string' || !entry.key)
             continue;
@@ -56,7 +64,8 @@ export function readVariants(step: CampaignStep): SplitVariant[] {
         if (!Number.isFinite(weight) || weight <= 0)
             continue;
         const steps = Array.isArray(entry.steps) ? entry.steps.filter(isStepShape) : [];
-        variants.push({ key: entry.key, weight, steps });
+        const label = typeof entry.label === 'string' ? entry.label.trim().slice(0, 60) : '';
+        variants.push({ key: entry.key, weight, steps, ...(label ? { label } : {}) });
     }
     return variants;
 }
@@ -165,7 +174,15 @@ export function writeVariants(step: CampaignStep, variants: SplitVariant[]): Cam
         ...step,
         params: {
             ...step.params,
-            variants: variants.map((variant) => ({ key: variant.key, weight: variant.weight, steps: variant.steps })),
+            variants: variants.map((variant) => ({
+                key: variant.key,
+                weight: variant.weight,
+                steps: variant.steps,
+                // Omitted when blank. Writing `label: undefined` would still round-trip through jsonb as a
+                // missing key, but an explicit empty string would then read back as "no name" forever and
+                // fight the editor's placeholder.
+                ...(variant.label ? { label: variant.label } : {}),
+            })),
         },
     };
 }

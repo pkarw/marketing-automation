@@ -2,6 +2,7 @@
 import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
 import * as React from "react";
 import { Page, PageBody } from "@open-mercato/ui/backend/Page";
+import { ACQUISITION_TABS, MarketingSubNav } from "../../../components/MarketingSubNav.js";
 import { DataTable } from "@open-mercato/ui/backend/DataTable";
 import { ListEmptyState } from "@open-mercato/ui/backend/filters/ListEmptyState";
 import { Button } from "@open-mercato/ui/primitives/button";
@@ -70,7 +71,7 @@ export default function PriceWatchDemandPage() {
             cell: ({ row }) => _jsx("span", { className: "tabular-nums", children: row.original.notified }),
         },
     ], [t]);
-    return (_jsx(Page, { children: _jsxs(PageBody, { children: [loadFailed ? (_jsx("div", { className: "mb-3", children: _jsx(ErrorMessage, { label: t('marketing_automation.demand.loadFailed', 'Could not load the price watches.'), action: (_jsx(Button, { variant: "outline", size: "sm", onClick: () => { void load(); }, children: t('marketing_automation.demand.retry', 'Try again') })) }) })) : null, _jsx("div", { className: "mb-3 text-xs text-muted-foreground", children: t('marketing_automation.demand.hint', 'A customer watching a product is the clearest signal a shop gets. A drop of 5% or more starts the campaign triggered by "Watched product price dropped".') }), loadFailed ? null : (_jsx(DataTable, { title: t('marketing_automation.demand.title', 'Price watches'), titleHeadingLevel: 1, titleHelp: {
+    return (_jsx(Page, { children: _jsxs(PageBody, { children: [_jsx(MarketingSubNav, { items: ACQUISITION_TABS }), loadFailed ? (_jsx("div", { className: "mb-3", children: _jsx(ErrorMessage, { label: t('marketing_automation.demand.loadFailed', 'Could not load the price watches.'), action: (_jsx(Button, { variant: "outline", size: "sm", onClick: () => { void load(); }, children: t('marketing_automation.demand.retry', 'Try again') })) }) })) : null, _jsx("div", { className: "mb-3 text-xs text-muted-foreground", children: t('marketing_automation.demand.hint', 'A customer watching a product is the clearest signal a shop gets. A drop of 5% or more starts the campaign triggered by "Watched product price dropped".') }), loadFailed ? null : (_jsx(DataTable, { title: t('marketing_automation.demand.title', 'Price watches'), titleHeadingLevel: 1, titleHelp: {
                         title: t('marketing_automation.demand.title', 'Price watches'),
                         body: t('marketing_automation.help.page.demand'),
                     }, columns: columns, data: rows, isLoading: loading, emptyState: (_jsx(ListEmptyState, { title: t('marketing_automation.demand.emptyTitle', 'Nobody is watching a product yet'), description: t('marketing_automation.demand.emptyBody', 'Watches are created through the API — a storefront or an app calls it when a customer asks to be told about a price.') })) })), truncated ? (_jsx("div", { className: "mt-2 text-xs text-muted-foreground", children: t('marketing_automation.list.truncated', 'This screen lists at most {count} — there are probably more. Narrow what you are looking for rather than scrolling.')

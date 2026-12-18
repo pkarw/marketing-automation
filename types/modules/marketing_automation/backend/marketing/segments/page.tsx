@@ -21,7 +21,8 @@ import { extractOptimisticLockConflict } from "@open-mercato/ui/backend/utils/op
 import { useT } from "@open-mercato/shared/lib/i18n/context";
 import { useLockedMarketingMutation, useMarketingMutation } from "../../../components/useMarketingMutation.js";
 import { useOrganizationScopeVersion } from "@open-mercato/shared/lib/frontend/useOrganizationScope";
-import { ConditionBuilder } from "@open-mercato/core/modules/business_rules/components/ConditionBuilder";
+import { AudienceEditor } from "../../../components/AudienceEditor.js";
+import { AUDIENCE_TABS, MarketingSubNav } from "../../../components/MarketingSubNav.js";
 import { useUnsavedGuard } from "../../../components/useUnsavedGuard.js";
 import type { GroupCondition } from "@open-mercato/core/modules/business_rules/lib/expression-evaluator";
 import { readApiErrorField } from "../../../components/apiError.js";
@@ -374,6 +375,7 @@ export default function SegmentsPage() {
     ], [t, startEdit, showMembers, remove]);
     return (<Page>
       <PageBody>
+        <MarketingSubNav items={AUDIENCE_TABS}/>
         {ConfirmDialogElement}
         {loadFailed ? (<div className="mb-3">
             <ErrorMessage label={t('marketing_automation.segments.loadFailed', 'Could not load the segments.')} action={(<Button variant="outline" size="sm" onClick={() => { void load(); }}>
@@ -489,8 +491,7 @@ export default function SegmentsPage() {
             </div>
             <div className="space-y-1">
               <Label>{t('marketing_automation.segments.definition', 'Who is in it')}</Label>
-              {/* The platform's own condition builder: a segment IS an audience expression. */}
-              <ConditionBuilder value={draft.expression} onChangeAction={(value) => setDraft({ ...draft, expression: value })}/>
+              <AudienceEditor value={draft.expression} onChange={(value) => setDraft({ ...draft, expression: value })}/>
             </div>
             <div className="flex gap-2">
               <Button disabled={saving || !draft.name.trim()} onClick={() => void save()}>

@@ -19,6 +19,7 @@ import { useT } from "@open-mercato/shared/lib/i18n/context";
 import { useMarketingMutation } from "../../../components/useMarketingMutation.js";
 import { useOrganizationScopeVersion } from "@open-mercato/shared/lib/frontend/useOrganizationScope";
 import { readApiErrorField } from "../../../components/apiError.js";
+import { MarketingSubNav, SETTINGS_TABS } from "../../../components/MarketingSubNav.js";
 const SETTINGS_PATH = '/api/marketing_automation/settings';
 export default function MarketingSettingsPage() {
     const t = useT();
@@ -153,7 +154,7 @@ export default function MarketingSettingsPage() {
     if (loadFailed || !settings) {
         return (_jsx(Page, { children: _jsx(PageBody, { children: _jsx(ErrorMessage, { label: t('marketing_automation.settings.loadFailed', 'Could not load the settings.'), action: (_jsx(Button, { variant: "outline", size: "sm", onClick: () => { void load(); }, children: t('marketing_automation.runs.retry', 'Try again') })) }) }) }));
     }
-    return (_jsx(Page, { children: _jsxs(PageBody, { children: [_jsxs("div", { className: "max-w-6xl space-y-8", children: [_jsx(SectionHeader, { title: t('marketing_automation.settings.title', 'Marketing settings'), help: {
+    return (_jsx(Page, { children: _jsxs(PageBody, { children: [_jsx(MarketingSubNav, { items: SETTINGS_TABS }), _jsxs("div", { className: "max-w-6xl space-y-8", children: [settings.consentPolicyLegacyDefault ? (_jsx("div", { className: "rounded-md border border-amber-400 bg-amber-500/10 p-3 text-sm text-foreground", children: t('marketing_automation.settings.legacyConsent', 'This organization was upgraded from v0.1.0. People with no recorded email consent can still be emailed. Switch strict opt-in on if that is no longer what you want.') })) : null, _jsx(CheckboxField, { checked: settings.unrecordedConsentAllowsSending === true, onCheckedChange: (checked) => setSettings({ ...settings, unrecordedConsentAllowsSending: checked === true }), label: t('marketing_automation.settings.unrecordedAllows', 'Allow sending when no email consent is recorded') }), _jsx("div", { className: "text-xs text-muted-foreground", children: t('marketing_automation.settings.unrecordedAllowsHelp', 'Off means strict opt-in: only people with a subscribed record receive email. On keeps the v0.1 behaviour.') }), _jsx(SectionHeader, { title: t('marketing_automation.settings.title', 'Marketing settings'), help: {
                                 title: t('marketing_automation.settings.title', 'Marketing settings'),
                                 body: t('marketing_automation.help.settings.page'),
                             } }), _jsxs("div", { className: "space-y-8 xl:columns-2 xl:gap-8 xl:space-y-0 [&>div]:break-inside-avoid xl:[&>div]:mb-8", children: [_jsxs("div", { className: "space-y-2 rounded-md border border-border bg-card p-4", children: [_jsx(SectionHeader, { title: t('marketing_automation.settings.productUrl', 'Product links in messages'), help: {

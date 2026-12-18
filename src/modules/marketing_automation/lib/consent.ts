@@ -15,12 +15,13 @@ export type ConsentState = MarketingConsent['state']
 export type ConsentSource = MarketingConsent['source']
 
 /**
- * What an absent record means.
+ * What an absent record meant on v0.1.0, and what an upgraded tenant keeps until they change it.
  *
- * Permitted. The platform has no global consent model for this module to inherit, so treating silence as
- * refusal would silently disable every campaign on every existing installation the moment this shipped —
- * a change of behaviour nobody asked for, delivered as a bug report. An installation that needs opt-in
- * imports its consent, and the import source exists for exactly that.
+ * New installations default to strict opt-in (`false`) via `lib/consent-policy.ts`. This constant stays
+ * `true` so a caller that has not loaded the tenant policy — and the historical unit test of that
+ * default — still describe the v0.1 behaviour. The send path does not use the constant: it passes the
+ * resolved per-tenant value. Treating silence as refusal on an existing shop, with no migration, would
+ * disable every campaign the moment the release shipped.
  */
 export const UNRECORDED_CONSENT_ALLOWS_SENDING = true
 
@@ -45,9 +46,15 @@ export async function isSuppressedByConsent(
   subjectEntityId: string,
   scope: SubjectScope,
   channel: ConsentChannel,
+  /**
+   * The tenant's answer for a missing row. Omitted, the historical permissive default applies — the
+   * send path always passes the resolved policy instead of relying on that omission.
+   */
+  policy?: { unrecordedAllowsSending?: boolean },
 ): Promise<boolean> {
   const state = await loadConsentState(em, subjectEntityId, scope, channel)
-  if (state === null) return !UNRECORDED_CONSENT_ALLOWS_SENDING
+  const unrecordedAllows = policy?.unrecordedAllowsSending ?? UNRECORDED_CONSENT_ALLOWS_SENDING
+  if (state === null) return !unrecordedAllows
   return state === 'unsubscribed'
 }
 

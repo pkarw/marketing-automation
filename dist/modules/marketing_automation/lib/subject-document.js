@@ -15,6 +15,7 @@ import { loadValueBoundaries } from "./value-boundaries.js";
 export { PLACED_ORDER_FILTER_SQL, PLACED_ORDER_FILTER_SQL_ALIASED, PLACED_ORDER_LINE_FILTER_SQL_ALIASED } from "./order-filter.js";
 import { PLACED_ORDER_FILTER_SQL, PLACED_ORDER_FILTER_SQL_ALIASED, PLACED_ORDER_LINE_FILTER_SQL_ALIASED } from "./order-filter.js";
 import { hasSales, readCapabilities } from "./capabilities.js";
+import { loadConsentState } from "./consent.js";
 import { CATALOG_PRODUCT_CATEGORIES, CATALOG_PRODUCT_CATEGORY_ASSIGNMENTS, CUSTOMER_TAGS, CUSTOMER_TAG_ASSIGNMENTS, SALES_CHANNELS, SALES_ORDERS, SALES_ORDER_LINES, } from "./external/tables.js";
 const ORDER_AGGREGATE_SQL = `
   select
@@ -348,6 +349,7 @@ options) {
             // No subject, so no membership. A segment describes a customer, and there is none here.
             segments: [],
             trigger,
+            consent: { email: 'unrecorded' },
         };
     }
     // display_name and primary_email are encrypted at rest; a plain `em.findOne` would hand
@@ -363,7 +365,7 @@ options) {
      * Categories need BOTH — the join reads a line from `sales` and its classification from `catalog`.
      */
     const capabilities = await readCapabilities(em);
-    const [tags, orders, scorePoints, skus, categories, channels, locale, address, nps, engagement] = await Promise.all([
+    const [tags, orders, scorePoints, skus, categories, channels, locale, address, nps, engagement, emailConsent] = await Promise.all([
         loadTagSlugs(em, subjectEntityId, scope),
         capabilities.sales ? loadOrderAggregates(em, subjectEntityId, scope, now) : Promise.resolve(null),
         loadScorePoints(em, subjectEntityId, scope),
@@ -374,6 +376,7 @@ options) {
         loadSubjectAddress(em, subjectEntityId, scope),
         loadLatestNps(em, subjectEntityId, scope),
         loadEngagement(em, subjectEntityId, scope, now),
+        loadConsentState(em, subjectEntityId, scope, 'email'),
     ]);
     const tier = resolveTier(scorePoints, options?.tierThresholds);
     const segmentDefinitions = options?.segments ?? await loadSegmentDefinitions(em, scope);
@@ -417,6 +420,9 @@ options) {
         // Filled below, once the rest of the document exists: membership is computed FROM it.
         segments: [],
         trigger,
+        // A missing row is its own state. Collapsing it into `subscribed` would make "explicitly opted in"
+        // and "never asked" the same audience, which is the distinction the field exists to draw.
+        consent: { email: emailConsent ?? 'unrecorded' },
     };
     /**
      * Membership last, because a segment is an expression over everything above.

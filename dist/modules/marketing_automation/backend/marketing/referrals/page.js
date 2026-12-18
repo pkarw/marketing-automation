@@ -2,6 +2,7 @@
 import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
 import * as React from "react";
 import { Page, PageBody } from "@open-mercato/ui/backend/Page";
+import { ACQUISITION_TABS, MarketingSubNav } from "../../../components/MarketingSubNav.js";
 import { DataTable } from "@open-mercato/ui/backend/DataTable";
 import { ListEmptyState } from "@open-mercato/ui/backend/filters/ListEmptyState";
 import { Button } from "@open-mercato/ui/primitives/button";
@@ -89,7 +90,7 @@ export default function ReferralsPage() {
             cell: ({ row }) => formatDateTime(row.original.createdAt),
         },
     ], [t]);
-    return (_jsx(Page, { children: _jsxs(PageBody, { children: [loadFailed ? (_jsx("div", { className: "mb-3", children: _jsx(ErrorMessage, { label: t('marketing_automation.referrals.loadFailed', 'Could not load the referral codes.'), action: (_jsx(Button, { variant: "outline", size: "sm", onClick: () => { void load(); }, children: t('marketing_automation.referrals.retry', 'Try again') })) }) })) : null, loadFailed ? null : (_jsx(DataTable, { title: t('marketing_automation.referrals.title', 'Referrals'), titleHeadingLevel: 1, titleHelp: {
+    return (_jsx(Page, { children: _jsxs(PageBody, { children: [_jsx(MarketingSubNav, { items: ACQUISITION_TABS }), loadFailed ? (_jsx("div", { className: "mb-3", children: _jsx(ErrorMessage, { label: t('marketing_automation.referrals.loadFailed', 'Could not load the referral codes.'), action: (_jsx(Button, { variant: "outline", size: "sm", onClick: () => { void load(); }, children: t('marketing_automation.referrals.retry', 'Try again') })) }) })) : null, loadFailed ? null : (_jsx(DataTable, { title: t('marketing_automation.referrals.title', 'Referrals'), titleHeadingLevel: 1, titleHelp: {
                         title: t('marketing_automation.referrals.title', 'Referrals'),
                         body: t('marketing_automation.help.page.referrals'),
                     }, columns: columns, data: rows, isLoading: loading, emptyState: (_jsx(ListEmptyState, { title: t('marketing_automation.referrals.emptyTitle', 'No referral codes issued yet'), description: t('marketing_automation.referrals.emptyBody', 'Add the "Issue a referral code" step to a campaign. It writes {{referral.code}} into the message, and a code converts when somebody who used it places their first order.') })) })), truncated ? (_jsx("div", { className: "mt-2 text-xs text-muted-foreground", children: t('marketing_automation.list.truncated', 'This screen lists at most {count} — there are probably more. Narrow what you are looking for rather than scrolling.')

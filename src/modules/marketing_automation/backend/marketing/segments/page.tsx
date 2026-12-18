@@ -22,7 +22,8 @@ import { extractOptimisticLockConflict } from '@open-mercato/ui/backend/utils/op
 import { useT } from '@open-mercato/shared/lib/i18n/context'
 import { useLockedMarketingMutation, useMarketingMutation } from '../../../components/useMarketingMutation'
 import { useOrganizationScopeVersion } from '@open-mercato/shared/lib/frontend/useOrganizationScope'
-import { ConditionBuilder } from '@open-mercato/core/modules/business_rules/components/ConditionBuilder'
+import { AudienceEditor } from '../../../components/AudienceEditor'
+import { AUDIENCE_TABS, MarketingSubNav } from '../../../components/MarketingSubNav'
 import { useUnsavedGuard } from '../../../components/useUnsavedGuard'
 import type { GroupCondition } from '@open-mercato/core/modules/business_rules/lib/expression-evaluator'
 import { readApiErrorField } from '../../../components/apiError'
@@ -374,6 +375,7 @@ export default function SegmentsPage() {
   return (
     <Page>
       <PageBody>
+        <MarketingSubNav items={AUDIENCE_TABS} />
         {ConfirmDialogElement}
         {loadFailed ? (
           <div className="mb-3">
@@ -565,10 +567,9 @@ export default function SegmentsPage() {
             </div>
             <div className="space-y-1">
               <Label>{t('marketing_automation.segments.definition', 'Who is in it')}</Label>
-              {/* The platform's own condition builder: a segment IS an audience expression. */}
-              <ConditionBuilder
+              <AudienceEditor
                 value={draft.expression}
-                onChangeAction={(value) => setDraft({ ...draft, expression: value })}
+                onChange={(value) => setDraft({ ...draft, expression: value })}
               />
             </div>
             <div className="flex gap-2">

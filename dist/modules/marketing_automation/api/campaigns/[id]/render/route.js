@@ -42,6 +42,18 @@ const bodySchema = z.object({
     stepId: z.string().min(1).max(128),
     /** Whose data to fill in. Optional: without one the placeholders resolve to nothing, which is also worth seeing. */
     subjectEntityId: z.string().uuid().nullish(),
+    /**
+     * Copy the author has not saved yet.
+     *
+     * The preview has to match the textarea, not the last save. Only the fields a message is made of
+     * are accepted; anything else stays the stored step, so a draft cannot change who the step writes to.
+     */
+    draftParams: z.object({
+        subject: z.string().max(500).optional(),
+        bodyHtml: z.string().max(200000).optional(),
+        bodyText: z.string().max(200000).optional(),
+        recommendationCount: z.coerce.number().int().min(1).max(10).optional(),
+    }).optional(),
 });
 export async function POST(req) {
     const auth = await getAuthFromRequest(req);
@@ -80,7 +92,14 @@ export async function POST(req) {
     if (handler?.channel !== 'email') {
         return NextResponse.json({ error: 'Only email steps can be rendered', code: 'marketing_automation.errors.renderNotEmail' }, { status: 400 });
     }
-    const params = handler.paramsSchema.safeParse(located.step.params);
+    const draft = parsed.data.draftParams;
+    const params = handler.paramsSchema.safeParse({
+        ...located.step.params,
+        ...(draft?.subject !== undefined ? { subject: draft.subject } : {}),
+        ...(draft?.bodyHtml !== undefined ? { bodyHtml: draft.bodyHtml } : {}),
+        ...(draft?.bodyText !== undefined ? { bodyText: draft.bodyText } : {}),
+        ...(draft?.recommendationCount !== undefined ? { recommendationCount: draft.recommendationCount } : {}),
+    });
     if (!params.success) {
         // The same answer the test send gives, and for the same reason: "not filled in yet" is a state an author can
         // act on, while a rendering failure is not.

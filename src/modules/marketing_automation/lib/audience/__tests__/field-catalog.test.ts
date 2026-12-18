@@ -43,6 +43,7 @@ const COMPLETE: SubjectDocument = {
   },
   segments: ['lapsed-vip'],
   trigger: {},
+  consent: { email: 'subscribed' },
 }
 
 /** Exactly what `expression-evaluator.ts` has a case for. A catalogue entry outside this list is a promise nothing keeps. */

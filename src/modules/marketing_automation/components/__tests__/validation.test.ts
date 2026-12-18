@@ -1,0 +1,57 @@
+import { validateCampaign } from '../validation'
+
+const email = (id: string, params: Record<string, unknown> = {}) => ({
+  id,
+  type: 'send_email',
+  params: { subject: 'Hello', bodyHtml: '<p>Hi</p>{{unsubscribeUrl}}', ...params },
+})
+
+describe('validateCampaign', () => {
+  test('flags a campaign with no triggers and a wait of zero', () => {
+    const issues = validateCampaign({
+      triggers: [],
+      steps: [{ id: 'w', type: 'wait', params: { minutes: 0 } }, email('e', { subject: '', bodyHtml: '' })],
+    })
+    expect(issues.some((issue) => issue.nodeId === 'trigger-entry' && issue.severity === 'error')).toBe(true)
+    expect(issues.some((issue) => issue.nodeId === 'w' && issue.messageKey.endsWith('waitPositive'))).toBe(true)
+    expect(issues.some((issue) => issue.nodeId === 'e' && issue.severity === 'error')).toBe(true)
+  })
+
+  test('warns on an empty branch, a missing unsubscribe link and an unknown placeholder', () => {
+    const issues = validateCampaign({
+      triggers: [{ kind: 'event', eventId: 'customers.person.created' }],
+      steps: [{
+        id: 'sp',
+        type: 'split',
+        params: {
+          variants: [
+            { key: 'a', weight: 1, steps: [email('a1', { bodyHtml: '<p>Hi {{customer.nmae}}</p>' })] },
+            { key: 'b', weight: 1, steps: [] },
+          ],
+        },
+      }],
+      blockKeys: [],
+    })
+    expect(issues.some((issue) => issue.nodeId === 'sp' && issue.messageKey.endsWith('emptyBranch'))).toBe(true)
+    expect(issues.some((issue) => issue.nodeId === 'a1' && issue.messageKey.endsWith('missingUnsubscribe'))).toBe(true)
+    expect(issues.some((issue) => issue.nodeId === 'a1' && issue.messageKey.endsWith('unknownPlaceholder'))).toBe(true)
+  })
+
+  test('a fallback keeps an unknown path from being a warning, and a missing block is an error', () => {
+    const issues = validateCampaign({
+      triggers: [{ kind: 'event', eventId: 'customers.person.created' }],
+      steps: [email('e', { bodyHtml: '<p>{{customer.nmae | default: "there"}} {{block:missing}}</p>{{unsubscribeUrl}}' })],
+      blockKeys: ['footer'],
+    })
+    expect(issues.some((issue) => issue.messageKey.endsWith('unknownPlaceholder'))).toBe(false)
+    expect(issues.some((issue) => issue.messageKey.endsWith('unknownBlock'))).toBe(true)
+  })
+
+  test('a split with one readable lane is an error', () => {
+    const issues = validateCampaign({
+      triggers: [{ kind: 'event', eventId: 'customers.person.created' }],
+      steps: [{ id: 'sp', type: 'split', params: { variants: [{ key: 'a', weight: 1, steps: [] }] } }],
+    })
+    expect(issues.some((issue) => issue.nodeId === 'sp' && issue.severity === 'error')).toBe(true)
+  })
+})

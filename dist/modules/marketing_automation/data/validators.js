@@ -12,6 +12,8 @@ const canvasPositionSchema = z.object({ x: z.number(), y: z.number() });
 export const campaignCanvasSchema = z.object({
     viewport: z.object({ x: z.number(), y: z.number(), zoom: z.number() }).optional(),
     nodePositions: z.record(z.string(), canvasPositionSchema).optional(),
+    /** `dagre` positions belong to the vertical layout. Older saves omit this and are re-laid-out. */
+    layout: z.enum(['column', 'dagre']).optional(),
 });
 /**
  * One authored step. `params` stays opaque here — the step handler's own schema validates it,

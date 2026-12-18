@@ -2,6 +2,7 @@
 
 import * as React from 'react'
 import { Page, PageBody } from '@open-mercato/ui/backend/Page'
+import { campaignTabs, MarketingSubNav } from '../../../../../components/MarketingSubNav'
 import { KpiCard, LineChart } from '@open-mercato/ui/backend/charts'
 import { HelpTip } from '@open-mercato/ui/backend/HelpTip'
 import { ErrorMessage, LoadingMessage } from '@open-mercato/ui/backend/detail'
@@ -20,6 +21,7 @@ import { FunnelChart } from '../../../../../components/FunnelChart.js'
 type SplitResult = {
   stepId: string
   variant: string
+  label?: string
   runs: number
   sends: number
   reached: number
@@ -46,7 +48,7 @@ type Winner = {
   reached: number
 }
 
-type DailyPoint = { date: string; sent: number; opened: number; clicked: number }
+type DailyPoint = { date: string; sent: number; opened: number; clicked: number; converted?: number }
 
 type JourneyStep = {
   stepId: string
@@ -261,6 +263,7 @@ export default function CampaignResultsPage({ params }: { params?: { id?: string
   return (
     <Page>
       <PageBody>
+        <MarketingSubNav items={campaignTabs(campaignId)} />
         <div className="mb-4">
           <SectionHeader
             title={results.campaign.name}
@@ -272,7 +275,7 @@ export default function CampaignResultsPage({ params }: { params?: { id?: string
           />
         </div>
 
-        <div className="mb-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="mb-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
           <KpiCard
             title={t('marketing_automation.results.kpi.sent', 'Sent')}
             headerAction={(
@@ -299,8 +302,9 @@ export default function CampaignResultsPage({ params }: { params?: { id?: string
                 body={t('marketing_automation.help.results.kpi.opened', 'People, not opens: somebody who opens the same message four times counts once. An open is recorded by an image inside the message, so a recipient who blocks images can read it without being counted.')}
               />
             )}
-            value={results.uniqueRecipients.opened}
-            footer={<span>{t('marketing_automation.results.uniqueNote', 'unique recipients')}</span>}
+            value={results.sends.sent > 0 ? (results.uniqueRecipients.opened / results.sends.sent) * 100 : null}
+            formatValue={(value) => `${value.toFixed(1)}%`}
+            footer={<span>{t('marketing_automation.results.ofSent', '{count} of {sent} recipients').replace('{count}', String(results.uniqueRecipients.opened)).replace('{sent}', String(results.sends.sent))}</span>}
           />
           <KpiCard
             title={t('marketing_automation.results.kpi.clicked', 'Clicked')}
@@ -310,8 +314,9 @@ export default function CampaignResultsPage({ params }: { params?: { id?: string
                 body={t('marketing_automation.help.results.kpi.clicked', 'People who clicked at least one tracked link, counted once however many times they clicked. The unsubscribe link is deliberately not tracked.')}
               />
             )}
-            value={results.uniqueRecipients.clicked}
-            footer={<span>{t('marketing_automation.results.uniqueNote', 'unique recipients')}</span>}
+            value={results.sends.sent > 0 ? (results.uniqueRecipients.clicked / results.sends.sent) * 100 : null}
+            formatValue={(value) => `${value.toFixed(1)}%`}
+            footer={<span>{t('marketing_automation.results.ofSent', '{count} of {sent} recipients').replace('{count}', String(results.uniqueRecipients.clicked)).replace('{sent}', String(results.sends.sent))}</span>}
           />
           <KpiCard
             title={t('marketing_automation.results.kpi.revenue', 'Attributed revenue')}
@@ -442,7 +447,7 @@ export default function CampaignResultsPage({ params }: { params?: { id?: string
         {/* The chart is only drawn once something has happened: an empty 90-day line is a worse answer
             than saying nothing, because it looks like a campaign that failed rather than one that has
             not run. */}
-        {results.daily.some((point) => point.sent > 0 || point.opened > 0 || point.clicked > 0) ? (
+        {results.daily.some((point) => point.sent > 0 || point.opened > 0 || point.clicked > 0 || (point.converted ?? 0) > 0) ? (
           <div className="mb-6">
             <SectionHeader
               title={t('marketing_automation.results.overTime', 'Over time')}
@@ -454,11 +459,12 @@ export default function CampaignResultsPage({ params }: { params?: { id?: string
             <LineChart
               data={results.daily as unknown as Record<string, string | number | null>[]}
               index="date"
-              categories={['sent', 'opened', 'clicked']}
+              categories={results.daily.some((point) => point.converted !== undefined) ? ['sent', 'opened', 'clicked', 'converted'] : ['sent', 'opened', 'clicked']}
               categoryLabels={{
                 sent: t('marketing_automation.results.kpi.sent', 'Sent'),
                 opened: t('marketing_automation.results.kpi.opened', 'Opened'),
                 clicked: t('marketing_automation.results.kpi.clicked', 'Clicked'),
+                converted: t('marketing_automation.results.kpi.converted', 'Conversions'),
               }}
               curveType="monotone"
               showLegend
@@ -699,7 +705,9 @@ export default function CampaignResultsPage({ params }: { params?: { id?: string
                       {lanes.map((laneResult) => (
                         <TableRow key={laneResult.variant}>
                           <TableCell>
-                            {laneResult.variant}
+                            {laneResult.label
+                              ? `${t('marketing_automation.canvas.variant.letter', 'Variant {letter}').replace('{letter}', laneResult.variant.toUpperCase())} — ${laneResult.label}`
+                              : t('marketing_automation.canvas.variant.letter', 'Variant {letter}').replace('{letter}', laneResult.variant.toUpperCase())}
                             {/* A holdout sends nothing on purpose; without saying so its empty row reads as missing data. */}
                             {laneResult.hasSteps ? null : (
                               <span className="ml-2 text-xs text-muted-foreground">

@@ -1,6 +1,7 @@
 "use client";
 import * as React from "react";
 import { Page, PageBody } from "@open-mercato/ui/backend/Page";
+import { MarketingSubNav, SETTINGS_TABS } from "../../../components/MarketingSubNav.js";
 import { DataTable } from "@open-mercato/ui/backend/DataTable";
 import { ListEmptyState } from "@open-mercato/ui/backend/filters/ListEmptyState";
 import { ErrorMessage } from "@open-mercato/ui/backend/detail";
@@ -237,6 +238,7 @@ export default function MarketingJobsPage() {
     ], [t]);
     return (<Page>
       <PageBody>
+        <MarketingSubNav items={SETTINGS_TABS}/>
         <div className="mb-3 flex justify-end">
           <Button variant="outline" onClick={() => void load()}>
             {t('marketing_automation.jobs.refresh', 'Refresh')}

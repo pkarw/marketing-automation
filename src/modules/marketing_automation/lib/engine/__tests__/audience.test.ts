@@ -16,6 +16,7 @@ const buyer: SubjectDocument = {
   tags: ['newsletter', 'vip'],
   orders: { count: 4, totalGross: 950.5, lastPlacedAt: '2026-09-20T00:00:00.000Z', daysSinceLast: 8 },
   trigger: { orderTotal: 120 },
+  consent: { email: 'subscribed' },
 }
 
 /** Has an account but has never ordered, so the order aggregates carry no magnitudes. */
@@ -24,6 +25,7 @@ const newcomer: SubjectDocument = {
   tags: [],
   orders: { count: 0, totalGross: 0 },
   trigger: {},
+  consent: { email: 'unrecorded' },
 }
 
 beforeEach(() => jest.clearAllMocks())
@@ -134,6 +136,23 @@ describe('matchesAudience — missing-operand veto', () => {
   test('a present zero is a real value and is not vetoed', () => {
     const zeroed = { ...newcomer, orders: { count: 0, totalGross: 0, daysSinceLast: 0 } }
     expect(check({ field: 'orders.daysSinceLast', operator: '<=', value: 30 }, zeroed)).toBe(true)
+  })
+})
+
+describe('matchesAudience — email consent has three states', () => {
+  const rule = (value: string) => ({ field: 'consent.email', operator: '=', value })
+
+  test('subscribed matches only an explicit subscribe', () => {
+    expect(check(rule('subscribed'), { ...buyer, consent: { email: 'subscribed' } })).toBe(true)
+    expect(check(rule('subscribed'), { ...buyer, consent: { email: 'unrecorded' } })).toBe(false)
+    expect(check(rule('subscribed'), { ...buyer, consent: { email: 'unsubscribed' } })).toBe(false)
+  })
+
+  test('unrecorded matches only a missing row, and unsubscribed matches only that', () => {
+    expect(check(rule('unrecorded'), { ...newcomer, consent: { email: 'unrecorded' } })).toBe(true)
+    expect(check(rule('unrecorded'), { ...newcomer, consent: { email: 'subscribed' } })).toBe(false)
+    expect(check(rule('unsubscribed'), { ...buyer, consent: { email: 'unsubscribed' } })).toBe(true)
+    expect(check(rule('unsubscribed'), { ...buyer, consent: { email: 'unrecorded' } })).toBe(false)
   })
 })
 

@@ -78,3 +78,31 @@ describe('interpolate — HTML sink', () => {
     expect(interpolate('{{missing}}', {}, 'html')).toBe('{{missing}}')
   })
 })
+
+describe('interpolate — fallback', () => {
+  test('uses the default when the value is missing, null, empty or an object', () => {
+    expect(interpolate('Hi {{customer.displayName | default: "there"}}', {})).toBe('Hi there')
+    expect(interpolate('Hi {{customer.displayName | default: "there"}}', { customer: { displayName: null } })).toBe('Hi there')
+    expect(interpolate('Hi {{customer.displayName | default: "there"}}', { customer: { displayName: '' } })).toBe('Hi there')
+    expect(interpolate('Hi {{customer | default: "there"}}', { customer: { displayName: 'Ada' } })).toBe('Hi there')
+  })
+
+  test('accepts single quotes and keeps a present value', () => {
+    expect(interpolate("Hi {{customer.displayName | default: 'there'}}", {})).toBe('Hi there')
+    expect(interpolate('Hi {{customer.displayName | default: "there"}}', { customer: { displayName: 'Ada' } })).toBe('Hi Ada')
+  })
+
+  test('leaves an unknown path with no fallback verbatim', () => {
+    expect(interpolate('Hi {{customer.nmae}}', { customer: { displayName: 'Ada' } })).toBe('Hi {{customer.nmae}}')
+  })
+
+  test('escapes the fallback in an HTML sink', () => {
+    const rendered = interpolate('Hi {{missing | default: "<b>there</b>"}}', {}, 'html')
+    expect(rendered).toBe('Hi &lt;b&gt;there&lt;/b&gt;')
+    expect(rendered).not.toContain('<b>')
+  })
+
+  test('does not change a placeholder that has no fallback', () => {
+    expect(interpolate('Hi {{customer.displayName}}', { customer: { displayName: 'Ada' } })).toBe('Hi Ada')
+  })
+})

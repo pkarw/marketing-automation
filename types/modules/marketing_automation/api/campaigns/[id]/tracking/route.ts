@@ -5,7 +5,7 @@ import { getAuthFromRequest } from "@open-mercato/shared/lib/auth/server";
 import { createRequestContainer } from "@open-mercato/shared/lib/di/container";
 import { MarketingCampaign, MarketingMessageSend } from "../../../../data/entities.js";
 import { campaignDefinitionSchema } from "../../../../data/validators.js";
-import { describeLanes } from "../../../../lib/engine/split.js";
+import { describeLanes, readVariants } from "../../../../lib/engine/split.js";
 import type { CampaignStep } from "../../../../lib/engine/types.js";
 import { loadSplitResults, pickSplitWinner } from "../../../../lib/analytics/split-results.js";
 import { loadAttribution } from "../../../../lib/analytics/attribution.js";
@@ -14,6 +14,7 @@ import { loadCampaignFunnel } from "../../../../lib/analytics/funnel.js";
 import { loadLinkReport } from "../../../../lib/analytics/links.js";
 import { loadStepFunnel } from "../../../../lib/analytics/step-funnel.js";
 import { loadWinnerMetric } from "../../../../lib/winner-metric.js";
+import { hasSales } from "../../../../lib/capabilities.js";
 import { readPathUuid } from "../../../shared.js";
 /**
  * What happened to this campaign's messages: how many were sent, and how many were opened, clicked,
@@ -135,6 +136,7 @@ export async function GET(req: Request) {
      * the split revenue join — was serialised behind blocks that had nothing to do with it. The comments below
      * say what each one is FOR; the reason they are in one call is only that none of them reads another.
      */
+    const salesAvailable = await hasSales(em);
     const [splits, daily, attribution, funnel, links, stepFunnel, winnerMetric] = await Promise.all([
         /**
          * The lanes' revenue is attributed over the SAME window as the attribution block and the funnel.
@@ -144,7 +146,7 @@ export async function GET(req: Request) {
          * period the screen is not showing.
          */
         loadSplitResults(em, campaign.id, scope, lanes, windowDays),
-        loadDailySeries(em, campaign.id, scope, { from: seriesFrom, to: new Date() }),
+        loadDailySeries(em, campaign.id, scope, { from: seriesFrom, to: new Date() }, salesAvailable ? { conversionWindowDays: windowDays } : undefined),
         loadAttribution(em, scope, {
             windowDays,
             since: new Date(Date.now() - DEFAULT_REPORT_DAYS * 86400000),
@@ -198,13 +200,32 @@ export async function GET(req: Request) {
         links,
         /** The journey step by step, in AUTHORED order, with each step measured against its own predecessor. */
         stepFunnel,
-        splits,
+        splits: splits.map((row) => ({
+            ...row,
+            label: definition.success ? variantLabel(definition.data.steps as CampaignStep[], row.stepId, row.variant) : undefined,
+        })),
         daily,
         winners,
         attribution,
         /** `winnerMetric` is reported so the screen can say what a verdict was judged on, not just who won. */
         settings: { windowDays, minimumSends, winnerMetric },
     });
+}
+function variantLabel(steps: CampaignStep[], stepId: string, key: string, depth = 0): string | undefined {
+    if (depth > 5)
+        return undefined;
+    for (const step of steps) {
+        if (step.type !== 'split')
+            continue;
+        if (step.id === stepId)
+            return readVariants(step).find((variant) => variant.key === key)?.label;
+        for (const variant of readVariants(step)) {
+            const found = variantLabel(variant.steps, stepId, key, depth + 1);
+            if (found)
+                return found;
+        }
+    }
+    return undefined;
 }
 export const openApi = {
     GET: {

@@ -2,6 +2,7 @@
 
 import * as React from 'react'
 import { Page, PageBody } from '@open-mercato/ui/backend/Page'
+import { ACQUISITION_TABS, MarketingSubNav } from '../../../components/MarketingSubNav'
 import { SectionHeader } from '@open-mercato/ui/backend/SectionHeader'
 import { Progress } from '@open-mercato/ui/primitives/progress'
 import { Badge } from '@open-mercato/ui/primitives/badge'
@@ -95,6 +96,7 @@ export default function LeadRoutingPage() {
   return (
     <Page>
       <PageBody>
+        <MarketingSubNav items={ACQUISITION_TABS} />
         {/*
           * The error REPLACES the content rather than sitting above it.
           *

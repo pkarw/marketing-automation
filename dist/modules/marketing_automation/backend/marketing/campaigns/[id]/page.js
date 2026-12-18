@@ -28,10 +28,16 @@ import { CampaignCanvas } from "../../../../components/CampaignCanvas.js";
 import { CampaignTemplateGallery } from "../../../../components/CampaignTemplateGallery.js";
 import { RecordRow } from "../../../../components/RecordRow.js";
 import { ParamFields } from "../../../../components/ParamFields.js";
-import { AUDIENCE_NODE_ID, definitionToGraph, autoArrange, triggerNodeId } from "../../../../lib/canvas/graph-mapping.js";
-import { addVariant, appendStep, collectStepIds, locateStep, moveStep as moveStepInTree, removeStep, removeVariant, updateStepParams, updateVariant, } from "../../../../lib/canvas/step-tree.js";
+import { AUDIENCE_NODE_ID, TRIGGER_ENTRY_NODE_ID, definitionToGraph, autoArrange, triggerNodeId, slotNodeId } from "../../../../lib/canvas/graph-mapping.js";
+import { addVariant, appendStep, collectStepIds, duplicateStep, insertStepAt, locateStep, moveStep as moveStepInTree, removeStep, removeVariant, updateStepParams, updateVariant, } from "../../../../lib/canvas/step-tree.js";
 import { makeSplitStep, readVariants, SPLIT_STEP_TYPE } from "../../../../lib/engine/split.js";
 import { readApiErrorField } from "../../../../components/apiError.js";
+import { campaignTabs, MarketingSubNav } from "../../../../components/MarketingSubNav.js";
+import { StepQuickAddPopover } from "../../../../components/StepQuickAddPopover.js";
+import { EmailComposer } from "../../../../components/EmailComposer.js";
+import { stepSummary } from "../../../../components/nodes.js";
+import { validateCampaign } from "../../../../components/validation.js";
+import { useLocale } from "@open-mercato/shared/lib/i18n/context";
 /** Hours are 0–23; anything else would make a window that never opens or never closes. */
 function clampHour(raw, fallback) {
     const parsed = Number.parseInt(raw, 10);
@@ -99,6 +105,7 @@ function PanelLabel({ children, className }) {
 }
 export default function CampaignEditorPage({ params }) {
     const t = useT();
+    const locale = useLocale();
     const runMutation = useMarketingMutation('campaigns');
     const runLockedMutation = useLockedMarketingMutation('campaigns');
     const campaignId = typeof params?.id === 'string' ? params.id : '';
@@ -127,6 +134,11 @@ export default function CampaignEditorPage({ params }) {
     const [previewing, setPreviewing] = React.useState(false);
     const [testSending, setTestSending] = React.useState(false);
     const [selectedNodeId, setSelectedNodeId] = React.useState(null);
+    const [activeTriggerId, setActiveTriggerId] = React.useState(null);
+    const [paletteOpen, setPaletteOpen] = React.useState(false);
+    const [pendingInsert, setPendingInsert] = React.useState(null);
+    const [composerOpen, setComposerOpen] = React.useState(false);
+    const [stepMetrics, setStepMetrics] = React.useState({});
     /**
      * The variant the palette adds to, chosen explicitly.
      *
@@ -195,6 +207,13 @@ export default function CampaignEditorPage({ params }) {
             setLaneTarget(null);
     }, [selectedNodeId, laneTarget]);
     const graph = React.useMemo(() => definitionToGraph(definition, triggers), [definition, triggers]);
+    const issues = React.useMemo(() => validateCampaign({
+        triggers,
+        steps: definition.steps,
+        stepsMeta: palette?.steps,
+        blockKeys: (palette?.contentBlocks ?? []).map((block) => block.key),
+        unavailableEventIds: (palette?.triggers ?? []).filter((item) => item.available === false).map((item) => item.eventId),
+    }), [triggers, definition.steps, palette]);
     const nodes = React.useMemo(() => graph.nodes.map((node) => {
         if (node.type === 'audience') {
             return {
@@ -209,34 +228,46 @@ export default function CampaignEditorPage({ params }) {
                 },
             };
         }
-        if (node.type === 'trigger') {
-            // Bound once so the narrowing survives into the closures below.
-            const nodeTrigger = node.data.trigger;
-            const entry = palette?.triggers.find((item) => nodeTrigger.kind === 'event' && item.eventId === nodeTrigger.eventId);
-            const sourceEntry = nodeTrigger.kind === 'schedule'
-                ? palette?.sweepSources.find((item) => item.id === (nodeTrigger.sweepSource ?? 'customers'))
-                : undefined;
-            return {
-                id: node.id,
-                type: 'trigger',
-                position: node.position,
-                data: { trigger: nodeTrigger, labelKey: entry?.labelKey, sourceLabelKey: sourceEntry?.labelKey },
-            };
+        if (node.type === 'triggerEntry') {
+            const lines = node.data.triggers.map((trigger) => {
+                if (trigger.kind === 'event') {
+                    const entry = palette?.triggers.find((item) => item.eventId === trigger.eventId);
+                    return t(entry?.labelKey ?? `marketing_automation.trigger.${trigger.eventId}.label`, trigger.eventId);
+                }
+                const source = palette?.sweepSources.find((item) => item.id === (trigger.sweepSource ?? 'customers'));
+                return t(source?.labelKey ?? 'marketing_automation.trigger.schedule.label', 'On a schedule');
+            });
+            return { id: node.id, type: 'triggerEntry', position: node.position, data: { triggers: node.data.triggers, lines } };
+        }
+        if (node.type === 'merge' || node.type === 'slot') {
+            return { id: node.id, type: node.type, position: node.position, data: node.data };
         }
         const stepEntry = palette?.steps.find((item) => item.type === node.data.step.type);
+        const laneName = node.data.lane
+            ? t('marketing_automation.canvas.variant.letter', 'Variant {letter}')
+                .replace('{letter}', node.data.lane.laneKey.toUpperCase())
+            : null;
         const shared = {
             step: node.data.step,
             index: node.data.index,
             labelKey: stepEntry?.labelKey,
-            laneKey: node.data.lane?.laneKey ?? null,
+            laneName,
+            summary: stepSummary(node.data.step, locale),
+            issues: issues.filter((issue) => issue.nodeId === node.data.step.id),
+            metric: stepMetrics[node.data.step.id] ?? null,
         };
         if (node.type === 'split') {
             return { id: node.id, type: 'split', position: node.position, data: { ...shared, variants: node.data.variants } };
         }
         return { id: node.id, type: 'step', position: node.position, data: shared };
-        // `t` joins the dependencies now that the node bodies are written with it.
-    }), [graph.nodes, definition.audience, palette, estimate, t]);
-    const edges = React.useMemo(() => graph.edges.map((edge) => ({ ...edge, deletable: false, focusable: false })), [graph.edges]);
+    }), [graph.nodes, definition.audience, palette, estimate, t, locale, issues, stepMetrics]);
+    const edges = React.useMemo(() => graph.edges.map((edge) => ({
+        ...edge,
+        type: 'insertable',
+        deletable: false,
+        focusable: false,
+        data: { ...edge.data, terminal: edge.target === slotNodeId(null) },
+    })), [graph.edges]);
     /**
      * Asks the server how many customers the audience ON SCREEN reaches.
      *
@@ -355,12 +386,43 @@ export default function CampaignEditorPage({ params }) {
      */
     // An explicit choice wins; otherwise a step selected inside a lane implies that lane.
     const addTarget = laneTarget ?? selectedLocation?.lane ?? null;
-    const addStep = (type) => {
+    const placeStep = (type, target) => {
         const step = type === SPLIT_STEP_TYPE
             ? makeSplitStep(newStepId())
             : { id: newStepId(), type, params: type === 'wait' ? { minutes: 60 } : {} };
-        mutate({ definition: { ...definition, steps: appendStep(definition.steps, step, addTarget) } });
+        const steps = target
+            ? insertStepAt(definition.steps, step, target)
+            : appendStep(definition.steps, step, addTarget);
+        mutate({ definition: { ...definition, steps } });
+        setPendingInsert(null);
+        setPaletteOpen(false);
         setSelectedNodeId(step.id);
+    };
+    const addStep = (type) => placeStep(type, null);
+    React.useEffect(() => {
+        const onInsert = (event) => {
+            const detail = event.detail;
+            if (detail)
+                setPendingInsert(detail);
+        };
+        const onDuplicate = (event) => {
+            const id = event.detail;
+            if (typeof id === 'string')
+                duplicateSelected(id);
+        };
+        window.addEventListener('marketing-canvas-insert', onInsert);
+        window.addEventListener('marketing-canvas-duplicate', onDuplicate);
+        return () => {
+            window.removeEventListener('marketing-canvas-insert', onInsert);
+            window.removeEventListener('marketing-canvas-duplicate', onDuplicate);
+        };
+    });
+    const duplicateSelected = (stepId) => {
+        const result = duplicateStep(definition.steps, stepId);
+        if (!result.copyId)
+            return;
+        mutate({ definition: { ...definition, steps: result.steps } });
+        setSelectedNodeId(result.copyId);
     };
     const addTrigger = (eventId) => {
         if (triggers.some((trigger) => trigger.kind === 'event' && trigger.eventId === eventId))
@@ -387,7 +449,8 @@ export default function CampaignEditorPage({ params }) {
         if (triggers.some((trigger) => triggerNodeId(trigger) === triggerNodeId(next)))
             return;
         mutate({ triggers: [...triggers, next] });
-        setSelectedNodeId(triggerNodeId(next));
+        setSelectedNodeId(TRIGGER_ENTRY_NODE_ID);
+        setActiveTriggerId(triggerNodeId(next));
     };
     const updateScheduleTrigger = (nodeId, patch) => {
         /**
@@ -409,7 +472,7 @@ export default function CampaignEditorPage({ params }) {
         mutate({ triggers: next });
         const movedId = triggerNodeId(next[index]);
         if (movedId !== nodeId)
-            setSelectedNodeId(movedId);
+            setActiveTriggerId(movedId);
     };
     const withSteps = (steps) => mutate({ definition: { ...definition, steps } });
     /**
@@ -440,13 +503,13 @@ export default function CampaignEditorPage({ params }) {
         setDefinition((current) => {
             // Only positions of nodes that still exist are kept. Writing the raw map back let a deleted
             // step's coordinates survive every subsequent save and grow the jsonb without bound.
-            const live = new Set([AUDIENCE_NODE_ID, ...collectStepIds(current.steps)]);
+            const live = new Set([AUDIENCE_NODE_ID, TRIGGER_ENTRY_NODE_ID, ...collectStepIds(current.steps)]);
             const pruned = {};
             for (const [nodeId, position] of Object.entries(nodePositions)) {
-                if (live.has(nodeId) || nodeId.startsWith('trigger:'))
+                if (live.has(nodeId) || nodeId.startsWith('merge:') || nodeId.startsWith('slot:'))
                     pruned[nodeId] = position;
             }
-            return { ...current, canvas: { ...current.canvas, nodePositions: pruned } };
+            return { ...current, canvas: { ...current.canvas, layout: 'dagre', nodePositions: pruned } };
         });
         setDirty(true);
     }, []);
@@ -520,6 +583,13 @@ export default function CampaignEditorPage({ params }) {
                         .replace('{people}', people)
                     : t('marketing_automation.publish.event', 'Nobody is messaged until the trigger fires. {people} people currently match this audience.')
                         .replace('{people}', people),
+                estimated?.unrecordedEmailConsent
+                    ? t('marketing_automation.publish.unrecorded', '{count} matching people have no recorded email consent.')
+                        .replace('{count}', String(estimated.unrecordedEmailConsent.count))
+                        + (estimated.unrecordedConsentAllowsSending
+                            ? ` ${t('marketing_automation.publish.unrecordedAllows', 'The current setting still allows sending to them.')}`
+                            : ` ${t('marketing_automation.publish.unrecordedBlocks', 'Strict opt-in is on, so they will not be emailed.')}`)
+                    : '',
                 sendingSteps > 0
                     ? t('marketing_automation.publish.steps', 'Each of them can receive up to {count} messages, subject to consent, quiet hours and the frequency cap.')
                         .replace('{count}', String(sendingSteps))
@@ -735,16 +805,18 @@ export default function CampaignEditorPage({ params }) {
             setRestoring(false);
         }
     };
-    const selectedTrigger = selectedNodeId
-        ? triggers.find((trigger) => triggerNodeId(trigger) === selectedNodeId) ?? null
+    const selectedTrigger = selectedNodeId === TRIGGER_ENTRY_NODE_ID && activeTriggerId
+        ? triggers.find((trigger) => triggerNodeId(trigger) === activeTriggerId) ?? null
         : null;
     const selectedScheduleTrigger = selectedTrigger?.kind === 'schedule' ? selectedTrigger : null;
     const selectedSweepSource = selectedScheduleTrigger
         ? palette?.sweepSources.find((source) => source.id === (selectedScheduleTrigger.sweepSource ?? 'customers')) ?? null
         : null;
-    return (_jsxs(Page, { children: [_jsxs(PageBody, { children: [_jsxs("div", { className: "mb-4 flex flex-wrap items-end gap-3", children: [_jsxs("div", { className: "min-w-64 flex-1 space-y-1", children: [_jsx(Label, { htmlFor: "campaign-name", children: t('marketing_automation.list.columns.name', 'Name') }), _jsx(Input, { id: "campaign-name", value: name, onChange: (event) => { setName(event.target.value); setDirty(true); } })] }), _jsx(Button, { variant: isEnabled ? 'default' : 'outline', disabled: saving || dirty, title: dirty ? t('marketing_automation.canvas.unsavedChanges', 'Unsaved changes') : undefined, onClick: () => void toggleEnabled(), children: isEnabled
+    return (_jsxs(Page, { children: [_jsxs(PageBody, { children: [_jsx(MarketingSubNav, { items: campaignTabs(campaignId) }), _jsxs("div", { className: "mb-4 flex flex-wrap items-end gap-3", children: [_jsxs("div", { className: "min-w-64 flex-1 space-y-1", children: [_jsx(Label, { htmlFor: "campaign-name", children: t('marketing_automation.list.columns.name', 'Name') }), _jsx(Input, { id: "campaign-name", value: name, onChange: (event) => { setName(event.target.value); setDirty(true); } })] }), _jsx(Button, { variant: isEnabled ? 'default' : 'outline', disabled: saving || dirty, title: dirty ? t('marketing_automation.canvas.unsavedChanges', 'Unsaved changes') : undefined, onClick: () => void toggleEnabled(), children: isEnabled
                                     ? t('marketing_automation.action.disable', 'Disable')
-                                    : t('marketing_automation.action.enable', 'Enable') }), _jsx(Button, { variant: "outline", onClick: () => mutate({ definition: { ...definition, canvas: autoArrange(definition, triggers) } }), children: t('marketing_automation.action.autoArrange', 'Auto-arrange') }), _jsx(Button, { variant: "outline", asChild: true, disabled: dirty, children: _jsx("a", { href: dirty ? undefined : `/api/marketing_automation/campaigns/${campaignId}/export`, title: dirty ? t('marketing_automation.canvas.unsavedChanges', 'Unsaved changes') : undefined, children: t('marketing_automation.action.export', 'Export') }) }), _jsx(Button, { variant: "outline", asChild: true, children: _jsx("a", { href: `/backend/marketing/campaigns/${campaignId}/results`, children: t('marketing_automation.results.title', 'Results') }) }), _jsx(Button, { variant: "outline", asChild: true, children: _jsx("a", { href: `/backend/marketing/campaigns/${campaignId}/runs`, children: t('marketing_automation.runs.title', 'Runs') }) }), _jsx(Button, { onClick: save, disabled: saving || !dirty, children: saving ? _jsx(Spinner, {}) : t('marketing_automation.action.save', 'Save') }), dirty ? (_jsx("span", { className: "text-xs text-muted-foreground", children: t('marketing_automation.canvas.unsavedChanges', 'Unsaved changes') })) : null] }), _jsxs("div", { className: "grid gap-4 lg:grid-cols-[14rem_1fr_20rem]", children: [_jsxs("aside", { className: "space-y-4", children: [_jsxs("div", { children: [_jsx(PanelLabel, { className: "mb-2", children: t('marketing_automation.canvas.palette.triggers', 'Triggers') }), _jsx("div", { className: "space-y-1", children: (palette?.triggers ?? []).map((trigger) => (_jsx(Button, { variant: "outline", 
+                                    : t('marketing_automation.action.enable', 'Enable') }), _jsx(Button, { variant: "outline", onClick: () => mutate({ definition: { ...definition, canvas: autoArrange(definition, triggers) } }), children: t('marketing_automation.action.autoArrange', 'Auto-arrange') }), _jsx(Button, { variant: "outline", asChild: true, disabled: dirty, children: _jsx("a", { href: dirty ? undefined : `/api/marketing_automation/campaigns/${campaignId}/export`, title: dirty ? t('marketing_automation.canvas.unsavedChanges', 'Unsaved changes') : undefined, children: t('marketing_automation.action.export', 'Export') }) }), _jsx(Button, { variant: "outline", asChild: true, children: _jsx("a", { href: `/backend/marketing/campaigns/${campaignId}/results`, children: t('marketing_automation.results.title', 'Results') }) }), _jsx(Button, { variant: "outline", asChild: true, children: _jsx("a", { href: `/backend/marketing/campaigns/${campaignId}/runs`, children: t('marketing_automation.runs.title', 'Runs') }) }), _jsx(Button, { onClick: save, disabled: saving || !dirty, children: saving ? _jsx(Spinner, {}) : t('marketing_automation.action.save', 'Save') }), dirty ? (_jsx("span", { className: "text-xs text-muted-foreground", children: t('marketing_automation.canvas.unsavedChanges', 'Unsaved changes') })) : null] }), _jsxs("div", { className: "relative", children: [_jsx("div", { className: "absolute left-3 top-3 z-10", children: _jsx(Button, { type: "button", variant: "outline", size: "sm", onClick: () => setPaletteOpen((open) => !open), children: paletteOpen
+                                        ? t('marketing_automation.canvas.palette.hide', 'Hide steps')
+                                        : t('marketing_automation.canvas.palette.show', '+ Add step') }) }), paletteOpen ? (_jsxs("aside", { className: "absolute left-3 top-12 z-10 max-h-[70vh] w-64 space-y-4 overflow-auto rounded-xl border border-border bg-card/95 p-3 shadow-lg", children: [_jsxs("div", { children: [_jsx(PanelLabel, { className: "mb-2", children: t('marketing_automation.canvas.palette.triggers', 'Triggers') }), _jsx("div", { className: "space-y-1", children: (palette?.triggers ?? []).map((trigger) => (_jsx(Button, { variant: "outline", 
                                                     /**
                                                      * `truncate` on the label, not on the button.
                                                      *
@@ -760,7 +832,14 @@ export default function CampaignEditorPage({ params }) {
                                                         : t(source.labelKey, source.id), onClick: () => addScheduleTrigger(source), children: _jsx("span", { className: "truncate", children: t(source.labelKey, source.id) }) }, source.id))) })] }), _jsxs("div", { children: [_jsx(PanelLabel, { className: "mb-2", children: t('marketing_automation.canvas.palette.steps', 'Steps') }), addTarget ? (_jsx("div", { className: "mb-2 text-xs text-muted-foreground", children: t('marketing_automation.canvas.palette.addsToVariant', 'Adds to variant {key}').replace('{key}', addTarget.laneKey) })) : null, _jsx("div", { className: "space-y-1", children: (palette?.steps ?? []).map((step) => {
                                                     const blocked = step.available === false;
                                                     return (_jsxs("div", { children: [_jsx(Button, { variant: "outline", className: "w-full justify-start", disabled: blocked, onClick: () => addStep(step.type), children: _jsx("span", { className: "truncate", children: t(step.labelKey, step.type) }) }), blocked && step.blockedReasonKey ? (_jsx("div", { className: "mt-1 text-xs text-muted-foreground", children: t(step.blockedReasonKey, '') })) : null] }, step.type));
-                                                }) })] })] }), _jsxs("div", { className: "space-y-2", children: [definition.steps.length === 0 ? (_jsxs("div", { className: "flex flex-wrap items-center gap-2 rounded-md border border-dashed border-border p-3", children: [_jsx("div", { className: "flex-1 text-sm text-muted-foreground", children: t('marketing_automation.templates.emptyCanvasHint', 'Start from a ready campaign and edit it, or build one step by step from the palette.') }), _jsx(Button, { type: "button", variant: "outline", size: "sm", onClick: () => setGalleryOpen(true), children: t('marketing_automation.templates.browse', 'Browse ready campaigns') })] })) : null, _jsx(CampaignCanvas, { nodes: nodes, edges: edges, selectedNodeId: selectedNodeId, onSelectNode: setSelectedNodeId, onPositionsChange: onPositionsChange })] }), _jsxs("aside", { className: "space-y-3", children: [audienceSelected ? (_jsxs("div", { className: "space-y-2", children: [_jsx(PanelLabel, { children: t('marketing_automation.canvas.node.audience.title', 'Audience') }), advancedAudience ? (_jsx(ConditionBuilder, { value: definition.audience, onChangeAction: (value) => {
+                                                }) })] })] })) : null, _jsxs("div", { className: "space-y-2", children: [definition.steps.length === 0 ? (_jsxs("div", { className: "flex flex-wrap items-center gap-2 rounded-md border border-dashed border-border p-3", children: [_jsx("div", { className: "flex-1 text-sm text-muted-foreground", children: t('marketing_automation.templates.emptyCanvasHint', 'Start from a ready campaign and edit it, or build one step by step from the palette.') }), _jsx(Button, { type: "button", variant: "outline", size: "sm", onClick: () => setGalleryOpen(true), children: t('marketing_automation.templates.browse', 'Browse ready campaigns') })] })) : null, _jsx(CampaignCanvas, { nodes: nodes, edges: edges, selectedNodeId: selectedNodeId, onSelectNode: (nodeId) => {
+                                            setSelectedNodeId(nodeId);
+                                            if (nodeId === TRIGGER_ENTRY_NODE_ID && triggers[0])
+                                                setActiveTriggerId(triggerNodeId(triggers[0]));
+                                        }, onPositionsChange: onPositionsChange, inspectorOpen: Boolean(selectedNodeId) })] }), _jsxs("aside", { className: [
+                                    'absolute inset-y-0 right-0 z-20 w-full space-y-3 overflow-auto border-l border-border bg-card p-4 shadow-xl lg:w-[420px]',
+                                    selectedNodeId ? '' : 'hidden',
+                                ].join(' '), children: [audienceSelected ? (_jsxs("div", { className: "space-y-2", children: [_jsx(PanelLabel, { children: t('marketing_automation.canvas.node.audience.title', 'Audience') }), advancedAudience ? (_jsx(ConditionBuilder, { value: definition.audience, onChangeAction: (value) => {
                                                     // The previous number describes the previous audience, so it stops being shown
                                                     // the moment the expression changes rather than lingering as a wrong answer.
                                                     setEstimate(null);
@@ -774,7 +853,7 @@ export default function CampaignEditorPage({ params }) {
                                                     ? t('marketing_automation.canvas.node.audience.estimateExact', '{count} customers match')
                                                         .replace('{count}', String(estimate.count))
                                                     : t('marketing_automation.canvas.node.audience.estimateAtMost', 'At most {count} customers; the rest is decided per customer when the campaign runs')
-                                                        .replace('{count}', String(estimate.count)) })) : null] })) : null, selectedStep && selectedLocation ? (_jsxs("div", { className: "space-y-3", children: [_jsxs("div", { className: "flex items-center justify-between", children: [_jsx(PanelLabel, { children: t(selectedStepMeta?.labelKey ?? `marketing_automation.step.${selectedStep.type}.label`, selectedStep.type) }), _jsxs("div", { className: "flex gap-1", children: [_jsx(IconButton, { type: "button", variant: "outline", size: "sm", disabled: selectedLocation.index === 0, "aria-label": t('marketing_automation.action.moveUp', 'Move up'), onClick: () => moveStep(selectedStep.id, -1), children: _jsx(ArrowUp, {}) }), _jsx(IconButton, { type: "button", variant: "outline", size: "sm", disabled: selectedLocation.index >= selectedLocation.siblingCount - 1, "aria-label": t('marketing_automation.action.moveDown', 'Move down'), onClick: () => moveStep(selectedStep.id, 1), children: _jsx(ArrowDown, {}) })] })] }), selectedLocation.lane ? (_jsx("div", { className: "text-xs text-muted-foreground", children: t('marketing_automation.canvas.node.split.variant', 'Variant {key}').replace('{key}', selectedLocation.lane.laneKey) })) : null, selectedSplit ? (_jsxs("div", { className: "space-y-2", children: [_jsx("div", { className: "text-xs text-muted-foreground", children: t('marketing_automation.canvas.split.hint', 'Each customer is assigned one variant and stays in it. Press "Add steps here" on a variant, then pick from the palette.') }), readVariants(selectedSplit).map((variant) => (_jsxs("div", { className: [
+                                                        .replace('{count}', String(estimate.count)) })) : null] })) : null, selectedStep && selectedLocation ? (_jsxs("div", { className: "space-y-3", children: [_jsxs("div", { className: "flex items-center justify-between", children: [_jsx(PanelLabel, { children: t(selectedStepMeta?.labelKey ?? `marketing_automation.step.${selectedStep.type}.label`, selectedStep.type) }), _jsxs("div", { className: "flex gap-1", children: [_jsx(IconButton, { type: "button", variant: "outline", size: "sm", disabled: selectedLocation.index === 0, "aria-label": t('marketing_automation.action.moveUp', 'Move up'), onClick: () => moveStep(selectedStep.id, -1), children: _jsx(ArrowUp, {}) }), _jsx(IconButton, { type: "button", variant: "outline", size: "sm", disabled: selectedLocation.index >= selectedLocation.siblingCount - 1, "aria-label": t('marketing_automation.action.moveDown', 'Move down'), onClick: () => moveStep(selectedStep.id, 1), children: _jsx(ArrowDown, {}) }), _jsx(Button, { type: "button", variant: "outline", size: "sm", onClick: () => duplicateSelected(selectedStep.id), children: t('marketing_automation.canvas.duplicate', 'Duplicate') })] })] }), selectedLocation.lane ? (_jsx("div", { className: "text-xs text-muted-foreground", children: t('marketing_automation.canvas.node.split.variant', 'Variant {key}').replace('{key}', selectedLocation.lane.laneKey) })) : null, selectedSplit ? (_jsxs("div", { className: "space-y-2", children: [_jsx("div", { className: "text-xs text-muted-foreground", children: t('marketing_automation.canvas.split.hint', 'Each customer is assigned one variant and stays in it. Press "Add steps here" on a variant, then pick from the palette.') }), readVariants(selectedSplit).map((variant) => (_jsxs("div", { className: [
                                                             'space-y-2 rounded-md border p-2',
                                                             addTarget?.splitId === selectedSplit.id && addTarget?.laneKey === variant.key
                                                                 ? 'border-primary'
@@ -784,7 +863,9 @@ export default function CampaignEditorPage({ params }) {
                                                                                     if (!next || next === variant.key)
                                                                                         return;
                                                                                     withSteps(updateVariant(definition.steps, selectedSplit.id, variant.key, { key: next }));
-                                                                                } }, `variant-key-input-${variant.key}`)] }), _jsxs("div", { className: "w-20 space-y-1", children: [_jsx(Label, { htmlFor: `variant-weight-${variant.key}`, children: t('marketing_automation.field.variant.weight', 'Weight') }), _jsx(Input, { id: `variant-weight-${variant.key}`, type: "number", min: 1, value: String(variant.weight), onChange: (event) => withSteps(updateVariant(definition.steps, selectedSplit.id, variant.key, { weight: Number(event.target.value) })) })] })] }), _jsxs("div", { className: "flex items-center justify-between gap-2", children: [_jsx("span", { className: "text-xs text-muted-foreground", children: t('marketing_automation.canvas.split.variantSteps', '{count} steps').replace('{count}', String(variant.steps.length)) }), _jsxs("div", { className: "flex gap-1", children: [_jsx(Button, { variant: addTarget?.splitId === selectedSplit.id && addTarget?.laneKey === variant.key
+                                                                                } }, `variant-key-input-${variant.key}`), _jsx(Input, { id: `variant-label-${variant.key}`, placeholder: t('marketing_automation.field.variant.label', 'Name, e.g. 10% off'), defaultValue: variant.label ?? '', onBlur: (event) => {
+                                                                                    withSteps(updateVariant(definition.steps, selectedSplit.id, variant.key, { label: event.target.value }));
+                                                                                } }, `variant-label-input-${variant.key}-${variant.label ?? ''}`)] }), _jsxs("div", { className: "w-20 space-y-1", children: [_jsx(Label, { htmlFor: `variant-weight-${variant.key}`, children: t('marketing_automation.field.variant.weight', 'Weight') }), _jsx(Input, { id: `variant-weight-${variant.key}`, type: "number", min: 1, value: String(variant.weight), onChange: (event) => withSteps(updateVariant(definition.steps, selectedSplit.id, variant.key, { weight: Number(event.target.value) })) })] })] }), _jsxs("div", { className: "flex items-center justify-between gap-2", children: [_jsx("span", { className: "text-xs text-muted-foreground", children: t('marketing_automation.canvas.split.variantSteps', '{count} steps').replace('{count}', String(variant.steps.length)) }), _jsxs("div", { className: "flex gap-1", children: [_jsx(Button, { variant: addTarget?.splitId === selectedSplit.id && addTarget?.laneKey === variant.key
                                                                                     ? 'default'
                                                                                     : 'outline', size: "sm", onClick: () => setLaneTarget({ splitId: selectedSplit.id, laneKey: variant.key }), children: t('marketing_automation.action.addToVariant', 'Add steps here') }), _jsx(Button, { variant: "outline", size: "sm", onClick: () => withSteps(removeVariant(definition.steps, selectedSplit.id, variant.key)), children: t('marketing_automation.action.removeVariant', 'Remove variant') })] })] })] }, variant.key))), _jsx(Button, { variant: "outline", onClick: () => withSteps(addVariant(definition.steps, selectedSplit.id)), children: t('marketing_automation.action.addVariant', 'Add variant') })] })) : (_jsxs(_Fragment, { children: [_jsx(ParamFields, { fields: selectedStepMeta?.uiFields ?? [], values: selectedStep.params, onChange: (params) => updateStep(selectedStep.id, params) }), selectedStepMeta?.channel === 'email' ? (_jsxs("div", { className: "space-y-2 rounded-sm border border-border p-2", children: [_jsx(PanelLabel, { children: t('marketing_automation.ai.title', 'Draft with AI') }), _jsx(Textarea, { rows: 2, value: brief, placeholder: t('marketing_automation.ai.briefPlaceholder', 'What should this message say? e.g. remind them about the items they looked at, offer free delivery this week'), onChange: (event) => setBrief(event.target.value) }), _jsxs("div", { className: "flex flex-wrap gap-2", children: [_jsx(Button, { variant: "outline", disabled: drafting, onClick: () => void requestDraft(selectedStep.id), children: drafting ? _jsx(Spinner, {}) : t('marketing_automation.ai.draft', 'Draft') }), _jsx(Button, { variant: "outline", disabled: rendering, onClick: () => void requestRender(selectedStep.id), children: rendering ? _jsx(Spinner, {}) : t('marketing_automation.render.preview', 'Preview') }), draft ? (_jsxs(_Fragment, { children: [_jsx(Button, { variant: "outline", onClick: () => {
                                                                                     updateStep(selectedStep.id, {
@@ -794,7 +875,7 @@ export default function CampaignEditorPage({ params }) {
                                                                                         bodyText: draft.bodyText,
                                                                                     });
                                                                                     setDraft(null);
-                                                                                }, children: t('marketing_automation.ai.apply', 'Use this draft') }), _jsx(Button, { variant: "outline", onClick: () => setDraft(null), children: t('marketing_automation.ai.discard', 'Discard') })] })) : null] }), rendered ? (_jsxs("div", { className: "space-y-1", children: [_jsxs("div", { className: "flex items-center justify-between gap-2", children: [_jsx("div", { className: "text-xs font-medium text-foreground", children: rendered.subject }), _jsx(Button, { variant: "outline", size: "sm", onClick: () => setRendered(null), children: t('marketing_automation.render.close', 'Close') })] }), rendered.personalised ? null : (_jsx("div", { className: "text-xs text-muted-foreground", children: t('marketing_automation.render.noSubject', 'No customer chosen, so the placeholders are empty. Pick one under "Preview for" to fill them in.') })), _jsx("iframe", { title: t('marketing_automation.render.preview', 'Preview'), sandbox: "", className: "h-64 w-full rounded-sm border border-border bg-background", srcDoc: rendered.html })] })) : null, draft ? (_jsxs("div", { className: "space-y-1", children: [_jsx("div", { className: "text-xs font-medium text-foreground", children: draft.subject }), _jsx("pre", { className: "max-h-48 overflow-auto whitespace-pre-wrap break-words text-xs text-muted-foreground", children: draft.bodyHtml })] })) : null] })) : null, selectedStepMeta?.channel === 'email' && (palette?.contentBlocks ?? []).length > 0 ? (_jsxs("div", { className: "space-y-1", children: [_jsx("div", { className: "text-xs text-muted-foreground", children: t('marketing_automation.blocks.available', 'Reusable blocks you can paste into the body:') }), _jsx("div", { className: "flex flex-wrap gap-1", children: (palette?.contentBlocks ?? []).map((block) => (_jsx("span", { className: "rounded-sm bg-muted px-2 py-1 font-mono text-xs text-muted-foreground", children: `{{block:${block.key}}}` }, block.key))) })] })) : null] })), selectedStepMeta?.channel === 'email' ? (_jsx(Button, { variant: "outline", disabled: testSending || dirty, title: dirty ? t('marketing_automation.canvas.unsavedChanges', 'Unsaved changes') : undefined, onClick: () => void sendTest(selectedStep.id), children: testSending ? _jsx(Spinner, {}) : t('marketing_automation.testSend.run', 'Send a test to me') })) : null, _jsx(Button, { variant: "outline", onClick: () => removeNode(selectedStep.id), children: t('marketing_automation.action.removeNode', 'Remove') })] })) : null, selectedScheduleTrigger && selectedNodeId ? (_jsxs("div", { className: "space-y-3", children: [_jsx(PanelLabel, { children: t('marketing_automation.canvas.node.schedule.title', 'Schedule') }), _jsxs("div", { className: "space-y-1", children: [_jsx(Label, { htmlFor: "schedule-interval", children: t('marketing_automation.field.schedule.interval', 'Run every') }), _jsx(Input, { id: "schedule-interval", value: selectedScheduleTrigger.scheduleValue, placeholder: "1d", onChange: (event) => updateScheduleTrigger(selectedNodeId, { scheduleValue: event.target.value }) }), _jsx("div", { className: "text-xs text-muted-foreground", children: t('marketing_automation.field.schedule.intervalHint', 'Minutes, hours or days: 30m, 6h, 1d.') })] }), _jsxs("div", { className: "space-y-1", children: [_jsx(Label, { htmlFor: "schedule-reentry", children: t('marketing_automation.field.schedule.reentry', 'Re-enter the same customer after (days)') }), _jsx(Input, { id: "schedule-reentry", type: "number", min: 1, value: selectedScheduleTrigger.reentryAfterDays ?? '', placeholder: t('marketing_automation.field.schedule.reentryOnce', 'Once ever'), onChange: (event) => {
+                                                                                }, children: t('marketing_automation.ai.apply', 'Use this draft') }), _jsx(Button, { variant: "outline", onClick: () => setDraft(null), children: t('marketing_automation.ai.discard', 'Discard') })] })) : null] }), rendered ? (_jsxs("div", { className: "space-y-1", children: [_jsxs("div", { className: "flex items-center justify-between gap-2", children: [_jsx("div", { className: "text-xs font-medium text-foreground", children: rendered.subject }), _jsx(Button, { variant: "outline", size: "sm", onClick: () => setRendered(null), children: t('marketing_automation.render.close', 'Close') })] }), rendered.personalised ? null : (_jsx("div", { className: "text-xs text-muted-foreground", children: t('marketing_automation.render.noSubject', 'No customer chosen, so the placeholders are empty. Pick one under "Preview for" to fill them in.') })), _jsx("iframe", { title: t('marketing_automation.render.preview', 'Preview'), sandbox: "", className: "h-64 w-full rounded-sm border border-border bg-background", srcDoc: rendered.html })] })) : null, draft ? (_jsxs("div", { className: "space-y-1", children: [_jsx("div", { className: "text-xs font-medium text-foreground", children: draft.subject }), _jsx("pre", { className: "max-h-48 overflow-auto whitespace-pre-wrap break-words text-xs text-muted-foreground", children: draft.bodyHtml })] })) : null] })) : null, selectedStepMeta?.channel === 'email' && (palette?.contentBlocks ?? []).length > 0 ? (_jsxs("div", { className: "space-y-1", children: [_jsx("div", { className: "text-xs text-muted-foreground", children: t('marketing_automation.blocks.available', 'Reusable blocks you can paste into the body:') }), _jsx("div", { className: "flex flex-wrap gap-1", children: (palette?.contentBlocks ?? []).map((block) => (_jsx("span", { className: "rounded-sm bg-muted px-2 py-1 font-mono text-xs text-muted-foreground", children: `{{block:${block.key}}}` }, block.key))) })] })) : null] })), selectedStep.type === 'send_email' || selectedStep.type === 'nps_survey' ? (_jsx(Button, { type: "button", variant: "outline", onClick: () => setComposerOpen(true), children: t('marketing_automation.composer.open', 'Edit message') })) : null, selectedStepMeta?.channel === 'email' ? (_jsx(Button, { variant: "outline", disabled: testSending || dirty, title: dirty ? t('marketing_automation.canvas.unsavedChanges', 'Unsaved changes') : undefined, onClick: () => void sendTest(selectedStep.id), children: testSending ? _jsx(Spinner, {}) : t('marketing_automation.testSend.run', 'Send a test to me') })) : null, _jsx(Button, { variant: "outline", onClick: () => removeNode(selectedStep.id), children: t('marketing_automation.action.removeNode', 'Remove') })] })) : null, selectedScheduleTrigger && selectedNodeId ? (_jsxs("div", { className: "space-y-3", children: [_jsx(PanelLabel, { children: t('marketing_automation.canvas.node.schedule.title', 'Schedule') }), _jsxs("div", { className: "space-y-1", children: [_jsx(Label, { htmlFor: "schedule-interval", children: t('marketing_automation.field.schedule.interval', 'Run every') }), _jsx(Input, { id: "schedule-interval", value: selectedScheduleTrigger.scheduleValue, placeholder: "1d", onChange: (event) => updateScheduleTrigger(selectedNodeId, { scheduleValue: event.target.value }) }), _jsx("div", { className: "text-xs text-muted-foreground", children: t('marketing_automation.field.schedule.intervalHint', 'Minutes, hours or days: 30m, 6h, 1d.') })] }), _jsxs("div", { className: "space-y-1", children: [_jsx(Label, { htmlFor: "schedule-reentry", children: t('marketing_automation.field.schedule.reentry', 'Re-enter the same customer after (days)') }), _jsx(Input, { id: "schedule-reentry", type: "number", min: 1, value: selectedScheduleTrigger.reentryAfterDays ?? '', placeholder: t('marketing_automation.field.schedule.reentryOnce', 'Once ever'), onChange: (event) => {
                                                             const raw = event.target.value.trim();
                                                             const parsed = Number.parseInt(raw, 10);
                                                             // Empty means "once ever", which is the safe default for a sweep whose audience
@@ -809,7 +890,7 @@ export default function CampaignEditorPage({ params }) {
                                                             updateScheduleTrigger(selectedNodeId, {
                                                                 sweepParams: Number.isFinite(parsed) && parsed > 0 ? { withinDays: parsed } : {},
                                                             });
-                                                        } })] })) : null, _jsx(Button, { variant: "outline", onClick: () => removeNode(selectedNodeId), children: t('marketing_automation.action.removeNode', 'Remove') })] })) : null, !audienceSelected && !selectedStep && !selectedScheduleTrigger && selectedNodeId ? (_jsxs("div", { className: "space-y-2", children: [selectedTrigger?.kind === 'event' && selectedTrigger.eventId === 'marketing_automation.inbound.received' ? (_jsxs("div", { className: "text-xs text-muted-foreground", children: [t('marketing_automation.hooks.triggerHint', 'This campaign starts when something posts to one of its inbound hooks. Create one under Inbound hooks.'), ' ', _jsx("a", { className: "underline", href: "/backend/marketing/inbound-hooks", children: t('marketing_automation.hooks.title', 'Inbound hooks') })] })) : null, _jsx(Button, { variant: "outline", onClick: () => removeNode(selectedNodeId), children: t('marketing_automation.action.removeNode', 'Remove') })] })) : null, !selectedNodeId ? (_jsxs("div", { className: "space-y-4", children: [_jsx("div", { className: "text-xs text-muted-foreground", children: t('marketing_automation.canvas.edge.derivedHint', 'Steps run top to bottom. Reorder with the arrows, not by dragging.') }), _jsxs("div", { className: "space-y-2", children: [_jsx(PanelLabel, { children: t('marketing_automation.history.title', 'History') }), revisions === null ? (_jsx(Button, { variant: "outline", onClick: () => void loadRevisions(), children: t('marketing_automation.history.load', 'Show saved versions') })) : revisions.length === 0 ? (_jsx("div", { className: "text-xs text-muted-foreground", children: t('marketing_automation.history.empty', 'No versions recorded yet — the next save will start the history.') })) : (_jsx("ul", { className: "space-y-1", children: revisions.map((revision) => (_jsxs(RecordRow, { className: "text-xs", children: [_jsxs("span", { className: "text-foreground", children: [t('marketing_automation.history.version', 'v{version}').replace('{version}', String(revision.version)), ' — ', formatDateTime(revision.createdAt), revision.note.startsWith('restored:')
+                                                        } })] })) : null, _jsx(Button, { variant: "outline", onClick: () => activeTriggerId && removeNode(activeTriggerId), children: t('marketing_automation.action.removeNode', 'Remove') })] })) : null, !audienceSelected && !selectedStep && !selectedScheduleTrigger && selectedNodeId ? (_jsxs("div", { className: "space-y-2", children: [selectedTrigger?.kind === 'event' && selectedTrigger.eventId === 'marketing_automation.inbound.received' ? (_jsxs("div", { className: "text-xs text-muted-foreground", children: [t('marketing_automation.hooks.triggerHint', 'This campaign starts when something posts to one of its inbound hooks. Create one under Inbound hooks.'), ' ', _jsx("a", { className: "underline", href: "/backend/marketing/inbound-hooks", children: t('marketing_automation.hooks.title', 'Inbound hooks') })] })) : null, _jsx(Button, { variant: "outline", onClick: () => activeTriggerId && removeNode(activeTriggerId), children: t('marketing_automation.action.removeNode', 'Remove') })] })) : null, !selectedNodeId ? (_jsxs("div", { className: "space-y-4", children: [_jsx("div", { className: "text-xs text-muted-foreground", children: t('marketing_automation.canvas.edge.derivedHint', 'Steps run top to bottom. Use + on a connection to insert a step.') }), _jsxs("div", { className: "space-y-2", children: [_jsx(PanelLabel, { children: t('marketing_automation.history.title', 'History') }), revisions === null ? (_jsx(Button, { variant: "outline", onClick: () => void loadRevisions(), children: t('marketing_automation.history.load', 'Show saved versions') })) : revisions.length === 0 ? (_jsx("div", { className: "text-xs text-muted-foreground", children: t('marketing_automation.history.empty', 'No versions recorded yet — the next save will start the history.') })) : (_jsx("ul", { className: "space-y-1", children: revisions.map((revision) => (_jsxs(RecordRow, { className: "text-xs", children: [_jsxs("span", { className: "text-foreground", children: [t('marketing_automation.history.version', 'v{version}').replace('{version}', String(revision.version)), ' — ', formatDateTime(revision.createdAt), revision.note.startsWith('restored:')
                                                                             ? ` — ${t('marketing_automation.history.restoredFrom', 'restored v{from}').replace('{from}', revision.note.slice('restored:'.length))}`
                                                                             : '', revision.note.startsWith('winner:')
                                                                             ? ` — ${t('marketing_automation.history.winnerApplied', 'promoted {variant}').replace('{variant}', revision.note.slice('winner:'.length))}`
@@ -844,5 +925,9 @@ export default function CampaignEditorPage({ params }) {
                                                                                 maxMessages: definition.sendPolicy?.frequencyCap?.maxMessages ?? 3,
                                                                                 windowHours: Math.max(Number.parseInt(event.target.value, 10) || 1, 1),
                                                                             },
-                                                                        }) })] })] })) : null] })] })) : null] })] })] }), _jsx(CampaignTemplateGallery, { open: galleryOpen, onOpenChange: setGalleryOpen, onPick: applyTemplate }), ConfirmDialogElement] }));
+                                                                        }) })] })] })) : null] })] })) : null] })] })] }), _jsx(CampaignTemplateGallery, { open: galleryOpen, onOpenChange: setGalleryOpen, onPick: applyTemplate }), _jsx(StepQuickAddPopover, { open: pendingInsert !== null, steps: palette?.steps ?? [], onClose: () => setPendingInsert(null), onPick: (type) => pendingInsert && placeStep(type, pendingInsert) }), composerOpen && selectedStep && (selectedStep.type === 'send_email' || selectedStep.type === 'nps_survey') ? (_jsx("div", { className: "fixed inset-0 z-50 flex items-center justify-center bg-background/50 p-4", children: _jsxs("div", { className: "flex h-[85vh] w-full max-w-[1280px] flex-col rounded-xl border border-border bg-card p-4 shadow-xl", children: [_jsxs("div", { className: "mb-3 flex items-center justify-between", children: [_jsx("div", { className: "text-sm font-medium text-foreground", children: t('marketing_automation.composer.title', 'Edit message') }), _jsx(Button, { type: "button", onClick: () => setComposerOpen(false), children: t('marketing_automation.composer.done', 'Done') })] }), _jsx("div", { className: "min-h-0 flex-1", children: _jsx(EmailComposer, { value: {
+                                    subject: typeof selectedStep.params.subject === 'string' ? selectedStep.params.subject : '',
+                                    bodyHtml: typeof selectedStep.params.bodyHtml === 'string' ? selectedStep.params.bodyHtml : '',
+                                    bodyText: typeof selectedStep.params.bodyText === 'string' ? selectedStep.params.bodyText : '',
+                                }, blocks: palette?.contentBlocks ?? [], showSubject: true, onChange: (next) => updateStep(selectedStep.id, { ...selectedStep.params, ...next }), onTestSend: () => void sendTest(selectedStep.id), onDraft: () => void requestDraft(selectedStep.id) }) })] }) })) : null, ConfirmDialogElement] }));
 }

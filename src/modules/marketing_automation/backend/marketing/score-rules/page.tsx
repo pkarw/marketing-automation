@@ -21,7 +21,8 @@ import { extractOptimisticLockConflict } from '@open-mercato/ui/backend/utils/op
 import { useT } from '@open-mercato/shared/lib/i18n/context'
 import { useLockedMarketingMutation, useMarketingMutation } from '../../../components/useMarketingMutation'
 import { useOrganizationScopeVersion } from '@open-mercato/shared/lib/frontend/useOrganizationScope'
-import { ConditionBuilder } from '@open-mercato/core/modules/business_rules/components/ConditionBuilder'
+import { AudienceEditor } from '../../../components/AudienceEditor'
+import { AUDIENCE_TABS, MarketingSubNav } from '../../../components/MarketingSubNav'
 import type { GroupCondition } from '@open-mercato/core/modules/business_rules/lib/expression-evaluator'
 import { useUnsavedGuard } from '../../../components/useUnsavedGuard'
 import { readApiErrorField } from '../../../components/apiError'
@@ -260,6 +261,7 @@ export default function ScoreRulesPage() {
   return (
     <Page>
       <PageBody>
+        <MarketingSubNav items={AUDIENCE_TABS} />
         {ConfirmDialogElement}
         {loadFailed ? (
           <div className="mb-3">
@@ -357,9 +359,10 @@ export default function ScoreRulesPage() {
             </div>
             <div className="space-y-1">
               <Label>{t('marketing_automation.scoreRules.definition', 'Who gets the points')}</Label>
-              <ConditionBuilder
+              <AudienceEditor
                 value={draft.expression}
-                onChangeAction={(value) => setDraft({ ...draft, expression: value })}
+                onChange={(value) => setDraft({ ...draft, expression: value })}
+                excludeScore
               />
               <div className="text-xs text-muted-foreground">
                 {t(

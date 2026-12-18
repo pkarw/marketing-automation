@@ -66,11 +66,11 @@ export async function loadContentBlocks(
 export async function listContentBlockKeys(
   em: EntityManager,
   scope: SubjectScope,
-): Promise<Array<{ key: string; name: string }>> {
+): Promise<Array<{ key: string; name: string; html: string }>> {
   const rows = await em.find(
     MarketingContentBlock,
     { tenantId: scope.tenantId, organizationId: scope.organizationId, deletedAt: null },
     { orderBy: { key: 'ASC' } },
   )
-  return rows.map((row) => ({ key: row.key, name: row.name }))
+  return rows.map((row) => ({ key: row.key, name: row.name, html: row.html }))
 }

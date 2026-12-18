@@ -1,6 +1,7 @@
 "use client";
 import * as React from "react";
 import { Page, PageBody } from "@open-mercato/ui/backend/Page";
+import { ACQUISITION_TABS, MarketingSubNav } from "../../../components/MarketingSubNav.js";
 import { DataTable } from "@open-mercato/ui/backend/DataTable";
 import { ListEmptyState } from "@open-mercato/ui/backend/filters/ListEmptyState";
 import { Button } from "@open-mercato/ui/primitives/button";
@@ -79,6 +80,7 @@ export default function PriceWatchDemandPage() {
     ], [t]);
     return (<Page>
       <PageBody>
+        <MarketingSubNav items={ACQUISITION_TABS}/>
         {loadFailed ? (<div className="mb-3">
             <ErrorMessage label={t('marketing_automation.demand.loadFailed', 'Could not load the price watches.')} action={(<Button variant="outline" size="sm" onClick={() => { void load(); }}>
                   {t('marketing_automation.demand.retry', 'Try again')}

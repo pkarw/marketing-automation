@@ -13,6 +13,7 @@ import { buildSubjectDocument, loadSubjectTimeZone } from "../../../../lib/subje
 import { loadTierThresholds } from "../../../../lib/tiers.js";
 import { loadContactPreference } from "../../../../lib/preferences.js";
 import { isSuppressedByConsent } from "../../../../lib/consent.js";
+import { loadConsentPolicy } from "../../../../lib/consent-policy.js";
 import { countSendsSince } from "../../../../lib/runs.js";
 import { mayReadSubjectPii, readPathUuid } from "../../../shared.js";
 /**
@@ -91,10 +92,13 @@ export async function POST(req) {
         }, { status: 403 });
     }
     const tierThresholds = await loadTierThresholds(container, scope);
+    const consentPolicy = await loadConsentPolicy(container, em, scope);
     const [subject, preference, suppressed, timeZone] = await Promise.all([
         buildSubjectDocument(em, customer.id, scope, {}, now, { tierThresholds }),
         loadContactPreference(em, scope, customer.id),
-        isSuppressedByConsent(em, customer.id, scope, 'email'),
+        isSuppressedByConsent(em, customer.id, scope, 'email', {
+            unrecordedAllowsSending: consentPolicy.unrecordedConsentAllowsSending,
+        }),
         loadSubjectTimeZone(em, customer.id, scope),
     ]);
     /**

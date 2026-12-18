@@ -13,8 +13,9 @@ export const metadata = {
   pageGroupKey: 'marketing_automation.nav.group',
   pageTitle: 'Inbound requests',
   pageTitleKey: 'marketing_automation.inboundRequests.title',
-  pageOrder: 85,
+  navHidden: true,
   breadcrumb: [
+    { label: 'Acquisition and programs', labelKey: 'marketing_automation.nav.acquisition' },
     { label: 'Inbound requests', labelKey: 'marketing_automation.inboundRequests.title' },
   ],
 }

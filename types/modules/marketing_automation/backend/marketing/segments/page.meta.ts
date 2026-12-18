@@ -4,10 +4,10 @@ export const metadata = {
     requireFeatures: ['marketing_automation.campaigns.view'],
     pageGroup: 'Marketing',
     pageGroupKey: 'marketing_automation.nav.group',
-    pageTitle: 'Segments',
-    pageTitleKey: 'marketing_automation.segments.title',
+    pageTitle: 'Audiences',
+    pageTitleKey: 'marketing_automation.nav.audiences',
     pageOrder: 20,
     breadcrumb: [
-        { label: 'Segments', labelKey: 'marketing_automation.segments.title' },
+        { label: 'Audiences', labelKey: 'marketing_automation.nav.audiences' },
     ],
 };

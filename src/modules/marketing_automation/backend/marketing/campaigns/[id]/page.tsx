@@ -31,11 +31,14 @@ import { CampaignTemplateGallery, type CampaignTemplateOption } from '../../../.
 import { RecordRow } from '../../../../components/RecordRow'
 import { ParamFields } from '../../../../components/ParamFields'
 import type { UiFieldSpec } from '../../../../components/ParamFields'
-import { AUDIENCE_NODE_ID, definitionToGraph, autoArrange, triggerNodeId } from '../../../../lib/canvas/graph-mapping'
+import { AUDIENCE_NODE_ID, TRIGGER_ENTRY_NODE_ID, definitionToGraph, autoArrange, triggerNodeId, slotNodeId } from '../../../../lib/canvas/graph-mapping'
+import type { InsertTarget } from '../../../../lib/canvas/graph-mapping'
 import {
   addVariant,
   appendStep,
   collectStepIds,
+  duplicateStep,
+  insertStepAt,
   locateStep,
   moveStep as moveStepInTree,
   removeStep,
@@ -48,6 +51,12 @@ import { makeSplitStep, readVariants, SPLIT_STEP_TYPE } from '../../../../lib/en
 import type { CampaignDefinition, CampaignStep } from '../../../../lib/engine/types'
 import type { CampaignTriggerInput } from '../../../../data/validators'
 import { readApiErrorField } from '../../../../components/apiError'
+import { campaignTabs, MarketingSubNav } from '../../../../components/MarketingSubNav'
+import { StepQuickAddPopover } from '../../../../components/StepQuickAddPopover'
+import { EmailComposer } from '../../../../components/EmailComposer'
+import { stepSummary } from '../../../../components/nodes'
+import { validateCampaign } from '../../../../components/validation'
+import { useLocale } from '@open-mercato/shared/lib/i18n/context'
 
 type PaletteTrigger = {
   eventId: string
@@ -56,7 +65,7 @@ type PaletteTrigger = {
   blockedReasonKey: string | null
 }
 
-type PaletteContentBlock = { key: string; name: string }
+type PaletteContentBlock = { key: string; name: string; html?: string }
 
 type PaletteSegment = { slug: string; name: string }
 
@@ -112,6 +121,8 @@ type AudienceEstimate = {
   /** `exact` when the whole audience was answerable in the database; otherwise an upper bound. */
   qualifier: 'exact' | 'atMost'
   candidates: number | null
+  unrecordedEmailConsent?: { count: number; qualifier: 'exact' | 'atMost' }
+  unrecordedConsentAllowsSending?: boolean
 }
 
 type CampaignResponse = {
@@ -195,6 +206,7 @@ function PanelLabel({ children, className }: { children: React.ReactNode; classN
 
 export default function CampaignEditorPage({ params }: { params?: { id?: string } }) {
   const t = useT()
+  const locale = useLocale()
   const runMutation = useMarketingMutation('campaigns')
   const runLockedMutation = useLockedMarketingMutation('campaigns')
   const campaignId = typeof params?.id === 'string' ? params.id : ''
@@ -225,6 +237,11 @@ export default function CampaignEditorPage({ params }: { params?: { id?: string 
   const [previewing, setPreviewing] = React.useState(false)
   const [testSending, setTestSending] = React.useState(false)
   const [selectedNodeId, setSelectedNodeId] = React.useState<string | null>(null)
+  const [activeTriggerId, setActiveTriggerId] = React.useState<string | null>(null)
+  const [paletteOpen, setPaletteOpen] = React.useState(false)
+  const [pendingInsert, setPendingInsert] = React.useState<InsertTarget | null>(null)
+  const [composerOpen, setComposerOpen] = React.useState(false)
+  const [stepMetrics, setStepMetrics] = React.useState<Record<string, string>>({})
   /**
    * The variant the palette adds to, chosen explicitly.
    *
@@ -288,6 +305,14 @@ export default function CampaignEditorPage({ params }: { params?: { id?: string 
 
   const graph = React.useMemo(() => definitionToGraph(definition, triggers), [definition, triggers])
 
+  const issues = React.useMemo(() => validateCampaign({
+    triggers,
+    steps: definition.steps,
+    stepsMeta: palette?.steps,
+    blockKeys: (palette?.contentBlocks ?? []).map((block) => block.key),
+    unavailableEventIds: (palette?.triggers ?? []).filter((item) => item.available === false).map((item) => item.eventId),
+  }), [triggers, definition.steps, palette])
+
   const nodes = React.useMemo<Node[]>(() => graph.nodes.map((node) => {
     if (node.type === 'audience') {
       return {
@@ -302,36 +327,48 @@ export default function CampaignEditorPage({ params }: { params?: { id?: string 
         },
       }
     }
-    if (node.type === 'trigger') {
-      // Bound once so the narrowing survives into the closures below.
-      const nodeTrigger = node.data.trigger
-      const entry = palette?.triggers.find((item) => nodeTrigger.kind === 'event' && item.eventId === nodeTrigger.eventId)
-      const sourceEntry = nodeTrigger.kind === 'schedule'
-        ? palette?.sweepSources.find((item) => item.id === (nodeTrigger.sweepSource ?? 'customers'))
-        : undefined
-      return {
-        id: node.id,
-        type: 'trigger',
-        position: node.position,
-        data: { trigger: nodeTrigger, labelKey: entry?.labelKey, sourceLabelKey: sourceEntry?.labelKey },
-      }
+    if (node.type === 'triggerEntry') {
+      const lines = node.data.triggers.map((trigger) => {
+        if (trigger.kind === 'event') {
+          const entry = palette?.triggers.find((item) => item.eventId === trigger.eventId)
+          return t(entry?.labelKey ?? `marketing_automation.trigger.${trigger.eventId}.label`, trigger.eventId)
+        }
+        const source = palette?.sweepSources.find((item) => item.id === (trigger.sweepSource ?? 'customers'))
+        return t(source?.labelKey ?? 'marketing_automation.trigger.schedule.label', 'On a schedule')
+      })
+      return { id: node.id, type: 'triggerEntry', position: node.position, data: { triggers: node.data.triggers, lines } }
+    }
+    if (node.type === 'merge' || node.type === 'slot') {
+      return { id: node.id, type: node.type, position: node.position, data: node.data }
     }
     const stepEntry = palette?.steps.find((item) => item.type === node.data.step.type)
+    const laneName = node.data.lane
+      ? t('marketing_automation.canvas.variant.letter', 'Variant {letter}')
+        .replace('{letter}', node.data.lane.laneKey.toUpperCase())
+      : null
     const shared = {
       step: node.data.step,
       index: node.data.index,
       labelKey: stepEntry?.labelKey,
-      laneKey: node.data.lane?.laneKey ?? null,
+      laneName,
+      summary: stepSummary(node.data.step, locale),
+      issues: issues.filter((issue) => issue.nodeId === node.data.step.id),
+      metric: stepMetrics[node.data.step.id] ?? null,
     }
     if (node.type === 'split') {
       return { id: node.id, type: 'split', position: node.position, data: { ...shared, variants: node.data.variants } }
     }
     return { id: node.id, type: 'step', position: node.position, data: shared }
-  // `t` joins the dependencies now that the node bodies are written with it.
-  }), [graph.nodes, definition.audience, palette, estimate, t])
+  }), [graph.nodes, definition.audience, palette, estimate, t, locale, issues, stepMetrics])
 
   const edges = React.useMemo<Edge[]>(
-    () => graph.edges.map((edge) => ({ ...edge, deletable: false, focusable: false })),
+    () => graph.edges.map((edge) => ({
+      ...edge,
+      type: 'insertable',
+      deletable: false,
+      focusable: false,
+      data: { ...edge.data, terminal: edge.target === slotNodeId(null) },
+    })),
     [graph.edges],
   )
 
@@ -471,12 +508,43 @@ export default function CampaignEditorPage({ params }: { params?: { id?: string 
   // An explicit choice wins; otherwise a step selected inside a lane implies that lane.
   const addTarget: StepLocation['lane'] = laneTarget ?? selectedLocation?.lane ?? null
 
-  const addStep = (type: string) => {
+  const placeStep = (type: string, target: InsertTarget | null) => {
     const step = type === SPLIT_STEP_TYPE
       ? makeSplitStep(newStepId())
       : { id: newStepId(), type, params: type === 'wait' ? { minutes: 60 } : {} } satisfies CampaignStep
-    mutate({ definition: { ...definition, steps: appendStep(definition.steps, step, addTarget) } })
+    const steps = target
+      ? insertStepAt(definition.steps, step, target)
+      : appendStep(definition.steps, step, addTarget)
+    mutate({ definition: { ...definition, steps } })
+    setPendingInsert(null)
+    setPaletteOpen(false)
     setSelectedNodeId(step.id)
+  }
+
+  const addStep = (type: string) => placeStep(type, null)
+
+  React.useEffect(() => {
+    const onInsert = (event: Event) => {
+      const detail = (event as CustomEvent<InsertTarget>).detail
+      if (detail) setPendingInsert(detail)
+    }
+    const onDuplicate = (event: Event) => {
+      const id = (event as CustomEvent<string>).detail
+      if (typeof id === 'string') duplicateSelected(id)
+    }
+    window.addEventListener('marketing-canvas-insert', onInsert)
+    window.addEventListener('marketing-canvas-duplicate', onDuplicate)
+    return () => {
+      window.removeEventListener('marketing-canvas-insert', onInsert)
+      window.removeEventListener('marketing-canvas-duplicate', onDuplicate)
+    }
+  })
+
+  const duplicateSelected = (stepId: string) => {
+    const result = duplicateStep(definition.steps, stepId)
+    if (!result.copyId) return
+    mutate({ definition: { ...definition, steps: result.steps } })
+    setSelectedNodeId(result.copyId)
   }
 
   const addTrigger = (eventId: string) => {
@@ -503,7 +571,8 @@ export default function CampaignEditorPage({ params }: { params?: { id?: string 
     }
     if (triggers.some((trigger) => triggerNodeId(trigger) === triggerNodeId(next))) return
     mutate({ triggers: [...triggers, next] })
-    setSelectedNodeId(triggerNodeId(next))
+    setSelectedNodeId(TRIGGER_ENTRY_NODE_ID)
+    setActiveTriggerId(triggerNodeId(next))
   }
 
   const updateScheduleTrigger = (nodeId: string, patch: Partial<Extract<CampaignTriggerInput, { kind: 'schedule' }>>) => {
@@ -527,7 +596,7 @@ export default function CampaignEditorPage({ params }: { params?: { id?: string 
     mutate({ triggers: next })
 
     const movedId = triggerNodeId(next[index])
-    if (movedId !== nodeId) setSelectedNodeId(movedId)
+    if (movedId !== nodeId) setActiveTriggerId(movedId)
   }
 
   const withSteps = (steps: CampaignStep[]) => mutate({ definition: { ...definition, steps } })
@@ -563,12 +632,12 @@ export default function CampaignEditorPage({ params }: { params?: { id?: string 
     setDefinition((current) => {
       // Only positions of nodes that still exist are kept. Writing the raw map back let a deleted
       // step's coordinates survive every subsequent save and grow the jsonb without bound.
-      const live = new Set<string>([AUDIENCE_NODE_ID, ...collectStepIds(current.steps)])
+      const live = new Set<string>([AUDIENCE_NODE_ID, TRIGGER_ENTRY_NODE_ID, ...collectStepIds(current.steps)])
       const pruned: Record<string, { x: number; y: number }> = {}
       for (const [nodeId, position] of Object.entries(nodePositions)) {
-        if (live.has(nodeId) || nodeId.startsWith('trigger:')) pruned[nodeId] = position
+        if (live.has(nodeId) || nodeId.startsWith('merge:') || nodeId.startsWith('slot:')) pruned[nodeId] = position
       }
-      return { ...current, canvas: { ...current.canvas, nodePositions: pruned } }
+      return { ...current, canvas: { ...current.canvas, layout: 'dagre', nodePositions: pruned } }
     })
     setDirty(true)
   }, [])
@@ -647,6 +716,13 @@ export default function CampaignEditorPage({ params }: { params?: { id?: string 
             .replace('{people}', people)
           : t('marketing_automation.publish.event', 'Nobody is messaged until the trigger fires. {people} people currently match this audience.')
             .replace('{people}', people),
+        estimated?.unrecordedEmailConsent
+          ? t('marketing_automation.publish.unrecorded', '{count} matching people have no recorded email consent.')
+            .replace('{count}', String(estimated.unrecordedEmailConsent.count))
+            + (estimated.unrecordedConsentAllowsSending
+              ? ` ${t('marketing_automation.publish.unrecordedAllows', 'The current setting still allows sending to them.')}`
+              : ` ${t('marketing_automation.publish.unrecordedBlocks', 'Strict opt-in is on, so they will not be emailed.')}`)
+          : '',
         sendingSteps > 0
           ? t('marketing_automation.publish.steps', 'Each of them can receive up to {count} messages, subject to consent, quiet hours and the frequency cap.')
             .replace('{count}', String(sendingSteps))
@@ -908,8 +984,8 @@ export default function CampaignEditorPage({ params }: { params?: { id?: string 
     }
   }
 
-  const selectedTrigger = selectedNodeId
-    ? triggers.find((trigger) => triggerNodeId(trigger) === selectedNodeId) ?? null
+  const selectedTrigger = selectedNodeId === TRIGGER_ENTRY_NODE_ID && activeTriggerId
+    ? triggers.find((trigger) => triggerNodeId(trigger) === activeTriggerId) ?? null
     : null
   const selectedScheduleTrigger = selectedTrigger?.kind === 'schedule' ? selectedTrigger : null
   const selectedSweepSource = selectedScheduleTrigger
@@ -919,6 +995,7 @@ export default function CampaignEditorPage({ params }: { params?: { id?: string 
   return (
     <Page>
       <PageBody>
+        <MarketingSubNav items={campaignTabs(campaignId)} />
         <div className="mb-4 flex flex-wrap items-end gap-3">
           <div className="min-w-64 flex-1 space-y-1">
             <Label htmlFor="campaign-name">{t('marketing_automation.list.columns.name', 'Name')}</Label>
@@ -975,8 +1052,16 @@ export default function CampaignEditorPage({ params }: { params?: { id?: string 
           ) : null}
         </div>
 
-        <div className="grid gap-4 lg:grid-cols-[14rem_1fr_20rem]">
-          <aside className="space-y-4">
+        <div className="relative">
+          <div className="absolute left-3 top-3 z-10">
+            <Button type="button" variant="outline" size="sm" onClick={() => setPaletteOpen((open) => !open)}>
+              {paletteOpen
+                ? t('marketing_automation.canvas.palette.hide', 'Hide steps')
+                : t('marketing_automation.canvas.palette.show', '+ Add step')}
+            </Button>
+          </div>
+          {paletteOpen ? (
+          <aside className="absolute left-3 top-12 z-10 max-h-[70vh] w-64 space-y-4 overflow-auto rounded-xl border border-border bg-card/95 p-3 shadow-lg">
             <div>
               <PanelLabel className="mb-2">
                 {t('marketing_automation.canvas.palette.triggers', 'Triggers')}
@@ -1066,6 +1151,7 @@ export default function CampaignEditorPage({ params }: { params?: { id?: string 
               </div>
             </div>
           </aside>
+          ) : null}
 
           <div className="space-y-2">
             {/* An empty canvas asks the author what a good campaign looks like; a ready one asks whether they
@@ -1087,12 +1173,19 @@ export default function CampaignEditorPage({ params }: { params?: { id?: string 
             nodes={nodes}
             edges={edges}
             selectedNodeId={selectedNodeId}
-            onSelectNode={setSelectedNodeId}
+            onSelectNode={(nodeId) => {
+              setSelectedNodeId(nodeId)
+              if (nodeId === TRIGGER_ENTRY_NODE_ID && triggers[0]) setActiveTriggerId(triggerNodeId(triggers[0]))
+            }}
             onPositionsChange={onPositionsChange}
+            inspectorOpen={Boolean(selectedNodeId)}
           />
           </div>
 
-          <aside className="space-y-3">
+          <aside className={[
+            'absolute inset-y-0 right-0 z-20 w-full space-y-3 overflow-auto border-l border-border bg-card p-4 shadow-xl lg:w-[420px]',
+            selectedNodeId ? '' : 'hidden',
+          ].join(' ')}>
             {audienceSelected ? (
               <div className="space-y-2">
                 <PanelLabel>
@@ -1183,6 +1276,9 @@ export default function CampaignEditorPage({ params }: { params?: { id?: string 
                     >
                       <ArrowDown />
                     </IconButton>
+                    <Button type="button" variant="outline" size="sm" onClick={() => duplicateSelected(selectedStep.id)}>
+                      {t('marketing_automation.canvas.duplicate', 'Duplicate')}
+                    </Button>
                   </div>
                 </div>
                 {selectedLocation.lane ? (
@@ -1225,6 +1321,15 @@ export default function CampaignEditorPage({ params }: { params?: { id?: string 
                                 const next = event.target.value.trim()
                                 if (!next || next === variant.key) return
                                 withSteps(updateVariant(definition.steps, selectedSplit.id, variant.key, { key: next }))
+                              }}
+                            />
+                            <Input
+                              id={`variant-label-${variant.key}`}
+                              placeholder={t('marketing_automation.field.variant.label', 'Name, e.g. 10% off')}
+                              defaultValue={variant.label ?? ''}
+                              key={`variant-label-input-${variant.key}-${variant.label ?? ''}`}
+                              onBlur={(event) => {
+                                withSteps(updateVariant(definition.steps, selectedSplit.id, variant.key, { label: event.target.value }))
                               }}
                             />
                           </div>
@@ -1387,6 +1492,11 @@ export default function CampaignEditorPage({ params }: { params?: { id?: string 
                   </>
                 )}
 
+                {selectedStep.type === 'send_email' || selectedStep.type === 'nps_survey' ? (
+                  <Button type="button" variant="outline" onClick={() => setComposerOpen(true)}>
+                    {t('marketing_automation.composer.open', 'Edit message')}
+                  </Button>
+                ) : null}
                 {selectedStepMeta?.channel === 'email' ? (
                   <Button
                     variant="outline"
@@ -1467,7 +1577,7 @@ export default function CampaignEditorPage({ params }: { params?: { id?: string 
                     />
                   </div>
                 ) : null}
-                <Button variant="outline" onClick={() => removeNode(selectedNodeId)}>
+                <Button variant="outline" onClick={() => activeTriggerId && removeNode(activeTriggerId)}>
                   {t('marketing_automation.action.removeNode', 'Remove')}
                 </Button>
               </div>
@@ -1487,7 +1597,7 @@ export default function CampaignEditorPage({ params }: { params?: { id?: string 
                     </a>
                   </div>
                 ) : null}
-                <Button variant="outline" onClick={() => removeNode(selectedNodeId)}>
+                <Button variant="outline" onClick={() => activeTriggerId && removeNode(activeTriggerId)}>
                   {t('marketing_automation.action.removeNode', 'Remove')}
                 </Button>
               </div>
@@ -1496,7 +1606,7 @@ export default function CampaignEditorPage({ params }: { params?: { id?: string 
             {!selectedNodeId ? (
               <div className="space-y-4">
                 <div className="text-xs text-muted-foreground">
-                  {t('marketing_automation.canvas.edge.derivedHint', 'Steps run top to bottom. Reorder with the arrows, not by dragging.')}
+                  {t('marketing_automation.canvas.edge.derivedHint', 'Steps run top to bottom. Use + on a connection to insert a step.')}
                 </div>
 
                 <div className="space-y-2">
@@ -1784,6 +1894,36 @@ export default function CampaignEditorPage({ params }: { params?: { id?: string 
         onPick={applyTemplate}
       />
       {/* The dialogue the leave guard asks with, and the delete confirmations if any are added later. */}
+      <StepQuickAddPopover
+        open={pendingInsert !== null}
+        steps={palette?.steps ?? []}
+        onClose={() => setPendingInsert(null)}
+        onPick={(type) => pendingInsert && placeStep(type, pendingInsert)}
+      />
+      {composerOpen && selectedStep && (selectedStep.type === 'send_email' || selectedStep.type === 'nps_survey') ? (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-background/50 p-4">
+          <div className="flex h-[85vh] w-full max-w-[1280px] flex-col rounded-xl border border-border bg-card p-4 shadow-xl">
+            <div className="mb-3 flex items-center justify-between">
+              <div className="text-sm font-medium text-foreground">{t('marketing_automation.composer.title', 'Edit message')}</div>
+              <Button type="button" onClick={() => setComposerOpen(false)}>{t('marketing_automation.composer.done', 'Done')}</Button>
+            </div>
+            <div className="min-h-0 flex-1">
+              <EmailComposer
+                value={{
+                  subject: typeof selectedStep.params.subject === 'string' ? selectedStep.params.subject : '',
+                  bodyHtml: typeof selectedStep.params.bodyHtml === 'string' ? selectedStep.params.bodyHtml : '',
+                  bodyText: typeof selectedStep.params.bodyText === 'string' ? selectedStep.params.bodyText : '',
+                }}
+                blocks={palette?.contentBlocks ?? []}
+                showSubject
+                onChange={(next) => updateStep(selectedStep.id, { ...selectedStep.params, ...next })}
+                onTestSend={() => void sendTest(selectedStep.id)}
+                onDraft={() => void requestDraft(selectedStep.id)}
+              />
+            </div>
+          </div>
+        </div>
+      ) : null}
       {ConfirmDialogElement}
     </Page>
   )

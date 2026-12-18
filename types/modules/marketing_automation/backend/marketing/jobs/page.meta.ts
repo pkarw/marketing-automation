@@ -6,8 +6,9 @@ export const metadata = {
     pageGroupKey: 'marketing_automation.nav.group',
     pageTitle: 'Background jobs',
     pageTitleKey: 'marketing_automation.jobs.title',
-    pageOrder: 90,
+    navHidden: true,
     breadcrumb: [
-        { label: 'Background jobs', labelKey: 'marketing_automation.jobs.title' },
+        { label: 'Settings', labelKey: 'marketing_automation.nav.settings' },
+        { label: 'Diagnostics', labelKey: 'marketing_automation.nav.tab.diagnostics' },
     ],
 };

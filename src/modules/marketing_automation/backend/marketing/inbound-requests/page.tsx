@@ -2,6 +2,7 @@
 
 import * as React from 'react'
 import { Page, PageBody } from '@open-mercato/ui/backend/Page'
+import { ACQUISITION_TABS, MarketingSubNav } from '../../../components/MarketingSubNav'
 import { DataTable } from '@open-mercato/ui/backend/DataTable'
 import { ListEmptyState } from '@open-mercato/ui/backend/filters/ListEmptyState'
 import { ErrorMessage } from '@open-mercato/ui/backend/detail'
@@ -202,6 +203,7 @@ export default function InboundRequestsPage() {
   return (
     <Page>
       <PageBody>
+        <MarketingSubNav items={ACQUISITION_TABS} />
         {loadFailed ? (
           <ErrorMessage
             label={t('marketing_automation.inboundRequests.loadFailed', 'Could not load the inbound requests.')}

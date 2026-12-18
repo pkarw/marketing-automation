@@ -1,3 +1,4 @@
+import dagre from "@dagrejs/dagre";
 import { readVariants, SPLIT_STEP_TYPE } from "../engine/split.js";
 /**
  * The canvas is a RENDERING of the authored step tree, not a free graph.
@@ -6,36 +7,39 @@ import { readVariants, SPLIT_STEP_TYPE } from "../engine/split.js";
  * the run proceeds, then the steps run in order. The only branch is an A/B split, and which lane
  * a subject takes is decided by the engine, not by an edge somebody drew. Edges are therefore
  * derived from the data on every render and never persisted, and order lives in the definition's
- * arrays — reordering is an explicit action, never a consequence of dragging a node three pixels.
+ * arrays.
  *
- * That is the whole reason this mapping is lossless: the only thing the graph owns is layout.
- *
- * A split renders as a fan-out into one row per lane which then rejoins the outer chain, because
- * that is exactly what `flattenSteps` does — the picture and the execution agree by construction.
+ * Layout is vertical (`rankdir: TB`) via dagre, so lanes sit side by side and rejoin through a
+ * merge node instead of diagonal edges that cross. Saved positions apply only when they were
+ * produced for this layout (`canvas.layout === 'dagre'`). Older column coordinates are ignored.
  */
 export const AUDIENCE_NODE_ID = 'audience';
-const COLUMN_WIDTH = 320;
-const TRIGGER_COLUMN = 0;
-const AUDIENCE_COLUMN = 1;
-const STEP_COLUMN = 2;
-const ROW_HEIGHT = 140;
+export const TRIGGER_ENTRY_NODE_ID = 'trigger-entry';
 const MAX_LANE_DEPTH = 5;
+const NODE_SIZE = {
+    triggerEntry: { width: 320, height: 96 },
+    audience: { width: 320, height: 96 },
+    step: { width: 300, height: 112 },
+    split: { width: 300, height: 112 },
+    merge: { width: 24, height: 24 },
+    slot: { width: 300, height: 56 },
+};
 /**
  * A node id derived from the trigger's own content.
  *
- * Content-derived rather than a generated key so a saved layout survives a round trip without
- * storing an extra identifier. Editing a trigger's event resets its position, which is correct
- * — it is a different trigger.
+ * Still the identity of a trigger inside the single entry card. Editing a trigger's event resets
+ * which chip it is, which is correct — it is a different trigger.
  */
 export function triggerNodeId(trigger) {
     return trigger.kind === 'event'
         ? `trigger:event:${trigger.eventId}`
-        // The source is part of the identity: two schedules at the same interval over DIFFERENT sources
-        // are two triggers, and keying only on the interval would collapse them onto one node.
         : `trigger:schedule:${trigger.sweepSource ?? 'customers'}:${trigger.scheduleValue}`;
 }
-function positionFor(canvas, nodeId, fallback) {
-    return canvas?.nodePositions?.[nodeId] ?? fallback;
+export function mergeNodeId(splitId) {
+    return `merge:${splitId}`;
+}
+export function slotNodeId(lane) {
+    return lane ? `slot:${lane.splitId}:${lane.laneKey}` : 'slot:trunk';
 }
 function variantShares(variants) {
     const total = variants.reduce((sum, variant) => sum + variant.weight, 0);
@@ -44,92 +48,149 @@ function variantShares(variants) {
         weight: variant.weight,
         share: total > 0 ? variant.weight / total : 0,
         stepCount: variant.steps.length,
+        ...(variant.label ? { label: variant.label } : {}),
     }));
 }
-function connect(state, sources, target) {
-    for (const source of sources) {
-        state.edges.push({ id: `edge:${source}->${target}`, source, target });
-    }
+function connect(state, source, target, data = {}) {
+    state.edges.push({ id: `edge:${source}->${target}`, source, target, data });
 }
 /**
- * Lays out one chain downwards and returns the nodes the next step must attach to.
+ * Lays one chain out as a spine and returns the node the next step attaches to.
  *
- * Steps read top to bottom, which is the promise the editor's own hint makes; a split forks to the
- * RIGHT — one column per lane — and the trunk resumes below the deepest lane. So a lane is visibly
- * a detour off the main line, and returning every lane's exit is what draws the rejoin.
- *
- * An empty lane exits at the split node itself, which keeps the chain connected instead of
- * stranding everything downstream of the split.
+ * A split forks into one column of nodes per lane. Each lane ends at the shared merge, including
+ * an empty lane, which ends at a slot so the author has somewhere to add the first step. The trunk
+ * continues from the merge, which is what stops the diagonal crossings.
  */
-function appendChain(state, steps, column, startRow, incoming, lane, depth) {
+function appendChain(state, steps, incoming, lane, incomingInsert, depth, 
+/** Merged onto the edge that enters this chain, so a lane's first edge can carry its name. */
+entryEdge) {
     if (depth > MAX_LANE_DEPTH)
-        return { exits: incoming, nextRow: startRow };
-    let row = startRow;
-    let currentIncoming = incoming;
+        return { exit: incoming, exitInsert: incomingInsert };
+    let current = incoming;
+    let insert = incomingInsert;
+    let pendingEntry = entryEdge;
     steps.forEach((step, index) => {
-        const position = positionFor(state.canvas, step.id, { x: column * COLUMN_WIDTH, y: row * ROW_HEIGHT });
+        const entry = pendingEntry;
+        pendingEntry = undefined;
         if (step.type !== SPLIT_STEP_TYPE) {
-            state.nodes.push({ id: step.id, type: 'step', position, data: { step, index, lane } });
-            connect(state, currentIncoming, step.id);
-            currentIncoming = [step.id];
-            row += 1;
+            state.nodes.push({ id: step.id, type: 'step', position: { x: 0, y: 0 }, data: { step, index, lane } });
+            connect(state, current, step.id, { insert, ...entry });
+            current = step.id;
+            insert = { lane, afterStepId: step.id };
             return;
         }
         const variants = readVariants(step);
-        state.nodes.push({ id: step.id, type: 'split', position, data: { step, index, lane, variants: variantShares(variants) } });
-        connect(state, currentIncoming, step.id);
-        const laneExits = [];
-        let deepest = row + 1;
-        variants.forEach((variant, laneIndex) => {
-            const result = appendChain(state, variant.steps, column + 1 + laneIndex, row + 1, [step.id], { splitId: step.id, laneKey: variant.key }, depth + 1);
-            laneExits.push(...result.exits);
-            deepest = Math.max(deepest, result.nextRow);
+        state.nodes.push({
+            id: step.id,
+            type: 'split',
+            position: { x: 0, y: 0 },
+            data: { step, index, lane, variants: variantShares(variants) },
         });
-        currentIncoming = laneExits.length > 0 ? Array.from(new Set(laneExits)) : [step.id];
-        row = deepest;
+        connect(state, current, step.id, { insert, ...entry });
+        const mergeId = mergeNodeId(step.id);
+        state.nodes.push({ id: mergeId, type: 'merge', position: { x: 0, y: 0 }, data: { splitId: step.id } });
+        if (variants.length === 0) {
+            connect(state, step.id, mergeId, { insert: { lane, afterStepId: step.id } });
+        }
+        variants.forEach((variant) => {
+            const laneRef = { splitId: step.id, laneKey: variant.key };
+            const share = variantShares(variants).find((item) => item.key === variant.key);
+            const edgeData = {
+                variantKey: variant.key,
+                variantLabel: variant.label,
+                variantShare: share?.share ?? 0,
+            };
+            if (variant.steps.length === 0) {
+                const slotId = slotNodeId(laneRef);
+                state.nodes.push({ id: slotId, type: 'slot', position: { x: 0, y: 0 }, data: { lane: laneRef, variantKey: variant.key } });
+                connect(state, step.id, slotId, { ...edgeData, insert: { lane: laneRef, afterStepId: null } });
+                connect(state, slotId, mergeId, { insert: { lane: laneRef, afterStepId: null } });
+                return;
+            }
+            const result = appendChain(state, variant.steps, step.id, laneRef, { lane: laneRef, afterStepId: null }, depth + 1, edgeData);
+            connect(state, result.exit, mergeId, { insert: result.exitInsert });
+        });
+        current = mergeId;
+        // The next trunk step is inserted after the split, in the trunk — not inside a lane.
+        insert = { lane, afterStepId: step.id };
     });
-    return { exits: currentIncoming, nextRow: row };
+    return { exit: current, exitInsert: insert };
+}
+function layoutWithDagre(nodes, edges) {
+    const graph = new dagre.graphlib.Graph();
+    graph.setDefaultEdgeLabel(() => ({}));
+    graph.setGraph({ rankdir: 'TB', nodesep: 56, ranksep: 72, align: 'UL', marginx: 16, marginy: 16 });
+    for (const node of nodes) {
+        const size = NODE_SIZE[node.type];
+        graph.setNode(node.id, { width: size.width, height: size.height });
+    }
+    for (const edge of edges)
+        graph.setEdge(edge.source, edge.target);
+    dagre.layout(graph);
+    for (const node of nodes) {
+        const laid = graph.node(node.id);
+        const size = NODE_SIZE[node.type];
+        if (!laid)
+            continue;
+        node.position = { x: Math.round(laid.x - size.width / 2), y: Math.round(laid.y - size.height / 2) };
+    }
+}
+function applySavedPositions(nodes, canvas) {
+    if (canvas?.layout !== 'dagre' || !canvas.nodePositions)
+        return;
+    for (const node of nodes) {
+        const saved = canvas.nodePositions[node.id];
+        if (saved)
+            node.position = { x: saved.x, y: saved.y };
+    }
 }
 export function definitionToGraph(definition, triggers) {
-    const state = { nodes: [], edges: [], canvas: definition.canvas };
-    triggers.forEach((trigger, index) => {
-        const id = triggerNodeId(trigger);
-        state.nodes.push({
-            id,
-            type: 'trigger',
-            position: positionFor(state.canvas, id, { x: TRIGGER_COLUMN * COLUMN_WIDTH, y: index * ROW_HEIGHT }),
-            data: { trigger },
-        });
-        state.edges.push({ id: `edge:${id}->${AUDIENCE_NODE_ID}`, source: id, target: AUDIENCE_NODE_ID });
+    const state = { nodes: [], edges: [] };
+    state.nodes.push({
+        id: TRIGGER_ENTRY_NODE_ID,
+        type: 'triggerEntry',
+        position: { x: 0, y: 0 },
+        data: { triggers },
     });
     state.nodes.push({
         id: AUDIENCE_NODE_ID,
         type: 'audience',
-        position: positionFor(state.canvas, AUDIENCE_NODE_ID, { x: AUDIENCE_COLUMN * COLUMN_WIDTH, y: 0 }),
-        // An absent audience means "everyone", which the node must say out loud — an empty box
-        // reads as "not configured yet", and those are very different campaigns.
+        position: { x: 0, y: 0 },
         data: { audience: definition.audience, isEveryone: !definition.audience },
     });
-    appendChain(state, definition.steps, STEP_COLUMN, 0, [AUDIENCE_NODE_ID], null, 0);
+    connect(state, TRIGGER_ENTRY_NODE_ID, AUDIENCE_NODE_ID);
+    const chain = appendChain(state, definition.steps, AUDIENCE_NODE_ID, null, { lane: null, afterStepId: null }, 0);
+    // A terminal slot, so the last edge has a `+` even when the spine already ends on a real step.
+    // A merge or an empty graph both need it: the merge is not a step, and an empty graph has nowhere
+    // else to add the first one.
+    const terminalId = slotNodeId(null);
+    const terminalTaken = state.nodes.some((node) => node.id === terminalId);
+    if (!terminalTaken) {
+        state.nodes.push({ id: terminalId, type: 'slot', position: { x: 0, y: 0 }, data: { lane: null } });
+        connect(state, chain.exit, terminalId, { insert: chain.exitInsert });
+    }
+    layoutWithDagre(state.nodes, state.edges);
+    applySavedPositions(state.nodes, definition.canvas);
     return { nodes: state.nodes, edges: state.edges };
 }
 /**
  * Collects layout back off the graph.
  *
- * Only positions and the viewport — never order, never structure. Positions of nodes the
- * definition no longer contains are dropped, so a deleted step does not leave a ghost entry
- * that grows the jsonb forever.
+ * Only positions and the viewport — never order, never structure. The `dagre` flag is what lets
+ * the next render trust these coordinates.
  */
 export function readCanvasFromGraph(nodes, viewport) {
     const nodePositions = {};
-    for (const node of nodes) {
+    for (const node of nodes)
         nodePositions[node.id] = { x: node.position.x, y: node.position.y };
-    }
-    return viewport ? { viewport, nodePositions } : { nodePositions };
+    return viewport ? { viewport, nodePositions, layout: 'dagre' } : { nodePositions, layout: 'dagre' };
 }
-/** Re-runs the default column layout, discarding manual positions. */
+/** Re-runs the vertical layout, discarding manual positions but keeping the viewport. */
 export function autoArrange(definition, triggers) {
-    const withoutPositions = { ...definition, canvas: { viewport: definition.canvas?.viewport } };
+    const withoutPositions = {
+        ...definition,
+        canvas: definition.canvas?.viewport ? { viewport: definition.canvas.viewport } : undefined,
+    };
     const { nodes } = definitionToGraph(withoutPositions, triggers);
     return readCanvasFromGraph(nodes, definition.canvas?.viewport);
 }

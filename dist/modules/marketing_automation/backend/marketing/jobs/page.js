@@ -2,6 +2,7 @@
 import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
 import * as React from "react";
 import { Page, PageBody } from "@open-mercato/ui/backend/Page";
+import { MarketingSubNav, SETTINGS_TABS } from "../../../components/MarketingSubNav.js";
 import { DataTable } from "@open-mercato/ui/backend/DataTable";
 import { ListEmptyState } from "@open-mercato/ui/backend/filters/ListEmptyState";
 import { ErrorMessage } from "@open-mercato/ui/backend/detail";
@@ -185,7 +186,7 @@ export default function MarketingJobsPage() {
             cell: ({ row }) => _jsx("span", { className: "text-xs text-muted-foreground", children: row.original.error }),
         },
     ], [t]);
-    return (_jsx(Page, { children: _jsxs(PageBody, { children: [_jsx("div", { className: "mb-3 flex justify-end", children: _jsx(Button, { variant: "outline", onClick: () => void load(), children: t('marketing_automation.jobs.refresh', 'Refresh') }) }), loadFailed ? (_jsx("div", { className: "mb-3", children: _jsx(ErrorMessage, { label: t('marketing_automation.jobs.loadFailed', 'Could not load the job history.'), action: (_jsx(Button, { variant: "outline", size: "sm", onClick: () => { void load(); }, children: t('marketing_automation.jobs.retry', 'Try again') })) }) })) : null, !loadFailed && deadLetters.length > 0 ? (_jsxs("div", { className: "mb-4 space-y-2", children: [_jsx(SectionHeader, { title: t('marketing_automation.jobs.deadLetters.title', 'Dispatches that never ran'), count: deadLetters.length, help: {
+    return (_jsx(Page, { children: _jsxs(PageBody, { children: [_jsx(MarketingSubNav, { items: SETTINGS_TABS }), _jsx("div", { className: "mb-3 flex justify-end", children: _jsx(Button, { variant: "outline", onClick: () => void load(), children: t('marketing_automation.jobs.refresh', 'Refresh') }) }), loadFailed ? (_jsx("div", { className: "mb-3", children: _jsx(ErrorMessage, { label: t('marketing_automation.jobs.loadFailed', 'Could not load the job history.'), action: (_jsx(Button, { variant: "outline", size: "sm", onClick: () => { void load(); }, children: t('marketing_automation.jobs.retry', 'Try again') })) }) })) : null, !loadFailed && deadLetters.length > 0 ? (_jsxs("div", { className: "mb-4 space-y-2", children: [_jsx(SectionHeader, { title: t('marketing_automation.jobs.deadLetters.title', 'Dispatches that never ran'), count: deadLetters.length, help: {
                                 title: t('marketing_automation.jobs.deadLetters.title', 'Dispatches that never ran'),
                                 body: t('marketing_automation.help.jobs.deadLetters'),
                             } }), _jsx(DataTable, { columns: deadLetterColumns, data: deadLetters })] })) : null, loadFailed ? null : (_jsx(DataTable, { title: t('marketing_automation.jobs.title', 'Background jobs'), titleHeadingLevel: 1, titleHelp: {

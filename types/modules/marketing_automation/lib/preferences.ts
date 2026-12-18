@@ -76,6 +76,11 @@ export async function saveContactPreference(em: EntityManager, scope: Preference
             row.pausedUntil = new Date(now.getTime() + days * 86400000);
         }
     }
+    const stored = (): ContactPreference => ({
+        maxPerWeek: row.maxPerWeek ?? null,
+        pausedUntil: row.pausedUntil ?? null,
+        locale: row.locale ?? null,
+    });
     try {
         await em.flush();
     }
@@ -86,12 +91,18 @@ export async function saveContactPreference(em: EntityManager, scope: Preference
          * The unique index on (tenant, organization, subject) is the guard; losing it means the other write has
          * already stored a preference for this person, so answering with what we intended is honest — and answering
          * 500 to somebody who just set their preferences successfully is not.
+         *
+         * Read the values BEFORE `em.clear()`. After it, the identity map no longer owns `row`, and touching a
+         * field can start a lazy load on an entity the unit of work has already dropped — which is how a save
+         * that actually succeeded never answers.
          */
         if (!(error instanceof UniqueConstraintViolationException))
             throw error;
+        const intended = stored();
         em.clear();
+        return intended;
     }
-    return { maxPerWeek: row.maxPerWeek ?? null, pausedUntil: row.pausedUntil ?? null, locale: row.locale ?? null };
+    return stored();
 }
 /** `en`, `en-GB` — or null for anything that is not a language tag. */
 export function normalizeLocale(value: string): string | null {

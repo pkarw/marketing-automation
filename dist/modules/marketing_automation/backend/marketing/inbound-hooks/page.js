@@ -2,6 +2,7 @@
 import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
 import * as React from "react";
 import { Page, PageBody } from "@open-mercato/ui/backend/Page";
+import { ACQUISITION_TABS, MarketingSubNav } from "../../../components/MarketingSubNav.js";
 import { DataTable } from "@open-mercato/ui/backend/DataTable";
 import { ListEmptyState } from "@open-mercato/ui/backend/filters/ListEmptyState";
 import { RowActions } from "@open-mercato/ui/backend/RowActions";
@@ -181,53 +182,55 @@ export default function InboundHooksPage() {
                         : `${row.original.receivedCount} — ${row.original.lastReceivedAt ? formatDateTime(row.original.lastReceivedAt) : ''}`, row.original.lastOutcome ? ` — ${row.original.lastOutcome}` : ''] })),
         },
         {
-            id: 'actions',
+            id: 'urlNote',
             header: '',
             /**
-             * The actions go through `RowActions`; the two EXPLANATIONS stay as text.
+             * The two EXPLANATIONS stay as text, outside the actions menu.
              *
-             * "URL hidden — needs campaign management rights" and "No signing secret configured" are not actions and
-             * must not become menu items somebody can click: they are why there is nothing to click. Three distinct
-             * states, because "you may not see it" and "it does not exist" are different facts, and hiding either
-             * inside a dropdown would answer neither.
+             * "URL hidden — needs campaign management rights" and "No signing secret configured" are not actions.
+             * They used to share a flex cell with the kebab, which pushed Revoke out of the clickable column on a
+             * narrow table. The menu lives in DataTable's own `rowActions` cell instead.
              */
-            cell: ({ row }) => {
-                const actions = [];
-                if (row.original.url) {
-                    actions.push({
-                        id: 'copy',
-                        label: t('marketing_automation.hooks.copyUrl', 'Copy URL'),
-                        onSelect: () => { void copyUrl(row.original.url); },
-                    });
-                    actions.push({
-                        id: 'requests',
-                        label: t('marketing_automation.hooks.showRequests', 'Show what arrived'),
-                        onSelect: () => { window.location.href = `/backend/marketing/inbound-requests?hookId=${row.original.id}`; },
-                    });
-                    actions.push({
-                        id: 'copy-curl',
-                        label: t('marketing_automation.hooks.copyCurl', 'Copy curl command'),
-                        onSelect: () => { void copyCurl(row.original.url); },
-                    });
-                }
-                if (canManage) {
-                    actions.push({
-                        id: 'revoked',
-                        label: row.original.revokedAt
-                            ? t('marketing_automation.hooks.restore', 'Restore')
-                            : t('marketing_automation.hooks.revoke', 'Revoke'),
-                        // Revoking stops every caller posting to that URL immediately; restoring does not.
-                        destructive: !row.original.revokedAt,
-                        onSelect: () => { void setRevoked(row.original, !row.original.revokedAt); },
-                    });
-                }
-                return (_jsxs("div", { className: "flex items-center justify-end gap-2", children: [!row.original.url ? (_jsx("span", { className: "text-xs text-muted-foreground", children: row.original.hasUrl
-                                ? t('marketing_automation.hooks.urlHidden', 'URL hidden — needs campaign management rights')
-                                : t('marketing_automation.hooks.noSecret', 'No signing secret configured') })) : null, actions.length > 0 ? _jsx(RowActions, { items: actions }) : null] }));
-            },
+            cell: ({ row }) => row.original.url ? null : (_jsx("span", { className: "text-xs text-muted-foreground", children: row.original.hasUrl
+                    ? t('marketing_automation.hooks.urlHidden', 'URL hidden — needs campaign management rights')
+                    : t('marketing_automation.hooks.noSecret', 'No signing secret configured') })),
         },
-    ], [t, canManage]);
-    return (_jsx(Page, { children: _jsxs(PageBody, { children: [ConfirmDialogElement, loadFailed ? (_jsx("div", { className: "mb-3", children: _jsx(ErrorMessage, { label: t('marketing_automation.hooks.loadFailed', 'Could not load the hooks.'), action: (_jsx(Button, { variant: "outline", size: "sm", onClick: () => { void load(); }, children: t('marketing_automation.hooks.retry', 'Try again') })) }) })) : null, canManage ? (_jsxs("div", { className: "mb-6 space-y-2", children: [_jsx(SectionHeader, { title: t('marketing_automation.hooks.new', 'New hook'), help: {
+    ], [t]);
+    const rowActions = (row) => {
+        const actions = [];
+        if (row.url) {
+            actions.push({
+                id: 'copy',
+                label: t('marketing_automation.hooks.copyUrl', 'Copy URL'),
+                onSelect: () => { void copyUrl(row.url); },
+            });
+            actions.push({
+                id: 'requests',
+                label: t('marketing_automation.hooks.showRequests', 'Show what arrived'),
+                onSelect: () => { window.location.href = `/backend/marketing/inbound-requests?hookId=${row.id}`; },
+            });
+            actions.push({
+                id: 'copy-curl',
+                label: t('marketing_automation.hooks.copyCurl', 'Copy curl command'),
+                onSelect: () => { void copyCurl(row.url); },
+            });
+        }
+        if (canManage) {
+            actions.push({
+                id: 'revoke',
+                label: row.revokedAt
+                    ? t('marketing_automation.hooks.restore', 'Restore')
+                    : t('marketing_automation.hooks.revoke', 'Revoke'),
+                // Revoking stops every caller posting to that URL immediately; restoring does not.
+                destructive: !row.revokedAt,
+                onSelect: () => { void setRevoked(row, !row.revokedAt); },
+            });
+        }
+        if (actions.length === 0)
+            return null;
+        return _jsx(RowActions, { items: actions });
+    };
+    return (_jsx(Page, { children: _jsxs(PageBody, { children: [_jsx(MarketingSubNav, { items: ACQUISITION_TABS }), ConfirmDialogElement, loadFailed ? (_jsx("div", { className: "mb-3", children: _jsx(ErrorMessage, { label: t('marketing_automation.hooks.loadFailed', 'Could not load the hooks.'), action: (_jsx(Button, { variant: "outline", size: "sm", onClick: () => { void load(); }, children: t('marketing_automation.hooks.retry', 'Try again') })) }) })) : null, canManage ? (_jsxs("div", { className: "mb-6 space-y-2", children: [_jsx(SectionHeader, { title: t('marketing_automation.hooks.new', 'New hook'), help: {
                                 title: t('marketing_automation.hooks.title', 'Inbound hooks'),
                                 body: t('marketing_automation.help.hooks.editor'),
                             } }), _jsxs("div", { className: "flex flex-wrap items-end gap-2", children: [_jsxs("div", { className: "w-64 space-y-1", children: [_jsx(Label, { htmlFor: "hook-campaign", children: t('marketing_automation.hooks.columns.campaign', 'Campaign') }), _jsxs(Select, { value: draft.campaignId || undefined, onValueChange: (value) => setDraft({ ...draft, campaignId: value }), children: [_jsx(SelectTrigger, { id: "hook-campaign", className: "w-full", children: _jsx(SelectValue, { placeholder: t('marketing_automation.hooks.pickCampaign', 'Pick a campaign') }) }), _jsx(SelectContent, { children: campaigns.map((campaign) => (_jsx(SelectItem, { value: campaign.id, children: campaign.name }, campaign.id))) })] })] }), _jsxs("div", { className: "w-64 space-y-1", children: [_jsx(Label, { htmlFor: "hook-name", children: t('marketing_automation.hooks.columns.name', 'Name') }), _jsx(Input, { id: "hook-name", value: draft.name, placeholder: t('marketing_automation.hooks.namePlaceholder', 'Warehouse system'), onChange: (event) => setDraft({ ...draft, name: event.target.value }) })] }), _jsx(Button, { disabled: creating || !draft.campaignId || !draft.name.trim(), onClick: () => void create(), children: creating ? _jsx(Spinner, {}) : t('marketing_automation.hooks.create', 'Create hook') })] }), _jsx("div", { className: "text-xs text-muted-foreground", children: t('marketing_automation.hooks.hint', 'POST JSON with customerId or email to the hook URL. Every other field is available to the campaign as trigger.<field>. The campaign must be triggered by "Inbound hook received".') }), _jsx(ContextHelp, { bulb: false, title: t('marketing_automation.hooks.reference.title', 'How another system posts to a hook'), children: _jsxs("div", { className: "space-y-3", children: [_jsx("pre", { className: "overflow-x-auto rounded-md border border-border bg-muted p-3 text-xs leading-relaxed", children: `curl -X POST 'https://your-shop.example/api/marketing_automation/inbound?t=<token>' \\
@@ -239,6 +242,6 @@ export default function InboundHooksPage() {
   }'` }), _jsxs("ul", { className: "space-y-1 text-xs text-muted-foreground", children: [_jsxs("li", { children: [_jsx("code", { className: "text-foreground", children: "customerId" }), ' — ', t('marketing_automation.hooks.reference.customerId', "The customer this is about. The id arrives from outside, so it is checked against this installation before it is trusted — nobody can start a campaign for somebody else's customer.")] }), _jsxs("li", { children: [_jsx("code", { className: "text-foreground", children: "email" }), ' — ', t('marketing_automation.hooks.reference.email', 'Used to find the customer when the sender has no id. One of the two is needed; both are accepted.')] }), _jsxs("li", { children: [_jsx("code", { className: "text-foreground", children: '<anything else>' }), ' — ', t('marketing_automation.hooks.reference.rest', 'Every other field reaches the campaign as trigger.<field>, so a step can interpolate it or an audience can compare it.')] })] }), _jsx("div", { className: "text-xs text-muted-foreground", children: t('marketing_automation.hooks.reference.limits', 'The token is already in the URL, so no header authenticates the call. Bodies over 16 KB are refused rather than truncated. A verified signature always answers 202, whether or not the customer was found — otherwise the URL could be used to test who is on your list. What actually happened appears on the hook row here.') })] }) })] })) : null, loadFailed ? null : (_jsx(DataTable, { title: t('marketing_automation.hooks.title', 'Inbound hooks'), titleHeadingLevel: 1, titleHelp: {
                         title: t('marketing_automation.hooks.title', 'Inbound hooks'),
                         body: t('marketing_automation.help.page.hooks'),
-                    }, columns: columns, data: rows, isLoading: loading, emptyState: (_jsx(ListEmptyState, { title: t('marketing_automation.hooks.emptyTitle', 'No inbound hooks yet'), description: t('marketing_automation.hooks.emptyBody', 'A hook is a signed URL another system posts to in order to start a campaign.') })) })), truncated ? (_jsx("div", { className: "mt-2 text-xs text-muted-foreground", children: t('marketing_automation.list.truncated', 'This screen lists at most {count} — there are probably more. Narrow what you are looking for rather than scrolling.')
+                    }, columns: columns, data: rows, rowActions: rowActions, isLoading: loading, emptyState: (_jsx(ListEmptyState, { title: t('marketing_automation.hooks.emptyTitle', 'No inbound hooks yet'), description: t('marketing_automation.hooks.emptyBody', 'A hook is a signed URL another system posts to in order to start a campaign.') })) })), truncated ? (_jsx("div", { className: "mt-2 text-xs text-muted-foreground", children: t('marketing_automation.list.truncated', 'This screen lists at most {count} — there are probably more. Narrow what you are looking for rather than scrolling.')
                         .replace('{count}', String(LIST_LIMIT)) })) : null] }) }));
 }

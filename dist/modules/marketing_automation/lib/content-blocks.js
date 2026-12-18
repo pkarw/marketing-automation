@@ -53,5 +53,5 @@ export async function loadContentBlocks(em, scope, keys) {
 /** Every block an author may reference, for the editor's own hint list. */
 export async function listContentBlockKeys(em, scope) {
     const rows = await em.find(MarketingContentBlock, { tenantId: scope.tenantId, organizationId: scope.organizationId, deletedAt: null }, { orderBy: { key: 'ASC' } });
-    return rows.map((row) => ({ key: row.key, name: row.name }));
+    return rows.map((row) => ({ key: row.key, name: row.name, html: row.html }));
 }
