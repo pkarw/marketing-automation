@@ -214,17 +214,16 @@ export default function InboundRequestsPage() {
         ) : (
           <>
             <DataTable
-              title={t('marketing_automation.inboundRequests.title', 'Inbound requests')}
+              // DataTable has no description prop. The hook column is hidden while ?hookId= is set,
+              // so the title is what tells the operator which hook this list is filtered to.
+              title={hookId
+                ? `${t('marketing_automation.inboundRequests.title', 'Inbound requests')} — ${t('marketing_automation.inboundRequests.filteredByHook', 'Filtered to {hook}').replace('{hook}', hookName(hookId))}`
+                : t('marketing_automation.inboundRequests.title', 'Inbound requests')}
               titleHeadingLevel={1}
               titleHelp={{
                 title: t('marketing_automation.inboundRequests.title', 'Inbound requests'),
                 body: t('marketing_automation.help.page.inboundRequests'),
               }}
-              // Visible proof this screen honoured `?hookId=` — a filtered list that never says WHICH
-              // hook it is filtered to leaves an operator unable to tell it apart from the unfiltered one.
-              description={hookId
-                ? t('marketing_automation.inboundRequests.filteredByHook', 'Filtered to {hook}').replace('{hook}', hookName(hookId))
-                : undefined}
               columns={columns}
               data={rows}
               isLoading={loading}

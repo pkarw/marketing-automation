@@ -6,7 +6,7 @@
 
 [![CI](https://github.com/pkarw/marketing-automation/actions/workflows/ci.yml/badge.svg)](https://github.com/pkarw/marketing-automation/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](./LICENSE)
-[![Open Mercato](https://img.shields.io/badge/Open%20Mercato-%3E%3D0.10.0-0f172a.svg)](https://www.openmercato.com)
+[![Open Mercato](https://img.shields.io/badge/Open%20Mercato-%3E%3D0.11.1-0f172a.svg)](https://www.openmercato.com)
 [![create-mercato-module](https://img.shields.io/badge/create--mercato--module-format%20v1-10b981.svg)](https://www.openmercato.com/run/modules)
 [![Locales](https://img.shields.io/badge/locales-en%20%7C%20pl%20%7C%20de%20%7C%20es%20%7C%20fr-6366f1.svg)](#internationalization)
 
@@ -165,14 +165,20 @@ Then open **`/backend/marketing/setup`** in your Open Mercato backoffice to veri
 
 ## Local Development
 
+Requires Node.js 24 or newer. Open Mercato is a peer. The unit suite installs `@open-mercato/*` `0.11.1-develop` so a fresh checkout can typecheck and test without a monorepo checkout. Stable `0.10.1` does not provide APIs this module imports. See [COMPATIBILITY.md](./COMPATIBILITY.md).
+
 ```bash
-# 1. Build dist/ and types/ (produces create-mercato-module format v1 output)
+npm ci
+
+# Typecheck, compile dist/ and types/, then run the Jest unit suite and the dist contract tests
+npm run typecheck
 npm run build
-
-# 2. Run contract & pure engine test suite (zero external runtime deps)
 npm test
+```
 
-# 3. Link into a local Open Mercato app for live testing
+`npm run test:unit` is the Jest suite under `src/**/__tests__`. `npm run test:contract` is the smaller Node test-runner suite in `tests/` and needs a built `dist/`. Link a built tree into a local Open Mercato app with:
+
+```bash
 npx create-mercato-module link /path/to/your-mercato-app
 ```
 
@@ -195,7 +201,9 @@ category: marketing-loyalty
 
 ### Trusted Publishing (npm)
 
-`.github/workflows/publish.yml` is pre-configured for **npm Trusted Publishing (OIDC)** without long-lived tokens. Publish a new version by updating `package.json` and pushing a matching semver tag (e.g., `v0.1.0`).
+`.github/workflows/publish.yml` publishes with **npm Trusted Publishing (OIDC)**. It does not use a long-lived `NODE_AUTH_TOKEN`. Publish by bumping `package.json` and pushing a matching tag (`v0.2.0` for version `0.2.0`).
+
+One manual step lives on npmjs.com, not in this repo: the package owner must list this GitHub workflow (`pkarw/marketing-automation`, workflow `publish.yml`) as a trusted publisher of `@piotrkarwatka/marketing-automation`. OIDC cannot create a package name that does not exist yet; `0.1.0` is already on the registry, so later versions can publish once that publisher link exists. Details are in the workflow header.
 
 ---
 
