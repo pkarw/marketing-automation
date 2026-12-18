@@ -95,6 +95,8 @@ export async function recordSurveyAnswer(em, input) {
         prompt.comment = input.comment;
     prompt.answeredAt = input.now;
     await em.flush();
+    const { wakeRunForSignal } = await import("./journey-wake.js");
+    await wakeRunForSignal(em, input.scope, input.runId, 'marketing_automation.survey.answered').catch(() => undefined);
     return changed ? 'changed' : 'recorded';
 }
 /**

@@ -1,5 +1,7 @@
+import { MAX_LANE_DEPTH } from "../engine/depth.js";
+import { isForkStep, readChildChains, writeChildChains } from "../engine/branches.js";
 import { readVariants, SPLIT_STEP_TYPE, writeVariants } from "../engine/split.js";
-const MAX_DEPTH = 5;
+const MAX_DEPTH = MAX_LANE_DEPTH;
 /** A fresh step id. Content-free on purpose: the id is an identity, not a label. */
 export function newStepId() {
     return `step-${Math.random().toString(36).slice(2, 10)}`;
@@ -14,10 +16,10 @@ export function locateStep(steps, stepId, lane = null, depth = 0) {
         const step = steps[index];
         if (step.id === stepId)
             return { step, index, siblingCount: steps.length, lane };
-        if (!isSplit(step))
+        if (!isForkStep(step))
             continue;
-        for (const variant of readVariants(step)) {
-            const found = locateStep(variant.steps, stepId, { splitId: step.id, laneKey: variant.key }, depth + 1);
+        for (const chain of readChildChains(step)) {
+            const found = locateStep(chain.steps, stepId, { splitId: step.id, laneKey: chain.key }, depth + 1);
             if (found)
                 return found;
         }
@@ -34,13 +36,13 @@ function mapChains(steps, transform, depth = 0) {
     if (depth > MAX_DEPTH)
         return steps;
     const descended = steps.map((step) => {
-        if (!isSplit(step))
+        if (!isForkStep(step))
             return step;
-        const variants = readVariants(step).map((variant) => ({
-            ...variant,
-            steps: mapChains(variant.steps, transform, depth + 1),
+        const chains = readChildChains(step).map((chain) => ({
+            ...chain,
+            steps: mapChains(chain.steps, transform, depth + 1),
         }));
-        return writeVariants(step, variants);
+        return writeChildChains(step, chains);
     });
     return transform(descended);
 }
@@ -68,10 +70,10 @@ export function appendStep(steps, step, lane = null) {
     if (!lane)
         return [...steps, step];
     return mapChains(steps, (chain) => chain.map((candidate) => {
-        if (candidate.id !== lane.splitId || !isSplit(candidate))
+        if (candidate.id !== lane.splitId || !isForkStep(candidate))
             return candidate;
-        const variants = readVariants(candidate).map((variant) => (variant.key === lane.laneKey ? { ...variant, steps: [...variant.steps, step] } : variant));
-        return writeVariants(candidate, variants);
+        const chains = readChildChains(candidate).map((chain) => (chain.key === lane.laneKey ? { ...chain, steps: [...chain.steps, step] } : chain));
+        return writeChildChains(candidate, chains);
     }));
 }
 function mapVariants(steps, splitId, transform) {
@@ -139,13 +141,13 @@ export function insertStepAt(steps, step, target) {
         if (depth > MAX_DEPTH)
             return chain;
         const descended = chain.map((candidate) => {
-            if (!isSplit(candidate))
+            if (!isForkStep(candidate))
                 return candidate;
-            const variants = readVariants(candidate).map((variant) => ({
-                ...variant,
-                steps: visit(variant.steps, { splitId: candidate.id, laneKey: variant.key }, depth + 1),
+            const chains = readChildChains(candidate).map((child) => ({
+                ...child,
+                steps: visit(child.steps, { splitId: candidate.id, laneKey: child.key }, depth + 1),
             }));
-            return writeVariants(candidate, variants);
+            return writeChildChains(candidate, chains);
         });
         if (!lanesMatch(lane, target.lane))
             return descended;
@@ -164,13 +166,13 @@ function cloneStep(step, ids) {
     // The copy's own id first, so the id handed back to the editor is the step the author duplicated
     // and not a step buried inside one of its lanes.
     const id = ids();
-    if (!isSplit(step))
+    if (!isForkStep(step))
         return { id, type: step.type, params: { ...step.params } };
-    const variants = readVariants(step).map((variant) => ({
-        ...variant,
-        steps: variant.steps.map((nested) => cloneStep(nested, ids)),
+    const chains = readChildChains(step).map((chain) => ({
+        ...chain,
+        steps: chain.steps.map((nested) => cloneStep(nested, ids)),
     }));
-    return writeVariants({ id, type: step.type, params: { ...step.params } }, variants);
+    return writeChildChains({ id, type: step.type, params: { ...step.params } }, chains);
 }
 /**
  * A deep copy of one step, placed immediately after the original in the same chain.
@@ -199,10 +201,10 @@ export function collectStepIds(steps, depth = 0) {
     const ids = [];
     for (const step of steps) {
         ids.push(step.id);
-        if (!isSplit(step))
+        if (!isForkStep(step))
             continue;
-        for (const variant of readVariants(step))
-            ids.push(...collectStepIds(variant.steps, depth + 1));
+        for (const chain of readChildChains(step))
+            ids.push(...collectStepIds(chain.steps, depth + 1));
     }
     return ids;
 }

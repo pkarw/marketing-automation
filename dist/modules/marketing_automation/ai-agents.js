@@ -23,6 +23,13 @@ const ALLOWED_TOOLS = [
     'marketing_automation.estimate_audience',
     'marketing_automation.create_campaign',
     'marketing_automation.save_campaign_graph',
+    'marketing_automation.get_brand_kit',
+    'marketing_automation.upsert_brand_kit',
+    'marketing_automation.compile_email_document',
+    'marketing_automation.create_broadcast',
+    'marketing_automation.update_broadcast',
+    'marketing_automation.create_email_template',
+    'marketing_automation.update_email_template',
 ];
 const SYSTEM_PROMPT = [
     'ROLE',

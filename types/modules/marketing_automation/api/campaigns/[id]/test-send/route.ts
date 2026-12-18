@@ -49,6 +49,8 @@ const bodySchema = z.object({
     stepId: z.string().min(1),
     /** Optional: render with a real customer's data rather than with an empty context. */
     subjectEntityId: z.string().uuid().optional(),
+    /** Which broadcast A/B variant to render. Absent sends the step as stored. */
+    variantId: z.string().trim().min(1).max(40).optional(),
 });
 function readCampaignId(req: Request): string | null {
     // .../campaigns/<id>/test-send
@@ -132,10 +134,17 @@ export async function POST(req: Request) {
     };
     // The same blocks the real send would resolve: a test that skipped them would show the author a different
     // message from the one their customers receive, which is the one thing a test send must not do.
-    const stepParams = params.data as {
-        subject: string;
-        bodyHtml: string;
-        bodyText?: string;
+    const variant = applyTestVariant(campaign.broadcastConfig, parsed.data.variantId);
+    if (variant.error) {
+        return NextResponse.json({ error: 'Unknown variant', code: 'marketing_automation.validation.unknownVariant' }, { status: 400 });
+    }
+    const stepParams = {
+        ...(params.data as {
+            subject: string;
+            bodyHtml: string;
+            bodyText?: string;
+        }),
+        ...(variant.subject ? { subject: variant.subject } : {}),
     };
     const [blocks, preferencesLink] = await Promise.all([
         loadContentBlocks(em, scope, referencedBlockKeys(stepParams.bodyHtml)),
@@ -201,7 +210,34 @@ export async function POST(req: Request) {
     }
     // The address is echoed back so the author knows WHERE it went, and it is their own address — the one
     // piece of PII this module may safely return to the person it belongs to.
-    return NextResponse.json({ sent: true, to: recipient, stepId: parsed.data.stepId, subject: rendered.subject });
+    return NextResponse.json({
+        sent: true,
+        to: recipient,
+        stepId: parsed.data.stepId,
+        subject: rendered.subject,
+        ...(parsed.data.variantId ? { variantId: parsed.data.variantId } : {}),
+    });
+}
+function applyTestVariant(broadcastConfig: unknown, variantId: string | undefined): {
+    subject?: string;
+    error?: boolean;
+} {
+    if (!variantId)
+        return {};
+    const config = broadcastConfig && typeof broadcastConfig === 'object'
+        ? broadcastConfig as {
+            abTest?: {
+                variants?: Array<{
+                    id?: string;
+                    subject?: string;
+                }>;
+            };
+        }
+        : null;
+    const variant = config?.abTest?.variants?.find((entry) => entry.id === variantId);
+    if (!variant?.subject)
+        return { error: true };
+    return { subject: variant.subject };
 }
 export const openApi = {
     POST: {

@@ -26,13 +26,18 @@ import { resolveTrackingBaseUrl, resolveTrackingSecret } from '../lib/tracking/s
 import { resolvePreferencesUrl } from '../lib/preferences-link.js'
 import { clickUrl, openPixelUrl, unsubscribeUrl } from '../lib/tracking/urls.js'
 import { MAX_RECOMMENDATIONS } from '../lib/engine/recommendations.js'
+import { DEFAULT_BRAND_KIT, broadcastConfigSchema, emailDocumentSchema } from '../lib/email/schema.js'
+import { applyAutoUtm, broadcastSlug, compileEmailDocument, resolveAutoUtm, resolveDocumentLocale } from '../lib/email/compile-document.js'
+import { MarketingCampaign } from '../data/entities.js'
 import type { StepHandler } from '../lib/engine/registry.js'
 import type { AutomationContext } from '../lib/engine/types.js'
 import type { StepDeps } from './deps.js'
 
 const paramsSchema = z.object({
   subject: z.string().min(1),
-  bodyHtml: z.string().min(1),
+  bodyHtml: z.string().min(1).optional(),
+  /** Block document. When present it is compiled to HTML before the existing send path runs. */
+  emailDocument: emailDocumentSchema.optional(),
   bodyText: z.string().optional(),
   /**
    * Opt out of open and click tracking for this step.
@@ -47,6 +52,10 @@ const paramsSchema = z.object({
    * queries are never paid for by a message that would not show them.
    */
   recommendationCount: z.coerce.number().int().min(1).max(MAX_RECOMMENDATIONS).optional(),
+}).superRefine((value, ctx) => {
+  if (!value.bodyHtml && !value.emailDocument) {
+    ctx.addIssue({ code: 'custom', path: ['bodyHtml'], message: 'bodyHtml or emailDocument is required' })
+  }
 })
 
 /** What `{{recommendations}}` renders when the author did not say. Three fits a phone screen. */
@@ -354,9 +363,11 @@ export const sendEmailStep: StepHandler<StepDeps> = {
     { name: 'recommendationCount', kind: 'number', labelKey: 'marketing_automation.step.send_email.param.recommendationCount' },
   ],
   async execute(ctx: AutomationContext, rawParams, deps: StepDeps) {
-    const params = paramsSchema.parse(rawParams)
+    const parsed = paramsSchema.parse(rawParams)
+    const prepared = await prepareSendCopy(parsed, ctx, deps)
+    const params = { ...parsed, subject: prepared.subject, bodyHtml: prepared.bodyHtml }
     // Only the blocks this body actually refers to are loaded.
-    const blocks = await loadContentBlocks(deps.em, deps.scope, referencedBlockKeys(params.bodyHtml))
+    const blocks = await loadContentBlocks(deps.em, deps.scope, referencedBlockKeys(params.bodyHtml ?? ''))
     // Blocks may themselves contain the placeholder, so the check runs over the body WITH them applied.
     const bodyWithBlocks = applyContentBlocks(params.bodyHtml, blocks)
     let recommendationsHtml = ''
@@ -435,13 +446,15 @@ export const sendEmailStep: StepHandler<StepDeps> = {
     try {
       await sendEmail({
         to,
-        ...renderEmail(params, ctx, {
+        ...renderEmail({ ...params, bodyHtml: params.bodyHtml ?? '' }, ctx, {
           blocks,
           recommendationsHtml,
           values,
           unsubscribeLabel,
           preferencesUrl: preferencesLink,
         }),
+        ...(prepared.from ? { from: prepared.from } : {}),
+        ...(prepared.replyTo ? { replyTo: prepared.replyTo } : {}),
         // Non-null by here: the guard above refuses a marketing send that cannot build one.
         headers: oneClickUnsubscribeHeaders(unsubscribeLinkFor(ctx)),
         tenantId: deps.scope.tenantId,
@@ -503,4 +516,66 @@ export const sendEmailStep: StepHandler<StepDeps> = {
     // The address is intentionally not returned: it must not reach the send history.
     return { status: 'done', detail: 'email sent' }
   },
+}
+
+async function prepareSendCopy(
+  params: z.infer<typeof paramsSchema>,
+  ctx: AutomationContext,
+  deps: StepDeps,
+): Promise<{ subject: string; bodyHtml: string; from?: string; replyTo?: string }> {
+  let subject = params.subject
+  let bodyHtml = params.bodyHtml ?? ''
+  let preheader: string | undefined
+  const preference = ctx.subjectEntityId
+    ? await loadContactPreference(deps.em, deps.scope, ctx.subjectEntityId).catch(() => null)
+    : null
+  if (params.emailDocument) {
+    const resolved = resolveDocumentLocale({
+      document: params.emailDocument,
+      customerLocale: preference?.locale ?? null,
+      brandDefaultLocale: params.emailDocument.defaultLocale,
+    })
+    const compiled = compileEmailDocument({
+      document: params.emailDocument,
+      brandKit: DEFAULT_BRAND_KIT,
+      sections: resolved.sections,
+      bodyHtml: resolved.bodyHtml,
+      preheader: resolved.preheader,
+    })
+    bodyHtml = compiled.html
+    if (resolved.subject) subject = resolved.subject
+    preheader = resolved.preheader
+  }
+
+  let from: string | undefined
+  let replyTo: string | undefined
+  if (ctx.broadcast === true && ctx.campaignId) {
+    const campaign = await deps.em.findOne(MarketingCampaign, {
+      id: ctx.campaignId,
+      tenantId: deps.scope.tenantId,
+      organizationId: deps.scope.organizationId,
+      deletedAt: null,
+    })
+    const parsed = broadcastConfigSchema.safeParse(campaign?.broadcastConfig ?? {})
+    if (parsed.success && campaign) {
+      const utm = resolveAutoUtm(parsed.data, broadcastSlug(campaign.name))
+      if (utm) bodyHtml = applyAutoUtm(bodyHtml, utm)
+      if (parsed.data.replyTo) replyTo = parsed.data.replyTo
+      const variantId = typeof ctx.broadcastVariantId === 'string' ? ctx.broadcastVariantId : null
+      const variant = variantId
+        ? parsed.data.abTest?.variants.find((entry) => entry.id === variantId)
+        : undefined
+      if (variant?.subject) subject = variant.subject
+      if (variant?.preheader) preheader = variant.preheader
+      const fromName = variant?.fromName ?? parsed.data.fromName ?? undefined
+      const fromEmail = variant?.fromEmail
+      if (fromEmail) from = fromName ? `${fromName} <${fromEmail}>` : fromEmail
+      else if (fromName && parsed.data.fromName) from = fromName
+    }
+  }
+
+  if (preheader && !bodyHtml.includes(preheader)) {
+    bodyHtml = `<div style="display:none;max-height:0;overflow:hidden;">${preheader}</div>${bodyHtml}`
+  }
+  return { subject, bodyHtml, ...(from ? { from } : {}), ...(replyTo ? { replyTo } : {}) }
 }

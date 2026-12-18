@@ -12,7 +12,11 @@ import aiTools from '../../ai-tools'
  *
  * `create_campaign` is the named exception: there is no before-state to diff a creation against.
  */
-const NO_BEFORE_STATE = ['marketing_automation.create_campaign']
+const NO_BEFORE_STATE = [
+  'marketing_automation.create_campaign',
+  'marketing_automation.create_broadcast',
+  'marketing_automation.create_email_template',
+]
 
 describe('mutating marketing tools', () => {
   const mutating = aiTools.filter((tool) => tool.isMutation === true)

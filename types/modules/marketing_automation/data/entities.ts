@@ -13,7 +13,7 @@ import { Entity, Index, PrimaryKey, Property, Unique } from "@mikro-orm/decorato
 @Index({ name: 'mkt_campaigns_scope_enabled_idx', properties: ['tenantId', 'organizationId', 'isEnabled'] })
 @Index({ name: 'mkt_campaigns_scope_deleted_idx', properties: ['tenantId', 'organizationId', 'deletedAt'] })
 export class MarketingCampaign {
-    [OptionalProps]?: 'isEnabled' | 'breakerResetAt' | 'breakerTrippedAt' | 'createdAt' | 'updatedAt' | 'deletedAt';
+    [OptionalProps]?: 'isEnabled' | 'breakerResetAt' | 'breakerTrippedAt' | 'createdAt' | 'updatedAt' | 'deletedAt' | 'mode' | 'broadcastConfig' | 'origin' | 'reviewedAt';
     @PrimaryKey({ type: 'uuid', defaultRaw: 'gen_random_uuid()' })
     id!: string;
     @Property({ name: 'organization_id', type: 'uuid' })
@@ -58,6 +58,21 @@ export class MarketingCampaign {
     /** `CampaignDefinition` — audience expression, ordered steps, canvas layout. */
     @Property({ type: 'jsonb' })
     definition!: Record<string, unknown>;
+    /**
+     * `journey` is every campaign this module has ever stored. `broadcast` is a one-shot send that
+     * reuses the same engine, consent, cap and tracking — it is not a second sender.
+     */
+    @Property({ type: 'text', default: 'journey' })
+    mode!: 'journey' | 'broadcast';
+    /** Scheduling, batching and the broadcast A/B test. Null on a journey. */
+    @Property({ name: 'broadcast_config', type: 'jsonb', nullable: true })
+    broadcastConfig?: Record<string, unknown> | null;
+    /** Who first authored this draft. Null when a person did, which is the historical case. */
+    @Property({ type: 'text', nullable: true })
+    origin?: 'ai' | 'mcp' | null;
+    /** Set when a person saves a draft an agent wrote. Null means it has not been reviewed. */
+    @Property({ name: 'reviewed_at', type: Date, nullable: true })
+    reviewedAt?: Date | null;
     @Property({ name: 'created_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() })
     createdAt!: Date;
     @Property({ name: 'updated_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date(), onUpdate: () => new Date() })
@@ -265,7 +280,7 @@ export class MarketingCampaignRun {
     @Property({ name: 'step_log', type: 'jsonb', default: '[]' })
     stepLog!: Record<string, unknown>[];
     @Property({ type: 'text', default: 'running' })
-    status!: 'running' | 'waiting' | 'claimed' | 'completed' | 'failed' | 'dead';
+    status!: 'running' | 'waiting' | 'claimed' | 'completed' | 'failed' | 'dead' | 'exited';
     /** When a wait step parked this run. */
     @Property({ name: 'resume_at', type: Date, nullable: true })
     resumeAt?: Date | null;
@@ -732,7 +747,7 @@ export class MarketingInboundHook {
 @Unique({ name: 'marketing_revisions_version_uniq', properties: ['tenantId', 'organizationId', 'campaignId', 'version'] })
 @Index({ name: 'mkt_revisions_campaign_idx', properties: ['tenantId', 'organizationId', 'campaignId'] })
 export class MarketingCampaignRevision {
-    [OptionalProps]?: 'createdAt';
+    [OptionalProps]?: 'createdAt' | 'origin' | 'reviewedAt';
     @PrimaryKey({ type: 'uuid', defaultRaw: 'gen_random_uuid()' })
     id!: string;
     @Property({ name: 'organization_id', type: 'uuid' })
@@ -760,6 +775,11 @@ export class MarketingCampaignRevision {
     /** What kind of save this was: an edit, or a restore of an earlier version. */
     @Property({ type: 'text' })
     note!: string;
+    /** Copied from the campaign at save time so a revision can show the AI/MCP badge on its own. */
+    @Property({ type: 'text', nullable: true })
+    origin?: 'ai' | 'mcp' | null;
+    @Property({ name: 'reviewed_at', type: Date, nullable: true })
+    reviewedAt?: Date | null;
     @Property({ name: 'created_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() })
     createdAt!: Date;
 }
@@ -1217,4 +1237,128 @@ export class MarketingSubjectErasure {
     subjectEntityId!: string;
     @Property({ name: 'erased_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() })
     erasedAt!: Date;
+}
+/**
+ * Blind index from a normalised email HMAC to the customer it belongs to.
+ *
+ * The platform helper that looks an address up decrypts at most 500 people. This table is the
+ * module's own answer: the address is never stored, only a keyed HMAC, and erasure unlinks the
+ * subject rather than deleting the row.
+ */
+@Entity({ tableName: 'marketing_email_index' })
+@Unique({
+    name: 'marketing_email_index_subject_uq',
+    properties: ['tenantId', 'organizationId', 'emailHmac', 'subjectEntityId'],
+})
+@Index({ name: 'marketing_email_index_hmac_idx', properties: ['tenantId', 'organizationId', 'emailHmac'] })
+export class MarketingEmailIndex {
+    [OptionalProps]?: 'createdAt' | 'updatedAt' | 'subjectEntityId';
+    @PrimaryKey({ type: 'uuid', defaultRaw: 'gen_random_uuid()' })
+    id!: string;
+    @Property({ name: 'tenant_id', type: 'uuid' })
+    tenantId!: string;
+    @Property({ name: 'organization_id', type: 'uuid' })
+    organizationId!: string;
+    @Property({ name: 'email_hmac', type: 'text' })
+    emailHmac!: string;
+    /** Null after erasure. The HMAC row stays so the unlink is visible and a re-link is a new row. */
+    @Property({ name: 'subject_entity_id', type: 'uuid', nullable: true })
+    subjectEntityId?: string | null;
+    @Property({ name: 'created_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() })
+    createdAt!: Date;
+    @Property({ name: 'updated_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date(), onUpdate: () => new Date() })
+    updatedAt!: Date;
+}
+/** One brand kit per tenant and organization. The compiler reads it when a block does not override it. */
+@Entity({ tableName: 'marketing_brand_kits' })
+@Unique({ name: 'marketing_brand_kits_scope_uq', properties: ['tenantId', 'organizationId'] })
+export class MarketingBrandKit {
+    [OptionalProps]?: 'createdAt' | 'updatedAt' | 'logoUrl' | 'logoAlt' | 'logoWidthPx';
+    @PrimaryKey({ type: 'uuid', defaultRaw: 'gen_random_uuid()' })
+    id!: string;
+    @Property({ name: 'tenant_id', type: 'uuid' })
+    tenantId!: string;
+    @Property({ name: 'organization_id', type: 'uuid' })
+    organizationId!: string;
+    /** The whole kit, in the shape `brandKitSchema` validates. One jsonb so the UX contract can grow. */
+    @Property({ type: 'jsonb' })
+    kit!: Record<string, unknown>;
+    @Property({ name: 'created_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() })
+    createdAt!: Date;
+    @Property({ name: 'updated_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date(), onUpdate: () => new Date() })
+    updatedAt!: Date;
+}
+/**
+ * A run parked on `wait_for_event`.
+ *
+ * Indexed by the event and the subject so an incoming event wakes the run in one lookup instead of
+ * scanning every parked journey. The resume worker fires the timeout branch when `timeout_at` passes
+ * and the row is still `waiting`.
+ */
+@Entity({ tableName: 'marketing_run_waits' })
+@Unique({ name: 'marketing_run_waits_step_uq', properties: ['tenantId', 'organizationId', 'runId', 'stepId'] })
+@Index({ name: 'marketing_run_waits_event_idx', properties: ['tenantId', 'organizationId', 'eventId', 'subjectEntityId', 'status'] })
+@Index({ name: 'marketing_run_waits_run_idx', properties: ['tenantId', 'organizationId', 'runId', 'status'] })
+@Index({ name: 'marketing_run_waits_timeout_idx', properties: ['status', 'timeoutAt'] })
+export class MarketingRunWait {
+    [OptionalProps]?: 'createdAt' | 'updatedAt' | 'status' | 'subjectEntityId';
+    @PrimaryKey({ type: 'uuid', defaultRaw: 'gen_random_uuid()' })
+    id!: string;
+    @Property({ name: 'tenant_id', type: 'uuid' })
+    tenantId!: string;
+    @Property({ name: 'organization_id', type: 'uuid' })
+    organizationId!: string;
+    @Property({ name: 'run_id', type: 'uuid' })
+    runId!: string;
+    @Property({ name: 'campaign_id', type: 'uuid' })
+    campaignId!: string;
+    @Property({ name: 'subject_entity_id', type: 'uuid', nullable: true })
+    subjectEntityId?: string | null;
+    @Property({ name: 'event_id', type: 'text' })
+    eventId!: string;
+    @Property({ name: 'step_id', type: 'text' })
+    stepId!: string;
+    @Property({ name: 'timeout_at', type: Date })
+    timeoutAt!: Date;
+    @Property({ type: 'text', default: 'waiting' })
+    status!: 'waiting' | 'matched' | 'timed_out';
+    @Property({ name: 'created_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() })
+    createdAt!: Date;
+    @Property({ name: 'updated_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date(), onUpdate: () => new Date() })
+    updatedAt!: Date;
+}
+/**
+ * A saved email document.
+ *
+ * Starter templates live in code (`lib/email/starter-templates.ts`). A row here is one a tenant
+ * saved, including a copy of a starter. `key` is null for a freeform template and set when it was
+ * saved from a starter, and it is not editable after create.
+ */
+@Entity({ tableName: 'marketing_email_templates' })
+@Index({ name: 'marketing_email_templates_scope_idx', properties: ['tenantId', 'organizationId', 'deletedAt'] })
+export class MarketingEmailTemplate {
+    [OptionalProps]?: 'createdAt' | 'updatedAt' | 'deletedAt' | 'key' | 'origin' | 'reviewedAt';
+    @PrimaryKey({ type: 'uuid', defaultRaw: 'gen_random_uuid()' })
+    id!: string;
+    @Property({ name: 'tenant_id', type: 'uuid' })
+    tenantId!: string;
+    @Property({ name: 'organization_id', type: 'uuid' })
+    organizationId!: string;
+    @Property({ type: 'text' })
+    name!: string;
+    /** Starter key this was saved from, when it was. Not a second identity. */
+    @Property({ type: 'text', nullable: true })
+    key?: string | null;
+    @Property({ type: 'jsonb' })
+    document!: Record<string, unknown>;
+    @Property({ type: 'text', nullable: true })
+    origin?: 'ai' | 'mcp' | null;
+    @Property({ name: 'reviewed_at', type: Date, nullable: true })
+    reviewedAt?: Date | null;
+    @Property({ name: 'created_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() })
+    createdAt!: Date;
+    @Property({ name: 'updated_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date(), onUpdate: () => new Date() })
+    updatedAt!: Date;
+    @Property({ name: 'deleted_at', type: Date, nullable: true })
+    deletedAt?: Date | null;
 }

@@ -23,4 +23,5 @@ export const RUN_STATUS_VARIANTS: Record<string, StatusBadgeVariant> = {
   completed: 'success',
   failed: 'error',
   dead: 'error',
+  exited: 'neutral',
 }

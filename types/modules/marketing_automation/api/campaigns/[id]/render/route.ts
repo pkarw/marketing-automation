@@ -51,6 +51,7 @@ const bodySchema = z.object({
      * The preview has to match the textarea, not the last save. Only the fields a message is made of
      * are accepted; anything else stays the stored step, so a draft cannot change who the step writes to.
      */
+    variantId: z.string().trim().min(1).max(40).optional(),
     draftParams: z.object({
         subject: z.string().max(500).optional(),
         bodyHtml: z.string().max(200000).optional(),
@@ -135,10 +136,27 @@ export async function POST(req: Request) {
         campaignId: campaign.id,
         trigger: {},
     };
-    const stepParams = params.data as {
-        subject: string;
-        bodyHtml: string;
-        bodyText?: string;
+    const chosen = parsed.data.variantId
+        ? ((campaign.broadcastConfig as {
+            abTest?: {
+                variants?: Array<{
+                    id?: string;
+                    subject?: string;
+                }>;
+            };
+        } | null)?.abTest?.variants ?? [])
+            .find((entry) => entry.id === parsed.data.variantId)
+        : undefined;
+    if (parsed.data.variantId && !chosen?.subject) {
+        return NextResponse.json({ error: 'Unknown variant', code: 'marketing_automation.validation.unknownVariant' }, { status: 400 });
+    }
+    const stepParams = {
+        ...(params.data as {
+            subject: string;
+            bodyHtml: string;
+            bodyText?: string;
+        }),
+        ...(chosen?.subject ? { subject: chosen.subject } : {}),
     };
     const [blocks, preferencesLink] = await Promise.all([
         loadContentBlocks(em, scope, referencedBlockKeys(stepParams.bodyHtml)),

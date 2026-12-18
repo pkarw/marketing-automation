@@ -3,7 +3,7 @@ import { organizationScopeRequiredResponse, resolveActiveOrganizationId } from "
 import type { EntityManager } from "@mikro-orm/postgresql";
 import { getAuthFromRequest } from "@open-mercato/shared/lib/auth/server";
 import { createRequestContainer } from "@open-mercato/shared/lib/di/container";
-import { MarketingCampaign, MarketingMessageSend } from "../../../../data/entities.js";
+import { MarketingCampaign, MarketingCampaignRun, MarketingMessageSend } from "../../../../data/entities.js";
 import { campaignDefinitionSchema } from "../../../../data/validators.js";
 import { describeLanes, readVariants } from "../../../../lib/engine/split.js";
 import type { CampaignStep } from "../../../../lib/engine/types.js";
@@ -189,6 +189,12 @@ export async function GET(req: Request) {
     const winners = [...new Set(splits.map((result) => result.stepId))]
         .map((stepId) => pickSplitWinner(splits, stepId, minimumSends, winnerMetric))
         .filter((winner): winner is NonNullable<typeof winner> => winner !== null);
+    const stoppedEarly = await em.count(MarketingCampaignRun, {
+        campaignId: campaign.id,
+        tenantId: scope.tenantId,
+        organizationId: scope.organizationId,
+        status: 'exited',
+    });
     return NextResponse.json({
         campaign: { id: campaign.id, name: campaign.name },
         sends: { sent, suppressed },
@@ -207,6 +213,11 @@ export async function GET(req: Request) {
         daily,
         winners,
         attribution,
+        /**
+         * Runs that left because `definition.exit` matched. Not revenue, and not a goal: a lifetime cap
+         * and an order both land here, so the label stays "stopped early".
+         */
+        stoppedEarly,
         /** `winnerMetric` is reported so the screen can say what a verdict was judged on, not just who won. */
         settings: { windowDays, minimumSends, winnerMetric },
     });

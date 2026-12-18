@@ -7,7 +7,7 @@ var __decorate = (this && this.__decorate) || function (decorators, target, key,
 var __metadata = (this && this.__metadata) || function (k, v) {
     if (typeof Reflect === "object" && typeof Reflect.metadata === "function") return Reflect.metadata(k, v);
 };
-var _a, _b, _c, _d, _e, _f, _g, _h, _j, _k, _l, _m, _o, _p, _q, _r, _s, _t, _u, _v, _w, _x, _y, _z, _0, _1, _2, _3, _4, _5, _6, _7, _8, _9, _10, _11, _12, _13, _14, _15, _16, _17, _18, _19, _20, _21, _22, _23, _24, _25, _26, _27, _28, _29, _30, _31, _32, _33, _34, _35, _36, _37, _38, _39, _40, _41, _42, _43, _44, _45, _46, _47, _48, _49, _50, _51, _52, _53;
+var _a, _b, _c, _d, _e, _f, _g, _h, _j, _k, _l, _m, _o, _p, _q, _r, _s, _t, _u, _v, _w, _x, _y, _z, _0, _1, _2, _3, _4, _5, _6, _7, _8, _9, _10, _11, _12, _13, _14, _15, _16, _17, _18, _19, _20, _21, _22, _23, _24, _25, _26, _27, _28, _29, _30, _31, _32, _33, _34, _35, _36, _37, _38, _39, _40, _41, _42, _43, _44, _45, _46, _47, _48, _49, _50, _51, _52, _53, _54, _55, _56, _57, _58, _59, _60, _61, _62, _63, _64, _65, _66, _67, _68, _69;
 import { OptionalProps } from "@mikro-orm/core";
 import { Entity, Index, PrimaryKey, Property, Unique } from "@mikro-orm/decorators/legacy";
 /**
@@ -58,12 +58,28 @@ __decorate([
     __metadata("design:type", typeof (_c = typeof Record !== "undefined" && Record) === "function" ? _c : Object)
 ], MarketingCampaign.prototype, "definition", void 0);
 __decorate([
+    Property({ type: 'text', default: 'journey' }),
+    __metadata("design:type", String)
+], MarketingCampaign.prototype, "mode", void 0);
+__decorate([
+    Property({ name: 'broadcast_config', type: 'jsonb', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingCampaign.prototype, "broadcastConfig", void 0);
+__decorate([
+    Property({ type: 'text', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingCampaign.prototype, "origin", void 0);
+__decorate([
+    Property({ name: 'reviewed_at', type: Date, nullable: true }),
+    __metadata("design:type", Object)
+], MarketingCampaign.prototype, "reviewedAt", void 0);
+__decorate([
     Property({ name: 'created_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() }),
-    __metadata("design:type", typeof (_d = typeof Date !== "undefined" && Date) === "function" ? _d : Object)
+    __metadata("design:type", typeof (_f = typeof Date !== "undefined" && Date) === "function" ? _f : Object)
 ], MarketingCampaign.prototype, "createdAt", void 0);
 __decorate([
     Property({ name: 'updated_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date(), onUpdate: () => new Date() }),
-    __metadata("design:type", typeof (_e = typeof Date !== "undefined" && Date) === "function" ? _e : Object)
+    __metadata("design:type", typeof (_g = typeof Date !== "undefined" && Date) === "function" ? _g : Object)
 ], MarketingCampaign.prototype, "updatedAt", void 0);
 __decorate([
     Property({ name: 'deleted_at', type: Date, nullable: true }),
@@ -138,11 +154,11 @@ __decorate([
 ], MarketingCampaignTrigger.prototype, "lastSweptAt", void 0);
 __decorate([
     Property({ name: 'created_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() }),
-    __metadata("design:type", typeof (_j = typeof Date !== "undefined" && Date) === "function" ? _j : Object)
+    __metadata("design:type", typeof (_l = typeof Date !== "undefined" && Date) === "function" ? _l : Object)
 ], MarketingCampaignTrigger.prototype, "createdAt", void 0);
 __decorate([
     Property({ name: 'updated_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date(), onUpdate: () => new Date() }),
-    __metadata("design:type", typeof (_k = typeof Date !== "undefined" && Date) === "function" ? _k : Object)
+    __metadata("design:type", typeof (_m = typeof Date !== "undefined" && Date) === "function" ? _m : Object)
 ], MarketingCampaignTrigger.prototype, "updatedAt", void 0);
 MarketingCampaignTrigger = __decorate([
     Entity({ tableName: 'marketing_campaign_triggers' }),
@@ -200,7 +216,7 @@ __decorate([
 ], MarketingCampaignRun.prototype, "variantChoices", void 0);
 __decorate([
     Property({ type: 'jsonb' }),
-    __metadata("design:type", typeof (_m = typeof Record !== "undefined" && Record) === "function" ? _m : Object)
+    __metadata("design:type", typeof (_p = typeof Record !== "undefined" && Record) === "function" ? _p : Object)
 ], MarketingCampaignRun.prototype, "context", void 0);
 __decorate([
     Property({ name: 'trigger_context', type: 'json', nullable: true }),
@@ -248,7 +264,7 @@ __decorate([
 ], MarketingCampaignRun.prototype, "nextRetryAt", void 0);
 __decorate([
     Property({ name: 'started_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() }),
-    __metadata("design:type", typeof (_s = typeof Date !== "undefined" && Date) === "function" ? _s : Object)
+    __metadata("design:type", typeof (_u = typeof Date !== "undefined" && Date) === "function" ? _u : Object)
 ], MarketingCampaignRun.prototype, "startedAt", void 0);
 __decorate([
     Property({ name: 'completed_at', type: Date, nullable: true }),
@@ -256,11 +272,11 @@ __decorate([
 ], MarketingCampaignRun.prototype, "completedAt", void 0);
 __decorate([
     Property({ name: 'created_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() }),
-    __metadata("design:type", typeof (_u = typeof Date !== "undefined" && Date) === "function" ? _u : Object)
+    __metadata("design:type", typeof (_w = typeof Date !== "undefined" && Date) === "function" ? _w : Object)
 ], MarketingCampaignRun.prototype, "createdAt", void 0);
 __decorate([
     Property({ name: 'updated_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date(), onUpdate: () => new Date() }),
-    __metadata("design:type", typeof (_v = typeof Date !== "undefined" && Date) === "function" ? _v : Object)
+    __metadata("design:type", typeof (_x = typeof Date !== "undefined" && Date) === "function" ? _x : Object)
 ], MarketingCampaignRun.prototype, "updatedAt", void 0);
 MarketingCampaignRun = __decorate([
     Entity({ tableName: 'marketing_campaign_runs' })
@@ -342,7 +358,7 @@ __decorate([
 ], MarketingDispatchDeadLetter.prototype, "campaignId", void 0);
 __decorate([
     Property({ type: 'jsonb' }),
-    __metadata("design:type", typeof (_w = typeof Record !== "undefined" && Record) === "function" ? _w : Object)
+    __metadata("design:type", typeof (_y = typeof Record !== "undefined" && Record) === "function" ? _y : Object)
 ], MarketingDispatchDeadLetter.prototype, "payload", void 0);
 __decorate([
     Property({ type: 'text' }),
@@ -350,11 +366,11 @@ __decorate([
 ], MarketingDispatchDeadLetter.prototype, "error", void 0);
 __decorate([
     Property({ name: 'created_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() }),
-    __metadata("design:type", typeof (_x = typeof Date !== "undefined" && Date) === "function" ? _x : Object)
+    __metadata("design:type", typeof (_z = typeof Date !== "undefined" && Date) === "function" ? _z : Object)
 ], MarketingDispatchDeadLetter.prototype, "createdAt", void 0);
 __decorate([
     Property({ name: 'updated_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date(), onUpdate: () => new Date() }),
-    __metadata("design:type", typeof (_y = typeof Date !== "undefined" && Date) === "function" ? _y : Object)
+    __metadata("design:type", typeof (_0 = typeof Date !== "undefined" && Date) === "function" ? _0 : Object)
 ], MarketingDispatchDeadLetter.prototype, "updatedAt", void 0);
 MarketingDispatchDeadLetter = __decorate([
     Entity({ tableName: 'marketing_dispatch_dead_letters' }),
@@ -413,15 +429,15 @@ __decorate([
 ], MarketingMessageSend.prototype, "suppressionReason", void 0);
 __decorate([
     Property({ name: 'sent_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() }),
-    __metadata("design:type", typeof (_z = typeof Date !== "undefined" && Date) === "function" ? _z : Object)
+    __metadata("design:type", typeof (_1 = typeof Date !== "undefined" && Date) === "function" ? _1 : Object)
 ], MarketingMessageSend.prototype, "sentAt", void 0);
 __decorate([
     Property({ name: 'created_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() }),
-    __metadata("design:type", typeof (_0 = typeof Date !== "undefined" && Date) === "function" ? _0 : Object)
+    __metadata("design:type", typeof (_2 = typeof Date !== "undefined" && Date) === "function" ? _2 : Object)
 ], MarketingMessageSend.prototype, "createdAt", void 0);
 __decorate([
     Property({ name: 'updated_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date(), onUpdate: () => new Date() }),
-    __metadata("design:type", typeof (_1 = typeof Date !== "undefined" && Date) === "function" ? _1 : Object)
+    __metadata("design:type", typeof (_3 = typeof Date !== "undefined" && Date) === "function" ? _3 : Object)
 ], MarketingMessageSend.prototype, "updatedAt", void 0);
 MarketingMessageSend = __decorate([
     Entity({ tableName: 'marketing_message_sends' }),
@@ -492,11 +508,11 @@ __decorate([
 ], MarketingMessageSendEvent.prototype, "linkUrl", void 0);
 __decorate([
     Property({ name: 'occurred_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() }),
-    __metadata("design:type", typeof (_2 = typeof Date !== "undefined" && Date) === "function" ? _2 : Object)
+    __metadata("design:type", typeof (_4 = typeof Date !== "undefined" && Date) === "function" ? _4 : Object)
 ], MarketingMessageSendEvent.prototype, "occurredAt", void 0);
 __decorate([
     Property({ name: 'created_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() }),
-    __metadata("design:type", typeof (_3 = typeof Date !== "undefined" && Date) === "function" ? _3 : Object)
+    __metadata("design:type", typeof (_5 = typeof Date !== "undefined" && Date) === "function" ? _5 : Object)
 ], MarketingMessageSendEvent.prototype, "createdAt", void 0);
 MarketingMessageSendEvent = __decorate([
     Entity({ tableName: 'marketing_message_send_events' }),
@@ -564,11 +580,11 @@ __decorate([
 ], MarketingCustomerScoreEntry.prototype, "ruleSequence", void 0);
 __decorate([
     Property({ name: 'occurred_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() }),
-    __metadata("design:type", typeof (_4 = typeof Date !== "undefined" && Date) === "function" ? _4 : Object)
+    __metadata("design:type", typeof (_6 = typeof Date !== "undefined" && Date) === "function" ? _6 : Object)
 ], MarketingCustomerScoreEntry.prototype, "occurredAt", void 0);
 __decorate([
     Property({ name: 'created_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() }),
-    __metadata("design:type", typeof (_5 = typeof Date !== "undefined" && Date) === "function" ? _5 : Object)
+    __metadata("design:type", typeof (_7 = typeof Date !== "undefined" && Date) === "function" ? _7 : Object)
 ], MarketingCustomerScoreEntry.prototype, "createdAt", void 0);
 MarketingCustomerScoreEntry = __decorate([
     Entity({ tableName: 'marketing_customer_score_entries' }),
@@ -650,11 +666,11 @@ __decorate([
 ], MarketingConsent.prototype, "source", void 0);
 __decorate([
     Property({ name: 'created_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() }),
-    __metadata("design:type", typeof (_6 = typeof Date !== "undefined" && Date) === "function" ? _6 : Object)
+    __metadata("design:type", typeof (_8 = typeof Date !== "undefined" && Date) === "function" ? _8 : Object)
 ], MarketingConsent.prototype, "createdAt", void 0);
 __decorate([
     Property({ name: 'updated_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date(), onUpdate: () => new Date() }),
-    __metadata("design:type", typeof (_7 = typeof Date !== "undefined" && Date) === "function" ? _7 : Object)
+    __metadata("design:type", typeof (_9 = typeof Date !== "undefined" && Date) === "function" ? _9 : Object)
 ], MarketingConsent.prototype, "updatedAt", void 0);
 MarketingConsent = __decorate([
     Entity({ tableName: 'marketing_consents' }),
@@ -709,7 +725,7 @@ __decorate([
 ], MarketingConsentEvent.prototype, "campaignId", void 0);
 __decorate([
     Property({ name: 'occurred_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() }),
-    __metadata("design:type", typeof (_8 = typeof Date !== "undefined" && Date) === "function" ? _8 : Object)
+    __metadata("design:type", typeof (_10 = typeof Date !== "undefined" && Date) === "function" ? _10 : Object)
 ], MarketingConsentEvent.prototype, "occurredAt", void 0);
 MarketingConsentEvent = __decorate([
     Entity({ tableName: 'marketing_consent_events' }),
@@ -767,7 +783,7 @@ __decorate([
 ], MarketingSurveyPrompt.prototype, "comment", void 0);
 __decorate([
     Property({ name: 'asked_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() }),
-    __metadata("design:type", typeof (_9 = typeof Date !== "undefined" && Date) === "function" ? _9 : Object)
+    __metadata("design:type", typeof (_11 = typeof Date !== "undefined" && Date) === "function" ? _11 : Object)
 ], MarketingSurveyPrompt.prototype, "askedAt", void 0);
 __decorate([
     Property({ name: 'sent_at', type: Date, nullable: true }),
@@ -822,11 +838,11 @@ __decorate([
 ], MarketingContentBlock.prototype, "html", void 0);
 __decorate([
     Property({ name: 'created_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() }),
-    __metadata("design:type", typeof (_12 = typeof Date !== "undefined" && Date) === "function" ? _12 : Object)
+    __metadata("design:type", typeof (_14 = typeof Date !== "undefined" && Date) === "function" ? _14 : Object)
 ], MarketingContentBlock.prototype, "createdAt", void 0);
 __decorate([
     Property({ name: 'updated_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date(), onUpdate: () => new Date() }),
-    __metadata("design:type", typeof (_13 = typeof Date !== "undefined" && Date) === "function" ? _13 : Object)
+    __metadata("design:type", typeof (_15 = typeof Date !== "undefined" && Date) === "function" ? _15 : Object)
 ], MarketingContentBlock.prototype, "updatedAt", void 0);
 __decorate([
     Property({ name: 'deleted_at', type: Date, nullable: true }),
@@ -895,11 +911,11 @@ __decorate([
 ], MarketingInboundHook.prototype, "lastOutcome", void 0);
 __decorate([
     Property({ name: 'created_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() }),
-    __metadata("design:type", typeof (_17 = typeof Date !== "undefined" && Date) === "function" ? _17 : Object)
+    __metadata("design:type", typeof (_19 = typeof Date !== "undefined" && Date) === "function" ? _19 : Object)
 ], MarketingInboundHook.prototype, "createdAt", void 0);
 __decorate([
     Property({ name: 'updated_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date(), onUpdate: () => new Date() }),
-    __metadata("design:type", typeof (_18 = typeof Date !== "undefined" && Date) === "function" ? _18 : Object)
+    __metadata("design:type", typeof (_20 = typeof Date !== "undefined" && Date) === "function" ? _20 : Object)
 ], MarketingInboundHook.prototype, "updatedAt", void 0);
 __decorate([
     Property({ name: 'deleted_at', type: Date, nullable: true }),
@@ -946,7 +962,7 @@ __decorate([
 ], MarketingCampaignRevision.prototype, "name", void 0);
 __decorate([
     Property({ type: 'json' }),
-    __metadata("design:type", typeof (_20 = typeof Record !== "undefined" && Record) === "function" ? _20 : Object)
+    __metadata("design:type", typeof (_22 = typeof Record !== "undefined" && Record) === "function" ? _22 : Object)
 ], MarketingCampaignRevision.prototype, "definition", void 0);
 __decorate([
     Property({ type: 'json' }),
@@ -961,8 +977,16 @@ __decorate([
     __metadata("design:type", String)
 ], MarketingCampaignRevision.prototype, "note", void 0);
 __decorate([
+    Property({ type: 'text', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingCampaignRevision.prototype, "origin", void 0);
+__decorate([
+    Property({ name: 'reviewed_at', type: Date, nullable: true }),
+    __metadata("design:type", Object)
+], MarketingCampaignRevision.prototype, "reviewedAt", void 0);
+__decorate([
     Property({ name: 'created_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() }),
-    __metadata("design:type", typeof (_21 = typeof Date !== "undefined" && Date) === "function" ? _21 : Object)
+    __metadata("design:type", typeof (_24 = typeof Date !== "undefined" && Date) === "function" ? _24 : Object)
 ], MarketingCampaignRevision.prototype, "createdAt", void 0);
 MarketingCampaignRevision = __decorate([
     Entity({ tableName: 'marketing_campaign_revisions' }),
@@ -1001,7 +1025,7 @@ __decorate([
 ], MarketingJobRun.prototype, "campaignId", void 0);
 __decorate([
     Property({ name: 'started_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() }),
-    __metadata("design:type", typeof (_22 = typeof Date !== "undefined" && Date) === "function" ? _22 : Object)
+    __metadata("design:type", typeof (_25 = typeof Date !== "undefined" && Date) === "function" ? _25 : Object)
 ], MarketingJobRun.prototype, "startedAt", void 0);
 __decorate([
     Property({ name: 'finished_at', type: Date, nullable: true }),
@@ -1074,7 +1098,7 @@ __decorate([
 ], MarketingInboundRequest.prototype, "bodyBytes", void 0);
 __decorate([
     Property({ name: 'received_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() }),
-    __metadata("design:type", typeof (_26 = typeof Date !== "undefined" && Date) === "function" ? _26 : Object)
+    __metadata("design:type", typeof (_29 = typeof Date !== "undefined" && Date) === "function" ? _29 : Object)
 ], MarketingInboundRequest.prototype, "receivedAt", void 0);
 MarketingInboundRequest = __decorate([
     Entity({ tableName: 'marketing_inbound_requests' }),
@@ -1113,11 +1137,11 @@ __decorate([
 ], MarketingReferralCode.prototype, "code", void 0);
 __decorate([
     Property({ name: 'created_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() }),
-    __metadata("design:type", typeof (_27 = typeof Date !== "undefined" && Date) === "function" ? _27 : Object)
+    __metadata("design:type", typeof (_30 = typeof Date !== "undefined" && Date) === "function" ? _30 : Object)
 ], MarketingReferralCode.prototype, "createdAt", void 0);
 __decorate([
     Property({ name: 'updated_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date(), onUpdate: () => new Date() }),
-    __metadata("design:type", typeof (_28 = typeof Date !== "undefined" && Date) === "function" ? _28 : Object)
+    __metadata("design:type", typeof (_31 = typeof Date !== "undefined" && Date) === "function" ? _31 : Object)
 ], MarketingReferralCode.prototype, "updatedAt", void 0);
 __decorate([
     Property({ name: 'deleted_at', type: Date, nullable: true }),
@@ -1189,7 +1213,7 @@ __decorate([
 ], MarketingReferralRedemption.prototype, "convertedAt", void 0);
 __decorate([
     Property({ name: 'created_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() }),
-    __metadata("design:type", typeof (_31 = typeof Date !== "undefined" && Date) === "function" ? _31 : Object)
+    __metadata("design:type", typeof (_34 = typeof Date !== "undefined" && Date) === "function" ? _34 : Object)
 ], MarketingReferralRedemption.prototype, "createdAt", void 0);
 MarketingReferralRedemption = __decorate([
     Entity({ tableName: 'marketing_referral_redemptions' }),
@@ -1240,11 +1264,11 @@ __decorate([
 ], MarketingSegment.prototype, "expression", void 0);
 __decorate([
     Property({ name: 'created_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() }),
-    __metadata("design:type", typeof (_33 = typeof Date !== "undefined" && Date) === "function" ? _33 : Object)
+    __metadata("design:type", typeof (_36 = typeof Date !== "undefined" && Date) === "function" ? _36 : Object)
 ], MarketingSegment.prototype, "createdAt", void 0);
 __decorate([
     Property({ name: 'updated_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date(), onUpdate: () => new Date() }),
-    __metadata("design:type", typeof (_34 = typeof Date !== "undefined" && Date) === "function" ? _34 : Object)
+    __metadata("design:type", typeof (_37 = typeof Date !== "undefined" && Date) === "function" ? _37 : Object)
 ], MarketingSegment.prototype, "updatedAt", void 0);
 __decorate([
     Property({ name: 'deleted_at', type: Date, nullable: true }),
@@ -1298,7 +1322,7 @@ __decorate([
 ], MarketingSegmentSnapshot.prototype, "qualifier", void 0);
 __decorate([
     Property({ name: 'taken_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() }),
-    __metadata("design:type", typeof (_36 = typeof Date !== "undefined" && Date) === "function" ? _36 : Object)
+    __metadata("design:type", typeof (_39 = typeof Date !== "undefined" && Date) === "function" ? _39 : Object)
 ], MarketingSegmentSnapshot.prototype, "takenAt", void 0);
 MarketingSegmentSnapshot = __decorate([
     Entity({ tableName: 'marketing_segment_snapshots' }),
@@ -1361,11 +1385,11 @@ __decorate([
 ], MarketingProductWatch.prototype, "notifiedCount", void 0);
 __decorate([
     Property({ name: 'created_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() }),
-    __metadata("design:type", typeof (_39 = typeof Date !== "undefined" && Date) === "function" ? _39 : Object)
+    __metadata("design:type", typeof (_42 = typeof Date !== "undefined" && Date) === "function" ? _42 : Object)
 ], MarketingProductWatch.prototype, "createdAt", void 0);
 __decorate([
     Property({ name: 'updated_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date(), onUpdate: () => new Date() }),
-    __metadata("design:type", typeof (_40 = typeof Date !== "undefined" && Date) === "function" ? _40 : Object)
+    __metadata("design:type", typeof (_43 = typeof Date !== "undefined" && Date) === "function" ? _43 : Object)
 ], MarketingProductWatch.prototype, "updatedAt", void 0);
 __decorate([
     Property({ name: 'deleted_at', type: Date, nullable: true }),
@@ -1424,11 +1448,11 @@ __decorate([
 ], MarketingContactPreference.prototype, "source", void 0);
 __decorate([
     Property({ name: 'created_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() }),
-    __metadata("design:type", typeof (_43 = typeof Date !== "undefined" && Date) === "function" ? _43 : Object)
+    __metadata("design:type", typeof (_46 = typeof Date !== "undefined" && Date) === "function" ? _46 : Object)
 ], MarketingContactPreference.prototype, "createdAt", void 0);
 __decorate([
     Property({ name: 'updated_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date(), onUpdate: () => new Date() }),
-    __metadata("design:type", typeof (_44 = typeof Date !== "undefined" && Date) === "function" ? _44 : Object)
+    __metadata("design:type", typeof (_47 = typeof Date !== "undefined" && Date) === "function" ? _47 : Object)
 ], MarketingContactPreference.prototype, "updatedAt", void 0);
 MarketingContactPreference = __decorate([
     Entity({ tableName: 'marketing_contact_preferences' }),
@@ -1467,7 +1491,7 @@ __decorate([
 ], MarketingValueBoundaries.prototype, "tenantId", void 0);
 __decorate([
     Property({ type: 'jsonb' }),
-    __metadata("design:type", typeof (_45 = typeof Record !== "undefined" && Record) === "function" ? _45 : Object)
+    __metadata("design:type", typeof (_48 = typeof Record !== "undefined" && Record) === "function" ? _48 : Object)
 ], MarketingValueBoundaries.prototype, "boundaries", void 0);
 __decorate([
     Property({ name: 'buyer_count', type: 'int', default: 0 }),
@@ -1475,15 +1499,15 @@ __decorate([
 ], MarketingValueBoundaries.prototype, "buyerCount", void 0);
 __decorate([
     Property({ name: 'computed_at', type: Date, defaultRaw: 'now()' }),
-    __metadata("design:type", typeof (_46 = typeof Date !== "undefined" && Date) === "function" ? _46 : Object)
+    __metadata("design:type", typeof (_49 = typeof Date !== "undefined" && Date) === "function" ? _49 : Object)
 ], MarketingValueBoundaries.prototype, "computedAt", void 0);
 __decorate([
     Property({ name: 'created_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() }),
-    __metadata("design:type", typeof (_47 = typeof Date !== "undefined" && Date) === "function" ? _47 : Object)
+    __metadata("design:type", typeof (_50 = typeof Date !== "undefined" && Date) === "function" ? _50 : Object)
 ], MarketingValueBoundaries.prototype, "createdAt", void 0);
 __decorate([
     Property({ name: 'updated_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date(), onUpdate: () => new Date() }),
-    __metadata("design:type", typeof (_48 = typeof Date !== "undefined" && Date) === "function" ? _48 : Object)
+    __metadata("design:type", typeof (_51 = typeof Date !== "undefined" && Date) === "function" ? _51 : Object)
 ], MarketingValueBoundaries.prototype, "updatedAt", void 0);
 MarketingValueBoundaries = __decorate([
     Entity({ tableName: 'marketing_value_boundaries' }),
@@ -1539,11 +1563,11 @@ __decorate([
 ], MarketingScoreRule.prototype, "isEnabled", void 0);
 __decorate([
     Property({ name: 'created_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() }),
-    __metadata("design:type", typeof (_50 = typeof Date !== "undefined" && Date) === "function" ? _50 : Object)
+    __metadata("design:type", typeof (_53 = typeof Date !== "undefined" && Date) === "function" ? _53 : Object)
 ], MarketingScoreRule.prototype, "createdAt", void 0);
 __decorate([
     Property({ name: 'updated_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date(), onUpdate: () => new Date() }),
-    __metadata("design:type", typeof (_51 = typeof Date !== "undefined" && Date) === "function" ? _51 : Object)
+    __metadata("design:type", typeof (_54 = typeof Date !== "undefined" && Date) === "function" ? _54 : Object)
 ], MarketingScoreRule.prototype, "updatedAt", void 0);
 __decorate([
     Property({ name: 'deleted_at', type: Date, nullable: true }),
@@ -1583,10 +1607,211 @@ __decorate([
 ], MarketingSubjectErasure.prototype, "subjectEntityId", void 0);
 __decorate([
     Property({ name: 'erased_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() }),
-    __metadata("design:type", typeof (_53 = typeof Date !== "undefined" && Date) === "function" ? _53 : Object)
+    __metadata("design:type", typeof (_56 = typeof Date !== "undefined" && Date) === "function" ? _56 : Object)
 ], MarketingSubjectErasure.prototype, "erasedAt", void 0);
 MarketingSubjectErasure = __decorate([
     Entity({ tableName: 'marketing_subject_erasures' }),
     Unique({ name: 'marketing_subject_erasures_subject_uniq', properties: ['tenantId', 'organizationId', 'subjectEntityId'] })
 ], MarketingSubjectErasure);
 export { MarketingSubjectErasure };
+/**
+ * Blind index from a normalised email HMAC to the customer it belongs to.
+ *
+ * The platform helper that looks an address up decrypts at most 500 people. This table is the
+ * module's own answer: the address is never stored, only a keyed HMAC, and erasure unlinks the
+ * subject rather than deleting the row.
+ */
+let MarketingEmailIndex = class MarketingEmailIndex {
+};
+__decorate([
+    PrimaryKey({ type: 'uuid', defaultRaw: 'gen_random_uuid()' }),
+    __metadata("design:type", String)
+], MarketingEmailIndex.prototype, "id", void 0);
+__decorate([
+    Property({ name: 'tenant_id', type: 'uuid' }),
+    __metadata("design:type", String)
+], MarketingEmailIndex.prototype, "tenantId", void 0);
+__decorate([
+    Property({ name: 'organization_id', type: 'uuid' }),
+    __metadata("design:type", String)
+], MarketingEmailIndex.prototype, "organizationId", void 0);
+__decorate([
+    Property({ name: 'email_hmac', type: 'text' }),
+    __metadata("design:type", String)
+], MarketingEmailIndex.prototype, "emailHmac", void 0);
+__decorate([
+    Property({ name: 'subject_entity_id', type: 'uuid', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingEmailIndex.prototype, "subjectEntityId", void 0);
+__decorate([
+    Property({ name: 'created_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() }),
+    __metadata("design:type", typeof (_57 = typeof Date !== "undefined" && Date) === "function" ? _57 : Object)
+], MarketingEmailIndex.prototype, "createdAt", void 0);
+__decorate([
+    Property({ name: 'updated_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date(), onUpdate: () => new Date() }),
+    __metadata("design:type", typeof (_58 = typeof Date !== "undefined" && Date) === "function" ? _58 : Object)
+], MarketingEmailIndex.prototype, "updatedAt", void 0);
+MarketingEmailIndex = __decorate([
+    Entity({ tableName: 'marketing_email_index' }),
+    Unique({
+        name: 'marketing_email_index_subject_uq',
+        properties: ['tenantId', 'organizationId', 'emailHmac', 'subjectEntityId'],
+    }),
+    Index({ name: 'marketing_email_index_hmac_idx', properties: ['tenantId', 'organizationId', 'emailHmac'] })
+], MarketingEmailIndex);
+export { MarketingEmailIndex };
+/** One brand kit per tenant and organization. The compiler reads it when a block does not override it. */
+let MarketingBrandKit = class MarketingBrandKit {
+};
+__decorate([
+    PrimaryKey({ type: 'uuid', defaultRaw: 'gen_random_uuid()' }),
+    __metadata("design:type", String)
+], MarketingBrandKit.prototype, "id", void 0);
+__decorate([
+    Property({ name: 'tenant_id', type: 'uuid' }),
+    __metadata("design:type", String)
+], MarketingBrandKit.prototype, "tenantId", void 0);
+__decorate([
+    Property({ name: 'organization_id', type: 'uuid' }),
+    __metadata("design:type", String)
+], MarketingBrandKit.prototype, "organizationId", void 0);
+__decorate([
+    Property({ type: 'jsonb' }),
+    __metadata("design:type", typeof (_59 = typeof Record !== "undefined" && Record) === "function" ? _59 : Object)
+], MarketingBrandKit.prototype, "kit", void 0);
+__decorate([
+    Property({ name: 'created_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() }),
+    __metadata("design:type", typeof (_60 = typeof Date !== "undefined" && Date) === "function" ? _60 : Object)
+], MarketingBrandKit.prototype, "createdAt", void 0);
+__decorate([
+    Property({ name: 'updated_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date(), onUpdate: () => new Date() }),
+    __metadata("design:type", typeof (_61 = typeof Date !== "undefined" && Date) === "function" ? _61 : Object)
+], MarketingBrandKit.prototype, "updatedAt", void 0);
+MarketingBrandKit = __decorate([
+    Entity({ tableName: 'marketing_brand_kits' }),
+    Unique({ name: 'marketing_brand_kits_scope_uq', properties: ['tenantId', 'organizationId'] })
+], MarketingBrandKit);
+export { MarketingBrandKit };
+/**
+ * A run parked on `wait_for_event`.
+ *
+ * Indexed by the event and the subject so an incoming event wakes the run in one lookup instead of
+ * scanning every parked journey. The resume worker fires the timeout branch when `timeout_at` passes
+ * and the row is still `waiting`.
+ */
+let MarketingRunWait = class MarketingRunWait {
+};
+__decorate([
+    PrimaryKey({ type: 'uuid', defaultRaw: 'gen_random_uuid()' }),
+    __metadata("design:type", String)
+], MarketingRunWait.prototype, "id", void 0);
+__decorate([
+    Property({ name: 'tenant_id', type: 'uuid' }),
+    __metadata("design:type", String)
+], MarketingRunWait.prototype, "tenantId", void 0);
+__decorate([
+    Property({ name: 'organization_id', type: 'uuid' }),
+    __metadata("design:type", String)
+], MarketingRunWait.prototype, "organizationId", void 0);
+__decorate([
+    Property({ name: 'run_id', type: 'uuid' }),
+    __metadata("design:type", String)
+], MarketingRunWait.prototype, "runId", void 0);
+__decorate([
+    Property({ name: 'campaign_id', type: 'uuid' }),
+    __metadata("design:type", String)
+], MarketingRunWait.prototype, "campaignId", void 0);
+__decorate([
+    Property({ name: 'subject_entity_id', type: 'uuid', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingRunWait.prototype, "subjectEntityId", void 0);
+__decorate([
+    Property({ name: 'event_id', type: 'text' }),
+    __metadata("design:type", String)
+], MarketingRunWait.prototype, "eventId", void 0);
+__decorate([
+    Property({ name: 'step_id', type: 'text' }),
+    __metadata("design:type", String)
+], MarketingRunWait.prototype, "stepId", void 0);
+__decorate([
+    Property({ name: 'timeout_at', type: Date }),
+    __metadata("design:type", typeof (_62 = typeof Date !== "undefined" && Date) === "function" ? _62 : Object)
+], MarketingRunWait.prototype, "timeoutAt", void 0);
+__decorate([
+    Property({ type: 'text', default: 'waiting' }),
+    __metadata("design:type", String)
+], MarketingRunWait.prototype, "status", void 0);
+__decorate([
+    Property({ name: 'created_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() }),
+    __metadata("design:type", typeof (_63 = typeof Date !== "undefined" && Date) === "function" ? _63 : Object)
+], MarketingRunWait.prototype, "createdAt", void 0);
+__decorate([
+    Property({ name: 'updated_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date(), onUpdate: () => new Date() }),
+    __metadata("design:type", typeof (_64 = typeof Date !== "undefined" && Date) === "function" ? _64 : Object)
+], MarketingRunWait.prototype, "updatedAt", void 0);
+MarketingRunWait = __decorate([
+    Entity({ tableName: 'marketing_run_waits' }),
+    Unique({ name: 'marketing_run_waits_step_uq', properties: ['tenantId', 'organizationId', 'runId', 'stepId'] }),
+    Index({ name: 'marketing_run_waits_event_idx', properties: ['tenantId', 'organizationId', 'eventId', 'subjectEntityId', 'status'] }),
+    Index({ name: 'marketing_run_waits_run_idx', properties: ['tenantId', 'organizationId', 'runId', 'status'] }),
+    Index({ name: 'marketing_run_waits_timeout_idx', properties: ['status', 'timeoutAt'] })
+], MarketingRunWait);
+export { MarketingRunWait };
+/**
+ * A saved email document.
+ *
+ * Starter templates live in code (`lib/email/starter-templates.ts`). A row here is one a tenant
+ * saved, including a copy of a starter. `key` is null for a freeform template and set when it was
+ * saved from a starter, and it is not editable after create.
+ */
+let MarketingEmailTemplate = class MarketingEmailTemplate {
+};
+__decorate([
+    PrimaryKey({ type: 'uuid', defaultRaw: 'gen_random_uuid()' }),
+    __metadata("design:type", String)
+], MarketingEmailTemplate.prototype, "id", void 0);
+__decorate([
+    Property({ name: 'tenant_id', type: 'uuid' }),
+    __metadata("design:type", String)
+], MarketingEmailTemplate.prototype, "tenantId", void 0);
+__decorate([
+    Property({ name: 'organization_id', type: 'uuid' }),
+    __metadata("design:type", String)
+], MarketingEmailTemplate.prototype, "organizationId", void 0);
+__decorate([
+    Property({ type: 'text' }),
+    __metadata("design:type", String)
+], MarketingEmailTemplate.prototype, "name", void 0);
+__decorate([
+    Property({ type: 'text', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingEmailTemplate.prototype, "key", void 0);
+__decorate([
+    Property({ type: 'jsonb' }),
+    __metadata("design:type", typeof (_65 = typeof Record !== "undefined" && Record) === "function" ? _65 : Object)
+], MarketingEmailTemplate.prototype, "document", void 0);
+__decorate([
+    Property({ type: 'text', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingEmailTemplate.prototype, "origin", void 0);
+__decorate([
+    Property({ name: 'reviewed_at', type: Date, nullable: true }),
+    __metadata("design:type", Object)
+], MarketingEmailTemplate.prototype, "reviewedAt", void 0);
+__decorate([
+    Property({ name: 'created_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() }),
+    __metadata("design:type", typeof (_67 = typeof Date !== "undefined" && Date) === "function" ? _67 : Object)
+], MarketingEmailTemplate.prototype, "createdAt", void 0);
+__decorate([
+    Property({ name: 'updated_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date(), onUpdate: () => new Date() }),
+    __metadata("design:type", typeof (_68 = typeof Date !== "undefined" && Date) === "function" ? _68 : Object)
+], MarketingEmailTemplate.prototype, "updatedAt", void 0);
+__decorate([
+    Property({ name: 'deleted_at', type: Date, nullable: true }),
+    __metadata("design:type", Object)
+], MarketingEmailTemplate.prototype, "deletedAt", void 0);
+MarketingEmailTemplate = __decorate([
+    Entity({ tableName: 'marketing_email_templates' }),
+    Index({ name: 'marketing_email_templates_scope_idx', properties: ['tenantId', 'organizationId', 'deletedAt'] })
+], MarketingEmailTemplate);
+export { MarketingEmailTemplate };

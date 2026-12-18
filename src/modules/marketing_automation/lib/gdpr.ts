@@ -15,6 +15,8 @@ import {
   MarketingReferralCode,
   MarketingReferralRedemption,
   MarketingSurveyPrompt,
+  MarketingEmailIndex,
+  MarketingRunWait,
 } from '../data/entities.js'
 import type { SubjectScope } from './subject-document.js'
 
@@ -281,6 +283,8 @@ export type ErasureReport = {
   deadLettersDeleted: number
   /** Inbound request log rows deleted: the same reasoning, applied to the one table that keeps a body whole. */
   inboundRequestsDeleted: number
+  emailIndex: number
+  runWaits: number
 }
 
 /**
@@ -488,6 +492,9 @@ async function eraseWithin(
     { referredEntityId: null },
   )
 
+  const emailIndex = await em.nativeUpdate(MarketingEmailIndex, scoped, { subjectEntityId: null })
+  const runWaits = await em.nativeUpdate(MarketingRunWait, scoped, { subjectEntityId: null })
+
   const consentKept = await em.count(MarketingConsent, scoped)
 
   /**
@@ -520,6 +527,8 @@ async function eraseWithin(
     linkUrls: Number(linkUrls ?? 0),
     deadLettersDeleted: Number(deadLettersDeleted ?? 0),
     inboundRequestsDeleted: Number(inboundRequestsDeleted ?? 0),
+    emailIndex,
+    runWaits,
   }
 }
 
@@ -554,4 +563,6 @@ export const SUBJECT_DATA_TABLES = [
   'marketing_referral_redemptions',
   'marketing_subject_erasures',
   'marketing_inbound_requests',
+  'marketing_email_index',
+  'marketing_run_waits',
 ] as const

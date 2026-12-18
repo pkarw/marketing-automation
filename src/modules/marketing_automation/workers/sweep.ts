@@ -4,6 +4,7 @@ import type { QueuedJob, WorkerMeta } from '@open-mercato/queue'
 import { CustomerEntity } from '@open-mercato/core/modules/customers/data/entities'
 import { findScheduledCampaigns } from '../lib/campaign-lookup.js'
 import { readDefinition, startCampaignForSubject, subjectGuardsAllow } from '../lib/dispatcher.js'
+import { resolveReentryPolicy } from '../lib/engine/reentry.js'
 import type { DispatchDeps, ReentryPolicy } from '../lib/dispatcher.js'
 import { buildSubjectDocument } from '../lib/subject-document.js'
 import { describeNarrowing, planNarrowing } from '../lib/engine/narrowing.js'
@@ -85,7 +86,11 @@ type ProjectionOptions = {
   valueHorizonYears: number
 }
 
-function reentryPolicyFor(trigger: MarketingCampaignTrigger): ReentryPolicy {
+function reentryPolicyFor(campaign: MarketingCampaign, trigger: MarketingCampaignTrigger): ReentryPolicy {
+  return resolveReentryPolicy(readDefinition(campaign).reentryPolicy, triggerPolicy(trigger))
+}
+
+function triggerPolicy(trigger: MarketingCampaignTrigger): ReentryPolicy {
   return trigger.reentryAfterDays == null
     ? { kind: 'once' }
     : { kind: 'cooldown', afterDays: trigger.reentryAfterDays }
@@ -105,6 +110,7 @@ async function startForCandidate(
   deps: DispatchDeps,
   scope: JobScope,
   projection: ProjectionOptions,
+  batchIndex = 0,
 ): Promise<boolean> {
   try {
   /**
@@ -126,6 +132,7 @@ async function startForCandidate(
       triggerContext: {},
       dispatchDepth: 1,
       reentryPolicy: policy,
+      batchIndex,
     },
     deps,
   )
@@ -166,7 +173,7 @@ scope: JobScope,
 projection: ProjectionOptions,
 ): Promise<number> {
 const em = deps.em
-const policy = reentryPolicyFor(trigger)
+const policy = reentryPolicyFor(campaign, trigger)
 // Parsed through the definition schema, the same way the dispatcher reads it.
 const plan = planNarrowing(readDefinition(campaign).audience)
 const candidates = await resolveCandidates(plan.narrowing, createSqlCandidateSource(em, scope, deps.now))
@@ -192,7 +199,7 @@ if (candidates.ids) {
       { fields: ['id'], orderBy: { id: 'ASC' } },
     )
     for (const candidate of live) {
-      if (await startForCandidate(campaign, candidate.id, policy, deps, scope, projection)) started += 1
+      if (await startForCandidate(campaign, candidate.id, policy, deps, scope, projection, started)) started += 1
     }
     em.clear()
   }
@@ -220,7 +227,7 @@ for (;;) {
   if (!page.length) break
 
   for (const candidate of page) {
-    if (await startForCandidate(campaign, candidate.id, policy, deps, scope, projection)) started += 1
+    if (await startForCandidate(campaign, candidate.id, policy, deps, scope, projection, started)) started += 1
   }
 
   if (page.length < PAGE_SIZE) break
@@ -247,7 +254,7 @@ deps: DispatchDeps,
 scope: JobScope,
 projection: ProjectionOptions,
 ): Promise<number> {
-const policy = reentryPolicyFor(trigger)
+const policy = reentryPolicyFor(campaign, trigger)
 const params = (trigger.sweepParams ?? {}) as { withinDays?: number }
 
 let started = 0
@@ -282,7 +289,7 @@ for (let offset = 0; offset < MAX_ROWS_PER_TICK; offset += pageSize) {
   const page = bulk ?? await source.collect(deps.em, scope, params, deps.now, pageSize, offset)
   walked += page.length
   for (const candidate of page) {
-    if (await startRowCandidate(campaign, source, candidate, policy, deps, scope, projection)) started += 1
+    if (await startRowCandidate(campaign, source, candidate, policy, deps, scope, projection, started)) started += 1
   }
   if (page.length < pageSize) break
   /**
@@ -318,6 +325,7 @@ async function startRowCandidate(
   deps: DispatchDeps,
   scope: JobScope,
   projection: ProjectionOptions,
+  batchIndex = 0,
 ): Promise<boolean> {
   try {
     // Same reason as the population sweep: the guards need an id, not a description.
@@ -340,6 +348,7 @@ async function startRowCandidate(
         dispatchDepth: 1,
         reentryPolicy: policy,
         occurrenceKey: candidate.claimKey ?? null,
+        batchIndex,
       },
       deps,
     )

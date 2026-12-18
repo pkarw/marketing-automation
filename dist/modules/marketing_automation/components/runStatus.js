@@ -21,4 +21,5 @@ export const RUN_STATUS_VARIANTS = {
     completed: 'success',
     failed: 'error',
     dead: 'error',
+    exited: 'neutral',
 };

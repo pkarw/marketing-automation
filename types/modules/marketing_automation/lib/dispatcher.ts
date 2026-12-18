@@ -1,6 +1,6 @@
 import type { AwilixContainer } from "awilix";
 import type { EntityManager } from "@mikro-orm/postgresql";
-import { MarketingCampaign, MarketingCampaignRun } from "../data/entities.js";
+import { MarketingCampaign, MarketingCampaignRun, MarketingMessageSendEvent } from "../data/entities.js";
 import { campaignDefinitionSchema } from "../data/validators.js";
 import type { CampaignTriggerInput } from "../data/validators.js";
 import type { StepDeps } from "../steps/deps.js";
@@ -12,6 +12,12 @@ import type { AutomationContext, CampaignDefinition, EngineLogger, StepOutcome }
 import { buildCampaignCommandContext } from "./command-context.js";
 import { findCampaignsForEvent } from "./campaign-lookup.js";
 import { describeVariantChoices } from "./engine/split.js";
+import { assignBroadcastBucket, batchDelayMs, broadcastSendAt } from "./engine/broadcast.js";
+import { resolveReentryPolicy } from "./engine/reentry.js";
+import type { CampaignReentry } from "./engine/reentry.js";
+import { broadcastConfigSchema } from "./email/schema.js";
+import { campaignExitMatches } from "./journey-exit.js";
+import { armRunWait, decideRunWait } from "./run-waits.js";
 import { loadPreferredSendHour } from "./analytics/send-time.js";
 import { isSuppressedByConsent } from "./consent.js";
 import { loadConsentPolicy } from "./consent-policy.js";
@@ -22,7 +28,7 @@ import { releaseSendSlot, reserveSendSlot, settleSendSlot } from "./send-slots.j
 import { mergeRunContext } from "./run-context.js";
 import { applyTransition, claimRun, countRunsStartedSince, countSendsSince, createRun, failRun, hasActiveRun, hasRecentRun, recordSend, } from "./runs.js";
 import type { RunScope } from "./runs.js";
-import { buildSubjectDocument, loadSubjectTimeZone } from "./subject-document.js";
+import { buildSubjectDocument, loadSinceAggregate, loadSubjectTimeZone } from "./subject-document.js";
 import type { SubjectDocument } from "./engine/types.js";
 import { reportError } from "@open-mercato/telemetry";
 import { loadSegmentDefinitions } from "./segments.js";
@@ -163,6 +169,48 @@ export function buildEffects(deps: DispatchDeps, run: {
             const timeZone = await loadSubjectTimeZone(deps.em, subjectEntityId, deps.scope);
             return loadPreferredSendHour(deps.em, subjectEntityId, deps.scope, timeZone);
         },
+        evaluateBranch: async (step, ctx) => {
+            if (!run.subjectEntityId)
+                return 'no';
+            try {
+                const subject = await buildSubjectDocument(deps.em, run.subjectEntityId, deps.scope, {}, deps.now);
+                const startedAt = typeof ctx.occurredAt === 'string' ? new Date(ctx.occurredAt) : deps.now;
+                const since = await loadSinceAggregate(deps.em, run.subjectEntityId, deps.scope, startedAt, deps.now);
+                const [opened, clicked] = await Promise.all([
+                    deps.em.count(MarketingMessageSendEvent, { ...deps.scope, runId: run.id, type: 'opened' }),
+                    deps.em.count(MarketingMessageSendEvent, { ...deps.scope, runId: run.id, type: 'clicked' }),
+                ]);
+                const document = {
+                    ...subject,
+                    since,
+                    run: { opened: opened > 0, clicked: clicked > 0, ordered: since.orders.count > 0 },
+                } as SubjectDocument;
+                return matchesAudience(step.params?.condition as never, document, { now: deps.now, logger: deps.logger, campaignId: run.campaignId })
+                    ? 'yes'
+                    : 'no';
+            }
+            catch (error) {
+                deps.logger.error('[internal] marketing if/else could not be evaluated', {
+                    campaignId: run.campaignId,
+                    error: error instanceof Error ? error.message : String(error),
+                });
+                return 'no';
+            }
+        },
+        decideWait: (step) => decideRunWait(deps.em, deps.scope, run.id, step.id, deps.now),
+        armWait: async (step, timeoutAt) => {
+            const eventId = typeof step.params?.eventId === 'string' ? step.params.eventId : '';
+            if (!eventId)
+                return;
+            await armRunWait(deps.em, deps.scope, {
+                runId: run.id,
+                campaignId: run.campaignId,
+                subjectEntityId: run.subjectEntityId,
+                eventId,
+                stepId: step.id,
+                timeoutAt,
+            });
+        },
         logger: deps.logger,
         now: deps.now,
     };
@@ -187,6 +235,9 @@ async function persist(deps: DispatchDeps, run: {
     currentStepId?: string | null;
     stepLog: StepOutcome[];
     context: AutomationContext;
+}, exit?: {
+    expression: CampaignDefinition['exit'];
+    startedAt: Date;
 }): Promise<'completed' | 'waiting' | 'retrying' | 'dead'> {
     /**
      * Where a retry resumes if the ORCHESTRATION throws rather than a step.
@@ -202,6 +253,34 @@ async function persist(deps: DispatchDeps, run: {
         context: state.context,
     };
     try {
+        if (exit?.expression && run.subjectEntityId) {
+            const stop = await campaignExitMatches(deps.em, deps.scope, {
+                campaignId: run.campaignId,
+                subjectEntityId: run.subjectEntityId,
+                expression: exit.expression,
+                startedAt: exit.startedAt,
+                now: deps.now,
+                logger: deps.logger,
+            });
+            if (stop) {
+                await applyTransition(deps.em, run.id, deps.scope, claimToken, {
+                    kind: 'exited',
+                    stepId: state.currentStepId ?? null,
+                    stepLog: [
+                        ...state.stepLog,
+                        {
+                            stepId: state.currentStepId ?? '-',
+                            type: 'exit',
+                            status: 'skipped',
+                            at: deps.now.toISOString(),
+                            detail: 'exit condition matched',
+                        },
+                    ],
+                    context: state.context,
+                }, deps.now);
+                return 'completed';
+            }
+        }
         const transition = await executeRun({ id: run.id, campaignId: run.campaignId, subjectEntityId: run.subjectEntityId, ...state }, steps, policy, buildStepDeps(deps), { ...buildEffects(deps, run), reportProgress: (latest) => { progress = latest; } });
         if (transition.kind === 'failed') {
             return recordFailure(deps, run, claimToken, {
@@ -358,6 +437,8 @@ export async function startCampaignForSubject(campaign: MarketingCampaign, input
     reentryPolicy: ReentryPolicy;
     /** Identifies the event delivery, so a redelivery cannot start a second run. */
     occurrenceKey?: string | null;
+    /** Position in this sweep, so a broadcast can throttle batches. Events pass nothing. */
+    batchIndex?: number;
 }, jobDeps: DispatchDeps): Promise<StartOutcome> {
     // Enrolment claims a run and evaluates the audience; both want the time it is happening.
     const deps = atCurrentTime(jobDeps);
@@ -384,6 +465,13 @@ export async function startCampaignForSubject(campaign: MarketingCampaign, input
         // who changes their address mid-journey receives the later steps at the new one.
         trigger: input.triggerContext,
     };
+    const broadcast = await planBroadcastEnrolment(campaign, input.subjectEntityId, input.batchIndex ?? 0, deps);
+    if (campaign.mode === 'broadcast')
+        context.broadcast = true;
+    if (broadcast.variantId)
+        context.broadcastVariantId = broadcast.variantId;
+    if (broadcast.holdout)
+        context.broadcastBucket = 'holdout';
     /**
      * Recorded at enrolment from the SAME key the executor flattens with — the subject id.
      *
@@ -411,6 +499,20 @@ export async function startCampaignForSubject(campaign: MarketingCampaign, input
      */
     if (!run)
         return 'duplicate';
+    if (broadcast.delayMs > 0) {
+        await deps.em.nativeUpdate(MarketingCampaignRun, {
+            id: run.id,
+            tenantId: deps.scope.tenantId,
+            organizationId: deps.scope.organizationId,
+        }, {
+            status: 'waiting',
+            resumeAt: new Date(deps.now.getTime() + broadcast.delayMs),
+            currentStepIndex: 0,
+            currentStepId: definition.steps[0]?.id ?? null,
+        });
+        await deps.enqueueResume(run.id, broadcast.delayMs);
+        return 'started';
+    }
     const claimToken = await claimRun(deps.em, run.id, deps.scope, deps.now);
     if (!claimToken)
         return 'guard';
@@ -420,8 +522,46 @@ export async function startCampaignForSubject(campaign: MarketingCampaign, input
     // two: it skipped the first five-minute backoff and burned one of the five attempts, dead-lettering
     // after four. The resume path passes the stored value, so this is also the only place the two
     // disagreed.
-    { id: run.id, campaignId: campaign.id, subjectEntityId: input.subjectEntityId, attempts: 0 }, claimToken, definition.steps, readSendPolicy(definition), { currentStepIndex: 0, stepLog: [], context });
+    { id: run.id, campaignId: campaign.id, subjectEntityId: input.subjectEntityId, attempts: 0 }, claimToken, definition.steps, readSendPolicy(definition), { currentStepIndex: 0, stepLog: [], context }, definition.exit ? { expression: definition.exit, startedAt: deps.now } : undefined);
     return 'started';
+}
+async function planBroadcastEnrolment(campaign: MarketingCampaign, subjectEntityId: string | null, batchIndex: number, deps: DispatchDeps): Promise<{
+    delayMs: number;
+    variantId: string | null;
+    holdout: boolean;
+}> {
+    if (campaign.mode !== 'broadcast')
+        return { delayMs: 0, variantId: null, holdout: false };
+    const parsed = broadcastConfigSchema.safeParse(campaign.broadcastConfig ?? {});
+    if (!parsed.success)
+        return { delayMs: 0, variantId: null, holdout: false };
+    const config = parsed.data;
+    const zone = subjectEntityId
+        ? await loadSubjectTimeZone(deps.em, subjectEntityId, deps.scope)
+        : config.fallbackTimezone;
+    const sendAt = broadcastSendAt({
+        scheduledAt: config.scheduledAt ?? null,
+        useRecipientTimezone: config.useRecipientTimezone,
+        fallbackTimezone: config.fallbackTimezone,
+        recipientTimezone: zone,
+        now: deps.now,
+    });
+    let delayMs = Math.max(0, sendAt.getTime() - deps.now.getTime());
+    delayMs += batchDelayMs(batchIndex, config.batchSize, config.batchIntervalSeconds);
+    if (!config.abTest?.enabled)
+        return { delayMs, variantId: null, holdout: false };
+    const assignment = assignBroadcastBucket({
+        subjectKey: subjectEntityId ?? campaign.id,
+        samplePercent: config.abTest.samplePercent,
+        variants: config.abTest.variants,
+        winnerVariantId: config.abTest.winnerVariantId ?? null,
+    });
+    if (assignment.bucket === 'holdout') {
+        const start = config.scheduledAt ? new Date(config.scheduledAt).getTime() : deps.now.getTime();
+        const end = start + config.abTest.evaluationWindowMinutes * 60000;
+        return { delayMs: Math.max(delayMs, end - deps.now.getTime()), variantId: null, holdout: true };
+    }
+    return { delayMs, variantId: assignment.variantId, holdout: false };
 }
 export type DispatchResult = {
     started: number;
@@ -478,7 +618,7 @@ export async function dispatchEvent(input: {
                 triggerEventId: input.eventId,
                 triggerContext: input.triggerContext,
                 dispatchDepth: dispatchDepth + 1,
-                reentryPolicy: { kind: 'unlimited' },
+                reentryPolicy: resolveReentryPolicy(readDefinition(campaign).reentryPolicy as CampaignReentry | undefined, { kind: 'unlimited' }),
                 occurrenceKey,
             }, deps);
             if (started === 'started')
@@ -548,10 +688,18 @@ export async function resumeRun(runId: string, jobDeps: DispatchDeps): Promise<'
         return 'completed';
     }
     const definition = readDefinition(campaign);
+    const context = mergeRunContext(run);
+    if (campaign.mode === 'broadcast') {
+        const parsed = broadcastConfigSchema.safeParse(campaign.broadcastConfig ?? {});
+        if (parsed.success && parsed.data.abTest?.winnerVariantId && context.broadcastBucket === 'holdout') {
+            context.broadcastVariantId = parsed.data.abTest.winnerVariantId;
+            context.broadcastBucket = 'winner';
+        }
+    }
     return persist(deps, { id: run.id, campaignId: run.campaignId, subjectEntityId: run.subjectEntityId ?? null, attempts: run.attempts }, claimToken, definition.steps, readSendPolicy(definition), {
         currentStepIndex: run.currentStepIndex,
         currentStepId: run.currentStepId ?? null,
         stepLog: run.stepLog as unknown as StepOutcome[],
-        context: mergeRunContext(run),
-    });
+        context,
+    }, definition.exit ? { expression: definition.exit, startedAt: run.startedAt } : undefined);
 }

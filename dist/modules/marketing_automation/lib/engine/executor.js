@@ -20,12 +20,13 @@ export async function executeRun(run, steps, policy, deps, effects) {
     const { logger, now } = effects;
     const stepLog = [...run.stepLog];
     const context = { ...run.context };
+    const resolutions = readResolutions(context);
     // Splits are resolved into this subject's own lane BEFORE planning, so the executor and the
     // planner stay index-based and `current_step_index` keeps meaning the same thing. The lane choice
     // is derived from the step id and the subject, so the same flattening is reproduced on every
     // resume — without that, a run pausing inside a lane could come back in the other one and the
     // customer would receive a mixture of both variants.
-    const effectiveSteps = flattenSteps(steps, run.subjectEntityId || run.id);
+    const effectiveSteps = flattenSteps(steps, run.subjectEntityId || run.id, 0, resolutions);
     /**
      * Resolved by id, because the array this indexes into is not stable across an edit.
      *
@@ -69,6 +70,12 @@ export async function executeRun(run, steps, policy, deps, effects) {
             };
         }
         const { step, index } = planned;
+        if (step.type === 'if_else' || step.type === 'wait_for_event') {
+            const fork = await runFork(step, index, run, stepLog, context, policy, deps, effects, now);
+            if (fork)
+                return fork;
+            continue;
+        }
         const handler = effects.getStep(step.type);
         /**
          * The slot this step took, so whatever happens next can account for it.
@@ -320,4 +327,108 @@ export async function executeRun(run, steps, policy, deps, effects) {
         });
     }
     return { kind: 'completed', stepLog, context };
+}
+function readResolutions(context) {
+    const raw = context.branchChoices;
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw))
+        return {};
+    const resolutions = {};
+    for (const [key, value] of Object.entries(raw)) {
+        if (typeof value === 'string')
+            resolutions[key] = value;
+    }
+    return resolutions;
+}
+function rememberChoice(context, stepId, choice) {
+    context.branchChoices = { ...readResolutions(context), [stepId]: choice };
+}
+function childSteps(value) {
+    if (!Array.isArray(value))
+        return [];
+    return value.filter((entry) => (typeof entry === 'object' && entry !== null
+        && typeof entry.id === 'string'
+        && typeof entry.type === 'string'));
+}
+const WAIT_UNIT_MS = { minutes: 60000, hours: 3600000, days: 86400000 };
+function eventTimeout(step, now) {
+    const value = Number(step.params?.timeoutValue);
+    const unit = step.params?.timeoutUnit;
+    const ms = unit === 'minutes' || unit === 'hours' || unit === 'days' ? WAIT_UNIT_MS[unit] : WAIT_UNIT_MS.hours;
+    const amount = Number.isFinite(value) && value > 0 ? value : 1;
+    return new Date(now.getTime() + amount * ms);
+}
+async function runFork(step, index, run, stepLog, context, policy, deps, effects, now) {
+    if (step.type === 'wait_for_event') {
+        let decision = 'timeout';
+        try {
+            decision = effects.decideWait ? await effects.decideWait(step, context) : 'timeout';
+        }
+        catch (error) {
+            effects.logger.error('[internal] marketing wait decision failed, treating it as still pending', {
+                stepId: step.id,
+                error: error instanceof Error ? error.message : String(error),
+            });
+            decision = 'pending';
+        }
+        if (decision === 'pending') {
+            const resumeAt = eventTimeout(step, now);
+            try {
+                await effects.armWait?.(step, resumeAt, context);
+            }
+            catch (error) {
+                effects.logger.error('[internal] marketing wait could not be armed', {
+                    stepId: step.id,
+                    error: error instanceof Error ? error.message : String(error),
+                });
+            }
+            if (!stepLog.some((entry) => entry.stepId === step.id)) {
+                stepLog.push(outcome(step, 'done', now, `waiting for ${String(step.params?.eventId ?? 'event')}`));
+            }
+            return {
+                kind: 'waiting',
+                reason: 'event',
+                resumeAt,
+                nextStepIndex: index,
+                nextStepId: step.id,
+                stepLog,
+                context,
+            };
+        }
+        rememberChoice(context, step.id, decision === 'matched' ? 'matched' : 'timeout');
+        const branch = childSteps(decision === 'matched' ? step.params?.matchedSteps : step.params?.timeoutSteps);
+        return continueBranch(branch, run, stepLog, context, policy, deps, effects);
+    }
+    let choice = 'no';
+    try {
+        choice = effects.evaluateBranch ? await effects.evaluateBranch(step, context) : 'no';
+    }
+    catch (error) {
+        effects.logger.error('[internal] marketing if/else failed closed onto no', {
+            stepId: step.id,
+            error: error instanceof Error ? error.message : String(error),
+        });
+        choice = 'no';
+    }
+    rememberChoice(context, step.id, choice);
+    if (!stepLog.some((entry) => entry.stepId === step.id)) {
+        stepLog.push(outcome(step, 'done', now, choice));
+    }
+    const branch = childSteps(choice === 'yes' ? step.params?.yesSteps : step.params?.noSteps);
+    return continueBranch(branch, run, stepLog, context, policy, deps, effects);
+}
+async function continueBranch(branch, run, stepLog, context, policy, deps, effects) {
+    const nested = await executeRun({
+        id: run.id,
+        campaignId: run.campaignId,
+        subjectEntityId: run.subjectEntityId,
+        currentStepIndex: 0,
+        currentStepId: null,
+        stepLog: [...stepLog],
+        context: { ...context },
+    }, branch, policy, deps, effects);
+    stepLog.splice(0, stepLog.length, ...nested.stepLog);
+    for (const key of Object.keys(context))
+        delete context[key];
+    Object.assign(context, nested.context);
+    return nested.kind === 'completed' ? null : nested;
 }

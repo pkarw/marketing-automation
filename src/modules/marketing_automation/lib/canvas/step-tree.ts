@@ -1,3 +1,5 @@
+import { MAX_LANE_DEPTH } from '../engine/depth.js'
+import { isForkStep, readChildChains, writeChildChains } from '../engine/branches.js'
 import { readVariants, SPLIT_STEP_TYPE, writeVariants } from '../engine/split.js'
 import type { SplitVariant } from '../engine/split.js'
 import type { CampaignStep } from '../engine/types.js'
@@ -23,7 +25,7 @@ export type StepLocation = {
   lane: { splitId: string; laneKey: string } | null
 }
 
-const MAX_DEPTH = 5
+const MAX_DEPTH = MAX_LANE_DEPTH
 
 /** A fresh step id. Content-free on purpose: the id is an identity, not a label. */
 export function newStepId(): string {
@@ -51,9 +53,9 @@ export function locateStep(
   for (let index = 0; index < steps.length; index += 1) {
     const step = steps[index]
     if (step.id === stepId) return { step, index, siblingCount: steps.length, lane }
-    if (!isSplit(step)) continue
-    for (const variant of readVariants(step)) {
-      const found = locateStep(variant.steps, stepId, { splitId: step.id, laneKey: variant.key }, depth + 1)
+    if (!isForkStep(step)) continue
+    for (const chain of readChildChains(step)) {
+      const found = locateStep(chain.steps, stepId, { splitId: step.id, laneKey: chain.key }, depth + 1)
       if (found) return found
     }
   }
@@ -73,12 +75,12 @@ function mapChains(
 ): CampaignStep[] {
   if (depth > MAX_DEPTH) return steps
   const descended = steps.map((step) => {
-    if (!isSplit(step)) return step
-    const variants = readVariants(step).map((variant) => ({
-      ...variant,
-      steps: mapChains(variant.steps, transform, depth + 1),
+    if (!isForkStep(step)) return step
+    const chains = readChildChains(step).map((chain) => ({
+      ...chain,
+      steps: mapChains(chain.steps, transform, depth + 1),
     }))
-    return writeVariants(step, variants)
+    return writeChildChains(step, chains)
   })
   return transform(descended)
 }
@@ -116,11 +118,11 @@ export function appendStep(
 ): CampaignStep[] {
   if (!lane) return [...steps, step]
   return mapChains(steps, (chain) => chain.map((candidate) => {
-    if (candidate.id !== lane.splitId || !isSplit(candidate)) return candidate
-    const variants = readVariants(candidate).map((variant) => (
-      variant.key === lane.laneKey ? { ...variant, steps: [...variant.steps, step] } : variant
+    if (candidate.id !== lane.splitId || !isForkStep(candidate)) return candidate
+    const chains = readChildChains(candidate).map((chain) => (
+      chain.key === lane.laneKey ? { ...chain, steps: [...chain.steps, step] } : chain
     ))
-    return writeVariants(candidate, variants)
+    return writeChildChains(candidate, chains)
   }))
 }
 
@@ -193,12 +195,12 @@ export function insertStepAt(steps: CampaignStep[], step: CampaignStep, target: 
   const visit = (chain: CampaignStep[], lane: StepLocation['lane'], depth: number): CampaignStep[] => {
     if (depth > MAX_DEPTH) return chain
     const descended = chain.map((candidate) => {
-      if (!isSplit(candidate)) return candidate
-      const variants = readVariants(candidate).map((variant) => ({
-        ...variant,
-        steps: visit(variant.steps, { splitId: candidate.id, laneKey: variant.key }, depth + 1),
+      if (!isForkStep(candidate)) return candidate
+      const chains = readChildChains(candidate).map((child) => ({
+        ...child,
+        steps: visit(child.steps, { splitId: candidate.id, laneKey: child.key }, depth + 1),
       }))
-      return writeVariants(candidate, variants)
+      return writeChildChains(candidate, chains)
     })
     if (!lanesMatch(lane, target.lane)) return descended
     if (!target.afterStepId) return [step, ...descended]
@@ -215,12 +217,12 @@ function cloneStep(step: CampaignStep, ids: () => string): CampaignStep {
   // The copy's own id first, so the id handed back to the editor is the step the author duplicated
   // and not a step buried inside one of its lanes.
   const id = ids()
-  if (!isSplit(step)) return { id, type: step.type, params: { ...step.params } }
-  const variants = readVariants(step).map((variant) => ({
-    ...variant,
-    steps: variant.steps.map((nested) => cloneStep(nested, ids)),
+  if (!isForkStep(step)) return { id, type: step.type, params: { ...step.params } }
+  const chains = readChildChains(step).map((chain) => ({
+    ...chain,
+    steps: chain.steps.map((nested) => cloneStep(nested, ids)),
   }))
-  return writeVariants({ id, type: step.type, params: { ...step.params } }, variants)
+  return writeChildChains({ id, type: step.type, params: { ...step.params } }, chains)
 }
 
 /**
@@ -254,8 +256,8 @@ export function collectStepIds(steps: CampaignStep[], depth = 0): string[] {
   const ids: string[] = []
   for (const step of steps) {
     ids.push(step.id)
-    if (!isSplit(step)) continue
-    for (const variant of readVariants(step)) ids.push(...collectStepIds(variant.steps, depth + 1))
+    if (!isForkStep(step)) continue
+    for (const chain of readChildChains(step)) ids.push(...collectStepIds(chain.steps, depth + 1))
   }
   return ids
 }

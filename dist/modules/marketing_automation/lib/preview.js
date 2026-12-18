@@ -94,7 +94,7 @@ export async function previewJourney(input, { deps, effects, logger }) {
                 channel: channels.get(outcome.type) ?? null,
             });
         }
-        if (transition.kind === 'completed') {
+        if (transition.kind === 'completed' || transition.kind === 'exited') {
             stoppedBecause = 'completed';
             break;
         }

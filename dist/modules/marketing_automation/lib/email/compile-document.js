@@ -1,0 +1,319 @@
+import { escapeText } from "../html-escape.js";
+import { DEFAULT_BRAND_KIT } from "./schema.js";
+/**
+ * Table HTML for one block document.
+ *
+ * No MJML and no native addon: the output has to be the same string on every machine, and a
+ * marketer's preview has to be the bytes a customer is sent. Placeholders (`{{customer.name}}`,
+ * `{{unsubscribeUrl}}`) are left intact for `lib/interpolate.ts`. Everything else a person typed
+ * is escaped, and a URL that is not http(s), mailto, or a placeholder is dropped.
+ */
+const PLACEHOLDER = /\{\{[^{}]+\}\}/g;
+const FONT_STACK = {
+    inter: "Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif",
+    georgia: 'Georgia, Times, serif',
+    'system-sans': "-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif",
+    merriweather: 'Merriweather, Georgia, serif',
+    helvetica: 'Helvetica, Arial, sans-serif',
+};
+const PAD = { none: 0, sm: 8, md: 16, lg: 32 };
+function preservePlaceholders(value) {
+    const tokens = [];
+    const text = value.replace(PLACEHOLDER, (match) => {
+        const token = `\u0000${tokens.length}\u0000`;
+        tokens.push(match);
+        return token;
+    });
+    return { text, tokens };
+}
+function restorePlaceholders(value, tokens) {
+    return value.replace(/\u0000(\d+)\u0000/g, (_match, index) => tokens[Number(index)] ?? '');
+}
+/** Escape text while leaving `{{...}}` tokens exactly as the author wrote them. */
+export function escapePreservingPlaceholders(value) {
+    const { text, tokens } = preservePlaceholders(value);
+    return restorePlaceholders(escapeText(text), tokens);
+}
+function safeColor(value, fallback) {
+    if (!value)
+        return fallback;
+    const trimmed = value.trim();
+    if (/^#[0-9a-fA-F]{3,8}$/.test(trimmed))
+        return trimmed;
+    if (/^[a-zA-Z]{1,20}$/.test(trimmed))
+        return trimmed;
+    return fallback;
+}
+/**
+ * A URL an email may carry.
+ *
+ * `javascript:` and `data:` are refused outright. A placeholder (`{{ctaUrl}}` or a URL that
+ * contains one) is kept, because interpolation has not run yet and the send path escapes the
+ * substituted value. Unsubscribe and preference tokens are ordinary placeholders here; UTM
+ * application is what refuses to rewrite them.
+ */
+export function safeHref(value) {
+    if (!value)
+        return null;
+    const trimmed = value.trim();
+    if (!trimmed)
+        return null;
+    if (PLACEHOLDER.test(trimmed)) {
+        PLACEHOLDER.lastIndex = 0;
+        return trimmed;
+    }
+    PLACEHOLDER.lastIndex = 0;
+    if (trimmed.startsWith('/') || trimmed.startsWith('#'))
+        return trimmed;
+    try {
+        const url = new URL(trimmed);
+        if (url.protocol === 'http:' || url.protocol === 'https:' || url.protocol === 'mailto:')
+            return trimmed;
+    }
+    catch {
+        return null;
+    }
+    return null;
+}
+function fontStack(name, fallback) {
+    if (!name)
+        return fallback;
+    return FONT_STACK[name] ?? fallback;
+}
+function alignOf(block, fallback = 'left') {
+    return block.styleOverrides?.align ?? fallback;
+}
+function padOf(value, fallback) {
+    if (!value)
+        return fallback;
+    return PAD[value] ?? fallback;
+}
+export function applyAutoUtm(html, utm, preserve = []) {
+    const query = `utm_source=${encodeURIComponent(utm.source)}&utm_medium=${encodeURIComponent(utm.medium)}&utm_campaign=${encodeURIComponent(utm.campaign)}`;
+    return html.replace(/href=(["'])(.*?)\1/g, (whole, quote, href) => {
+        if (preserve.some((item) => item && href === item))
+            return whole;
+        if (href.includes('{{unsubscribeUrl}}') || href.includes('{{preferencesUrl}}'))
+            return whole;
+        if (!/^https?:\/\//i.test(href))
+            return whole;
+        if (/[?&]utm_/i.test(href))
+            return whole;
+        const joiner = href.includes('?') ? '&' : '?';
+        return `href=${quote}${href}${joiner}${query}${quote}`;
+    });
+}
+function buttonPadding(kit) {
+    const y = kit.buttonStyle.paddingY === 'sm' ? 8 : kit.buttonStyle.paddingY === 'lg' ? 16 : 12;
+    return `${y}px 24px`;
+}
+function renderBlock(block, kit, warnings) {
+    const align = alignOf(block, block.type === 'button' ? 'center' : 'left');
+    const color = safeColor(block.styleOverrides?.textColor, kit.colors.text);
+    const pad = padOf(block.styleOverrides?.paddingY, block.type === 'divider' ? 8 : 0);
+    const bg = block.styleOverrides?.backgroundColor
+        ? `background-color:${safeColor(block.styleOverrides.backgroundColor, 'transparent')};`
+        : '';
+    const wrap = (inner) => `<tr><td style="padding:${pad}px 0;text-align:${align};${bg}color:${color};font-family:${fontStack(kit.typography.bodyFont, FONT_STACK['system-sans'])};font-size:${kit.typography.baseFontSizePx}px;line-height:1.5;">${inner}</td></tr>`;
+    switch (block.type) {
+        case 'heading': {
+            const size = block.level === 'h1' ? 28 : block.level === 'h2' ? 22 : 18;
+            return wrap(`<${block.level} style="margin:0;font-size:${size}px;line-height:1.3;font-weight:700;font-family:${fontStack(kit.typography.headingFont, FONT_STACK['system-sans'])};color:${color};">${escapePreservingPlaceholders(block.text)}</${block.level}>`);
+        }
+        case 'text':
+            return wrap(escapePreservingPlaceholders(block.text).replace(/\n/g, '<br>'));
+        case 'image': {
+            const src = safeHref(block.src);
+            if (!src) {
+                warnings.push(`image ${block.id}: src is not a usable URL`);
+                return '';
+            }
+            const width = block.width ? ` width="${block.width}"` : '';
+            const img = `<img src="${escapeText(src)}" alt="${escapeText(block.alt)}"${width} style="max-width:100%;height:auto;border:0;display:inline-block;">`;
+            const href = safeHref(block.href);
+            return wrap(href ? `<a href="${escapeText(href)}">${img}</a>` : img);
+        }
+        case 'button': {
+            const href = safeHref(block.href);
+            if (!href) {
+                warnings.push(`button ${block.id}: href is not a usable URL`);
+                return '';
+            }
+            const radius = kit.buttonStyle.borderRadiusPx;
+            const weight = kit.buttonStyle.fontWeight === 'bold' ? 700 : kit.buttonStyle.fontWeight === 'medium' ? 500 : 600;
+            return wrap(`<a href="${escapeText(href)}" style="display:inline-block;background:${safeColor(kit.colors.primary, '#111827')};color:#ffffff;text-decoration:none;border-radius:${radius}px;padding:${buttonPadding(kit)};font-weight:${weight};">${escapePreservingPlaceholders(block.label)}</a>`);
+        }
+        case 'product_card': {
+            if (!block.title.trim())
+                warnings.push(`product_card ${block.id}: title is empty; the card still renders`);
+            const href = safeHref(block.ctaUrl);
+            const image = block.imageUrl && safeHref(block.imageUrl)
+                ? `<img src="${escapeText(safeHref(block.imageUrl) ?? '')}" alt="${escapeText(block.title)}" width="160" style="max-width:100%;height:auto;border:0;display:block;margin:0 auto 12px;">`
+                : '';
+            if (block.imageUrl && !safeHref(block.imageUrl))
+                warnings.push(`product_card ${block.id}: image URL dropped`);
+            const price = block.showPrice === false
+                ? ''
+                : `<p style="margin:8px 0;font-size:16px;">${escapePreservingPlaceholders(block.priceText)}${block.compareAtPriceText ? ` <span style="color:${safeColor(kit.colors.mutedText, '#6b7280')};text-decoration:line-through;">${escapePreservingPlaceholders(block.compareAtPriceText)}</span>` : ''}</p>`;
+            const cta = href
+                ? `<a href="${escapeText(href)}" style="display:inline-block;background:${safeColor(kit.colors.primary, '#111827')};color:#ffffff;text-decoration:none;border-radius:${kit.buttonStyle.borderRadiusPx}px;padding:${buttonPadding(kit)};">${escapePreservingPlaceholders(block.ctaLabel)}</a>`
+                : '';
+            if (!href)
+                warnings.push(`product_card ${block.id}: call-to-action URL dropped`);
+            return wrap(`${image}<p style="margin:0;font-size:18px;font-weight:700;">${escapePreservingPlaceholders(block.title)}</p>${price}${cta}`);
+        }
+        case 'divider':
+            return wrap(`<hr style="border:0;border-top:1px solid ${safeColor(kit.colors.secondary, '#e5e7eb')};margin:0;">`);
+        case 'social': {
+            const links = block.useBrandKitLinks ? kit.footer.socialLinks : (block.links ?? []);
+            if (links.length === 0) {
+                warnings.push(`social ${block.id}: no links to render`);
+                return '';
+            }
+            const items = links.flatMap((link) => {
+                const href = safeHref(link.url);
+                if (!href) {
+                    warnings.push(`social ${block.id}: ${link.network} URL dropped`);
+                    return [];
+                }
+                return [`<a href="${escapeText(href)}" style="color:${safeColor(kit.colors.primary, '#111827')};margin-right:12px;">${escapeText(link.network)}</a>`];
+            });
+            return wrap(items.join(''));
+        }
+        case 'footer': {
+            const company = escapePreservingPlaceholders(block.companyLine || kit.footer.companyLine);
+            const address = block.addressLine
+                ? `<br>${escapePreservingPlaceholders(block.addressLine)}`
+                : (kit.footer.addressLine ? `<br>${escapePreservingPlaceholders(kit.footer.addressLine)}` : '');
+            const unsub = `<a href="{{unsubscribeUrl}}" style="color:${safeColor(kit.colors.mutedText, '#6b7280')};">${escapePreservingPlaceholders(block.unsubscribeLabel)}</a>`;
+            const prefs = block.includePreferencesLink
+                ? ` · <a href="{{preferencesUrl}}" style="color:${safeColor(kit.colors.mutedText, '#6b7280')};">${escapePreservingPlaceholders(block.preferencesLabel || 'Preferences')}</a>`
+                : '';
+            return wrap(`<p style="margin:0;font-size:12px;color:${safeColor(kit.colors.mutedText, '#6b7280')};">${company}${address}</p><p style="margin:8px 0 0;font-size:12px;">${unsub}${prefs}</p>`);
+        }
+        default:
+            return '';
+    }
+}
+function renderSection(section, kit, warnings) {
+    const bg = safeColor(section.backgroundColor, kit.colors.surface);
+    const pad = padOf(section.paddingY, 16);
+    const cells = section.columns.map((column) => {
+        const blocks = column.blocks.map((block) => renderBlock(block, kit, warnings)).join('');
+        return `<td valign="top" width="${Math.round(column.widthPct)}%" style="width:${column.widthPct}%;vertical-align:top;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0">${blocks}</table></td>`;
+    }).join('');
+    return `<tr><td style="background:${bg};padding:${pad}px 24px;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>${cells}</tr></table></td></tr>`;
+}
+function complianceFooter(kit) {
+    const line = kit.footer.companyLine
+        ? `<p style="margin:0 0 8px;font-size:12px;color:${safeColor(kit.colors.mutedText, '#6b7280')};">${escapePreservingPlaceholders(kit.footer.companyLine)}</p>`
+        : '';
+    return `<tr><td style="padding:16px 24px;text-align:center;">${line}<p style="margin:0;font-size:12px;"><a href="{{unsubscribeUrl}}" style="color:${safeColor(kit.colors.mutedText, '#6b7280')};">{{unsubscribeUrl}}</a></p></td></tr>`;
+}
+function documentHasUnsubscribe(html) {
+    return html.includes('{{unsubscribeUrl}}');
+}
+export function compileEmailDocument(input) {
+    const warnings = [];
+    const kit = applyBrandOverride(input.brandKit ?? DEFAULT_BRAND_KIT, input.document.brandKitOverride);
+    const width = 600;
+    const pageBg = safeColor(input.document.brandKitOverride?.backgroundColor, kit.colors.background);
+    const preheader = input.preheader
+        ? `<div style="display:none;max-height:0;overflow:hidden;mso-hide:all;">${escapePreservingPlaceholders(input.preheader)}</div>`
+        : '';
+    let inner = '';
+    if (input.document.editorMode === 'html' && input.bodyHtml) {
+        // Author HTML, the same trust as a step's bodyHtml: campaigns.manage already gates who can write it.
+        inner = input.bodyHtml;
+    }
+    else {
+        const sections = input.sections ?? input.document.sections;
+        if (sections.length === 0)
+            warnings.push('document has no sections');
+        const rows = sections.map((section) => renderSection(section, kit, warnings)).join('');
+        inner = `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${pageBg};"><tr><td align="center"><table role="presentation" width="${width}" cellpadding="0" cellspacing="0" style="width:100%;max-width:${width}px;background:${safeColor(kit.colors.surface, '#ffffff')};">${rows}</table></td></tr></table>`;
+    }
+    if (!documentHasUnsubscribe(inner)) {
+        warnings.push('unsubscribe link was appended because the document did not include one');
+        inner += `<table role="presentation" width="100%" cellpadding="0" cellspacing="0">${complianceFooter(kit)}</table>`;
+    }
+    let html = `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body style="margin:0;padding:0;background:${pageBg};">${preheader}${inner}</body></html>`;
+    if (input.utm)
+        html = applyAutoUtm(html, input.utm);
+    return { html, warnings };
+}
+function applyBrandOverride(kit, override) {
+    if (!override)
+        return kit;
+    return {
+        ...kit,
+        colors: {
+            ...kit.colors,
+            ...(override.backgroundColor ? { background: override.backgroundColor } : {}),
+            ...(override.surfaceColor ? { surface: override.surfaceColor } : {}),
+            ...(override.primaryColor ? { primary: override.primaryColor } : {}),
+        },
+        typography: {
+            ...kit.typography,
+            ...(override.fontFamily && override.fontFamily in FONT_STACK
+                ? { headingFont: override.fontFamily, bodyFont: override.fontFamily }
+                : {}),
+        },
+    };
+}
+export function resolveAutoUtm(config, slug) {
+    const utm = config?.autoUtm;
+    if (utm && utm.enabled === false)
+        return null;
+    return {
+        source: utm?.source?.trim() || 'open_mercato',
+        medium: utm?.medium?.trim() || 'email',
+        campaign: utm?.campaign?.trim() || slug,
+    };
+}
+export function broadcastSlug(name) {
+    const slug = name.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+    return slug || 'broadcast';
+}
+/**
+ * exact customer locale, then its language, then the document default, then the brand kit default.
+ *
+ * Per field, so a Polish subject line does not throw away an English body the author already wrote.
+ */
+export function resolveDocumentLocale(input) {
+    const { document } = input;
+    const chain = [];
+    const push = (value) => {
+        if (!value)
+            return;
+        const trimmed = value.trim();
+        if (!trimmed || chain.includes(trimmed))
+            return;
+        chain.push(trimmed);
+        const base = trimmed.split('-')[0]?.toLowerCase();
+        if (base && !chain.includes(base))
+            chain.push(base);
+    };
+    push(input.customerLocale);
+    push(document.defaultLocale);
+    push(input.brandDefaultLocale);
+    const overrides = document.localeOverrides ?? {};
+    const pick = (key) => {
+        for (const locale of chain) {
+            const copy = overrides[locale];
+            const value = copy?.[key];
+            if (value !== undefined && value !== '')
+                return value;
+        }
+        return undefined;
+    };
+    const sections = pick('sections') ?? document.sections;
+    const bodyHtml = pick('bodyHtml');
+    return {
+        locale: document.defaultLocale,
+        sections,
+        ...(bodyHtml ? { bodyHtml } : {}),
+        ...(typeof pick('subject') === 'string' ? { subject: pick('subject') } : {}),
+        ...(typeof pick('preheader') === 'string' ? { preheader: pick('preheader') } : {}),
+    };
+}

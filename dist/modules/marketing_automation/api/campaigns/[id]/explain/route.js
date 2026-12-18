@@ -5,7 +5,7 @@ import { getAuthFromRequest } from "@open-mercato/shared/lib/auth/server";
 import { createRequestContainer } from "@open-mercato/shared/lib/di/container";
 import { createLogger } from "@open-mercato/shared/lib/logger";
 import { CustomerEntity } from "@open-mercato/core/modules/customers/data/entities";
-import { MarketingCampaign } from "../../../../data/entities.js";
+import { MarketingCampaign, MarketingCampaignRun } from "../../../../data/entities.js";
 import { readDefinition } from "../../../../lib/dispatcher.js";
 import { explainDelivery } from "../../../../lib/engine/explain.js";
 import { frequencyWindowStart, preferenceCap } from "../../../../lib/engine/gates.js";
@@ -116,6 +116,7 @@ export async function POST(req) {
             ? countSendsSince(em, customer.id, scope, frequencyWindowStart(now, ownCap))
             : Promise.resolve(0),
     ]);
+    const exitedRun = await em.findOne(MarketingCampaignRun, { campaignId, subjectEntityId: customer.id, ...scope, status: 'exited' }, { orderBy: { completedAt: 'DESC' } });
     const explanation = explainDelivery({
         subject,
         audience: (definition.audience ?? null),
@@ -123,6 +124,13 @@ export async function POST(req) {
         facts: { suppressed, preference, sentInCampaignWindow, sentInPreferenceWindow, timeZone },
         now,
         logger,
+        exit: exitedRun
+            ? {
+                matched: true,
+                matchedAt: exitedRun.completedAt?.toISOString() ?? null,
+                stepId: exitedRun.currentStepId ?? null,
+            }
+            : null,
     });
     return NextResponse.json({
         campaign: { id: campaign.id, name: campaign.name, isEnabled: campaign.isEnabled },

@@ -1,5 +1,6 @@
 import dagre from "@dagrejs/dagre";
-import { readVariants, SPLIT_STEP_TYPE } from "../engine/split.js";
+import { MAX_LANE_DEPTH } from "../engine/depth.js";
+import { isForkStep, readChildChains } from "../engine/branches.js";
 import type { SplitVariant } from "../engine/split.js";
 import type { CampaignCanvasLayout, CampaignDefinition, CampaignStep } from "../engine/types.js";
 import type { CampaignTriggerInput } from "../../data/validators.js";
@@ -117,7 +118,6 @@ export type CampaignGraphEdge = {
         variantShare?: number;
     };
 };
-const MAX_LANE_DEPTH = 5;
 const NODE_SIZE: Record<CampaignGraphNode['type'], {
     width: number;
     height: number;
@@ -184,14 +184,19 @@ entryEdge?: Pick<CampaignGraphEdge['data'], 'variantKey' | 'variantLabel' | 'var
     steps.forEach((step, index) => {
         const entry = pendingEntry;
         pendingEntry = undefined;
-        if (step.type !== SPLIT_STEP_TYPE) {
+        if (!isForkStep(step)) {
             state.nodes.push({ id: step.id, type: 'step', position: { x: 0, y: 0 }, data: { step, index, lane } });
             connect(state, current, step.id, { insert, ...entry });
             current = step.id;
             insert = { lane, afterStepId: step.id };
             return;
         }
-        const variants = readVariants(step);
+        const variants = readChildChains(step).map((chain) => ({
+            key: chain.key,
+            weight: chain.weight,
+            steps: chain.steps,
+            ...(chain.label ? { label: chain.label } : {}),
+        }));
         state.nodes.push({
             id: step.id,
             type: 'split',

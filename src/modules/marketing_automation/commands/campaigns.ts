@@ -15,6 +15,8 @@ import {
 import type { CampaignEnabledInput, CampaignGraphSaveInput, CampaignTriggerInput } from '../data/validators.js'
 import { getMarketingStep } from '../lib/engine/registry.js'
 import { WAIT_STEP_TYPE } from '../lib/engine/chain-planner.js'
+import { MAX_LANE_DEPTH } from '../lib/engine/depth.js'
+import { readChildChains } from '../lib/engine/branches.js'
 import { SPLIT_STEP_TYPE, readVariants, writeVariants } from '../lib/engine/split.js'
 import { availableEventTriggers } from '../lib/trigger-catalog.js'
 import { carrySweepClocks, isSweepIntervalValid, sweepClockKey } from '../lib/sweep-interval.js'
@@ -122,15 +124,14 @@ export function assertStepIdsAreUnique(steps: CampaignGraphSaveInput['definition
   const seen = new Set<string>()
 
   const walk = (list: CampaignGraphSaveInput['definition']['steps'], depth: number): void => {
-    if (depth > 5) return
+    if (depth > MAX_LANE_DEPTH) return
     for (const step of list) {
       if (seen.has(step.id)) {
         throw invalidGraph(VALIDATION_CODES.invalidStepParams, `Two steps share the id ${step.id}`, step.id)
       }
       seen.add(step.id)
-      if (step.type !== SPLIT_STEP_TYPE) continue
-      for (const variant of readVariants(step)) {
-        walk(variant.steps as CampaignGraphSaveInput['definition']['steps'], depth + 1)
+      for (const chain of readChildChains(step)) {
+        walk(chain.steps as CampaignGraphSaveInput['definition']['steps'], depth + 1)
       }
     }
   }
@@ -140,7 +141,7 @@ export function assertStepIdsAreUnique(steps: CampaignGraphSaveInput['definition
 
 /** Validates a step list, descending into a split's lanes, which are step lists of their own. */
 function assertStepsAreRunnable(steps: CampaignGraphSaveInput['definition']['steps'], depth = 0): void {
-  if (depth > 5) {
+  if (depth > MAX_LANE_DEPTH) {
     throw invalidGraph(VALIDATION_CODES.invalidStepParams, 'Campaign steps are nested too deeply')
   }
   for (const step of steps) {
@@ -151,10 +152,8 @@ function assertStepsAreRunnable(steps: CampaignGraphSaveInput['definition']['ste
     if (!handler.paramsSchema.safeParse(step.params).success) {
       throw invalidGraph(VALIDATION_CODES.invalidStepParams, `Invalid parameters for step ${step.type}`, step.type)
     }
-    if (step.type === SPLIT_STEP_TYPE) {
-      for (const variant of readVariants(step)) {
-        assertStepsAreRunnable(variant.steps as CampaignGraphSaveInput['definition']['steps'], depth + 1)
-      }
+    for (const chain of readChildChains(step)) {
+      assertStepsAreRunnable(chain.steps as CampaignGraphSaveInput['definition']['steps'], depth + 1)
     }
   }
 }
@@ -172,13 +171,12 @@ export function collectEmittedEvents(
   depth = 0,
 ): Set<string> {
   const emitted = new Set<string>()
-  if (depth > 5) return emitted
+  if (depth > MAX_LANE_DEPTH) return emitted
   for (const step of steps) {
     for (const eventId of STEP_EMITTED_EVENTS[step.type] ?? []) emitted.add(eventId)
-    if (step.type !== SPLIT_STEP_TYPE) continue
-    for (const variant of readVariants(step)) {
+    for (const chain of readChildChains(step)) {
       const nested = collectEmittedEvents(
-        variant.steps as CampaignGraphSaveInput['definition']['steps'],
+        chain.steps as CampaignGraphSaveInput['definition']['steps'],
         depth + 1,
       )
       for (const eventId of nested) emitted.add(eventId)
@@ -216,10 +214,8 @@ function assertNoTrailingWait(steps: CampaignGraphSaveInput['definition']['steps
   }
   // When the campaign ends on a split, each lane becomes the end of the chain for the subjects it
   // selects, so a lane ending on a wait parks them forever exactly as a top-level trailing wait would.
-  if (last.type === SPLIT_STEP_TYPE) {
-    for (const variant of readVariants(last)) {
-      assertNoTrailingWait(variant.steps as CampaignGraphSaveInput['definition']['steps'])
-    }
+  for (const chain of readChildChains(last)) {
+    assertNoTrailingWait(chain.steps as CampaignGraphSaveInput['definition']['steps'])
   }
 }
 
@@ -339,11 +335,13 @@ const createCampaignCommand: CommandHandler<{ name: string; description?: string
     ensureOrganizationScope(ctx, scope.organizationId)
 
     const em = ctx.container.resolve<EntityManager>('em').fork()
+    const requestedOrigin = (input as { origin?: unknown }).origin
     const campaign = em.create(MarketingCampaign, {
       name: input.name,
       description: input.description ?? null,
       tenantId: scope.tenantId,
       organizationId: scope.organizationId,
+      ...(requestedOrigin === 'ai' || requestedOrigin === 'mcp' ? { origin: requestedOrigin } : {}),
       // A new campaign always starts disabled: it has no steps yet, and a campaign that could
       // go live before anybody authored it is a way to mail customers by accident.
       isEnabled: false,
@@ -377,7 +375,7 @@ function applyWinnerToSteps(
   variantKey: string,
   depth = 0,
 ): CampaignGraphSaveInput['definition']['steps'] | null {
-  if (depth > 5) return null
+  if (depth > MAX_LANE_DEPTH) return null
   const next: CampaignGraphSaveInput['definition']['steps'] = []
   let replaced = false
 
@@ -640,6 +638,13 @@ const saveCampaignGraphCommand: CommandHandler<
       // and treating an absent field as "clear it" silently wiped descriptions set through the API.
       if (payload.description !== undefined) managed.description = payload.description ?? null
       managed.definition = payload.definition as unknown as Record<string, unknown>
+      const draftOrigin = (rawInput as { draftOrigin?: unknown }).draftOrigin
+      if (draftOrigin === 'ai' || draftOrigin === 'mcp') {
+        managed.origin = draftOrigin
+        managed.reviewedAt = null
+      } else if (ctx.systemActor !== true && managed.origin) {
+        managed.reviewedAt = new Date()
+      }
       await replaceTriggers(tx, campaign.id, scope, payload.triggers)
     })
 
@@ -650,7 +655,7 @@ const saveCampaignGraphCommand: CommandHandler<
      * like an edit from in here — and "version 7 is a restore of version 3" is the one thing a person
      * reading the list actually wants to know.
      */
-    await recordRevision(
+    const revisionVersion = await recordRevision(
       em,
       scope,
       {
@@ -690,6 +695,8 @@ const saveCampaignGraphCommand: CommandHandler<
       id: campaign.id,
       updatedAt: (saved?.updatedAt ?? campaign.updatedAt).toISOString(),
       waitingRuns,
+      waitingCount: waitingRuns,
+      revisionId: revisionVersion == null ? null : String(revisionVersion),
     }
   },
 }

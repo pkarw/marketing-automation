@@ -1,0 +1,39 @@
+import { NextResponse } from "next/server";
+import { getAuthFromRequest } from "@open-mercato/shared/lib/auth/server";
+import { organizationScopeRequiredResponse, resolveActiveOrganizationId } from "@open-mercato/shared/lib/auth/organizationScope";
+import { createRequestContainer } from "@open-mercato/shared/lib/di/container";
+import { CrudHttpError } from "@open-mercato/shared/lib/crud/errors";
+import { buildRequestCommandContext, readPathUuid } from "../../../shared.js";
+const routeMetadata = {
+    POST: { requireAuth: true, requireFeatures: ['marketing_automation.campaigns.manage'] },
+};
+export const metadata = routeMetadata;
+export async function POST(req) {
+    const auth = await getAuthFromRequest(req);
+    if (!auth?.tenantId)
+        return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    const organizationId = resolveActiveOrganizationId(auth);
+    if (!organizationId)
+        return organizationScopeRequiredResponse();
+    const id = readPathUuid(req, 2);
+    if (!id)
+        return NextResponse.json({ error: 'Missing id' }, { status: 400 });
+    const body = await req.json().catch(() => ({}));
+    const container = await createRequestContainer();
+    const commandBus = container.resolve('commandBus');
+    try {
+        const { result } = await commandBus.execute('marketing_automation.broadcasts.duplicate', {
+            input: { id, name: body?.name },
+            ctx: buildRequestCommandContext(container, auth, req),
+        });
+        return NextResponse.json(result);
+    }
+    catch (error) {
+        if (error instanceof CrudHttpError)
+            return NextResponse.json(error.body, { status: error.status });
+        throw error;
+    }
+}
+export const openApi = {
+    POST: { summary: 'Duplicate a broadcast as a new draft', tags: ['Marketing Automation'], responses: { 200: { description: 'The new draft id' } } },
+};

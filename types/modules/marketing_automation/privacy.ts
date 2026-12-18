@@ -18,6 +18,8 @@ export const privacy: PrivacyModuleDeclaration = {
                 'marketing_survey_prompts',
                 'marketing_subject_erasures',
                 'marketing_inbound_requests',
+                'marketing_email_index',
+                'marketing_run_waits',
             ],
             handler: 'marketingAutomationPrivacyHandler',
             eraseMode: 'delete',
@@ -28,6 +30,12 @@ export const privacy: PrivacyModuleDeclaration = {
         },
     ],
     exemptTables: {
+        marketing_brand_kits: {
+            reason: 'Per-organization brand colors and footer copy; no customer data.',
+        },
+        marketing_email_templates: {
+            reason: 'Authored email documents; no personal data.',
+        },
         marketing_campaigns: {
             reason: 'Authored marketing campaign definitions; no personal data.',
         },

@@ -1,5 +1,6 @@
 import { planSteps } from './chain-planner.js'
 import { flattenSteps, resolveResumeIndex } from './split.js'
+import type { BranchResolutions } from './split.js'
 import {
   isFrequencyCapped,
   isPaused,
@@ -59,6 +60,7 @@ export type RunState = {
  */
 export type RunTransition =
   | { kind: 'completed'; stepLog: StepOutcome[]; context: AutomationContext }
+  | { kind: 'exited'; stepLog: StepOutcome[]; context: AutomationContext; stepId: string | null }
   | {
       kind: 'waiting'
       resumeAt: Date
@@ -72,7 +74,7 @@ export type RunTransition =
       nextStepId: string | null
       stepLog: StepOutcome[]
       context: AutomationContext
-      reason: 'wait' | 'quiet_hours' | 'send_time' | 'paused'
+      reason: 'wait' | 'quiet_hours' | 'send_time' | 'paused' | 'event'
     }
   /**
    * A step threw.
@@ -157,6 +159,16 @@ export type ExecutorSideEffects<TDeps> = {
    * asks for it — it is a query per send, and an unused one would be pure cost.
    */
   resolvePreferredSendHour(subjectEntityId: string | null | undefined): Promise<number | null>
+  /**
+   * Which way an if/else goes. Absent in tests that never reach one; the executor then takes no.
+   * A throw here is the caller's problem — the executor treats it as no, so a broken condition
+   * does not send the yes branch.
+   */
+  evaluateBranch?(step: CampaignStep, context: AutomationContext): Promise<'yes' | 'no'>
+  /** Whether a wait-for-event has been matched, has timed out, or is still pending. */
+  decideWait?(step: CampaignStep, context: AutomationContext): Promise<'pending' | 'matched' | 'timeout'>
+  /** Insert the indexed wait row. Idempotent: a second arm of the same run and step is a no-op. */
+  armWait?(step: CampaignStep, timeoutAt: Date, context: AutomationContext): Promise<void>
   logger: EngineLogger
   now: Date
 }
@@ -186,13 +198,14 @@ export async function executeRun<TDeps>(
   const { logger, now } = effects
   const stepLog = [...run.stepLog]
   const context: AutomationContext = { ...run.context }
+  const resolutions = readResolutions(context)
 
   // Splits are resolved into this subject's own lane BEFORE planning, so the executor and the
   // planner stay index-based and `current_step_index` keeps meaning the same thing. The lane choice
   // is derived from the step id and the subject, so the same flattening is reproduced on every
   // resume — without that, a run pausing inside a lane could come back in the other one and the
   // customer would receive a mixture of both variants.
-  const effectiveSteps = flattenSteps(steps, run.subjectEntityId || run.id)
+  const effectiveSteps = flattenSteps(steps, run.subjectEntityId || run.id, 0, resolutions)
 
   /**
    * Resolved by id, because the array this indexes into is not stable across an edit.
@@ -238,6 +251,13 @@ export async function executeRun<TDeps>(
     }
 
     const { step, index } = planned
+
+    if (step.type === 'if_else' || step.type === 'wait_for_event') {
+      const fork = await runFork(step, index, run, stepLog, context, policy, deps, effects, now)
+      if (fork) return fork
+      continue
+    }
+
     const handler = effects.getStep(step.type)
     /**
      * The slot this step took, so whatever happens next can account for it.
@@ -494,4 +514,135 @@ export async function executeRun<TDeps>(
   }
 
   return { kind: 'completed', stepLog, context }
+}
+
+function readResolutions(context: AutomationContext): BranchResolutions {
+  const raw = context.branchChoices
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {}
+  const resolutions: BranchResolutions = {}
+  for (const [key, value] of Object.entries(raw as Record<string, unknown>)) {
+    if (typeof value === 'string') resolutions[key] = value
+  }
+  return resolutions
+}
+
+function rememberChoice(context: AutomationContext, stepId: string, choice: string): void {
+  context.branchChoices = { ...readResolutions(context), [stepId]: choice }
+}
+
+function childSteps(value: unknown): CampaignStep[] {
+  if (!Array.isArray(value)) return []
+  return value.filter((entry): entry is CampaignStep => (
+    typeof entry === 'object' && entry !== null
+    && typeof (entry as CampaignStep).id === 'string'
+    && typeof (entry as CampaignStep).type === 'string'
+  ))
+}
+
+const WAIT_UNIT_MS = { minutes: 60_000, hours: 3_600_000, days: 86_400_000 } as const
+
+function eventTimeout(step: CampaignStep, now: Date): Date {
+  const value = Number(step.params?.timeoutValue)
+  const unit = step.params?.timeoutUnit
+  const ms = unit === 'minutes' || unit === 'hours' || unit === 'days' ? WAIT_UNIT_MS[unit] : WAIT_UNIT_MS.hours
+  const amount = Number.isFinite(value) && value > 0 ? value : 1
+  return new Date(now.getTime() + amount * ms)
+}
+
+async function runFork<TDeps>(
+  step: CampaignStep,
+  index: number,
+  run: RunState,
+  stepLog: StepOutcome[],
+  context: AutomationContext,
+  policy: SendPolicy,
+  deps: TDeps,
+  effects: ExecutorSideEffects<TDeps>,
+  now: Date,
+): Promise<RunTransition | null> {
+  if (step.type === 'wait_for_event') {
+    let decision: 'pending' | 'matched' | 'timeout' = 'timeout'
+    try {
+      decision = effects.decideWait ? await effects.decideWait(step, context) : 'timeout'
+    } catch (error) {
+      effects.logger.error('[internal] marketing wait decision failed, treating it as still pending', {
+        stepId: step.id,
+        error: error instanceof Error ? error.message : String(error),
+      })
+      decision = 'pending'
+    }
+    if (decision === 'pending') {
+      const resumeAt = eventTimeout(step, now)
+      try {
+        await effects.armWait?.(step, resumeAt, context)
+      } catch (error) {
+        effects.logger.error('[internal] marketing wait could not be armed', {
+          stepId: step.id,
+          error: error instanceof Error ? error.message : String(error),
+        })
+      }
+      if (!stepLog.some((entry) => entry.stepId === step.id)) {
+        stepLog.push(outcome(step, 'done', now, `waiting for ${String(step.params?.eventId ?? 'event')}`))
+      }
+      return {
+        kind: 'waiting',
+        reason: 'event',
+        resumeAt,
+        nextStepIndex: index,
+        nextStepId: step.id,
+        stepLog,
+        context,
+      }
+    }
+    rememberChoice(context, step.id, decision === 'matched' ? 'matched' : 'timeout')
+    const branch = childSteps(decision === 'matched' ? step.params?.matchedSteps : step.params?.timeoutSteps)
+    return continueBranch(branch, run, stepLog, context, policy, deps, effects)
+  }
+
+  let choice: 'yes' | 'no' = 'no'
+  try {
+    choice = effects.evaluateBranch ? await effects.evaluateBranch(step, context) : 'no'
+  } catch (error) {
+    effects.logger.error('[internal] marketing if/else failed closed onto no', {
+      stepId: step.id,
+      error: error instanceof Error ? error.message : String(error),
+    })
+    choice = 'no'
+  }
+  rememberChoice(context, step.id, choice)
+  if (!stepLog.some((entry) => entry.stepId === step.id)) {
+    stepLog.push(outcome(step, 'done', now, choice))
+  }
+  const branch = childSteps(choice === 'yes' ? step.params?.yesSteps : step.params?.noSteps)
+  return continueBranch(branch, run, stepLog, context, policy, deps, effects)
+}
+
+async function continueBranch<TDeps>(
+  branch: CampaignStep[],
+  run: RunState,
+  stepLog: StepOutcome[],
+  context: AutomationContext,
+  policy: SendPolicy,
+  deps: TDeps,
+  effects: ExecutorSideEffects<TDeps>,
+): Promise<RunTransition | null> {
+  const nested = await executeRun(
+    {
+      id: run.id,
+      campaignId: run.campaignId,
+      subjectEntityId: run.subjectEntityId,
+      currentStepIndex: 0,
+      currentStepId: null,
+      stepLog: [...stepLog],
+      context: { ...context },
+    },
+    branch,
+    policy,
+    deps,
+    effects,
+  )
+  stepLog.splice(0, stepLog.length, ...nested.stepLog)
+  for (const key of Object.keys(context)) delete context[key]
+  Object.assign(context, nested.context)
+  return nested.kind === 'completed' ? null : nested
 }

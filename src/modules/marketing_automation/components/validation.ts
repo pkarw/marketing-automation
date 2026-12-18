@@ -4,6 +4,7 @@
  * Client-side on purpose. Publishing already refuses a campaign the server will not run; this is
  * the same news, on the node, before they press the button. It does not replace that check.
  */
+import { readChildChains } from '../lib/engine/branches'
 import { readVariants, SPLIT_STEP_TYPE } from '../lib/engine/split'
 import type { CampaignStep } from '../lib/engine/types'
 import type { UiFieldSpec } from '../lib/engine/registry'
@@ -82,10 +83,13 @@ function walk(
   visit: (step: CampaignStep, laneKey: string | null) => void,
   depth = 0,
 ): void {
-  if (depth > 5) return
+  if (depth > 8) return
   for (const step of steps) {
     visit(step, null)
-    if (step.type !== SPLIT_STEP_TYPE) continue
+    if (step.type !== SPLIT_STEP_TYPE) {
+      for (const chain of readChildChains(step)) walk(chain.steps, visit, depth + 1)
+      continue
+    }
     for (const variant of readVariants(step)) {
       const inner = (nested: CampaignStep[], level: number) => {
         if (level > 5) return
@@ -93,6 +97,8 @@ function walk(
           visit(child, variant.key)
           if (child.type === SPLIT_STEP_TYPE) {
             for (const nestedVariant of readVariants(child)) inner(nestedVariant.steps, level + 1)
+          } else {
+            for (const chain of readChildChains(child)) inner(chain.steps, level + 1)
           }
         }
       }
@@ -183,7 +189,7 @@ export function validateCampaign(input: ValidationInput): NodeIssue[] {
     }
 
     if (step.type === 'send_email' || step.type === 'nps_survey') {
-      if (isBlank(step.params.subject) || (step.type === 'send_email' && isBlank(step.params.bodyHtml) && isBlank(step.params.bodyText))) {
+      if (isBlank(step.params.subject) || (step.type === 'send_email' && isBlank(step.params.bodyHtml) && isBlank(step.params.bodyText) && !step.params.emailDocument)) {
         issues.push({ nodeId: step.id, severity: 'error', messageKey: 'marketing_automation.validation.missingCopy' })
       } else if (step.type === 'nps_survey' && isBlank(step.params.question)) {
         issues.push({ nodeId: step.id, severity: 'error', messageKey: 'marketing_automation.validation.missingCopy' })

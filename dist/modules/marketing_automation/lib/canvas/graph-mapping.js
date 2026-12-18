@@ -1,5 +1,6 @@
 import dagre from "@dagrejs/dagre";
-import { readVariants, SPLIT_STEP_TYPE } from "../engine/split.js";
+import { MAX_LANE_DEPTH } from "../engine/depth.js";
+import { isForkStep, readChildChains } from "../engine/branches.js";
 /**
  * The canvas is a RENDERING of the authored step tree, not a free graph.
  *
@@ -15,7 +16,6 @@ import { readVariants, SPLIT_STEP_TYPE } from "../engine/split.js";
  */
 export const AUDIENCE_NODE_ID = 'audience';
 export const TRIGGER_ENTRY_NODE_ID = 'trigger-entry';
-const MAX_LANE_DEPTH = 5;
 const NODE_SIZE = {
     triggerEntry: { width: 320, height: 96 },
     audience: { width: 320, height: 96 },
@@ -72,14 +72,19 @@ entryEdge) {
     steps.forEach((step, index) => {
         const entry = pendingEntry;
         pendingEntry = undefined;
-        if (step.type !== SPLIT_STEP_TYPE) {
+        if (!isForkStep(step)) {
             state.nodes.push({ id: step.id, type: 'step', position: { x: 0, y: 0 }, data: { step, index, lane } });
             connect(state, current, step.id, { insert, ...entry });
             current = step.id;
             insert = { lane, afterStepId: step.id };
             return;
         }
-        const variants = readVariants(step);
+        const variants = readChildChains(step).map((chain) => ({
+            key: chain.key,
+            weight: chain.weight,
+            steps: chain.steps,
+            ...(chain.label ? { label: chain.label } : {}),
+        }));
         state.nodes.push({
             id: step.id,
             type: 'split',

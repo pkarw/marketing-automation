@@ -8,6 +8,7 @@ import { describeNarrowing, planNarrowing } from "../lib/engine/narrowing.js";
 import { createSqlCandidateSource, resolveCandidates } from "../lib/audience/set-resolver.js";
 import { buildCampaignCommandContext } from "../lib/command-context.js";
 import { requireToolScope } from "./types.js";
+import { marketingStudioAiTools } from "./studio-pack.js";
 /**
  * `marketing_automation.*` authoring tools for an agent.
  *
@@ -64,7 +65,25 @@ const describeBuildingBlocksTool = {
                 type: step.type,
                 channel: step.channel ?? null,
                 params: step.uiFields.map((field) => ({ name: field.name, kind: field.kind, required: field.required === true })),
+                ...(step.type === 'if_else' ? { branches: ['yesSteps', 'noSteps'], condition: 'ConditionExpression, including since.* and run.opened / run.clicked' } : {}),
+                ...(step.type === 'wait_for_event' ? { branches: ['matchedSteps', 'timeoutSteps'] } : {}),
             })),
+            exit: {
+                field: 'definition.exit',
+                status: 'exited',
+                since: ['since.orders.count', 'since.orders.totalGross', 'since.days'],
+            },
+            reentryPolicy: ['once', 'after_cooldown', 'always'],
+            emailDocument: {
+                version: 1,
+                blocks: ['heading', 'text', 'image', 'button', 'product_card', 'divider', 'social', 'footer'],
+                layouts: ['100', '50-50', '33-67', '67-33', '33-33-33'],
+            },
+            brandKit: 'GET/PUT /api/marketing_automation/brand-kit',
+            broadcast: {
+                mode: 'broadcast',
+                notes: 'Drafts only from this agent. Scheduling is a human action. tieBreaker defaults to variant_a. autoUtm defaults on.',
+            },
             audienceFields: [
                 'tags', 'orders.count', 'orders.totalGross', 'orders.daysSinceLast', 'orders.skus',
                 'orders.channels', 'orders.categories', 'orders.averageGross',
@@ -189,10 +208,19 @@ const createCampaignTool = {
          * system-actor commands do. Without it every create and save from an agent answered 400.
          */
         const { result } = await commandBus.execute('marketing_automation.campaigns.create', {
-            input: { name: input.name, tenantId: scope.tenantId, organizationId: scope.organizationId },
+            input: { name: input.name, tenantId: scope.tenantId, organizationId: scope.organizationId, origin: 'ai' },
             ctx: buildCampaignCommandContext(context.container, scope),
         });
-        return { id: result?.id ?? null, isEnabled: false };
+        const id = result?.id ?? '';
+        return {
+            entityType: 'campaign',
+            entityId: id,
+            status: 'draft',
+            summary: `Saved a disabled campaign draft${input.name ? ` “${input.name}”` : ''}.`,
+            highlights: ['The campaign is not published.', 'Nothing is sent until a person enables it.'],
+            warnings: [],
+            reviewUrl: `/backend/marketing/campaigns/${id}?review=ai`,
+        };
     },
 };
 const saveCampaignGraphTool = {
@@ -269,10 +297,23 @@ const saveCampaignGraphTool = {
                      * Only a system actor may name somebody; an HTTP caller's own identity always wins.
                      */
                     onBehalfOfUserId: context.userId ?? null,
+                    draftOrigin: 'ai',
                 },
                 ctx: buildCampaignCommandContext(context.container, scope),
             });
-            return { ok: true, updatedAt: result?.updatedAt ?? null, waitingRuns: result?.waitingRuns ?? 0 };
+            const waiting = result?.waitingCount ?? result?.waitingRuns ?? 0;
+            return {
+                entityType: 'campaign',
+                entityId: input.campaignId,
+                revisionId: result?.revisionId ?? null,
+                status: 'draft',
+                summary: waiting > 0
+                    ? `Saved the draft. ${waiting} people are waiting in this journey and will see the change on their next step.`
+                    : 'Saved the campaign draft. It is not published.',
+                highlights: ['Publishing stays with a person.', `Waiting runs: ${waiting}.`],
+                warnings: waiting > 0 ? ['Saving an exit condition evaluates it against journeys already in flight.'] : [],
+                reviewUrl: `/backend/marketing/campaigns/${input.campaignId}?review=ai${result?.revisionId ? `&revisionId=${result.revisionId}` : ''}`,
+            };
         }
         catch (error) {
             // The stable validation code, not a prose string: an agent can act on a code and cannot on prose.
@@ -300,5 +341,6 @@ export const marketingAuthoringAiTools = [
     estimateAudienceTool,
     createCampaignTool,
     saveCampaignGraphTool,
+    ...marketingStudioAiTools,
 ];
 export default marketingAuthoringAiTools;

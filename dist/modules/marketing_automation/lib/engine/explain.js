@@ -4,6 +4,18 @@ export function explainDelivery(input) {
     const { facts, policy, now } = input;
     const gates = [];
     let decided = null;
+    if (input.exit?.matched) {
+        gates.push({
+            gate: 'exit',
+            outcome: 'drop',
+            decisive: true,
+            detail: {
+                matchedAt: input.exit.matchedAt ?? null,
+                stepId: input.exit.stepId ?? null,
+            },
+        });
+        decided = 'exit';
+    }
     const record = (gate, outcome, detail) => {
         const decisive = outcome !== 'pass' && decided === null;
         if (decisive)

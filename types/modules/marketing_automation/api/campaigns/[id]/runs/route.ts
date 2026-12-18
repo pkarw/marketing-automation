@@ -38,7 +38,7 @@ const routeMetadata = {
 };
 export const metadata = routeMetadata;
 const MAX_PAGE_SIZE = 100;
-const RUN_STATUSES = ['running', 'waiting', 'claimed', 'completed', 'failed', 'dead'] as const;
+const RUN_STATUSES = ['running', 'waiting', 'claimed', 'completed', 'failed', 'dead', 'exited'] as const;
 type RunStatus = (typeof RUN_STATUSES)[number];
 /**
  * The funnel's stages, as a filter over the people in them.

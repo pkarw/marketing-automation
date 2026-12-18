@@ -39,8 +39,8 @@ describe('resolveSubject never re-links an erased subject', () => {
   })
 
   it('checks erasure before returning an email match', () => {
-    const emailMatch = body.match(/const matches = await findPeopleByAddresses[\s\S]*?\n[^\n]*\n/)
+    const emailMatch = body.match(/const matchedId = await findSubjectByEmailWithIndex[\s\S]*?\n[^\n]*\n/)
     expect(emailMatch).not.toBeNull()
-    expect(emailMatch?.[0]).toMatch(/isErasedSubject\(em, matches\[0\]\.id, scope\)/)
+    expect(emailMatch?.[0]).toMatch(/isErasedSubject\(em, matchedId, scope\)/)
   })
 })
