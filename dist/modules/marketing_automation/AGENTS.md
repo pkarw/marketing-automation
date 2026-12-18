@@ -3,7 +3,7 @@
 A campaign is: a **trigger** (a platform event id, or a periodic sweep) → an **audience**
 expression → an ordered list of **steps**, one of which may be an A/B **split** carrying lanes of
 its own. Spec:
-[`.ai/specs/2026-09-28-marketing-automation-module.md`](../../../../../.ai/specs/2026-09-28-marketing-automation-module.md).
+[`.ai/specs/2026-09-28-marketing-automation-module.md`](../../../.ai/specs/2026-09-28-marketing-automation-module.md).
 
 ## What To Build Next
 
@@ -67,7 +67,7 @@ already at parity. Items A5–A7 change `sales` — ask before building them.
 
 ## Never
 
-Rationale and the production incidents behind these rules: [`.ai/docs/marketing-automation-lessons.md`](../../../../../.ai/docs/marketing-automation-lessons.md).
+Rationale and the production incidents behind these rules: [`.ai/docs/marketing-automation-lessons.md`](../../../.ai/docs/marketing-automation-lessons.md).
 
 - Never let a numeric aggregate be `null` in the subject document — omit the key instead; `matchesAudience` vetoes magnitude comparisons on absent operands.
 - Never push an order-aggregate comparison down when a customer with no orders would satisfy it (`count <= 5`, `= 0`, `totalGross >= 0`) — it would drop every never-buyer.
@@ -182,37 +182,27 @@ Rationale and the production incidents behind these rules: [`.ai/docs/marketing-
 
 ## Validation Commands
 
-```bash
-yarn workspace @open-mercato/marketing-automation test
-yarn workspace @open-mercato/marketing-automation typecheck
-yarn i18n:check-sync && yarn i18n:check-usage
-node --require ./scripts/typescript-js-require-hook.cjs node_modules/eslint/bin/eslint.js \
-  --config eslint.ds.config.mjs packages/marketing-automation
-```
-
-**The module is opt-in and OFF by default.** `apps/mercato/src/modules.ts` registers it only when
-`OM_ENABLE_MARKETING_AUTOMATION` is true, so an app started without it in `.env` serves no marketing
-routes at all — every request 404s and every integration spec fails for a reason that looks nothing
-like its cause. Set it in `apps/mercato/.env`, and re-run `yarn generate` after changing it: the route
-shards are emitted from the enabled-module list, so a stale registry keeps serving (or keeps hiding)
-the module whatever the flag says.
-
-Integration tests need a running app plus workers:
-`yarn dev` and `yarn mercato queue worker --all --with-scheduler`.
+This repository is the standalone package. Run these from the repository root. Node `>=24`.
 
 ```bash
-OM_INTEGRATION_MODULES=marketing_automation yarn test:integration
+npm ci
+npm run typecheck
+npm run build
+npm test                  # Jest unit suite, then the dist contract tests in tests/*.test.cjs
+npm run test:unit         # src/**/__tests__/**/*.test.ts only
+npm run test:contract     # tests/*.test.cjs — needs a built dist/
+npm run check:quality     # dependency-cruiser + knip via npx; not part of CI
 ```
 
-Always with that filter. A bare `yarn test:integration` takes ~2.6 minutes for this module's specs
-because `--grep` and the module filter are applied AFTER Playwright has compiled all ~1270 discovered
-spec files in the monorepo; narrowing `testMatch` up front runs the same specs in ~6 seconds.
+PostgreSQL behavioural tests (`*.pg.test.ts`) skip unless `OM_MARKETING_AUTOMATION_PG_URL` points at a
+throwaway database. Playwright specs under `__integration__/` are not part of `npm test`. They need a
+host Open Mercato app with this module enabled (`yarn mercato module enable @piotrkarwatka/marketing-automation --allow-third-party`, then `yarn generate`). There is no `OM_ENABLE_MARKETING_AUTOMATION` flag in this package.
 
-The dev server resolves this package through `node_modules`, which Next does not watch, so a rebuilt
-`dist` does NOT reach a running server: rebuild, then restart the dev runtime, before trusting a red
-integration result. A stale server is why a save-validation change once appeared not to work. Keep
-`yarn dev` in a terminal of its own — touching `apps/mercato/.env` restarts only the app runtime
-there, whereas a detached `yarn dev` exits instead of restarting.
+The host dev server resolves this package through `node_modules`, which Next does not watch, so a rebuilt
+`dist` does NOT reach a running server: rebuild, then restart the host app, before trusting a red
+integration result.
+
+Peer ranges and the `0.10.1` / `0.11` / `0.12` gap are recorded in `COMPATIBILITY.md`.
 
 ## Key Reference Files — Copy From Here
 

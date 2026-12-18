@@ -152,14 +152,17 @@ export default function InboundRequestsPage() {
     ], [t, hookId, hookNames]);
     /** The body opens under the request somebody clicked, the way a run's steps open under their run. */
     const bodySubRows = React.useCallback((row) => (row.isBody ? undefined : [{ ...row, id: `${row.id}:body`, isBody: true }]), []);
-    return (_jsx(Page, { children: _jsx(PageBody, { children: loadFailed ? (_jsx(ErrorMessage, { label: t('marketing_automation.inboundRequests.loadFailed', 'Could not load the inbound requests.'), action: (_jsx(Button, { variant: "outline", size: "sm", onClick: () => { void load(); }, children: t('marketing_automation.runs.retry', 'Try again') })) })) : (_jsxs(_Fragment, { children: [_jsx(DataTable, { title: t('marketing_automation.inboundRequests.title', 'Inbound requests'), titleHeadingLevel: 1, titleHelp: {
+    return (_jsx(Page, { children: _jsx(PageBody, { children: loadFailed ? (_jsx(ErrorMessage, { label: t('marketing_automation.inboundRequests.loadFailed', 'Could not load the inbound requests.'), action: (_jsx(Button, { variant: "outline", size: "sm", onClick: () => { void load(); }, children: t('marketing_automation.runs.retry', 'Try again') })) })) : (_jsxs(_Fragment, { children: [_jsx(DataTable
+                    // DataTable has no description prop. The hook column is hidden while ?hookId= is set,
+                    // so the title is what tells the operator which hook this list is filtered to.
+                    , { 
+                        // DataTable has no description prop. The hook column is hidden while ?hookId= is set,
+                        // so the title is what tells the operator which hook this list is filtered to.
+                        title: hookId
+                            ? `${t('marketing_automation.inboundRequests.title', 'Inbound requests')} — ${t('marketing_automation.inboundRequests.filteredByHook', 'Filtered to {hook}').replace('{hook}', hookName(hookId))}`
+                            : t('marketing_automation.inboundRequests.title', 'Inbound requests'), titleHeadingLevel: 1, titleHelp: {
                             title: t('marketing_automation.inboundRequests.title', 'Inbound requests'),
                             body: t('marketing_automation.help.page.inboundRequests'),
-                        }, 
-                        // Visible proof this screen honoured `?hookId=` — a filtered list that never says WHICH
-                        // hook it is filtered to leaves an operator unable to tell it apart from the unfiltered one.
-                        description: hookId
-                            ? t('marketing_automation.inboundRequests.filteredByHook', 'Filtered to {hook}').replace('{hook}', hookName(hookId))
-                            : undefined, columns: columns, data: rows, isLoading: loading, getSubRows: bodySubRows, expandable: (row) => !row.isBody, emptyState: (_jsx(ListEmptyState, { title: t('marketing_automation.inboundRequests.emptyTitle', 'Nothing has arrived yet'), description: t('marketing_automation.inboundRequests.emptyBody', 'A request appears here the moment an outside system posts to one of your hooks.') })) }), retentionDays !== null ? (_jsx("div", { className: "mt-2 text-xs text-muted-foreground", children: t('marketing_automation.inboundRequests.retention', 'Requests are deleted after {count} days.')
+                        }, columns: columns, data: rows, isLoading: loading, getSubRows: bodySubRows, expandable: (row) => !row.isBody, emptyState: (_jsx(ListEmptyState, { title: t('marketing_automation.inboundRequests.emptyTitle', 'Nothing has arrived yet'), description: t('marketing_automation.inboundRequests.emptyBody', 'A request appears here the moment an outside system posts to one of your hooks.') })) }), retentionDays !== null ? (_jsx("div", { className: "mt-2 text-xs text-muted-foreground", children: t('marketing_automation.inboundRequests.retention', 'Requests are deleted after {count} days.')
                             .replace('{count}', String(retentionDays)) })) : null] })) }) }));
 }

@@ -4,14 +4,13 @@ import { join } from 'node:path'
 /**
  * The two quality configs are reachable from a script, and point at a GLOB.
  *
- * `knip.json` and `.dependency-cruiser.cjs` sat in the package with nothing in the repository able to run
- * them: the only caller was a workflow on the author's fork, which deliberately never ships here. A config
- * nobody can invoke reads like a gate and is a file.
+ * `knip.json` and `.dependency-cruiser.cjs` live at the repository root. A config nobody can invoke reads
+ * like a gate and is a file. This package is the repository, so the scripts run here — they do not `cd`
+ * up into a monorepo that no longer contains them.
  *
- * The glob matters more than the wiring. Pointed at `packages/marketing-automation/src`, dependency-cruiser
- * collects zero modules and reports "no dependency violations found (0 modules)" — and exits 0. That is a
- * gate that passes over nothing, which is worse than no gate, and it is the mistake both the config's header
- * and the workflow warn about. Verified: with a directory it cruises 0; with the glob, 296.
+ * The glob matters more than the wiring. Pointed at a directory, or at the old
+ * `packages/marketing-automation/src` path, dependency-cruiser collects zero modules and reports
+ * "no dependency violations found (0 modules)" — and exits 0. That is a gate that passes over nothing.
  */
 const PACKAGE_ROOT = join(__dirname, '..', '..', '..', '..')
 const scripts = (JSON.parse(readFileSync(join(PACKAGE_ROOT, 'package.json'), 'utf8')) as {
@@ -35,18 +34,19 @@ describe('the quality configs', () => {
   })
 
   it('run from the repository root, because the configs use repo-relative paths', () => {
-    // `yarn workspace` starts in the package, where `packages/marketing-automation/tsconfig.json` does not
-    // resolve — the first version of this script failed on exactly that, and exited 0 while doing it.
+    // This package is the repository. `cd ../..` was the monorepo workaround (the workspace lived at
+    // packages/marketing-automation and the cruiser config talked about the repo root). From here that
+    // cd leaves the repo, the config path misses, and the command exits 0 having checked nothing.
     for (const key of ['check:boundaries', 'check:unused']) {
-      expect(scripts[key]).toContain('cd ../..')
+      expect(scripts[key]).not.toMatch(/\bcd\s+/)
+      expect(scripts[key]).not.toContain('packages/marketing-automation')
     }
   })
 
   it('pin the tool versions, and add neither to the lockfile', () => {
     /**
-     * Through `npx --yes` with a pinned major, exactly as the fork workflow invokes them. Adding two dev
-     * tools to a monorepo that uses neither is the maintainers' decision, not something to smuggle in through
-     * a lockfile — and the configs are useful to a contributor without it.
+     * Through `npx --yes` with a pinned major. The configs are useful to a contributor without adding two
+     * more packages to the install that CI runs on every pull request.
      */
     expect(scripts['check:boundaries']).toContain('npx --yes dependency-cruiser@16')
     expect(scripts['check:unused']).toContain('npx --yes knip@5')

@@ -1,0 +1,25 @@
+{
+  "$schema": "https://unpkg.com/knip@5/schema.json",
+  "entry": [
+    "src/modules/marketing_automation/index.ts",
+    "src/modules/marketing_automation/**/route.ts",
+    "src/modules/marketing_automation/**/page.tsx",
+    "src/modules/marketing_automation/**/page.meta.ts",
+    "src/modules/marketing_automation/workers/*.ts",
+    "src/modules/marketing_automation/subscribers/*.ts",
+    "src/modules/marketing_automation/migrations/Migration*.ts",
+    "src/modules/marketing_automation/widgets/**/*.ts",
+    "src/modules/marketing_automation/widgets/**/*.tsx",
+    "build.cjs"
+  ],
+  "project": [
+    "src/**/*.{ts,tsx}",
+    "build.cjs",
+    "tests/**/*.cjs"
+  ],
+  "ignore": [
+    "src/modules/marketing_automation/__integration__/**",
+    "dist/**",
+    "types/**"
+  ]
+}

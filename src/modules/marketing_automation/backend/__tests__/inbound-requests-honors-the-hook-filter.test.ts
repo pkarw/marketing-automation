@@ -41,6 +41,7 @@ describe('the inbound-requests screen honors ?hookId', () => {
     expect(columnsBlock).toMatch(/\.\.\.\(hookId \? \[\] : \[\{/)
     expect(columnsBlock).toContain("id: 'hook'")
 
-    expect(source).toMatch(/description=\{hookId\s*\n?\s*\?/)
+    // DataTableProps has no description field, so a description= prop never reaches the header.
+    expect(source).toMatch(/title=\{hookId\s*\n?\s*\?/)
   })
 })

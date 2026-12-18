@@ -188,15 +188,15 @@ export default function InboundRequestsPage() {
         {loadFailed ? (<ErrorMessage label={t('marketing_automation.inboundRequests.loadFailed', 'Could not load the inbound requests.')} action={(<Button variant="outline" size="sm" onClick={() => { void load(); }}>
                 {t('marketing_automation.runs.retry', 'Try again')}
               </Button>)}/>) : (<>
-            <DataTable title={t('marketing_automation.inboundRequests.title', 'Inbound requests')} titleHeadingLevel={1} titleHelp={{
+            <DataTable 
+        // DataTable has no description prop. The hook column is hidden while ?hookId= is set,
+        // so the title is what tells the operator which hook this list is filtered to.
+        title={hookId
+                ? `${t('marketing_automation.inboundRequests.title', 'Inbound requests')} — ${t('marketing_automation.inboundRequests.filteredByHook', 'Filtered to {hook}').replace('{hook}', hookName(hookId))}`
+                : t('marketing_automation.inboundRequests.title', 'Inbound requests')} titleHeadingLevel={1} titleHelp={{
                 title: t('marketing_automation.inboundRequests.title', 'Inbound requests'),
                 body: t('marketing_automation.help.page.inboundRequests'),
-            }} 
-        // Visible proof this screen honoured `?hookId=` — a filtered list that never says WHICH
-        // hook it is filtered to leaves an operator unable to tell it apart from the unfiltered one.
-        description={hookId
-                ? t('marketing_automation.inboundRequests.filteredByHook', 'Filtered to {hook}').replace('{hook}', hookName(hookId))
-                : undefined} columns={columns} data={rows} isLoading={loading} getSubRows={bodySubRows} expandable={(row) => !row.isBody} emptyState={(<ListEmptyState title={t('marketing_automation.inboundRequests.emptyTitle', 'Nothing has arrived yet')} description={t('marketing_automation.inboundRequests.emptyBody', 'A request appears here the moment an outside system posts to one of your hooks.')}/>)}/>
+            }} columns={columns} data={rows} isLoading={loading} getSubRows={bodySubRows} expandable={(row) => !row.isBody} emptyState={(<ListEmptyState title={t('marketing_automation.inboundRequests.emptyTitle', 'Nothing has arrived yet')} description={t('marketing_automation.inboundRequests.emptyBody', 'A request appears here the moment an outside system posts to one of your hooks.')}/>)}/>
             {/* Said on the screen rather than only in the help: somebody looking for last month's request
                 should learn it is gone, not conclude it never arrived. */}
             {retentionDays !== null ? (<div className="mt-2 text-xs text-muted-foreground">
