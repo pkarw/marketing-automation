@@ -5,6 +5,8 @@ import { DataTable } from "@open-mercato/ui/backend/DataTable";
 import { RowActions, type RowActionItem } from "@open-mercato/ui/backend/RowActions";
 import { StatusBadge, type StatusBadgeVariant } from "@open-mercato/ui/primitives/status-badge";
 import type { LegacyColumnDef as ColumnDef } from "@tanstack/react-table/legacy";
+import { ErrorMessage } from "@open-mercato/ui/backend/detail";
+import { Button } from "@open-mercato/ui/primitives/button";
 import { apiCall, apiCallOrThrow } from "@open-mercato/ui/backend/utils/apiCall";
 import { flash } from "@open-mercato/ui/backend/FlashMessages";
 import { useT } from "@open-mercato/shared/lib/i18n/context";
@@ -54,12 +56,21 @@ export function BroadcastListView() {
     const t = useT();
     const router = useRouter();
     const [rows, setRows] = React.useState<BroadcastRow[]>([]);
+    const [loadFailed, setLoadFailed] = React.useState(false);
     const load = React.useCallback(() => {
+        setLoadFailed(false);
         void apiCall<{
             items?: BroadcastRow[];
         }>('/api/marketing_automation/broadcasts').then((result) => {
-            if (result.ok)
-                setRows(result.result?.items ?? []);
+            if (!result.ok) {
+                setLoadFailed(true);
+                setRows([]);
+                return;
+            }
+            setRows(result.result?.items ?? []);
+        }).catch(() => {
+            setLoadFailed(true);
+            setRows([]);
         });
     }, []);
     React.useEffect(() => { load(); }, [load]);
@@ -128,5 +139,8 @@ export function BroadcastListView() {
             flash(t('marketing_automation.errors.saveFailed', 'Could not save the campaign.'), 'error');
         }
     };
+    if (loadFailed) {
+        return (<ErrorMessage label={t('marketing_automation.broadcast.loadFailed', 'Could not load broadcasts.')} action={<Button type="button" variant="outline" size="sm" onClick={() => load()}>{t('marketing_automation.runs.retry', 'Try again')}</Button>}/>);
+    }
     return (<DataTable title={t('marketing_automation.broadcast.list', 'Broadcasts')} columns={columns} data={rows} pagination={{ page: 1, pageSize: 50, total: rows.length, totalPages: 1, onPageChange: () => undefined, pageSizeOptions: [50], onPageSizeChange: () => undefined }} emptyState={<p className="text-sm text-muted-foreground">{t('marketing_automation.broadcast.empty', 'No broadcasts yet. Create one when you are ready to write to a list.')}</p>}/>);
 }

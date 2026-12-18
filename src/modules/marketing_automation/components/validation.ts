@@ -52,6 +52,15 @@ const KNOWN_PATHS = new Set<string>([
   'referral.url',
   'recommendations',
   'survey.nps',
+  'shopUrl',
+  'surveyUrl',
+  'brand.companyLine',
+  'brand.name',
+  'product.title',
+  'product.price',
+  'product.imageUrl',
+  'product.url',
+  'ctaUrl',
 ])
 
 const PLACEHOLDER = /\{\{\s*([\w.:-]+)(?:\s*\|\s*default:\s*(?:"[^"]*"|'[^']*'))?\s*\}\}/g

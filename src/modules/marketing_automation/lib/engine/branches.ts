@@ -43,14 +43,14 @@ export function readChildChains(step: CampaignStep): ChildChain[] {
   }
   if (step.type === IF_ELSE_STEP_TYPE) {
     return [
-      { key: 'yes', steps: readList(step.params?.yesSteps), weight: 1, label: 'Yes' },
-      { key: 'no', steps: readList(step.params?.noSteps), weight: 1, label: 'No' },
+      { key: 'no', steps: readList(step.params?.noSteps), weight: 1, label: 'marketing_automation.canvas.branch.no' },
+      { key: 'yes', steps: readList(step.params?.yesSteps), weight: 1, label: 'marketing_automation.canvas.branch.yes' },
     ]
   }
   if (step.type === WAIT_FOR_EVENT_STEP_TYPE) {
     return [
-      { key: 'matched', steps: readList(step.params?.matchedSteps), weight: 1, label: 'Matched' },
-      { key: 'timeout', steps: readList(step.params?.timeoutSteps), weight: 1, label: 'Timeout' },
+      { key: 'matched', steps: readList(step.params?.matchedSteps), weight: 1, label: 'marketing_automation.canvas.branch.occurred' },
+      { key: 'timeout', steps: readList(step.params?.timeoutSteps), weight: 1, label: 'marketing_automation.canvas.branch.elapsed' },
     ]
   }
   return []

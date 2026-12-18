@@ -65,8 +65,21 @@ export function activeCopy(document: EmailDocumentV1, locale: EmailLocale) {
     const preheader = override?.preheader ?? document.localeOverrides?.[document.defaultLocale]?.preheader ?? '';
     return { inherited, sections, bodyHtml, subject, preheader };
 }
+function sectionsIncludeFooter(sections: EmailDocumentV1['sections'] | undefined): boolean {
+    return (sections ?? []).some((section) => section.columns.some((column) => column.blocks.some((block) => block.type === 'footer')));
+}
+/**
+ * A footer block is enough.
+ *
+ * The compiler always writes `href="{{unsubscribeUrl}}"` for a footer, even when the visible label
+ * is plain text such as "Unsubscribe". Looking only for the token missed every starter footer.
+ */
 export function documentHasUnsubscribe(document: EmailDocumentV1): boolean {
-    return JSON.stringify(document).includes('{{unsubscribeUrl}}');
+    if (JSON.stringify(document).includes('{{unsubscribeUrl}}'))
+        return true;
+    if (sectionsIncludeFooter(document.sections))
+        return true;
+    return Object.values(document.localeOverrides ?? {}).some((override) => sectionsIncludeFooter(override?.sections));
 }
 export function withFooter(document: EmailDocumentV1): EmailDocumentV1 {
     if (documentHasUnsubscribe(document))

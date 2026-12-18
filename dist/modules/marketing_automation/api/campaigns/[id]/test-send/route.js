@@ -5,6 +5,7 @@ import { getAuthFromRequest } from "@open-mercato/shared/lib/auth/server";
 import { createRequestContainer } from "@open-mercato/shared/lib/di/container";
 import { createLogger } from "@open-mercato/shared/lib/logger";
 import { sendEmail } from "@open-mercato/shared/lib/email/send";
+import { resolveDefaultEmailFromAddress } from "@open-mercato/shared/lib/email/config";
 import { reportError } from "@open-mercato/telemetry";
 import { MarketingCampaign } from "../../../../data/entities.js";
 import { readDefinition } from "../../../../lib/dispatcher.js";
@@ -18,6 +19,8 @@ import { resolvePreferencesUrl } from "../../../../lib/preferences-link.js";
 import { loadTierThresholds } from "../../../../lib/tiers.js";
 import { redactEmails } from "../../../../lib/redact.js";
 import { applyContentBlocks, loadContentBlocks, referencedBlockKeys } from "../../../../lib/content-blocks.js";
+import { broadcastConfigSchema } from "../../../../lib/email/schema.js";
+import { formatBroadcastFrom } from "../../../../lib/broadcast/from-address.js";
 import { mayReadSubjectPii, readPathUuid } from "../../../shared.js";
 /**
  * Sends one real message, to the author, so they can see what they wrote.
@@ -177,6 +180,7 @@ export async function POST(req) {
         await sendEmail({
             to: recipient,
             ...rendered,
+            ...(variant.from ? { from: variant.from } : {}),
             tenantId: scope.tenantId,
             organizationId: scope.organizationId,
         });
@@ -215,15 +219,17 @@ export async function POST(req) {
     });
 }
 function applyTestVariant(broadcastConfig, variantId) {
-    if (!variantId)
-        return {};
-    const config = broadcastConfig && typeof broadcastConfig === 'object'
-        ? broadcastConfig
-        : null;
-    const variant = config?.abTest?.variants?.find((entry) => entry.id === variantId);
-    if (!variant?.subject)
+    const parsed = broadcastConfigSchema.safeParse(broadcastConfig ?? {});
+    const config = parsed.success ? parsed.data : null;
+    const variant = variantId ? config?.abTest?.variants.find((entry) => entry.id === variantId) : undefined;
+    if (variantId && !variant?.subject)
         return { error: true };
-    return { subject: variant.subject };
+    const from = formatBroadcastFrom({
+        fromName: variant?.fromName ?? config?.fromName,
+        fromEmail: variant?.fromEmail,
+        defaultFromEmail: resolveDefaultEmailFromAddress(),
+    });
+    return { ...(variant?.subject ? { subject: variant.subject } : {}), ...(from ? { from } : {}) };
 }
 export const openApi = {
     POST: {

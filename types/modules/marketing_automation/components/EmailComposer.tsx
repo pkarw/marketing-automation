@@ -6,6 +6,7 @@ import { Textarea } from "@open-mercato/ui/primitives/textarea";
 import { useT } from "@open-mercato/shared/lib/i18n/context";
 import { COPY_PLACEHOLDERS, interpolate } from "../lib/interpolate.js";
 import { containsUnsubscribeLink } from "./validation.js";
+import { PreviewFrame } from "./email/PreviewFrame.js";
 function applyBlocks(html: string, blocks: Record<string, string>): string {
     return html.replace(/\{\{\s*block:([a-z0-9][a-z0-9_-]{0,63})\s*\}\}/gi, (_match, key: string) => blocks[key.toLowerCase()] ?? '');
 }
@@ -158,7 +159,7 @@ export function EmailComposer({ value, onChange, blocks = [], showSubject = true
           <div className="text-foreground">{previewSubject || t('marketing_automation.composer.noSubject', 'No subject yet')}</div>
         </div>
         <div className="flex flex-1 justify-center overflow-auto rounded-md border border-border bg-muted p-4">
-          <iframe title={t('marketing_automation.composer.preview', 'Message preview')} sandbox="" srcDoc={srcDoc} className="h-[480px] border border-border bg-white" style={{ width: viewport === 'desktop' ? 600 : 375 }}/>
+          <PreviewFrame title={t('marketing_automation.composer.preview', 'Message preview')} html={srcDoc} className="h-[480px] border border-border bg-white" style={{ width: viewport === 'desktop' ? 600 : 375 }}/>
         </div>
       </div>
     </div>);

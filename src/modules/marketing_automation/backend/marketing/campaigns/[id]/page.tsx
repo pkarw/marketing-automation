@@ -29,6 +29,8 @@ import type { GroupCondition } from '@open-mercato/core/modules/business_rules/l
 import { CampaignCanvas } from '../../../../components/CampaignCanvas'
 import { CampaignTemplateGallery, type CampaignTemplateOption } from '../../../../components/CampaignTemplateGallery'
 import { RecordRow } from '../../../../components/RecordRow'
+import { EventSelect } from '@open-mercato/ui/backend/inputs/EventSelect'
+import { DurationInput } from '@open-mercato/ui/backend/inputs/DurationInput'
 import { ParamFields } from '../../../../components/ParamFields'
 import type { UiFieldSpec } from '../../../../components/ParamFields'
 import { AUDIENCE_NODE_ID, TRIGGER_ENTRY_NODE_ID, definitionToGraph, autoArrange, triggerNodeId, slotNodeId } from '../../../../lib/canvas/graph-mapping'
@@ -58,6 +60,7 @@ import { useCanvasHistory } from '../../../../components/canvas/useCanvasHistory
 import { StepPaletteSidebar } from '../../../../components/canvas/StepPaletteSidebar'
 import { ExitAndReentryDrawer } from '../../../../components/canvas/ExitAndReentryDrawer'
 import { EmailStudioModal } from '../../../../components/email/EmailStudioModal'
+import { PreviewFrame } from '../../../../components/email/PreviewFrame'
 import { AiReviewBanner } from '../../../../components/ai/AiReviewBanner'
 import type { EmailDocumentV1 } from '../../../../lib/email/schema'
 import { EmailComposer } from '../../../../components/EmailComposer'
@@ -365,10 +368,20 @@ export default function CampaignEditorPage({ params }: { params?: { id?: string 
       return { id: node.id, type: node.type, position: node.position, data: node.data }
     }
     const stepEntry = palette?.steps.find((item) => item.type === node.data.step.type)
-    const laneName = node.data.lane
+    const laneKey = node.data.lane?.laneKey
+    const branchLabel = laneKey === 'yes' || laneKey === 'no' || laneKey === 'matched' || laneKey === 'timeout'
+      ? t(
+        laneKey === 'yes' ? 'marketing_automation.canvas.branch.yes'
+          : laneKey === 'no' ? 'marketing_automation.canvas.branch.no'
+            : laneKey === 'matched' ? 'marketing_automation.canvas.branch.occurred'
+              : 'marketing_automation.canvas.branch.elapsed',
+        laneKey === 'yes' ? 'Yes' : laneKey === 'no' ? 'No' : laneKey === 'matched' ? 'Event occurred' : 'Time elapsed',
+      )
+      : null
+    const laneName = branchLabel ?? (node.data.lane
       ? t('marketing_automation.canvas.variant.letter', 'Variant {letter}')
         .replace('{letter}', node.data.lane.laneKey.toUpperCase())
-      : null
+      : null)
     const shared = {
       step: node.data.step,
       index: node.data.index,
@@ -1425,6 +1438,33 @@ export default function CampaignEditorPage({ params }: { params?: { id?: string 
                       {t('marketing_automation.action.addVariant', 'Add variant')}
                     </Button>
                   </div>
+                ) : selectedStep.type === 'if_else' ? (
+                  <div className="space-y-2">
+                    <PanelLabel>{t('marketing_automation.canvas.ifElse.condition', 'Condition')}</PanelLabel>
+                    <AudienceBuilder
+                      value={(selectedStep.params.condition as GroupCondition | null) ?? null}
+                      onChange={(condition) => updateStep(selectedStep.id, { ...selectedStep.params, condition })}
+                      fields={palette?.audienceFields ?? []}
+                      options={palette?.audienceOptions ?? {}}
+                    />
+                  </div>
+                ) : selectedStep.type === 'wait_for_event' ? (
+                  <div className="space-y-3">
+                    <EventSelect
+                      value={typeof selectedStep.params.eventId === 'string' ? selectedStep.params.eventId : ''}
+                      onChange={(eventId) => updateStep(selectedStep.id, { ...selectedStep.params, eventId })}
+                    />
+                    <DurationInput
+                      aria-label={t('marketing_automation.canvas.waitFor.timeout', 'How long to wait')}
+                      value={`${typeof selectedStep.params.timeoutValue === 'number' ? selectedStep.params.timeoutValue : 1}${selectedStep.params.timeoutUnit === 'hours' ? 'h' : selectedStep.params.timeoutUnit === 'days' ? 'd' : 'm'}`}
+                      onChange={(next) => {
+                        const match = /^(\d+)(m|h|d)$/.exec(next.trim())
+                        if (!match) return
+                        const timeoutUnit = match[2] === 'h' ? 'hours' : match[2] === 'd' ? 'days' : 'minutes'
+                        updateStep(selectedStep.id, { ...selectedStep.params, timeoutValue: Number(match[1]), timeoutUnit })
+                      }}
+                    />
+                  </div>
                 ) : (
                   <>
                     <ParamFields
@@ -1499,11 +1539,10 @@ export default function CampaignEditorPage({ params }: { params?: { id?: string 
                               reach this page. The rule this module has about never rendering a MODEL's markup is
                               about trust in the author; this is the author's own copy, after a human wrote it.
                             */}
-                            <iframe
+                            <PreviewFrame
                               title={t('marketing_automation.render.preview', 'Preview')}
-                              sandbox=""
                               className="h-64 w-full rounded-sm border border-border bg-background"
-                              srcDoc={rendered.html}
+                              html={rendered.html}
                             />
                           </div>
                         ) : null}

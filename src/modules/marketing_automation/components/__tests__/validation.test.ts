@@ -83,6 +83,35 @@ describe('validateCampaign', () => {
     expect(issues.filter((issue) => issue.nodeId === 'doc')).toEqual([])
   })
 
+  test('starter merge tags in a block email are not unrecognized placeholders', () => {
+    const issues = validateCampaign({
+      triggers: [{ kind: 'event', eventId: 'customers.person.created' }],
+      steps: [email('welcome', {
+        bodyHtml: '',
+        emailDocument: {
+          version: 1,
+          editorMode: 'blocks',
+          defaultLocale: 'en',
+          sections: [{
+            id: 's',
+            layout: '100',
+            columns: [{
+              id: 'c',
+              widthPct: 100,
+              blocks: [
+                { id: 'h', type: 'heading', level: 'h1', text: 'Welcome, {{customer.displayName | default: "there"}}' },
+                { id: 'b', type: 'button', label: 'Visit', href: '{{shopUrl}}' },
+                { id: 'f', type: 'footer', companyLine: '{{brand.companyLine}}', unsubscribeLabel: 'Unsubscribe' },
+              ],
+            }],
+          }],
+        },
+      })],
+    })
+    expect(issues.some((issue) => issue.messageKey.endsWith('unknownPlaceholder'))).toBe(false)
+    expect(issues.some((issue) => issue.messageKey.endsWith('missingUnsubscribe'))).toBe(false)
+  })
+
   test('a content block that also has no unsubscribe link still warns', () => {
     const issues = validateCampaign({
       triggers: [{ kind: 'event', eventId: 'customers.person.created' }],

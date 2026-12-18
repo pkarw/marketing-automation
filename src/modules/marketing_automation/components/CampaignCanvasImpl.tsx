@@ -103,8 +103,8 @@ function Canvas({
         edgesFocusable={false}
         deleteKeyCode={null}
         fitView
-        fitViewOptions={{ padding: 0.2, maxZoom: 1, minZoom: 0.45 }}
-        minZoom={0.45}
+        fitViewOptions={{ padding: 0.2, maxZoom: 1, minZoom: 0.8 }}
+        minZoom={0.5}
         colorMode={resolvedTheme}
         proOptions={{ hideAttribution: true }}
         defaultEdgeOptions={{ type: 'smoothstep' }}

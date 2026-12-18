@@ -29,13 +29,16 @@ import { EmailBlockPalette } from './EmailBlockPalette'
 import { EmailCanvas } from './EmailCanvas'
 import { EmailBlockInspector } from './EmailBlockInspector'
 import { substitutePreviewSamples } from '../../lib/email/preview-samples'
+import { useBrandKit } from './useBrandKit'
+import { useMarketingCapabilities } from './useMarketingCapabilities'
+import { PreviewFrame } from './PreviewFrame'
 
 export function EmailStudio({
   document,
   onChange,
   brandKit,
-  hasCatalog = false,
-  hasAttachments = false,
+  hasCatalog,
+  hasAttachments,
   campaignId,
   variantId,
   onTestSend,
@@ -52,6 +55,11 @@ export function EmailStudio({
   testSending?: boolean
 }) {
   const t = useT()
+  const loadedKit = useBrandKit()
+  const activeKit = brandKit ?? loadedKit
+  const capabilities = useMarketingCapabilities()
+  const catalogOn = hasCatalog ?? capabilities.hasCatalog
+  const attachmentsOn = hasAttachments ?? capabilities.hasAttachments
   const [locale, setLocale] = React.useState<EmailLocale>(document.defaultLocale)
   const [selectedId, setSelectedId] = React.useState<string | null>(null)
   const [frame, setFrame] = React.useState<600 | 375>(600)
@@ -72,7 +80,7 @@ export function EmailStudio({
     const previous = past.current.pop()
     if (!previous) return
     future.current.push(document)
-    change(previous)
+    onChange(previous)
     remember((value) => value + 1)
   }
   const redo = () => {
@@ -82,6 +90,18 @@ export function EmailStudio({
     onChange(next)
     remember((value) => value + 1)
   }
+  React.useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      const target = event.target
+      if (target instanceof HTMLElement && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)) return
+      if (!(event.metaKey || event.ctrlKey) || event.key.toLowerCase() !== 'z') return
+      event.preventDefault()
+      if (event.shiftKey) redo()
+      else undo()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  })
   const copy = activeCopy(document, locale)
   const selected = copy.sections.flatMap((section) => section.columns.flatMap((column) => column.blocks)).find((block) => block.id === selectedId) ?? null
 
@@ -189,6 +209,7 @@ export function EmailStudio({
             onUseStarter={(key) => change({ ...starterTemplate(key as StarterTemplateKey), editorMode: 'blocks' })}
           />
           <EmailCanvas
+            brandKit={activeKit}
             subject={copy.subject}
             preheader={copy.preheader}
             sections={copy.sections}
@@ -214,17 +235,14 @@ export function EmailStudio({
           />
           <EmailBlockInspector
             block={selected}
-            brandKit={brandKit}
-            hasCatalog={hasCatalog}
-            hasAttachments={hasAttachments}
+            brandKit={activeKit}
+            hasCatalog={catalogOn}
+            hasAttachments={attachmentsOn}
             onChange={(patch) => selected && writeSections(updateBlock(copy.sections, selected.id, patch))}
             onRemove={() => selected && writeSections(removeBlock(copy.sections, selected.id))}
           />
         </div>
       )}
-      {previewHtml ? (
-        <iframe title={t('marketing_automation.studio.livePreview', 'Live preview')} className="mt-2 h-40 w-full rounded-md border border-border" sandbox="" srcDoc={substitutePreviewSamples(previewHtml)} />
-      ) : null}
       {drawer ? (
         <div className="fixed inset-0 z-50 flex justify-end bg-background/40">
           <div className="flex h-full w-[640px] max-w-full flex-col bg-card p-4 shadow-xl">
@@ -232,7 +250,7 @@ export function EmailStudio({
               <div className="text-sm font-medium">{t('marketing_automation.studio.previewHtml', 'Preview HTML')}</div>
               <Button type="button" variant="outline" onClick={() => setDrawer(false)}>{t('marketing_automation.composer.done', 'Done')}</Button>
             </div>
-            <iframe title={t('marketing_automation.studio.previewHtml', 'Preview HTML')} className="min-h-0 flex-1 rounded-md border border-border" sandbox="" srcDoc={substitutePreviewSamples(previewHtml)} />
+            <PreviewFrame title={t('marketing_automation.studio.previewHtml', 'Preview HTML')} className="min-h-0 flex-1 rounded-md border border-border" html={substitutePreviewSamples(previewHtml)} />
           </div>
         </div>
       ) : null}

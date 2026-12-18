@@ -225,6 +225,9 @@ export const broadcastConfigSchema = z.object({
     fromName: z.string().trim().max(120).nullable().optional(),
     replyTo: z.string().trim().email().nullable().optional(),
     autoUtm: autoUtmSchema.optional(),
+    /** Audience subtracted from the include set. Absent means nobody is excluded. */
+    includeAudience: z.unknown().nullable().optional(),
+    excludeAudience: z.unknown().nullable().optional(),
     abTest: z.object({
         enabled: z.boolean(),
         metric: z.enum(['open_rate', 'click_rate', 'conversion_rate']),

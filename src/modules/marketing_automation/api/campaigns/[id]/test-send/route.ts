@@ -6,6 +6,7 @@ import { getAuthFromRequest } from '@open-mercato/shared/lib/auth/server'
 import { createRequestContainer } from '@open-mercato/shared/lib/di/container'
 import { createLogger } from '@open-mercato/shared/lib/logger'
 import { sendEmail } from '@open-mercato/shared/lib/email/send'
+import { resolveDefaultEmailFromAddress } from '@open-mercato/shared/lib/email/config'
 import { reportError } from '@open-mercato/telemetry'
 import { MarketingCampaign } from '../../../../data/entities.js'
 import { readDefinition } from '../../../../lib/dispatcher.js'
@@ -25,6 +26,8 @@ import { loadTierThresholds } from '../../../../lib/tiers.js'
 import { redactEmails } from '../../../../lib/redact.js'
 import { applyContentBlocks, loadContentBlocks, referencedBlockKeys } from '../../../../lib/content-blocks.js'
 import type { AutomationContext } from '../../../../lib/engine/types.js'
+import { broadcastConfigSchema } from '../../../../lib/email/schema.js'
+import { formatBroadcastFrom } from '../../../../lib/broadcast/from-address.js'
 import { mayReadSubjectPii, readPathUuid } from '../../../shared.js'
 
 /**
@@ -207,6 +210,7 @@ export async function POST(req: Request) {
     await sendEmail({
       to: recipient,
       ...rendered,
+      ...(variant.from ? { from: variant.from } : {}),
       tenantId: scope.tenantId,
       organizationId: scope.organizationId,
     })
@@ -255,14 +259,17 @@ export async function POST(req: Request) {
 function applyTestVariant(
   broadcastConfig: unknown,
   variantId: string | undefined,
-): { subject?: string; error?: boolean } {
-  if (!variantId) return {}
-  const config = broadcastConfig && typeof broadcastConfig === 'object'
-    ? broadcastConfig as { abTest?: { variants?: Array<{ id?: string; subject?: string }> } }
-    : null
-  const variant = config?.abTest?.variants?.find((entry) => entry.id === variantId)
-  if (!variant?.subject) return { error: true }
-  return { subject: variant.subject }
+): { subject?: string; from?: string; error?: boolean } {
+  const parsed = broadcastConfigSchema.safeParse(broadcastConfig ?? {})
+  const config = parsed.success ? parsed.data : null
+  const variant = variantId ? config?.abTest?.variants.find((entry) => entry.id === variantId) : undefined
+  if (variantId && !variant?.subject) return { error: true }
+  const from = formatBroadcastFrom({
+    fromName: variant?.fromName ?? config?.fromName,
+    fromEmail: variant?.fromEmail,
+    defaultFromEmail: resolveDefaultEmailFromAddress(),
+  })
+  return { ...(variant?.subject ? { subject: variant.subject } : {}), ...(from ? { from } : {}) }
 }
 
 export const openApi = {

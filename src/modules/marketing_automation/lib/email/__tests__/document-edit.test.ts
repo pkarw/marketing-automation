@@ -19,6 +19,20 @@ describe('email document editing', () => {
     expect(documentHasUnsubscribe(document)).toBe(false)
     expect(documentHasUnsubscribe(withFooter(setEditorMode(document, 'blocks')))).toBe(true)
   })
+
+  it('treats a footer whose label is plain text as an unsubscribe link', () => {
+    const document = setEditorMode(documentFromHtml('<p>Hello</p>'), 'blocks')
+    document.sections = [{
+      id: 's',
+      layout: '100',
+      columns: [{
+        id: 'c',
+        widthPct: 100,
+        blocks: [{ id: 'f', type: 'footer', companyLine: 'Acme', unsubscribeLabel: 'Unsubscribe' }],
+      }],
+    }]
+    expect(documentHasUnsubscribe(document)).toBe(true)
+  })
 })
 
 describe('brand color contrast', () => {

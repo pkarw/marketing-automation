@@ -64,7 +64,7 @@ function Canvas({ nodes: incomingNodes, edges: incomingEdges, selectedNodeId, on
     const [minimap, setMinimap] = React.useState(false);
     const nodesWithSelection = React.useMemo(() => nodes.map((node) => ({ ...node, selected: node.id === selectedNodeId })), [nodes, selectedNodeId]);
     return (<div style={{ height, paddingRight: inspectorOpen ? 444 : 0, transition: 'padding-right 200ms' }} className="rounded-md border border-border bg-background">
-      <ReactFlow nodes={nodesWithSelection} edges={edges} nodeTypes={campaignNodeTypes as never} edgeTypes={campaignEdgeTypes as never} onNodesChange={handleNodesChange} onNodeClick={(_event, node) => onSelectNode(node.id)} onPaneClick={() => onSelectNode(null)} nodesConnectable={false} edgesFocusable={false} deleteKeyCode={null} fitView fitViewOptions={{ padding: 0.2, maxZoom: 1, minZoom: 0.45 }} minZoom={0.45} colorMode={resolvedTheme} proOptions={{ hideAttribution: true }} defaultEdgeOptions={{ type: 'smoothstep' }}>
+      <ReactFlow nodes={nodesWithSelection} edges={edges} nodeTypes={campaignNodeTypes as never} edgeTypes={campaignEdgeTypes as never} onNodesChange={handleNodesChange} onNodeClick={(_event, node) => onSelectNode(node.id)} onPaneClick={() => onSelectNode(null)} nodesConnectable={false} edgesFocusable={false} deleteKeyCode={null} fitView fitViewOptions={{ padding: 0.2, maxZoom: 1, minZoom: 0.8 }} minZoom={0.5} colorMode={resolvedTheme} proOptions={{ hideAttribution: true }} defaultEdgeOptions={{ type: 'smoothstep' }}>
         <Background gap={16}/>
         {minimap ? <MiniMap pannable zoomable className="!bg-card"/> : null}
         <CanvasControlsBar minimap={minimap} onToggleMinimap={() => setMinimap((open) => !open)}/>

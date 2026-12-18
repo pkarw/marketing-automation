@@ -10,8 +10,8 @@ import type { InsertTarget } from '../lib/canvas/graph-mapping'
 const BRANCH_LABELS: Record<string, [string, string]> = {
   yes: ['marketing_automation.canvas.branch.yes', 'Yes'],
   no: ['marketing_automation.canvas.branch.no', 'No'],
-  matched: ['marketing_automation.canvas.branch.matched', 'Event matched'],
-  timeout: ['marketing_automation.canvas.branch.timeout', 'Timed out'],
+  matched: ['marketing_automation.canvas.branch.occurred', 'Event occurred'],
+  timeout: ['marketing_automation.canvas.branch.elapsed', 'Time elapsed'],
 }
 
 export type InsertableEdgeData = {

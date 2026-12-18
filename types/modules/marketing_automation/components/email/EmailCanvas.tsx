@@ -3,8 +3,10 @@ import * as React from "react";
 import { Button } from "@open-mercato/ui/primitives/button";
 import { Input } from "@open-mercato/ui/primitives/input";
 import { useT } from "@open-mercato/shared/lib/i18n/context";
-import type { EmailBlock, EmailSection } from "../../lib/email/schema.js";
-export function EmailCanvas({ subject, preheader, sections, width, selectedBlockId, onSubject, onPreheader, onSelect, onDropBlock, onMove, onDuplicate, onRemoveBlock, onRemoveSection, }: {
+import type { BrandKit, EmailBlock, EmailSection } from "../../lib/email/schema.js";
+import { substitutePreviewSamples } from "../../lib/email/preview-samples.js";
+export function EmailCanvas({ brandKit, subject, preheader, sections, width, selectedBlockId, onSubject, onPreheader, onSelect, onDropBlock, onMove, onDuplicate, onRemoveBlock, onRemoveSection, }: {
+    brandKit?: BrandKit | null;
     subject: string;
     preheader: string;
     sections: EmailSection[];
@@ -43,14 +45,15 @@ export function EmailCanvas({ subject, preheader, sections, width, selectedBlock
                         onDropBlock(section.id, columnIndex, `move:${moving}`);
                 }}>
                   {column.blocks.length === 0 ? (<p className="py-4 text-center text-xs text-muted-foreground">{t('marketing_automation.studio.dropHere', 'Drop a block here')}</p>) : null}
-                  {column.blocks.map((block) => (<BlockCard key={block.id} block={block} selected={block.id === selectedBlockId} onSelect={() => onSelect(block.id)} onMove={onMove} onDuplicate={onDuplicate} onRemove={onRemoveBlock}/>))}
+                  {column.blocks.map((block) => (<BlockCard key={block.id} brandKit={brandKit} block={block} selected={block.id === selectedBlockId} onSelect={() => onSelect(block.id)} onMove={onMove} onDuplicate={onDuplicate} onRemove={onRemoveBlock}/>))}
                 </div>))}
             </div>
           </div>))}
       </div>
     </div>);
 }
-function BlockCard({ block, selected, onSelect, onMove, onDuplicate, onRemove, }: {
+function BlockCard({ brandKit, block, selected, onSelect, onMove, onDuplicate, onRemove, }: {
+    brandKit?: BrandKit | null;
     block: EmailBlock;
     selected: boolean;
     onSelect: () => void;
@@ -59,14 +62,22 @@ function BlockCard({ block, selected, onSelect, onMove, onDuplicate, onRemove, }
     onRemove: (blockId: string) => void;
 }) {
     const t = useT();
-    const label = 'text' in block ? block.text : 'title' in block ? block.title : 'label' in block ? block.label : block.type;
+    const raw = 'text' in block ? block.text : 'title' in block ? block.title : 'label' in block ? block.label : '';
+    const label = substitutePreviewSamples(raw);
+    const primary = brandKit?.colors.primary ?? '#111827';
     return (<div draggable onDragStart={(event) => {
             event.dataTransfer.setData('application/x-email-block-id', block.id);
             event.dataTransfer.effectAllowed = 'move';
         }} className={['relative mb-2 rounded-md border p-2 text-sm hover:border-primary', selected ? 'border-primary ring-2 ring-primary' : 'border-border'].join(' ')}>
       <button type="button" className="w-full text-left" onClick={onSelect}>
-        <div className="text-xs text-muted-foreground">{t(`marketing_automation.studio.block.${block.type}`, block.type)}</div>
-        <div className="truncate text-foreground">{label || t('marketing_automation.studio.emptyBlock', 'Empty')}</div>
+        {block.type === 'heading' ? <div className="text-xl font-semibold text-foreground">{label || t('marketing_automation.studio.emptyBlock', 'Empty')}</div> : null}
+        {block.type === 'text' ? <div className="text-sm text-foreground">{label || t('marketing_automation.studio.emptyBlock', 'Empty')}</div> : null}
+        {block.type === 'button' ? <span className="inline-block rounded-md px-3 py-2 text-sm text-white" style={{ background: primary }}>{label || t('marketing_automation.studio.emptyBlock', 'Empty')}</span> : null}
+        {block.type === 'image' ? (block.src ? <img src={block.src} alt={block.alt} className="max-h-32"/> : <div className="text-sm text-muted-foreground">{t('marketing_automation.studio.dropImage', 'Drop an image, or choose a file')}</div>) : null}
+        {block.type === 'product_card' ? <div className="text-sm font-medium text-foreground">{label || t('marketing_automation.studio.emptyBlock', 'Empty')}</div> : null}
+        {block.type === 'divider' ? <hr className="border-border"/> : null}
+        {block.type === 'footer' ? <div className="text-xs text-muted-foreground">{substitutePreviewSamples(block.companyLine)} · {substitutePreviewSamples('{{unsubscribeUrl}}')}</div> : null}
+        {block.type === 'social' ? <div className="text-sm" style={{ color: primary }}>{t('marketing_automation.studio.block.social', 'Social')}</div> : null}
       </button>
       {selected ? (<div className="absolute -top-3 right-2 flex gap-1 rounded-md border border-border bg-card p-1 shadow-sm">
           <Button type="button" variant="outline" size="sm" onClick={() => onDuplicate(block.id)}>{t('marketing_automation.studio.template.duplicate', 'Duplicate')}</Button>

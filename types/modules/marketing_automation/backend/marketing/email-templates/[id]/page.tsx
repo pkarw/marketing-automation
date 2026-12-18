@@ -10,6 +10,7 @@ import { useT } from "@open-mercato/shared/lib/i18n/context";
 import { CONTENT_TABS, MarketingSubNav } from "../../../../components/MarketingSubNav.js";
 import { useMarketingMutation } from "../../../../components/useMarketingMutation.js";
 import { EmailStudio } from "../../../../components/email/EmailStudio.js";
+import { useMarketingCapabilities } from "../../../../components/email/useMarketingCapabilities.js";
 import { AiReviewBanner } from "../../../../components/ai/AiReviewBanner.js";
 import { emailDocumentSchema, type EmailDocumentV1 } from "../../../../lib/email/schema.js";
 import { emptyBlocksDocument } from "../../../../lib/email/document-edit.js";
@@ -26,6 +27,7 @@ export default function EmailTemplateEditorPage({ params }: {
     const [reviewedAt, setReviewedAt] = React.useState<string | null>(null);
     const [loading, setLoading] = React.useState(true);
     const runMutation = useMarketingMutation('email-templates', id);
+    const capabilities = useMarketingCapabilities();
     React.useEffect(() => {
         if (!id)
             return;
@@ -69,7 +71,7 @@ export default function EmailTemplateEditorPage({ params }: {
               <Button type="button" onClick={() => void save()}>{t('marketing_automation.action.save', 'Save')}</Button>
             </div>
             <div className="min-h-0 flex-1">
-              <EmailStudio document={document} onChange={setDocument}/>
+              <EmailStudio document={document} onChange={setDocument} hasCatalog={capabilities.hasCatalog} hasAttachments={capabilities.hasAttachments}/>
             </div>
           </div>)}
       </PageBody>

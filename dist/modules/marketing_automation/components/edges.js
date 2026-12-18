@@ -7,8 +7,8 @@ import { useT } from "@open-mercato/shared/lib/i18n/context";
 const BRANCH_LABELS = {
     yes: ['marketing_automation.canvas.branch.yes', 'Yes'],
     no: ['marketing_automation.canvas.branch.no', 'No'],
-    matched: ['marketing_automation.canvas.branch.matched', 'Event matched'],
-    timeout: ['marketing_automation.canvas.branch.timeout', 'Timed out'],
+    matched: ['marketing_automation.canvas.branch.occurred', 'Event occurred'],
+    timeout: ['marketing_automation.canvas.branch.elapsed', 'Time elapsed'],
 };
 export function InsertableEdge({ id, sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition, data, markerEnd, }) {
     const t = useT();

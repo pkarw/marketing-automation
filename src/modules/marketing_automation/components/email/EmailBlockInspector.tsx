@@ -3,6 +3,10 @@
 import * as React from 'react'
 import { AlignCenter, AlignLeft, AlignRight, RotateCcw } from 'lucide-react'
 import { Button } from '@open-mercato/ui/primitives/button'
+import { CounterInput } from '@open-mercato/ui/primitives/counter-input'
+import { SegmentedControl, SegmentedControlItem } from '@open-mercato/ui/primitives/segmented-control'
+import { Slider } from '@open-mercato/ui/primitives/slider'
+import { ImageUpload } from '@open-mercato/ui/primitives/image-upload'
 import { Input } from '@open-mercato/ui/primitives/input'
 import { Textarea } from '@open-mercato/ui/primitives/textarea'
 import { useT } from '@open-mercato/shared/lib/i18n/context'
@@ -93,7 +97,7 @@ function VariablePicker({ onInsert }: { onInsert: (token: string) => void }) {
       <select className="mt-1 w-full rounded-md border border-border bg-card px-2 py-1 text-sm text-foreground" value="" onChange={(event) => { if (event.target.value) onInsert(event.target.value) }}>
         <option value="">{t('marketing_automation.studio.variablePlaceholder', 'Insert a variable')}</option>
         {COPY_PLACEHOLDERS.map((token) => (
-          <option key={token} value={token}>{token}</option>
+          <option key={token} value={token}>{t(`marketing_automation.studio.var.${token.slice(2, -2)}`, token.slice(2, -2))}</option>
         ))}
         <option value='{{customer.displayName | default: "there"}}'>{t('marketing_automation.studio.variableDefault', 'Name, or “there”')}</option>
       </select>
@@ -131,25 +135,15 @@ function ImageFields({
     <>
       {block.src ? <img src={block.src} alt={block.alt} className="max-h-24 rounded-md border border-border" /> : null}
       {hasAttachments ? (
-        <div
-          className="rounded-md border border-dashed border-border p-3 text-center text-xs text-muted-foreground"
-          onDragOver={(event) => event.preventDefault()}
-          onDrop={(event) => {
-            event.preventDefault()
-            const file = event.dataTransfer.files?.[0]
-            if (file) send(file)
-          }}
-        >
-          {busy ? t('marketing_automation.studio.uploading', 'Uploading…') : t('marketing_automation.studio.dropImage', 'Drop an image, or choose a file')}
-          <input className="mt-2 block w-full" type="file" accept="image/*" aria-label={t('marketing_automation.studio.upload', 'Upload an image')} onChange={(event) => {
-            const file = event.target.files?.[0]
-            event.target.value = ''
-            if (file) send(file)
-          }} />
-          {block.src ? (
-            <Button type="button" variant="outline" size="sm" className="mt-2" onClick={() => onChange({ src: '' })}>{t('marketing_automation.studio.removeImage', 'Remove image')}</Button>
-          ) : null}
-        </div>
+        <ImageUpload
+          src={block.src || null}
+          alt={block.alt}
+          kind="company"
+          minWidth={1}
+          minHeight={1}
+          heading={busy ? t('marketing_automation.studio.uploading', 'Uploading…') : t('marketing_automation.studio.dropImage', 'Drop an image, or choose a file')}
+          onChange={(file) => { if (file) send(file); else onChange({ src: '' }) }}
+        />
       ) : null}
       <Input value={block.src} aria-label={t('marketing_automation.studio.field.url', 'URL')} placeholder={t('marketing_automation.studio.field.url', 'URL')} onChange={(event) => onChange({ src: event.target.value })} />
       <Input value={block.alt} aria-label={t('marketing_automation.studio.field.alt', 'Alt text')} onChange={(event) => onChange({ alt: event.target.value })} />
@@ -174,24 +168,11 @@ function StyleControls({
   const patch = (next: Partial<EmailStyleOverrides>) => onChange({ ...current, ...next })
   return (
     <div className="space-y-2 border-t border-border pt-2">
-      <div className="flex gap-1" role="group" aria-label={t('marketing_automation.studio.style.align', 'Alignment')}>
-        {([
-          ['left', AlignLeft],
-          ['center', AlignCenter],
-          ['right', AlignRight],
-        ] as const).map(([align, Icon]) => (
-          <button
-            key={align}
-            type="button"
-            aria-label={t(`marketing_automation.studio.style.${align}`, align)}
-            aria-pressed={(current.align ?? 'left') === align}
-            className={['rounded-md border p-1.5', (current.align ?? 'left') === align ? 'border-primary text-foreground' : 'border-border text-muted-foreground'].join(' ')}
-            onClick={() => patch({ align })}
-          >
-            <Icon className="h-4 w-4" />
-          </button>
-        ))}
-      </div>
+      <SegmentedControl value={current.align ?? 'left'} onValueChange={(align) => patch({ align: align as 'left' | 'center' | 'right' })} aria-label={t('marketing_automation.studio.style.align', 'Alignment')}>
+        <SegmentedControlItem value="left" aria-label={t('marketing_automation.studio.style.left', 'Left')}><AlignLeft className="h-4 w-4" /></SegmentedControlItem>
+        <SegmentedControlItem value="center" aria-label={t('marketing_automation.studio.style.center', 'Center')}><AlignCenter className="h-4 w-4" /></SegmentedControlItem>
+        <SegmentedControlItem value="right" aria-label={t('marketing_automation.studio.style.right', 'Right')}><AlignRight className="h-4 w-4" /></SegmentedControlItem>
+      </SegmentedControl>
       <ColorPickerField label={t('marketing_automation.studio.style.text', 'Text color')} value={current.textColor ?? '#111827'} swatches={swatches} onChange={(textColor) => patch({ textColor })} />
       <ColorPickerField label={t('marketing_automation.studio.style.background', 'Background')} value={current.backgroundColor ?? '#ffffff'} swatches={swatches} onChange={(backgroundColor) => patch({ backgroundColor })} />
       <RangeField label={t('marketing_automation.studio.style.padding', 'Padding')} min={0} max={64} value={current.paddingPx ?? 8} onChange={(paddingPx) => patch({ paddingPx })} />
@@ -213,10 +194,10 @@ function StyleControls({
 function RangeField({ label, min, max, value, onChange }: { label: string; min: number; max: number; value: number; onChange: (value: number) => void }) {
   return (
     <label className="block text-xs text-muted-foreground">
-      {label} ({value}px)
+      {label}
       <span className="mt-1 flex items-center gap-2">
-        <input type="range" min={min} max={max} aria-label={label} value={value} onChange={(event) => onChange(Number(event.target.value))} />
-        <input type="number" min={min} max={max} className="w-16 rounded-md border border-border bg-card px-1 py-0.5 text-foreground" aria-label={`${label} px`} value={value} onChange={(event) => onChange(Math.min(max, Math.max(min, Number(event.target.value) || min)))} />
+        <Slider className="flex-1" aria-label={label} min={min} max={max} value={[value]} onValueChange={(next) => onChange(next[0] ?? min)} />
+        <CounterInput aria-label={`${label} px`} min={min} max={max} value={value} onChange={(next) => onChange(next ?? min)} />
       </span>
     </label>
   )

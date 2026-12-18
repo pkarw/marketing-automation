@@ -137,7 +137,7 @@ function renderBlock(block: EmailBlock, kit: BrandKit, warnings: string[]): stri
   const family = fontStack(block.styleOverrides?.fontFamily, fontStack(kit.typography.bodyFont, FONT_STACK['system-sans']))
 
   const wrap = (inner: string) =>
-    `<tr><td style="padding:${pad}px 0;text-align:${align};${bg}color:${color};font-family:${family};font-size:${fontSize}px;line-height:1.5;">${inner}</td></tr>`
+    `<tr data-block-id="${escapeText(block.id)}"><td style="padding:${pad}px 0;text-align:${align};${bg}color:${color};font-family:${family};font-size:${fontSize}px;line-height:1.5;">${inner}</td></tr>`
 
   switch (block.type) {
     case 'heading': {

@@ -119,7 +119,7 @@ function renderBlock(block, kit, warnings) {
         : '';
     const fontSize = block.styleOverrides?.fontSizePx ?? kit.typography.baseFontSizePx;
     const family = fontStack(block.styleOverrides?.fontFamily, fontStack(kit.typography.bodyFont, FONT_STACK['system-sans']));
-    const wrap = (inner) => `<tr><td style="padding:${pad}px 0;text-align:${align};${bg}color:${color};font-family:${family};font-size:${fontSize}px;line-height:1.5;">${inner}</td></tr>`;
+    const wrap = (inner) => `<tr data-block-id="${escapeText(block.id)}"><td style="padding:${pad}px 0;text-align:${align};${bg}color:${color};font-family:${family};font-size:${fontSize}px;line-height:1.5;">${inner}</td></tr>`;
     switch (block.type) {
         case 'heading': {
             const size = block.level === 'h1' ? 28 : block.level === 'h2' ? 22 : 18;

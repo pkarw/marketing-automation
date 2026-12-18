@@ -20,6 +20,12 @@ type Tracking = {
         clicked: number;
     };
     stoppedEarly?: number;
+    broadcastVariants?: Array<{
+        variantId: string;
+        reached: number;
+        opened: number;
+        clicked: number;
+    }>;
 };
 type Campaign = {
     name?: string;
@@ -71,16 +77,23 @@ export default function BroadcastResultsPage({ params }: {
           <KpiCard title={t('marketing_automation.results.kpi.sent', 'Sent')} value={sent}/>
           <KpiCard title={t('marketing_automation.broadcast.column.openRate', 'Open rate')} value={sent > 0 ? (opened / sent) * 100 : 0} formatValue={(value) => `${value.toFixed(1)}%`}/>
           <KpiCard title={t('marketing_automation.broadcast.column.ctr', 'CTR')} value={sent > 0 ? (clicked / sent) * 100 : 0} formatValue={(value) => `${value.toFixed(1)}%`}/>
-          <KpiCard title={t('marketing_automation.results.stoppedEarly', 'Stopped early')} value={tracking.stoppedEarly ?? 0}/>
+          {(tracking.stoppedEarly ?? 0) > 0 ? (<KpiCard title={t('marketing_automation.results.stoppedEarly', 'Stopped early')} value={tracking.stoppedEarly ?? 0}/>) : null}
         </div>
         {ab?.enabled ? (<div className="mt-4 space-y-2">
             <div className="text-sm font-medium text-foreground">{t('marketing_automation.broadcast.abCompare', 'A/B variants')}</div>
-            {(ab.variants ?? []).map((variant) => (<div key={variant.id} className="flex items-center gap-2 rounded-md border border-border p-3 text-sm">
-                <span className="font-medium text-foreground">{variant.label}</span>
-                <span className="text-muted-foreground">{variant.subject}</span>
-                {ab.winnerVariantId === variant.id ? <StatusBadge variant="success">{t('marketing_automation.broadcast.winner', 'Winner')}</StatusBadge> : null}
-              </div>))}
-            <p className="text-xs text-muted-foreground">{t('marketing_automation.broadcast.delivery', 'Delivery uses the sent count above. Variant rates appear once a winner is recorded.')}</p>
+            {(ab.variants ?? []).map((variant) => {
+                const stats = tracking.broadcastVariants?.find((entry) => entry.variantId === variant.id);
+                const reached = stats?.reached ?? 0;
+                const openRate = reached > 0 ? ((stats?.opened ?? 0) / reached) * 100 : 0;
+                const ctr = reached > 0 ? ((stats?.clicked ?? 0) / reached) * 100 : 0;
+                return (<div key={variant.id} className="flex flex-wrap items-center gap-3 rounded-md border border-border p-3 text-sm">
+                  <span className="font-medium text-foreground">{variant.label}</span>
+                  <span className="text-muted-foreground">{variant.subject}</span>
+                  <span>{t('marketing_automation.broadcast.column.openRate', 'Open rate')} {openRate.toFixed(1)}%</span>
+                  <span>{t('marketing_automation.broadcast.column.ctr', 'CTR')} {ctr.toFixed(1)}%</span>
+                  {ab.winnerVariantId === variant.id ? <StatusBadge variant="success">{t('marketing_automation.broadcast.winner', 'Winner')}</StatusBadge> : null}
+                </div>);
+            })}
           </div>) : null}
       </PageBody>
     </Page>);

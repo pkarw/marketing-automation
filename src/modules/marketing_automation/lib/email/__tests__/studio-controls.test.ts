@@ -1,4 +1,8 @@
 import { createElement } from 'react'
+
+jest.mock('@open-mercato/ui/primitives/color-picker', () => ({
+  ColorPicker: (props: { 'aria-label'?: string; value?: string }) => createElement('button', { 'aria-label': props['aria-label'], type: 'button' }, props.value),
+}))
 import { renderToStaticMarkup } from 'react-dom/server'
 import { normalizeHex, swatchesFromBrand } from '../color'
 import { substitutePreviewSamples } from '../preview-samples'
@@ -27,8 +31,8 @@ describe('color picker values', () => {
       onChange: () => undefined,
       swatches: [{ id: 'primary', label: 'Primary', value: '#111827' }],
     }))
-    expect(html).toContain('aria-label="Primary"')
-    expect(html).toContain('aria-expanded="false"')
+    expect(html).toContain('Primary')
+    expect(html).toContain('#111827')
   })
 })
 

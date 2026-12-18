@@ -9,6 +9,7 @@ export function ImageUrlField({ value, onChange, allowUpload, }) {
     const t = useT();
     const [hint, setHint] = React.useState(false);
     const [busy, setBusy] = React.useState(false);
+    const fileRef = React.useRef(null);
     const send = (file) => {
         setBusy(true);
         void uploadAttachment(file).then((url) => {
@@ -24,7 +25,7 @@ export function ImageUrlField({ value, onChange, allowUpload, }) {
                     const file = event.dataTransfer.files?.[0];
                     if (file)
                         send(file);
-                }, children: [busy ? t('marketing_automation.studio.uploading', 'Uploading…') : t('marketing_automation.studio.dropImage', 'Drop an image, or choose a file'), _jsx("input", { className: "mt-2 block w-full", type: "file", accept: "image/*", "aria-label": t('marketing_automation.studio.upload', 'Upload an image'), onChange: (event) => {
+                }, children: [busy ? t('marketing_automation.studio.uploading', 'Uploading…') : t('marketing_automation.studio.dropImage', 'Drop an image, or choose a file'), _jsx("button", { type: "button", className: "mt-2 text-foreground underline", onClick: () => fileRef.current?.click(), children: t('marketing_automation.studio.upload', 'Upload an image') }), _jsx("input", { ref: fileRef, className: "sr-only", type: "file", accept: "image/*", "aria-label": t('marketing_automation.studio.upload', 'Upload an image'), onChange: (event) => {
                             const file = event.target.files?.[0];
                             event.target.value = '';
                             if (file)

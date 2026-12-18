@@ -211,9 +211,33 @@ export async function GET(req) {
          * and an order both land here, so the label stays "stopped early".
          */
         stoppedEarly,
+        broadcastVariants: await loadBroadcastVariantStats(em, campaign.id, scope),
         /** `winnerMetric` is reported so the screen can say what a verdict was judged on, not just who won. */
         settings: { windowDays, minimumSends, winnerMetric },
     });
+}
+async function loadBroadcastVariantStats(em, campaignId, scope) {
+    const rows = await em.execute(`select r.context->>'broadcastVariantId' as variant_id,
+            count(distinct r.id)::int as reached,
+            count(distinct e.run_id) filter (where e.type = 'opened')::int as opened,
+            count(distinct e.run_id) filter (where e.type = 'clicked')::int as clicked
+       from marketing_campaign_runs r
+       left join marketing_message_send_events e
+         on e.run_id = r.id
+        and e.tenant_id = r.tenant_id
+        and e.organization_id = r.organization_id
+        and e.campaign_id = r.campaign_id
+      where r.campaign_id = ?
+        and r.tenant_id = ?
+        and r.organization_id = ?
+        and r.context->>'broadcastVariantId' is not null
+      group by 1`, [campaignId, scope.tenantId, scope.organizationId]);
+    return (rows ?? []).map((row) => ({
+        variantId: row.variant_id,
+        reached: Number(row.reached) || 0,
+        opened: Number(row.opened) || 0,
+        clicked: Number(row.clicked) || 0,
+    }));
 }
 function variantLabel(steps, stepId, key, depth = 0) {
     if (depth > 5)

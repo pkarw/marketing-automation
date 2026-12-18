@@ -10,7 +10,7 @@ import { apiCall, apiCallOrThrow } from '@open-mercato/ui/backend/utils/apiCall'
 import { flash } from '@open-mercato/ui/backend/FlashMessages'
 import { useT } from '@open-mercato/shared/lib/i18n/context'
 import { CONTENT_TABS, MarketingSubNav } from '../../../components/MarketingSubNav'
-import { DEFAULT_BRAND_KIT, type BrandKit } from '../../../lib/email/schema'
+import { BODY_FONTS, DEFAULT_BRAND_KIT, HEADING_FONTS, type BrandKit } from '../../../lib/email/schema'
 import { contrastRatio, meetsWcagAa } from '../../../lib/email/contrast'
 import { swatchesFromBrand } from '../../../lib/email/color'
 import { ColorPickerField } from '../../../components/email/ColorPickerField'
@@ -92,8 +92,18 @@ export default function BrandKitPage() {
                 <ContrastLine ok={meetsWcagAa(primaryOnSurface, true)} ratio={primaryOnSurface} label={t('marketing_automation.studio.brand.contrastButton', 'Primary on surface')} />
               </Card>
               <Card title={t('marketing_automation.studio.brand.type', 'Typography and buttons')}>
-                <Input value={kit.typography.headingFont} aria-label={t('marketing_automation.studio.brand.headingFont', 'Heading font')} onChange={(event) => setKit({ ...kit, typography: { ...kit.typography, headingFont: event.target.value as BrandKit['typography']['headingFont'] } })} />
-                <Input value={kit.typography.bodyFont} aria-label={t('marketing_automation.studio.brand.bodyFont', 'Body font')} onChange={(event) => setKit({ ...kit, typography: { ...kit.typography, bodyFont: event.target.value as BrandKit['typography']['bodyFont'] } })} />
+                <label className="block text-sm text-foreground">
+                  {t('marketing_automation.studio.brand.headingFont', 'Heading font')}
+                  <select className="mt-1 w-full rounded-md border border-border bg-card px-2 py-1" value={kit.typography.headingFont} onChange={(event) => setKit({ ...kit, typography: { ...kit.typography, headingFont: event.target.value as BrandKit['typography']['headingFont'] } })}>
+                    {HEADING_FONTS.map((font) => <option key={font} value={font} style={{ fontFamily: font }}>{t(`marketing_automation.studio.font.${font}`, font)}</option>)}
+                  </select>
+                </label>
+                <label className="block text-sm text-foreground">
+                  {t('marketing_automation.studio.brand.bodyFont', 'Body font')}
+                  <select className="mt-1 w-full rounded-md border border-border bg-card px-2 py-1" value={kit.typography.bodyFont} onChange={(event) => setKit({ ...kit, typography: { ...kit.typography, bodyFont: event.target.value as BrandKit['typography']['bodyFont'] } })}>
+                    {BODY_FONTS.map((font) => <option key={font} value={font} style={{ fontFamily: font }}>{t(`marketing_automation.studio.font.${font}`, font)}</option>)}
+                  </select>
+                </label>
               </Card>
               <Card title={t('marketing_automation.studio.brand.footer', 'Default footer and socials')}>
                 <Input value={kit.footer.companyLine} aria-label={t('marketing_automation.studio.field.company', 'Company')} onChange={(event) => setKit({ ...kit, footer: { ...kit.footer, companyLine: event.target.value } })} />

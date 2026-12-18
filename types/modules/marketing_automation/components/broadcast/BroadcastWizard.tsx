@@ -1,6 +1,7 @@
 'use client';
 import * as React from "react";
 import { Button } from "@open-mercato/ui/primitives/button";
+import { StepIndicator } from "@open-mercato/ui/primitives/step-indicator";
 import { Input } from "@open-mercato/ui/primitives/input";
 import { Spinner } from "@open-mercato/ui/primitives/spinner";
 import { apiCall, apiCallOrThrow } from "@open-mercato/ui/backend/utils/apiCall";
@@ -9,11 +10,18 @@ import { useConfirmDialog } from "@open-mercato/ui/backend/confirm-dialog";
 import { useT } from "@open-mercato/shared/lib/i18n/context";
 import { AudienceBuilder } from "../AudienceBuilder.js";
 import { EmailStudio } from "../email/EmailStudio.js";
+import { PreviewFrame } from "../email/PreviewFrame.js";
+import { useMarketingCapabilities } from "../email/useMarketingCapabilities.js";
+import { AiReviewBanner } from "../ai/AiReviewBanner.js";
 import { useUnsavedGuard } from "../useUnsavedGuard.js";
 import { fieldsForAudience, type AudienceField } from "../../lib/audience/field-catalog.js";
 import { abSplitCounts, winnerLandsInQuietHours } from "../../lib/broadcast/split-preview.js";
+import { withAudienceExcluded } from "../../lib/broadcast/audience.js";
 import { broadcastSlug } from "../../lib/email/compile-document.js";
 import { documentHasUnsubscribe, emptyBlocksDocument } from "../../lib/email/document-edit.js";
+import { compileEmailDocument } from "../../lib/email/compile-document.js";
+import { substitutePreviewSamples } from "../../lib/email/preview-samples.js";
+import { useBrandKit } from "../email/useBrandKit.js";
 import { emailDocumentSchema, type BroadcastConfig, type EmailDocumentV1 } from "../../lib/email/schema.js";
 import { COPY_PLACEHOLDERS } from "../../lib/interpolate.js";
 type Definition = {
@@ -55,6 +63,10 @@ export function BroadcastWizard({ campaignId }: {
     });
     const [document, setDocument] = React.useState<EmailDocumentV1>(emptyBlocksDocument());
     const [exclude, setExclude] = React.useState<unknown>(null);
+    const brandKit = useBrandKit();
+    const capabilities = useMarketingCapabilities();
+    const [origin, setOrigin] = React.useState<'ai' | 'mcp' | null>(null);
+    const [reviewedAt, setReviewedAt] = React.useState<string | null>(null);
     const [allSubscribed, setAllSubscribed] = React.useState(true);
     const [palette, setPalette] = React.useState<Palette | null>(null);
     const [estimate, setEstimate] = React.useState<{
@@ -74,15 +86,31 @@ export function BroadcastWizard({ campaignId }: {
                 name?: string;
                 definition?: Definition;
                 broadcastConfig?: BroadcastConfig;
+                origin?: 'ai' | 'mcp' | null;
+                reviewedAt?: string | null;
             }>(`/api/marketing_automation/campaigns/${campaignId}`),
             apiCall<Palette>('/api/marketing_automation/palette'),
         ]).then(([campaign, paletteResult]) => {
             if (campaign.ok && campaign.result) {
                 setName(campaign.result.name ?? '');
+                setOrigin(campaign.result.origin ?? null);
+                setReviewedAt(campaign.result.reviewedAt ?? null);
                 if (campaign.result.definition)
                     setDefinition(campaign.result.definition);
-                if (campaign.result.broadcastConfig)
+                if (campaign.result.broadcastConfig) {
+                    const stored = campaign.result.broadcastConfig as {
+                        includeAudience?: unknown;
+                        excludeAudience?: unknown;
+                    };
                     setConfig({ ...config, ...campaign.result.broadcastConfig });
+                    setExclude(stored.excludeAudience ?? null);
+                    if ('includeAudience' in stored) {
+                        setAllSubscribed(stored.includeAudience == null);
+                        if (campaign.result.definition) {
+                            setDefinition({ ...campaign.result.definition, audience: stored.includeAudience ?? null });
+                        }
+                    }
+                }
                 const email = campaign.result.definition?.steps.find((item) => item.type === 'send_email');
                 const parsed = emailDocumentSchema.safeParse(email?.params.emailDocument);
                 if (parsed.success)
@@ -106,12 +134,12 @@ export function BroadcastWizard({ campaignId }: {
             }>(`/api/marketing_automation/campaigns/${campaignId}/audience-estimate`, {
                 method: 'POST',
                 headers: { 'content-type': 'application/json' },
-                body: JSON.stringify({ audience: allSubscribed ? null : definition.audience }),
+                body: JSON.stringify({ audience: withAudienceExcluded(allSubscribed ? null : definition.audience, exclude) }),
             }).then((result) => { if (result.ok && result.result)
                 setEstimate(result.result); });
         }, 400);
         return () => window.clearTimeout(handle);
-    }, [allSubscribed, definition.audience, campaignId]);
+    }, [allSubscribed, definition.audience, exclude, campaignId]);
     const subject = document.localeOverrides?.en?.subject ?? '';
     const preheader = document.localeOverrides?.en?.preheader ?? '';
     const recipients = estimate?.count ?? 0;
@@ -127,6 +155,7 @@ export function BroadcastWizard({ campaignId }: {
     });
     const save = async () => {
         setSaving(true);
+        const rawInclude = allSubscribed ? null : definition.audience;
         const steps = [{
                 id: definition.steps.find((item) => item.type === 'send_email')?.id ?? 'broadcast-email',
                 type: 'send_email',
@@ -143,10 +172,12 @@ export function BroadcastWizard({ campaignId }: {
                 headers: { 'content-type': 'application/json' },
                 body: JSON.stringify({
                     name,
-                    definition: { ...definition, audience: allSubscribed ? null : definition.audience, steps },
+                    definition: { ...definition, audience: withAudienceExcluded(rawInclude, exclude), steps },
                     broadcastConfig: {
                         ...config,
                         autoUtm: { enabled: config.autoUtm?.enabled !== false, source: 'open_mercato', medium: 'email', campaign: config.autoUtm?.campaign || broadcastSlug(name) },
+                        includeAudience: rawInclude,
+                        excludeAudience: exclude,
                     },
                 }),
             });
@@ -189,6 +220,12 @@ export function BroadcastWizard({ campaignId }: {
             flash(t('marketing_automation.errors.saveFailed', 'Could not save the campaign.'), 'error');
         }
     };
+    React.useEffect(() => {
+        if (!dirty || loading)
+            return;
+        const handle = window.setTimeout(() => { void save(); }, 1500);
+        return () => window.clearTimeout(handle);
+    }, [dirty, loading, name, document, config, exclude, definition]);
     if (loading)
         return <Spinner />;
     return (<div className="space-y-4">
@@ -196,13 +233,13 @@ export function BroadcastWizard({ campaignId }: {
         <Input value={name} aria-label={t('marketing_automation.broadcast.name', 'Broadcast name')} onChange={(event) => { setName(event.target.value); setDirty(true); }}/>
         <Button type="button" variant="outline" disabled={saving} onClick={() => void save()}>{saving ? <Spinner /> : t('marketing_automation.action.save', 'Save')}</Button>
       </div>
-      <ol className="flex flex-wrap gap-2">
-        {['recipients', 'content', 'schedule', 'review'].map((key, index) => (<li key={key}>
-            <button type="button" className={['rounded-full border px-3 py-1 text-sm', step === index ? 'border-primary text-foreground' : 'border-border text-muted-foreground'].join(' ')} onClick={() => setStep(index)}>
-              {index + 1}. {t(`marketing_automation.broadcast.step.${key}`, key)}
-            </button>
-          </li>))}
-      </ol>
+      <AiReviewBanner kind="campaign" id={campaignId} origin={origin} reviewedAt={reviewedAt} current={{ definition, broadcastConfig: config }} onApproved={() => setReviewedAt(new Date().toISOString())}/>
+      <a className="text-sm text-muted-foreground underline" href="/backend/marketing/campaigns?tab=broadcasts">{t('marketing_automation.broadcast.backToList', 'Back to broadcasts')}</a>
+      <StepIndicator steps={['recipients', 'content', 'schedule', 'review'].map((key, index) => ({
+            id: String(index),
+            label: t(`marketing_automation.broadcast.step.${key}`, key),
+            status: index < step ? 'complete' : index === step ? 'current' : 'pending',
+        }))} clickableStatuses={['pending', 'current', 'complete']} onStepClick={(id) => setStep(Number(id))}/>
 
       {step === 0 ? (<div className="grid gap-4 lg:grid-cols-[65%_35%]">
           <div className="space-y-3">
@@ -220,7 +257,7 @@ export function BroadcastWizard({ campaignId }: {
           <aside className="h-fit rounded-md border border-border p-3 lg:sticky lg:top-4">
             <div className="text-sm font-medium text-foreground">{t('marketing_automation.broadcast.estimate', 'Audience estimate')}</div>
             <div className="mt-2 text-2xl text-foreground">{estimate ? estimate.count : '—'}</div>
-            <p className="text-xs text-muted-foreground">{estimate ? `${estimate.qualifier} / ${estimate.total}` : ''}</p>
+            <p className="text-xs text-muted-foreground">{estimate ? formatEstimate(t, estimate) : ''}</p>
             {estimate?.count === 0 ? <p className="mt-2 text-sm text-status-warning-text">{t('marketing_automation.broadcast.zeroRecipients', 'This audience has 0 recipients.')}</p> : null}
           </aside>
         </div>) : null}
@@ -292,7 +329,7 @@ export function BroadcastWizard({ campaignId }: {
               </label>
             </div>) : null}
           <div className="h-[70vh]">
-            <EmailStudio document={document} onChange={(next) => { setDocument(next); setDirty(true); }} hasCatalog={palette?.capabilities?.hasCatalog} hasAttachments={palette?.capabilities?.hasAttachments} campaignId={campaignId} variantId={testVariant} onTestSend={(locale) => void testSend(locale, testVariant)}/>
+            <EmailStudio document={document} brandKit={brandKit} onChange={(next) => { setDocument(next); setDirty(true); }} hasCatalog={palette?.capabilities?.hasCatalog ?? capabilities.hasCatalog} hasAttachments={palette?.capabilities?.hasAttachments ?? capabilities.hasAttachments} campaignId={campaignId} variantId={testVariant} onTestSend={(locale) => void testSend(locale, testVariant)}/>
           </div>
         </div>) : null}
 
@@ -322,16 +359,25 @@ export function BroadcastWizard({ campaignId }: {
             </p>) : null}
         </div>) : null}
 
-      {step === 3 ? (<div className="space-y-3">
-          <ul className="space-y-1 text-sm text-foreground">
-            <li>{recipients === 0 ? t('marketing_automation.broadcast.check.recipients', 'Blocked: 0 recipients.') : t('marketing_automation.broadcast.check.recipientsOk', 'Recipients look ready.')}</li>
-            <li>{missingUnsubscribe ? t('marketing_automation.broadcast.check.unsubscribe', 'Blocked: {{unsubscribeUrl}} is missing.') : t('marketing_automation.broadcast.check.unsubscribeOk', 'Unsubscribe link is present.')}</li>
+      {step === 3 ? (<div className="grid gap-4 lg:grid-cols-2">
+          <ul className="space-y-2 text-sm text-foreground">
+            <ChecklistRow ok={recipients > 0} label={recipients > 0 ? t('marketing_automation.broadcast.check.recipientsOk', 'Recipients look ready.') : t('marketing_automation.broadcast.check.recipients', 'Blocked: 0 recipients.')} onFix={() => setStep(0)} fixLabel={t('marketing_automation.broadcast.fix', 'Fix')}/>
+            <ChecklistRow ok={subject.trim().length > 0} label={subject.trim() ? t('marketing_automation.broadcast.check.subjectOk', 'Subject is set.') : t('marketing_automation.broadcast.check.subject', 'Subject is empty.')} onFix={() => setStep(1)} fixLabel={t('marketing_automation.broadcast.fix', 'Fix')}/>
+            <ChecklistRow ok={!missingUnsubscribe} label={missingUnsubscribe ? t('marketing_automation.broadcast.check.unsubscribe', 'Blocked: {{unsubscribeUrl}} is missing.') : t('marketing_automation.broadcast.check.unsubscribeOk', 'Unsubscribe link is present.')} onFix={() => setStep(1)} fixLabel={t('marketing_automation.broadcast.fix', 'Fix')}/>
+            <ChecklistRow ok={Boolean(config.fromName)} label={config.fromName ? t('marketing_automation.broadcast.check.fromOk', 'From name is set.') : t('marketing_automation.broadcast.check.from', 'From name is still the default.')} onFix={() => setStep(1)} fixLabel={t('marketing_automation.broadcast.fix', 'Fix')}/>
           </ul>
-          <div className="flex gap-2">
+          <PreviewFrame title={t('marketing_automation.studio.livePreview', 'Live preview')} className="h-[480px] w-full rounded-md border border-border bg-card" html={substitutePreviewSamples(compileEmailDocument({ document, brandKit }).html)}/>
+          <div className="flex gap-2 lg:col-span-2">
             <Button type="button" disabled={blocked} onClick={() => setConfirmSend('now')}>{t('marketing_automation.broadcast.sendNow', 'Send now')}</Button>
             <Button type="button" variant="outline" disabled={blocked || !config.scheduledAt} onClick={() => setConfirmSend('schedule')}>{t('marketing_automation.broadcast.scheduleAction', 'Schedule broadcast')}</Button>
           </div>
         </div>) : null}
+
+      <div className="flex items-center justify-between border-t border-border pt-3">
+        <Button type="button" variant="outline" disabled={step === 0} onClick={() => setStep((current) => Math.max(0, current - 1))}>{t('marketing_automation.broadcast.back', 'Back')}</Button>
+        <span className="text-xs text-muted-foreground">{dirty ? t('marketing_automation.canvas.unsavedChanges', 'Unsaved changes') : t('marketing_automation.broadcast.savedQuiet', 'Saved')}</span>
+        {step < 3 ? (<Button type="button" onClick={() => setStep((current) => Math.min(3, current + 1))}>{t('marketing_automation.broadcast.next', 'Next')}</Button>) : <span />}
+      </div>
 
       {confirmSend ? (<div className="fixed inset-0 z-50 flex items-center justify-center bg-background/50 p-4">
           <div className="max-w-lg rounded-xl border border-border bg-card p-4 shadow-xl">
@@ -354,4 +400,25 @@ export function BroadcastWizard({ campaignId }: {
         </div>) : null}
       {ConfirmDialogElement}
     </div>);
+}
+function formatEstimate(t: (key: string, fallback?: string) => string, estimate: {
+    count: number;
+    qualifier: string;
+    total: number;
+}): string {
+    const template = estimate.qualifier === 'exact'
+        ? t('marketing_automation.broadcast.estimateExact', '{count} of {total}')
+        : t('marketing_automation.broadcast.estimateAtMost', 'at most {count} of {total}');
+    return template.replace('{count}', String(estimate.count)).replace('{total}', String(estimate.total));
+}
+function ChecklistRow({ ok, label, onFix, fixLabel }: {
+    ok: boolean;
+    label: string;
+    onFix: () => void;
+    fixLabel: string;
+}) {
+    return (<li className="flex items-center justify-between gap-2 rounded-md border border-border px-3 py-2">
+      <span>{ok ? '✓' : '✕'} {label}</span>
+      {ok ? null : <button type="button" className="text-sm underline" onClick={onFix}>{fixLabel}</button>}
+    </li>);
 }

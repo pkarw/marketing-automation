@@ -97,7 +97,7 @@ export function AiReviewBanner({ kind, id, origin, reviewedAt, current, updatedA
       <span className="text-sm text-foreground">{t('marketing_automation.ai.review.banner', 'This is an unreviewed draft. Approving it does not publish it.')}</span>
       <Button type="button" size="sm" variant="outline" onClick={() => void openDiff()}>{t('marketing_automation.ai.review.diff', 'Show differences (Diff)')}</Button>
       <Button type="button" size="sm" onClick={() => void approve()}>{t('marketing_automation.ai.review.approve', 'Approve draft')}</Button>
-      <Button type="button" size="sm" variant="outline" onClick={() => void discard()}>{t('marketing_automation.ai.review.discard', 'Discard changes')}</Button>
+      {kind === 'campaign' ? (<Button type="button" size="sm" variant="outline" onClick={() => void discard()}>{t('marketing_automation.ai.review.discard', 'Discard changes')}</Button>) : null}
       <AiRevisionDiffModal open={diffOpen} before={before} after={current} onClose={() => setDiffOpen(false)}/>
     </div>);
 }

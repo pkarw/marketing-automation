@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { sendEmail } from '@open-mercato/shared/lib/email/send'
+import { resolveDefaultEmailFromAddress } from '@open-mercato/shared/lib/email/config'
 import { findOneWithDecryption } from '@open-mercato/shared/lib/encryption/find'
 import { CustomerEntity } from '@open-mercato/core/modules/customers/data/entities'
 import { reportError } from '@open-mercato/telemetry'
@@ -27,6 +28,7 @@ import { resolvePreferencesUrl } from '../lib/preferences-link.js'
 import { clickUrl, openPixelUrl, unsubscribeUrl } from '../lib/tracking/urls.js'
 import { MAX_RECOMMENDATIONS } from '../lib/engine/recommendations.js'
 import { broadcastConfigSchema, emailDocumentSchema } from '../lib/email/schema.js'
+import { formatBroadcastFrom } from '../lib/broadcast/from-address.js'
 import { loadScopedBrandKit } from '../lib/email/brand-kit.js'
 import { applyAutoUtm, broadcastSlug, compileEmailDocument, resolveAutoUtm, resolveDocumentLocale } from '../lib/email/compile-document.js'
 import type { EntityManager } from '@mikro-orm/postgresql'
@@ -587,10 +589,12 @@ async function prepareSendCopy(
         : undefined
       if (variant?.subject) subject = variant.subject
       if (variant?.preheader) preheader = variant.preheader
-      const fromName = variant?.fromName ?? parsed.data.fromName ?? undefined
-      const fromEmail = variant?.fromEmail
-      if (fromEmail) from = fromName ? `${fromName} <${fromEmail}>` : fromEmail
-      else if (fromName && parsed.data.fromName) from = fromName
+      const formatted = formatBroadcastFrom({
+        fromName: variant?.fromName ?? parsed.data.fromName,
+        fromEmail: variant?.fromEmail,
+        defaultFromEmail: resolveDefaultEmailFromAddress(),
+      })
+      if (formatted) from = formatted
     }
   }
 

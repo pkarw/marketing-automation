@@ -13,7 +13,10 @@ import { EmailBlockPalette } from "./EmailBlockPalette.js";
 import { EmailCanvas } from "./EmailCanvas.js";
 import { EmailBlockInspector } from "./EmailBlockInspector.js";
 import { substitutePreviewSamples } from "../../lib/email/preview-samples.js";
-export function EmailStudio({ document, onChange, brandKit, hasCatalog = false, hasAttachments = false, campaignId, variantId, onTestSend, testSending = false, }: {
+import { useBrandKit } from "./useBrandKit.js";
+import { useMarketingCapabilities } from "./useMarketingCapabilities.js";
+import { PreviewFrame } from "./PreviewFrame.js";
+export function EmailStudio({ document, onChange, brandKit, hasCatalog, hasAttachments, campaignId, variantId, onTestSend, testSending = false, }: {
     document: EmailDocumentV1;
     onChange: (document: EmailDocumentV1) => void;
     brandKit?: BrandKit | null;
@@ -25,6 +28,11 @@ export function EmailStudio({ document, onChange, brandKit, hasCatalog = false, 
     testSending?: boolean;
 }) {
     const t = useT();
+    const loadedKit = useBrandKit();
+    const activeKit = brandKit ?? loadedKit;
+    const capabilities = useMarketingCapabilities();
+    const catalogOn = hasCatalog ?? capabilities.hasCatalog;
+    const attachmentsOn = hasAttachments ?? capabilities.hasAttachments;
     const [locale, setLocale] = React.useState<EmailLocale>(document.defaultLocale);
     const [selectedId, setSelectedId] = React.useState<string | null>(null);
     const [frame, setFrame] = React.useState<600 | 375>(600);
@@ -46,7 +54,7 @@ export function EmailStudio({ document, onChange, brandKit, hasCatalog = false, 
         if (!previous)
             return;
         future.current.push(document);
-        change(previous);
+        onChange(previous);
         remember((value) => value + 1);
     };
     const redo = () => {
@@ -57,6 +65,22 @@ export function EmailStudio({ document, onChange, brandKit, hasCatalog = false, 
         onChange(next);
         remember((value) => value + 1);
     };
+    React.useEffect(() => {
+        const onKey = (event: KeyboardEvent) => {
+            const target = event.target;
+            if (target instanceof HTMLElement && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable))
+                return;
+            if (!(event.metaKey || event.ctrlKey) || event.key.toLowerCase() !== 'z')
+                return;
+            event.preventDefault();
+            if (event.shiftKey)
+                redo();
+            else
+                undo();
+        };
+        window.addEventListener('keydown', onKey);
+        return () => window.removeEventListener('keydown', onKey);
+    });
     const copy = activeCopy(document, locale);
     const selected = copy.sections.flatMap((section) => section.columns.flatMap((column) => column.blocks)).find((block) => block.id === selectedId) ?? null;
     const writeSections = (sections: typeof copy.sections) => {
@@ -141,7 +165,7 @@ export function EmailStudio({ document, onChange, brandKit, hasCatalog = false, 
                 const sections = copy.sections.length ? copy.sections : [section];
                 writeSections(insertBlock(sections, sections[0].id, 0, emptyBlock(type as EmailBlockType), null));
             }} onAddSection={(layout: ColumnLayoutPreset) => writeSections([...copy.sections, emptySection(layout)])} onUseStarter={(key) => change({ ...starterTemplate(key as StarterTemplateKey), editorMode: 'blocks' })}/>
-          <EmailCanvas subject={copy.subject} preheader={copy.preheader} sections={copy.sections} width={frame} selectedBlockId={selectedId} onSubject={(subject) => change(writeLocaleField(document, locale, { subject }))} onPreheader={(preheader) => change(writeLocaleField(document, locale, { preheader }))} onSelect={setSelectedId} onDropBlock={(sectionId, columnIndex, type) => {
+          <EmailCanvas brandKit={activeKit} subject={copy.subject} preheader={copy.preheader} sections={copy.sections} width={frame} selectedBlockId={selectedId} onSubject={(subject) => change(writeLocaleField(document, locale, { subject }))} onPreheader={(preheader) => change(writeLocaleField(document, locale, { preheader }))} onSelect={setSelectedId} onDropBlock={(sectionId, columnIndex, type) => {
                 if (type.startsWith('move:')) {
                     const blockId = type.slice('move:'.length);
                     const located = copy.sections.flatMap((section) => section.columns.flatMap((column) => column.blocks)).find((block) => block.id === blockId);
@@ -152,16 +176,15 @@ export function EmailStudio({ document, onChange, brandKit, hasCatalog = false, 
                 }
                 writeSections(insertBlock(copy.sections, sectionId, columnIndex, emptyBlock(type as EmailBlockType), null));
             }} onMove={(blockId, direction) => writeSections(moveBlock(copy.sections, blockId, direction))} onDuplicate={(blockId) => writeSections(duplicateBlock(copy.sections, blockId))} onRemoveBlock={(blockId) => writeSections(removeBlock(copy.sections, blockId))} onRemoveSection={(sectionId) => writeSections(copy.sections.filter((section) => section.id !== sectionId))}/>
-          <EmailBlockInspector block={selected} brandKit={brandKit} hasCatalog={hasCatalog} hasAttachments={hasAttachments} onChange={(patch) => selected && writeSections(updateBlock(copy.sections, selected.id, patch))} onRemove={() => selected && writeSections(removeBlock(copy.sections, selected.id))}/>
+          <EmailBlockInspector block={selected} brandKit={activeKit} hasCatalog={catalogOn} hasAttachments={attachmentsOn} onChange={(patch) => selected && writeSections(updateBlock(copy.sections, selected.id, patch))} onRemove={() => selected && writeSections(removeBlock(copy.sections, selected.id))}/>
         </div>)}
-      {previewHtml ? (<iframe title={t('marketing_automation.studio.livePreview', 'Live preview')} className="mt-2 h-40 w-full rounded-md border border-border" sandbox="" srcDoc={substitutePreviewSamples(previewHtml)}/>) : null}
       {drawer ? (<div className="fixed inset-0 z-50 flex justify-end bg-background/40">
           <div className="flex h-full w-[640px] max-w-full flex-col bg-card p-4 shadow-xl">
             <div className="mb-2 flex items-center justify-between">
               <div className="text-sm font-medium">{t('marketing_automation.studio.previewHtml', 'Preview HTML')}</div>
               <Button type="button" variant="outline" onClick={() => setDrawer(false)}>{t('marketing_automation.composer.done', 'Done')}</Button>
             </div>
-            <iframe title={t('marketing_automation.studio.previewHtml', 'Preview HTML')} className="min-h-0 flex-1 rounded-md border border-border" sandbox="" srcDoc={substitutePreviewSamples(previewHtml)}/>
+            <PreviewFrame title={t('marketing_automation.studio.previewHtml', 'Preview HTML')} className="min-h-0 flex-1 rounded-md border border-border" html={substitutePreviewSamples(previewHtml)}/>
           </div>
         </div>) : null}
       {pendingMode ? (<div className="fixed inset-0 z-50 flex items-center justify-center bg-background/50 p-4">
