@@ -4,7 +4,7 @@ import { createRequestContainer } from '@open-mercato/shared/lib/di/container'
 import { enforceMarketingRateLimit, inboundRateLimitConfig } from '../../lib/rate-limit.js'
 import { createLogger } from '@open-mercato/shared/lib/logger'
 import { reportError } from '@open-mercato/telemetry'
-import { findPeopleByAddresses } from '@open-mercato/core/modules/customers/lib/findPeopleByAddresses'
+import { findSubjectByEmailWithIndex } from '../../lib/email-index.js'
 import { CustomerEntity } from '@open-mercato/core/modules/customers/data/entities'
 import { MarketingInboundHook } from '../../data/entities.js'
 import { recordInboundRequest } from '../../lib/inbound-requests.js'
@@ -240,8 +240,8 @@ async function resolveSubject(
      * inbound-hooks screen shows to somebody who is logged in. The endpoint itself still answers 202, because
      * telling the caller would turn a leaked hook URL into an address-existence oracle.
      */
-    const matches = await findPeopleByAddresses(em, [email], scope.tenantId, scope.organizationId)
-    if (matches.length > 0 && !(await isErasedSubject(em, matches[0].id, scope))) return matches[0].id
+    const matchedId = await findSubjectByEmailWithIndex(em, scope, email)
+    if (matchedId && !(await isErasedSubject(em, matchedId, scope))) return matchedId
   }
   /**
    * An erased subject is never re-linked, by either identifier.

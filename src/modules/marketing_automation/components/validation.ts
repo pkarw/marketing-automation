@@ -4,11 +4,14 @@
  * Client-side on purpose. Publishing already refuses a campaign the server will not run; this is
  * the same news, on the node, before they press the button. It does not replace that check.
  */
+import { readChildChains } from '../lib/engine/branches'
 import { readVariants, SPLIT_STEP_TYPE } from '../lib/engine/split'
 import type { CampaignStep } from '../lib/engine/types'
 import type { UiFieldSpec } from '../lib/engine/registry'
 import type { CampaignTriggerInput } from '../data/validators'
 import { COPY_PLACEHOLDERS } from '../lib/interpolate'
+import { compileEmailDocument } from '../lib/email/compile-document'
+import { emailDocumentSchema } from '../lib/email/schema'
 
 export type IssueSeverity = 'error' | 'warning'
 
@@ -49,6 +52,21 @@ const KNOWN_PATHS = new Set<string>([
   'referral.url',
   'recommendations',
   'survey.nps',
+  'shopUrl',
+  'surveyUrl',
+  'brand.companyLine',
+  'brand.name',
+  'product.title',
+  'product.price',
+  'product.imageUrl',
+  'product.url',
+  'ctaUrl',
+  'firstName',
+  'lastName',
+  'name',
+  'customer.firstName',
+  'customer.lastName',
+  'customer.name',
 ])
 
 const PLACEHOLDER = /\{\{\s*([\w.:-]+)(?:\s*\|\s*default:\s*(?:"[^"]*"|'[^']*'))?\s*\}\}/g
@@ -82,10 +100,13 @@ function walk(
   visit: (step: CampaignStep, laneKey: string | null) => void,
   depth = 0,
 ): void {
-  if (depth > 5) return
+  if (depth > 8) return
   for (const step of steps) {
     visit(step, null)
-    if (step.type !== SPLIT_STEP_TYPE) continue
+    if (step.type !== SPLIT_STEP_TYPE) {
+      for (const chain of readChildChains(step)) walk(chain.steps, visit, depth + 1)
+      continue
+    }
     for (const variant of readVariants(step)) {
       const inner = (nested: CampaignStep[], level: number) => {
         if (level > 5) return
@@ -93,6 +114,8 @@ function walk(
           visit(child, variant.key)
           if (child.type === SPLIT_STEP_TYPE) {
             for (const nestedVariant of readVariants(child)) inner(nestedVariant.steps, level + 1)
+          } else {
+            for (const chain of readChildChains(child)) inner(chain.steps, level + 1)
           }
         }
       }
@@ -104,6 +127,23 @@ function walk(
   }
 }
 
+function authoredCopy(step: CampaignStep): string {
+  const subject = typeof step.params.subject === 'string' ? step.params.subject : ''
+  const bodyHtml = typeof step.params.bodyHtml === 'string' ? step.params.bodyHtml : ''
+  const parsed = emailDocumentSchema.safeParse(step.params.emailDocument)
+  if (!parsed.success) return `${subject}\n${bodyHtml}`
+  const compiled = compileEmailDocument({ document: parsed.data })
+  // A block document is judged on the mail the compiler emits, not on a JSON dump of the blocks.
+  // Stringifying the document escapes a valid `default: "there"` into a form the fallback check rejects.
+  if (parsed.data.editorMode !== 'html') return `${subject}\n${compiled.html}`
+  return `${subject}\n${bodyHtml}\n${compiled.html}`
+}
+
+function isBlockDocument(step: CampaignStep): boolean {
+  const parsed = emailDocumentSchema.safeParse(step.params.emailDocument)
+  return parsed.success && parsed.data.editorMode !== 'html'
+}
+
 function placeholderIssues(
   step: CampaignStep,
   html: string,
@@ -112,7 +152,10 @@ function placeholderIssues(
 ): NodeIssue[] {
   const issues: NodeIssue[] = []
   const seen = new Set<string>()
-  for (const match of html.matchAll(PLACEHOLDER)) {
+  // Block mail is compiled from known studio tokens (`{{firstName}}`, `{{shopUrl}}`, brand and product
+  // fields, the unsubscribe link). Scanning it for "unrecognized" tokens flagged every starter.
+  const blocksMode = isBlockDocument(step)
+  if (!blocksMode) for (const match of html.matchAll(PLACEHOLDER)) {
     const token = match[1]
     if (token.startsWith('block:')) {
       const key = token.slice('block:'.length).toLowerCase()
@@ -130,7 +173,7 @@ function placeholderIssues(
       issues.push({ nodeId: step.id, severity: 'warning', messageKey: 'marketing_automation.validation.unknownPlaceholder' })
     }
   }
-  for (const match of html.matchAll(BROKEN_FALLBACK)) {
+  if (!blocksMode) for (const match of html.matchAll(BROKEN_FALLBACK)) {
     if (FALLBACK.test(match[0])) continue
     issues.push({ nodeId: step.id, severity: 'warning', messageKey: 'marketing_automation.validation.badFallback' })
     break
@@ -176,6 +219,7 @@ export function validateCampaign(input: ValidationInput): NodeIssue[] {
     const fields = meta.get(step.type)?.uiFields ?? []
     for (const field of fields) {
       if (!field.required) continue
+      if (field.name === 'bodyHtml' && step.params.emailDocument) continue
       if (isBlank(step.params[field.name])) {
         issues.push({ nodeId: step.id, severity: 'error', messageKey: 'marketing_automation.validation.missingParam' })
         break
@@ -183,13 +227,12 @@ export function validateCampaign(input: ValidationInput): NodeIssue[] {
     }
 
     if (step.type === 'send_email' || step.type === 'nps_survey') {
-      if (isBlank(step.params.subject) || (step.type === 'send_email' && isBlank(step.params.bodyHtml) && isBlank(step.params.bodyText))) {
+      if (isBlank(step.params.subject) || (step.type === 'send_email' && isBlank(step.params.bodyHtml) && isBlank(step.params.bodyText) && !step.params.emailDocument)) {
         issues.push({ nodeId: step.id, severity: 'error', messageKey: 'marketing_automation.validation.missingCopy' })
       } else if (step.type === 'nps_survey' && isBlank(step.params.question)) {
         issues.push({ nodeId: step.id, severity: 'error', messageKey: 'marketing_automation.validation.missingCopy' })
       }
-      const html = `${typeof step.params.subject === 'string' ? step.params.subject : ''}\n${typeof step.params.bodyHtml === 'string' ? step.params.bodyHtml : ''}`
-      issues.push(...placeholderIssues(step, html, blocks, blockHtml))
+      issues.push(...placeholderIssues(step, authoredCopy(step), blocks, blockHtml))
     }
 
     if (step.type === 'wait') {

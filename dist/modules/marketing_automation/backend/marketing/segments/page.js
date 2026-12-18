@@ -10,6 +10,7 @@ import { ListEmptyState } from "@open-mercato/ui/backend/filters/ListEmptyState"
 import { ErrorMessage } from "@open-mercato/ui/backend/detail";
 import { SectionHeader } from "@open-mercato/ui/backend/SectionHeader";
 import { RecordRow } from "../../../components/RecordRow.js";
+import { AiDraftBadge } from "../../../components/ai/AiDraftBadge.js";
 import { Button } from "@open-mercato/ui/primitives/button";
 import { Input } from "@open-mercato/ui/primitives/input";
 import { Label } from "@open-mercato/ui/primitives/label";
@@ -290,7 +291,11 @@ export default function SegmentsPage() {
         }
     };
     const columns = React.useMemo(() => [
-        { accessorKey: 'name', header: t('marketing_automation.segments.columns.name', 'Name') },
+        {
+            accessorKey: 'name',
+            header: t('marketing_automation.segments.columns.name', 'Name'),
+            cell: ({ row }) => (_jsxs("span", { className: "inline-flex items-center gap-2", children: [row.original.name, _jsx(AiDraftBadge, { origin: row.original.origin, reviewedAt: row.original.reviewedAt })] })),
+        },
         {
             accessorKey: 'slug',
             header: t('marketing_automation.segments.columns.reference', 'Reference'),

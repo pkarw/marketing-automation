@@ -6,13 +6,13 @@ import { triggerCatalogFor } from '../../lib/trigger-catalog.js'
 import { sweepSourceCatalog } from '../../lib/sweep-sources.js'
 import { listContentBlockKeys } from '../../lib/content-blocks.js'
 import { loadSegmentDefinitions } from '../../lib/segments.js'
-import { AUDIENCE_FIELDS, CONSENT_EMAIL_STATES } from '../../lib/audience/field-catalog.js'
+import { AUDIENCE_FIELDS, CONSENT_EMAIL_STATES, fieldsForAudience, fieldsForExit } from '../../lib/audience/field-catalog.js'
 import { loadCategoryOptions, loadChannelOptions, loadTagOptions } from '../../lib/audience/field-options.js'
 import { loadTierThresholds } from '../../lib/tiers.js'
 import { getSupportedLocales } from '@open-mercato/shared/lib/i18n/locale-set'
 import { createRequestContainer } from '@open-mercato/shared/lib/di/container'
 import type { EntityManager } from '@mikro-orm/postgresql'
-import { readCapabilities } from '../../lib/capabilities.js'
+import { readCapabilities, readStudioFlags } from '../../lib/capabilities.js'
 import { resolveTrackingBaseUrl, resolveTrackingSecret } from '../../lib/tracking/secret.js'
 
 const routeMetadata = {
@@ -74,8 +74,15 @@ export async function GET(req: Request) {
 
   // One probe for both catalogues, so the two cannot disagree about what is installed.
   const capabilities = await readCapabilities(em)
+  const studio = await readStudioFlags(em)
 
   return NextResponse.json({
+    capabilities: {
+      sales: capabilities.sales,
+      catalog: capabilities.catalog,
+      hasCatalog: studio.hasCatalog,
+      hasAttachments: studio.hasAttachments,
+    },
     triggers: triggerCatalogFor(capabilities).map((entry) => ({
       eventId: entry.eventId,
       labelKey: entry.labelKey,
@@ -98,7 +105,8 @@ export async function GET(req: Request) {
      * that the screen renders and the tests can read, and it stays the single place a field becomes
      * targetable.
      */
-    audienceFields: AUDIENCE_FIELDS,
+    audienceFields: fieldsForAudience(AUDIENCE_FIELDS),
+    exitFields: fieldsForExit(AUDIENCE_FIELDS),
     audienceOptions: {
       segments: segments.map((segment) => ({ value: segment.slug, label: segment.name })),
       tags,

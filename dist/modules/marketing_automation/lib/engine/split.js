@@ -1,3 +1,4 @@
+import { MAX_LANE_DEPTH } from "./depth.js";
 export const SPLIT_STEP_TYPE = 'split';
 /**
  * Deterministic 32-bit FNV-1a.
@@ -84,14 +85,49 @@ export function selectVariant(step, subjectKey) {
  * is a detour rather than a terminus — which is what lets a campaign test one message and then carry
  * on with shared follow-up steps.
  */
-export function flattenSteps(steps, subjectKey, depth = 0) {
+function readStepList(value) {
+    if (!Array.isArray(value))
+        return [];
+    return value.filter(isStepShape);
+}
+function forkLists(step) {
+    if (step.type === 'if_else')
+        return [readStepList(step.params?.yesSteps), readStepList(step.params?.noSteps)];
+    if (step.type === 'wait_for_event')
+        return [readStepList(step.params?.matchedSteps), readStepList(step.params?.timeoutSteps)];
+    return [];
+}
+function decidedChain(step, resolutions) {
+    if (step.type !== 'if_else' && step.type !== 'wait_for_event')
+        return undefined;
+    const choice = resolutions?.[step.id];
+    if (!choice)
+        return undefined;
+    const key = step.type === 'if_else'
+        ? (choice === 'yes' ? 'yesSteps' : choice === 'no' ? 'noSteps' : null)
+        : (choice === 'matched' ? 'matchedSteps' : choice === 'timeout' ? 'timeoutSteps' : null);
+    if (!key)
+        return undefined;
+    return readStepList(step.params?.[key]);
+}
+export function flattenSteps(steps, subjectKey, depth = 0, resolutions) {
     // A definition can only nest as deep as an author made it, but a hand-edited or imported one could
     // be cyclic in spirit; the cap turns a pathological definition into a truncated campaign rather
     // than a stack overflow in a worker.
-    if (depth > 5)
+    if (depth > MAX_LANE_DEPTH)
         return [];
     const flattened = [];
     for (const step of steps) {
+        const decided = decidedChain(step, resolutions);
+        if (decided) {
+            flattened.push(...flattenSteps(decided, subjectKey, depth + 1, resolutions));
+            continue;
+        }
+        if (step.type === 'if_else' || step.type === 'wait_for_event') {
+            // Not decided yet. The executor evaluates it and records the choice before the next pass.
+            flattened.push(step);
+            continue;
+        }
         if (step.type !== SPLIT_STEP_TYPE) {
             flattened.push(step);
             continue;
@@ -99,7 +135,7 @@ export function flattenSteps(steps, subjectKey, depth = 0) {
         const variant = selectVariant(step, subjectKey);
         if (!variant)
             continue;
-        flattened.push(...flattenSteps(variant.steps, subjectKey, depth + 1));
+        flattened.push(...flattenSteps(variant.steps, subjectKey, depth + 1, resolutions));
     }
     return flattened;
 }
@@ -131,16 +167,19 @@ export function resolveResumeIndex(steps, stepId, fallbackIndex) {
 export function describeVariantChoices(steps, subjectKey) {
     const choices = {};
     const walk = (list, depth) => {
-        if (depth > 5)
+        if (depth > MAX_LANE_DEPTH)
             return;
         for (const step of list) {
-            if (step.type !== SPLIT_STEP_TYPE)
+            if (step.type === SPLIT_STEP_TYPE) {
+                const variant = selectVariant(step, subjectKey);
+                if (!variant)
+                    continue;
+                choices[step.id] = variant.key;
+                walk(variant.steps, depth + 1);
                 continue;
-            const variant = selectVariant(step, subjectKey);
-            if (!variant)
-                continue;
-            choices[step.id] = variant.key;
-            walk(variant.steps, depth + 1);
+            }
+            for (const nested of forkLists(step))
+                walk(nested, depth + 1);
         }
     };
     walk(steps, 0);
@@ -174,15 +213,17 @@ export function makeSplitStep(id, keys = ['a', 'b']) {
     return { id, type: SPLIT_STEP_TYPE, params: { variants: keys.map((key) => ({ key, weight: 1, steps: [] })) } };
 }
 function collectStepIdsDeep(steps, depth = 0) {
-    if (depth > 5)
+    if (depth > MAX_LANE_DEPTH)
         return [];
     const ids = [];
     for (const step of steps) {
         ids.push(step.id);
-        if (step.type !== SPLIT_STEP_TYPE)
-            continue;
-        for (const variant of readVariants(step))
-            ids.push(...collectStepIdsDeep(variant.steps, depth + 1));
+        if (step.type === SPLIT_STEP_TYPE) {
+            for (const variant of readVariants(step))
+                ids.push(...collectStepIdsDeep(variant.steps, depth + 1));
+        }
+        for (const nested of forkLists(step))
+            ids.push(...collectStepIdsDeep(nested, depth + 1));
     }
     return ids;
 }
@@ -195,12 +236,15 @@ function collectStepIdsDeep(steps, depth = 0) {
  * satisfied by a message neither lane sent.
  */
 export function describeLanes(steps, depth = 0) {
-    if (depth > 5)
+    if (depth > MAX_LANE_DEPTH)
         return [];
     const lanes = [];
     for (const step of steps) {
-        if (step.type !== SPLIT_STEP_TYPE)
+        if (step.type !== SPLIT_STEP_TYPE) {
+            for (const nested of forkLists(step))
+                lanes.push(...describeLanes(nested, depth + 1));
             continue;
+        }
         for (const variant of readVariants(step)) {
             lanes.push({
                 splitStepId: step.id,

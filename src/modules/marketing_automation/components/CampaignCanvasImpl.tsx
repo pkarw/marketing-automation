@@ -3,7 +3,6 @@
 import * as React from 'react'
 import {
   Background,
-  Controls,
   MiniMap,
   ReactFlow,
   ReactFlowProvider,
@@ -16,6 +15,7 @@ import '@xyflow/react/dist/style.css'
 import { useTheme } from '@open-mercato/ui/theme'
 import { campaignNodeTypes } from './nodes'
 import { campaignEdgeTypes } from './edges'
+import { CanvasControlsBar } from './canvas/CanvasControlsBar'
 
 export type CampaignCanvasProps = {
   nodes: Node[]
@@ -65,7 +65,7 @@ function Canvas({
   React.useEffect(() => {
     const frame = window.requestAnimationFrame(() => {
       if (!userMoved.current) {
-        void fitView({ padding: 0.2, duration: 250, maxZoom: 1 })
+        void fitView({ padding: 0.2, duration: 250, maxZoom: 1, minZoom: 0.8 })
         return
       }
       if (!selectedNodeId) return
@@ -80,6 +80,7 @@ function Canvas({
   }, [inspectorOpen, selectedNodeId, fitView, setCenter, getNode, incomingNodes])
 
   const { resolvedTheme } = useTheme()
+  const [minimap, setMinimap] = React.useState(false)
   const nodesWithSelection = React.useMemo(
     () => nodes.map((node) => ({ ...node, selected: node.id === selectedNodeId })),
     [nodes, selectedNodeId],
@@ -102,15 +103,15 @@ function Canvas({
         edgesFocusable={false}
         deleteKeyCode={null}
         fitView
-        fitViewOptions={{ padding: 0.2, maxZoom: 1, minZoom: 0.45 }}
-        minZoom={0.45}
+        fitViewOptions={{ padding: 0.2, maxZoom: 1, minZoom: 0.8 }}
+        minZoom={0.5}
         colorMode={resolvedTheme}
         proOptions={{ hideAttribution: true }}
         defaultEdgeOptions={{ type: 'smoothstep' }}
       >
         <Background gap={16} />
-        <Controls showInteractive={false} />
-        <MiniMap pannable zoomable className="!bg-card" />
+        {minimap ? <MiniMap pannable zoomable className="!bg-card" /> : null}
+        <CanvasControlsBar minimap={minimap} onToggleMinimap={() => setMinimap((open) => !open)} />
       </ReactFlow>
     </div>
   )

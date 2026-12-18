@@ -90,6 +90,7 @@ type Results = {
   stepFunnel: JourneyStep[]
   winners: Winner[]
   attribution: Array<{ campaignId: string; currencyCode: string | null; orders: number; revenue: number }>
+  stoppedEarly?: number
   settings: { windowDays: number; minimumSends: number; winnerMetric: 'clicks' | 'revenue' }
 }
 
@@ -336,6 +337,13 @@ export default function CampaignResultsPage({ params }: { params?: { id?: string
                   .replace('{days}', String(results.settings.windowDays))}
               </span>
             }
+          />
+        </div>
+        <div className="mt-3 max-w-xs">
+          <KpiCard
+            title={t('marketing_automation.results.stoppedEarly', 'Stopped early')}
+            value={results.stoppedEarly ?? 0}
+            footer={<span>{t('marketing_automation.results.stoppedEarlyNote', 'People who left because an exit rule matched. This is not revenue and it is not a goal.')}</span>}
           />
         </div>
 

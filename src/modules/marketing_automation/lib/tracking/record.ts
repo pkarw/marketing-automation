@@ -62,4 +62,9 @@ export async function recordTrackingEvent(
   })
   em.persist(event)
   await em.flush()
+  const signal = input.type === 'opened' ? 'marketing_automation.email.opened' : input.type === 'clicked' ? 'marketing_automation.email.clicked' : null
+  if (signal) {
+    const { wakeRunForSignal } = await import('../journey-wake.js')
+    await wakeRunForSignal(em, scope, claims.runId, signal).catch(() => undefined)
+  }
 }

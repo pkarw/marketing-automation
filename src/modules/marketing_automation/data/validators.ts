@@ -75,9 +75,26 @@ export const campaignSendPolicySchema = z.object({
   })
 })
 
+/**
+ * How often one subject may enter this campaign, when the author has said.
+ *
+ * Absent keeps today's rule: an event enrols every time, a sweep uses its own `reentryAfterDays`.
+ */
+export const campaignReentrySchema = z.object({
+  mode: z.enum(['once', 'after_cooldown', 'always']),
+  reentryAfterDays: z.number().int().positive().nullable().optional(),
+})
+
 export const campaignDefinitionSchema = z.object({
   version: z.literal(1),
   audience: audienceSchema.default(null),
+  /**
+   * Stop the journey when this becomes true. Same condition language as the audience, evaluated
+   * at the start of every pass. Absent means the journey runs to the end, which is every campaign
+   * saved before this key existed.
+   */
+  exit: audienceSchema.optional(),
+  reentryPolicy: campaignReentrySchema.optional(),
   steps: z.array(campaignStepSchema).default([]),
   canvas: campaignCanvasSchema.optional(),
   sendPolicy: campaignSendPolicySchema.optional(),

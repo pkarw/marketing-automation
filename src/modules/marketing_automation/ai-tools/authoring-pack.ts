@@ -11,6 +11,7 @@ import { createSqlCandidateSource, resolveCandidates } from '../lib/audience/set
 import { buildCampaignCommandContext } from '../lib/command-context.js'
 import { requireToolScope } from './types.js'
 import type { MarketingAiToolDefinition } from './types.js'
+import { marketingStudioAiTools } from './studio-pack.js'
 
 /**
  * `marketing_automation.*` authoring tools for an agent.
@@ -72,7 +73,25 @@ const describeBuildingBlocksTool: MarketingAiToolDefinition<z.infer<typeof noInp
           type: step.type,
           channel: step.channel ?? null,
           params: step.uiFields.map((field) => ({ name: field.name, kind: field.kind, required: field.required === true })),
+          ...(step.type === 'if_else' ? { branches: ['yesSteps', 'noSteps'], condition: 'ConditionExpression, including since.* and run.opened / run.clicked' } : {}),
+          ...(step.type === 'wait_for_event' ? { branches: ['matchedSteps', 'timeoutSteps'] } : {}),
         })),
+        exit: {
+          field: 'definition.exit',
+          status: 'exited',
+          since: ['since.orders.count', 'since.orders.totalGross', 'since.days'],
+        },
+        reentryPolicy: ['once', 'after_cooldown', 'always'],
+        emailDocument: {
+          version: 1,
+          blocks: ['heading', 'text', 'image', 'button', 'product_card', 'divider', 'social', 'footer'],
+          layouts: ['100', '50-50', '33-67', '67-33', '33-33-33'],
+        },
+        brandKit: 'GET/PUT /api/marketing_automation/brand-kit',
+        broadcast: {
+          mode: 'broadcast',
+          notes: 'Drafts only from this agent. Scheduling is a human action. tieBreaker defaults to variant_a. autoUtm defaults on.',
+        },
         audienceFields: [
           'tags', 'orders.count', 'orders.totalGross', 'orders.daysSinceLast', 'orders.skus',
           'orders.channels', 'orders.categories', 'orders.averageGross',
@@ -206,14 +225,23 @@ const createCampaignTool: MarketingAiToolDefinition<z.infer<typeof createInput>>
        * the author's — and the command reads a system actor's scope from its input, the way the platform's own
        * system-actor commands do. Without it every create and save from an agent answered 400.
        */
-      const { result } = await commandBus.execute<{ name: string; tenantId: string; organizationId: string }, { id: string }>(
+      const { result } = await commandBus.execute<{ name: string; tenantId: string; organizationId: string; origin?: 'ai' }, { id: string }>(
         'marketing_automation.campaigns.create',
         {
-          input: { name: input.name, tenantId: scope.tenantId, organizationId: scope.organizationId },
+          input: { name: input.name, tenantId: scope.tenantId, organizationId: scope.organizationId, origin: 'ai' },
           ctx: buildCampaignCommandContext(context.container, scope),
         },
       )
-      return { id: result?.id ?? null, isEnabled: false }
+      const id = result?.id ?? ''
+      return {
+        entityType: 'campaign' as const,
+        entityId: id,
+        status: 'draft' as const,
+        summary: `Saved a disabled campaign draft${input.name ? ` “${input.name}”` : ''}.`,
+        highlights: ['The campaign is not published.', 'Nothing is sent until a person enables it.'],
+        warnings: [],
+        reviewUrl: `/backend/marketing/campaigns/${id}?review=ai`,
+      }
     },
 }
 
@@ -272,7 +300,7 @@ const saveCampaignGraphTool: MarketingAiToolDefinition<z.infer<typeof saveInput>
       const scope = requireToolScope(context)
       const commandBus = context.container.resolve<CommandBus>('commandBus')
       try {
-        const { result } = await commandBus.execute<Record<string, unknown>, { updatedAt: string; waitingRuns: number }>(
+        const { result } = await commandBus.execute<Record<string, unknown>, { updatedAt: string; waitingRuns: number; waitingCount?: number; revisionId?: string | null }>(
           'marketing_automation.campaigns.save_graph',
           {
             input: {
@@ -293,11 +321,24 @@ const saveCampaignGraphTool: MarketingAiToolDefinition<z.infer<typeof saveInput>
                * Only a system actor may name somebody; an HTTP caller's own identity always wins.
                */
               onBehalfOfUserId: context.userId ?? null,
+              draftOrigin: 'ai',
             },
             ctx: buildCampaignCommandContext(context.container, scope),
           },
         )
-        return { ok: true, updatedAt: result?.updatedAt ?? null, waitingRuns: result?.waitingRuns ?? 0 }
+        const waiting = result?.waitingCount ?? result?.waitingRuns ?? 0
+        return {
+          entityType: 'campaign' as const,
+          entityId: input.campaignId,
+          revisionId: result?.revisionId ?? null,
+          status: 'draft' as const,
+          summary: waiting > 0
+            ? `Saved the draft. ${waiting} people are waiting in this journey and will see the change on their next step.`
+            : 'Saved the campaign draft. It is not published.',
+          highlights: ['Publishing stays with a person.', `Waiting runs: ${waiting}.`],
+          warnings: waiting > 0 ? ['Saving an exit condition evaluates it against journeys already in flight.'] : [],
+          reviewUrl: `/backend/marketing/campaigns/${input.campaignId}?review=ai${result?.revisionId ? `&revisionId=${result.revisionId}` : ''}`,
+        }
       } catch (error) {
         // The stable validation code, not a prose string: an agent can act on a code and cannot on prose.
         const body = (error as { body?: { code?: unknown; error?: unknown }; status?: number } | null)
@@ -325,6 +366,7 @@ export const marketingAuthoringAiTools = [
   estimateAudienceTool,
   createCampaignTool,
   saveCampaignGraphTool,
+  ...marketingStudioAiTools,
 ] as unknown as MarketingAiToolDefinition<never, never>[]
 
 export default marketingAuthoringAiTools

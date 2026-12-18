@@ -58,6 +58,12 @@ export const ACQUISITION_TABS: SubNavItem[] = [
   { href: '/backend/marketing/lead-routing', labelKey: 'marketing_automation.nav.tab.routing', fallback: 'Lead routing' },
 ]
 
+export const CONTENT_TABS: SubNavItem[] = [
+  { href: '/backend/marketing/content-blocks', labelKey: 'marketing_automation.nav.tab.contentBlocks', fallback: 'Content blocks' },
+  { href: '/backend/marketing/email-templates', labelKey: 'marketing_automation.nav.tab.emailTemplates', fallback: 'Email templates', match: ['/backend/marketing/email-templates'] },
+  { href: '/backend/marketing/brand-kit', labelKey: 'marketing_automation.nav.tab.brandKit', fallback: 'Brand kit' },
+]
+
 export const SETTINGS_TABS: SubNavItem[] = [
   { href: '/backend/marketing/settings', labelKey: 'marketing_automation.nav.tab.general', fallback: 'General' },
   { href: '/backend/marketing/jobs', labelKey: 'marketing_automation.nav.tab.diagnostics', fallback: 'Diagnostics' },

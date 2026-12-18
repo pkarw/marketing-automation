@@ -59,6 +59,15 @@ export type CampaignDefinition = {
         optimizeSendTime?: boolean;
         sendHour?: number | null;
     };
+    /**
+     * Stop when this becomes true. Optional, and absent is the previous behaviour exactly.
+     * Evaluated only for the exit, never as a second audience.
+     */
+    exit?: ConditionExpression | null;
+    reentryPolicy?: {
+        mode: 'once' | 'after_cooldown' | 'always';
+        reentryAfterDays?: number | null;
+    };
 };
 /**
  * What an audience expression is evaluated against.
@@ -266,6 +275,18 @@ export type SubjectDocument = {
      */
     consent: {
         email: 'subscribed' | 'unsubscribed' | 'unrecorded';
+    };
+    /**
+     * Run-relative facts. Present only when an exit condition is being evaluated, counted from the
+     * run's own `startedAt`. Zero is a real zero: a window with no orders is a count, not a missing
+     * value, so these keys are always numbers when the group is present.
+     */
+    since?: {
+        orders: {
+            count: number;
+            totalGross: number;
+        };
+        days: number;
     };
 };
 /**

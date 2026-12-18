@@ -91,3 +91,30 @@ export async function hasSales(em: EntityManager): Promise<boolean> {
 export async function hasCatalog(em: EntityManager): Promise<boolean> {
   return (await readCapabilities(em)).catalog
 }
+
+/**
+ * What the email studio can offer on top of sales and catalog.
+ *
+ * `hasCatalog` is the same answer as `catalog`, named the way the studio asks it.
+ * `hasAttachments` is true when a media table is installed, so the editor can show the
+ * platform's picker and otherwise fall back to a URL field. The probe is a name check,
+ * not a read of anyone's files.
+ */
+export async function readStudioFlags(em: EntityManager): Promise<{ hasCatalog: boolean; hasAttachments: boolean }> {
+  const capabilities = await readCapabilities(em)
+  let hasAttachments = false
+  try {
+    const rows = await em.execute<Array<{ attachments: boolean }>>(
+      `select (
+         to_regclass('attachments') is not null
+         or to_regclass('files') is not null
+         or to_regclass('storage_files') is not null
+         or to_regclass('media_assets') is not null
+       ) as attachments`,
+    )
+    hasAttachments = rows?.[0]?.attachments === true
+  } catch {
+    hasAttachments = false
+  }
+  return { hasCatalog: capabilities.catalog, hasAttachments }
+}

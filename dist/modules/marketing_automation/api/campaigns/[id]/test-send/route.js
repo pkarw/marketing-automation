@@ -5,12 +5,13 @@ import { getAuthFromRequest } from "@open-mercato/shared/lib/auth/server";
 import { createRequestContainer } from "@open-mercato/shared/lib/di/container";
 import { createLogger } from "@open-mercato/shared/lib/logger";
 import { sendEmail } from "@open-mercato/shared/lib/email/send";
+import { resolveDefaultEmailFromAddress } from "@open-mercato/shared/lib/email/config";
 import { reportError } from "@open-mercato/telemetry";
 import { MarketingCampaign } from "../../../../data/entities.js";
 import { readDefinition } from "../../../../lib/dispatcher.js";
 import { locateStep } from "../../../../lib/canvas/step-tree.js";
 import { getMarketingStep } from "../../../../lib/engine/registry.js";
-import { DEFAULT_RECOMMENDATION_COUNT, renderEmail } from "../../../../steps/send-email.js";
+import { DEFAULT_RECOMMENDATION_COUNT, compileStepDocument, renderEmail } from "../../../../steps/send-email.js";
 import { loadProductUrlTemplate, recommendForSubject, referencesRecommendations, renderRecommendationsHtml, } from "../../../../lib/recommendations.js";
 import { buildSubjectDocument } from "../../../../lib/subject-document.js";
 import { renderValuesFromDocument } from "../../../../lib/render-values.js";
@@ -18,6 +19,8 @@ import { resolvePreferencesUrl } from "../../../../lib/preferences-link.js";
 import { loadTierThresholds } from "../../../../lib/tiers.js";
 import { redactEmails } from "../../../../lib/redact.js";
 import { applyContentBlocks, loadContentBlocks, referencedBlockKeys } from "../../../../lib/content-blocks.js";
+import { broadcastConfigSchema } from "../../../../lib/email/schema.js";
+import { formatBroadcastFrom } from "../../../../lib/broadcast/from-address.js";
 import { mayReadSubjectPii, readPathUuid } from "../../../shared.js";
 /**
  * Sends one real message, to the author, so they can see what they wrote.
@@ -47,6 +50,8 @@ const bodySchema = z.object({
     stepId: z.string().min(1),
     /** Optional: render with a real customer's data rather than with an empty context. */
     subjectEntityId: z.string().uuid().optional(),
+    /** Which broadcast A/B variant to render. Absent sends the step as stored. */
+    variantId: z.string().trim().min(1).max(40).optional(),
 });
 function readCampaignId(req) {
     // .../campaigns/<id>/test-send
@@ -130,7 +135,16 @@ export async function POST(req) {
     };
     // The same blocks the real send would resolve: a test that skipped them would show the author a different
     // message from the one their customers receive, which is the one thing a test send must not do.
-    const stepParams = params.data;
+    const variant = applyTestVariant(campaign.broadcastConfig, parsed.data.variantId);
+    if (variant.error) {
+        return NextResponse.json({ error: 'Unknown variant', code: 'marketing_automation.validation.unknownVariant' }, { status: 400 });
+    }
+    const authored = await compileStepDocument(em, scope, params.data, subject?.customer?.locale ?? null);
+    const stepParams = {
+        ...params.data,
+        subject: variant.subject ?? authored.subject,
+        bodyHtml: authored.bodyHtml,
+    };
     const [blocks, preferencesLink] = await Promise.all([
         loadContentBlocks(em, scope, referencedBlockKeys(stepParams.bodyHtml)),
         resolvePreferencesUrl(em, scope),
@@ -166,6 +180,7 @@ export async function POST(req) {
         await sendEmail({
             to: recipient,
             ...rendered,
+            ...(variant.from ? { from: variant.from } : {}),
             tenantId: scope.tenantId,
             organizationId: scope.organizationId,
         });
@@ -195,7 +210,26 @@ export async function POST(req) {
     }
     // The address is echoed back so the author knows WHERE it went, and it is their own address — the one
     // piece of PII this module may safely return to the person it belongs to.
-    return NextResponse.json({ sent: true, to: recipient, stepId: parsed.data.stepId, subject: rendered.subject });
+    return NextResponse.json({
+        sent: true,
+        to: recipient,
+        stepId: parsed.data.stepId,
+        subject: rendered.subject,
+        ...(parsed.data.variantId ? { variantId: parsed.data.variantId } : {}),
+    });
+}
+function applyTestVariant(broadcastConfig, variantId) {
+    const parsed = broadcastConfigSchema.safeParse(broadcastConfig ?? {});
+    const config = parsed.success ? parsed.data : null;
+    const variant = variantId ? config?.abTest?.variants.find((entry) => entry.id === variantId) : undefined;
+    if (variantId && !variant?.subject)
+        return { error: true };
+    const from = formatBroadcastFrom({
+        fromName: variant?.fromName ?? config?.fromName,
+        fromEmail: variant?.fromEmail,
+        defaultFromEmail: resolveDefaultEmailFromAddress(),
+    });
+    return { ...(variant?.subject ? { subject: variant.subject } : {}), ...(from ? { from } : {}) };
 }
 export const openApi = {
     POST: {

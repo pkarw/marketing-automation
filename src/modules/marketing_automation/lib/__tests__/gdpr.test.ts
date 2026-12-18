@@ -178,8 +178,9 @@ describe('eraseSubjectData', () => {
     const report = await eraseSubjectData(em, 'c1', scope, now)
 
     expect(updates.map((entry) => entry.entity).sort()).toEqual([
-      'MarketingCampaignRun', 'MarketingCustomerScoreEntry', 'MarketingMessageSend',
+      'MarketingCampaignRun', 'MarketingCustomerScoreEntry', 'MarketingEmailIndex', 'MarketingMessageSend',
       'MarketingReferralCode', 'MarketingReferralRedemption', 'MarketingReferralRedemption',
+      'MarketingRunWait',
       'MarketingSurveyPrompt',
     ])
     for (const entry of updates) {
@@ -285,6 +286,8 @@ describe('eraseSubjectData', () => {
       'marketing_referral_redemptions',
       'marketing_subject_erasures',
       'marketing_inbound_requests',
+      'marketing_email_index',
+      'marketing_run_waits',
     ])
   })
 

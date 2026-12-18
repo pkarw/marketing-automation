@@ -11,6 +11,7 @@ import { Button } from "@open-mercato/ui/primitives/button";
 import { Input } from "@open-mercato/ui/primitives/input";
 import { Label } from "@open-mercato/ui/primitives/label";
 import { EmailComposer } from "../../../components/EmailComposer.js";
+import { CONTENT_TABS, MarketingSubNav } from "../../../components/MarketingSubNav.js";
 import { Spinner } from "@open-mercato/ui/primitives/spinner";
 import { useConfirmDialog } from "@open-mercato/ui/backend/confirm-dialog";
 import { flash } from "@open-mercato/ui/backend/FlashMessages";
@@ -151,7 +152,7 @@ export default function ContentBlocksPage() {
         // Same reason as the segments screen: a row button that closes over state must list it, or it acts on the
         // state as it was when the memo last ran — here it left a deleted block sitting in the editor.
     ], [t, remove, startEdit]);
-    return (_jsx(Page, { children: _jsxs(PageBody, { children: [ConfirmDialogElement, loadFailed ? (_jsx("div", { className: "mb-3", children: _jsx(ErrorMessage, { label: t('marketing_automation.blocks.loadFailed', 'Could not load the blocks.'), action: (_jsx(Button, { variant: "outline", size: "sm", onClick: () => { void load(); }, children: t('marketing_automation.blocks.retry', 'Try again') })) }) })) : null, _jsxs("div", { className: "grid gap-6 lg:grid-cols-[1fr_28rem]", children: [_jsx("div", { children: loadFailed ? null : (_jsx(DataTable, { title: t('marketing_automation.blocks.title', 'Content blocks'), titleHeadingLevel: 1, titleHelp: {
+    return (_jsx(Page, { children: _jsxs(PageBody, { children: [_jsx(MarketingSubNav, { items: CONTENT_TABS }), ConfirmDialogElement, loadFailed ? (_jsx("div", { className: "mb-3", children: _jsx(ErrorMessage, { label: t('marketing_automation.blocks.loadFailed', 'Could not load the blocks.'), action: (_jsx(Button, { variant: "outline", size: "sm", onClick: () => { void load(); }, children: t('marketing_automation.blocks.retry', 'Try again') })) }) })) : null, _jsxs("div", { className: "grid gap-6 lg:grid-cols-[1fr_28rem]", children: [_jsx("div", { children: loadFailed ? null : (_jsx(DataTable, { title: t('marketing_automation.blocks.title', 'Content blocks'), titleHeadingLevel: 1, titleHelp: {
                                     title: t('marketing_automation.blocks.title', 'Content blocks'),
                                     body: t('marketing_automation.help.page.blocks'),
                                 }, columns: columns, data: rows, isLoading: loading, emptyState: (_jsx(ListEmptyState, { title: t('marketing_automation.blocks.emptyTitle', 'No content blocks yet'), description: t('marketing_automation.blocks.emptyBody', 'A block is a piece of HTML you reuse across messages — a footer, a header, a seasonal banner.') })) })) }), _jsxs("aside", { className: "space-y-3", children: [_jsx(SectionHeader, { title: selected

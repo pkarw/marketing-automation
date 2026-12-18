@@ -179,8 +179,15 @@ export async function applyTransition(
   // that is simply waiting would be misleading.
   const progressed = { ...common, attempts: 0, nextRetryAt: null }
 
-  const data = transition.kind === 'completed'
-    ? { ...progressed, status: 'completed' as const, completedAt: now, resumeAt: null, claimToken: null, claimedAt: null }
+  const data = transition.kind === 'completed' || transition.kind === 'exited'
+    ? {
+        ...progressed,
+        status: transition.kind === 'exited' ? 'exited' as const : 'completed' as const,
+        completedAt: now,
+        resumeAt: null,
+        claimToken: null,
+        claimedAt: null,
+      }
     : {
         ...progressed,
         status: 'waiting' as const,

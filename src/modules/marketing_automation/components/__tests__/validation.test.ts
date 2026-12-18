@@ -1,4 +1,5 @@
 import { validateCampaign } from '../validation'
+import { starterTemplate } from '../../lib/email/starter-templates'
 
 const email = (id: string, params: Record<string, unknown> = {}) => ({
   id,
@@ -55,6 +56,73 @@ describe('validateCampaign', () => {
       blockHtml: { 'brand-footer': '<p><a href="{{unsubscribeUrl}}">Unsubscribe</a></p>' },
     })
     expect(issues.some((issue) => issue.messageKey.endsWith('missingUnsubscribe'))).toBe(false)
+  })
+
+  test('a block document with a footer unsubscribe link is valid copy', () => {
+    const issues = validateCampaign({
+      triggers: [{ kind: 'event', eventId: 'customers.person.created' }],
+      steps: [email('doc', {
+        bodyHtml: '',
+        emailDocument: {
+          version: 1,
+          editorMode: 'blocks',
+          defaultLocale: 'en',
+          sections: [{
+            id: 's',
+            layout: '100',
+            columns: [{
+              id: 'c',
+              widthPct: 100,
+              blocks: [{ id: 'f', type: 'footer', companyLine: 'Acme', unsubscribeLabel: 'Unsubscribe' }],
+            }],
+          }],
+          localeOverrides: { pl: { bodyHtml: '<p>Cześć</p><a href="{{unsubscribeUrl}}">Wypisz</a>' } },
+        },
+      })],
+      stepsMeta: [{ type: 'send_email', uiFields: [{ name: 'bodyHtml', kind: 'textarea', required: true }] }],
+    })
+    expect(issues.filter((issue) => issue.nodeId === 'doc')).toEqual([])
+  })
+
+  test('starter merge tags in a block email are not unrecognized placeholders', () => {
+    const issues = validateCampaign({
+      triggers: [{ kind: 'event', eventId: 'customers.person.created' }],
+      steps: [email('welcome', {
+        bodyHtml: '',
+        emailDocument: {
+          version: 1,
+          editorMode: 'blocks',
+          defaultLocale: 'en',
+          sections: [{
+            id: 's',
+            layout: '100',
+            columns: [{
+              id: 'c',
+              widthPct: 100,
+              blocks: [
+                { id: 'h', type: 'heading', level: 'h1', text: 'Welcome, {{customer.displayName | default: "there"}}' },
+                { id: 'b', type: 'button', label: 'Visit', href: '{{shopUrl}}' },
+                { id: 'f', type: 'footer', companyLine: '{{brand.companyLine}}', unsubscribeLabel: 'Unsubscribe' },
+              ],
+            }],
+          }],
+        },
+      })],
+    })
+    expect(issues.some((issue) => issue.messageKey.endsWith('unknownPlaceholder'))).toBe(false)
+    expect(issues.some((issue) => issue.messageKey.endsWith('missingUnsubscribe'))).toBe(false)
+  })
+
+  test('a starter block email does not wear an unrecognized-placeholder badge', () => {
+    const issues = validateCampaign({
+      triggers: [{ kind: 'event', eventId: 'customers.person.created' }],
+      steps: [email('welcome', {
+        bodyHtml: '',
+        subject: 'Welcome, {{firstName}}',
+        emailDocument: starterTemplate('welcome'),
+      })],
+    })
+    expect(issues.filter((issue) => issue.nodeId === 'welcome')).toEqual([])
   })
 
   test('a content block that also has no unsubscribe link still warns', () => {

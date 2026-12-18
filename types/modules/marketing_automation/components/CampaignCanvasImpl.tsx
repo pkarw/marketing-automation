@@ -1,11 +1,12 @@
 'use client';
 import * as React from "react";
-import { Background, Controls, MiniMap, ReactFlow, ReactFlowProvider, useEdgesState, useNodesState, useReactFlow, } from "@xyflow/react";
+import { Background, MiniMap, ReactFlow, ReactFlowProvider, useEdgesState, useNodesState, useReactFlow, } from "@xyflow/react";
 import type { Edge, Node, NodeChange } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 import { useTheme } from "@open-mercato/ui/theme";
 import { campaignNodeTypes } from "./nodes.js";
 import { campaignEdgeTypes } from "./edges.js";
+import { CanvasControlsBar } from "./canvas/CanvasControlsBar.js";
 export type CampaignCanvasProps = {
     nodes: Node[];
     edges: Edge[];
@@ -44,7 +45,7 @@ function Canvas({ nodes: incomingNodes, edges: incomingEdges, selectedNodeId, on
     React.useEffect(() => {
         const frame = window.requestAnimationFrame(() => {
             if (!userMoved.current) {
-                void fitView({ padding: 0.2, duration: 250, maxZoom: 1 });
+                void fitView({ padding: 0.2, duration: 250, maxZoom: 1, minZoom: 0.8 });
                 return;
             }
             if (!selectedNodeId)
@@ -60,12 +61,13 @@ function Canvas({ nodes: incomingNodes, edges: incomingEdges, selectedNodeId, on
         return () => window.cancelAnimationFrame(frame);
     }, [inspectorOpen, selectedNodeId, fitView, setCenter, getNode, incomingNodes]);
     const { resolvedTheme } = useTheme();
+    const [minimap, setMinimap] = React.useState(false);
     const nodesWithSelection = React.useMemo(() => nodes.map((node) => ({ ...node, selected: node.id === selectedNodeId })), [nodes, selectedNodeId]);
     return (<div style={{ height, paddingRight: inspectorOpen ? 444 : 0, transition: 'padding-right 200ms' }} className="rounded-md border border-border bg-background">
-      <ReactFlow nodes={nodesWithSelection} edges={edges} nodeTypes={campaignNodeTypes as never} edgeTypes={campaignEdgeTypes as never} onNodesChange={handleNodesChange} onNodeClick={(_event, node) => onSelectNode(node.id)} onPaneClick={() => onSelectNode(null)} nodesConnectable={false} edgesFocusable={false} deleteKeyCode={null} fitView fitViewOptions={{ padding: 0.2, maxZoom: 1, minZoom: 0.45 }} minZoom={0.45} colorMode={resolvedTheme} proOptions={{ hideAttribution: true }} defaultEdgeOptions={{ type: 'smoothstep' }}>
+      <ReactFlow nodes={nodesWithSelection} edges={edges} nodeTypes={campaignNodeTypes as never} edgeTypes={campaignEdgeTypes as never} onNodesChange={handleNodesChange} onNodeClick={(_event, node) => onSelectNode(node.id)} onPaneClick={() => onSelectNode(null)} nodesConnectable={false} edgesFocusable={false} deleteKeyCode={null} fitView fitViewOptions={{ padding: 0.2, maxZoom: 1, minZoom: 0.8 }} minZoom={0.5} colorMode={resolvedTheme} proOptions={{ hideAttribution: true }} defaultEdgeOptions={{ type: 'smoothstep' }}>
         <Background gap={16}/>
-        <Controls showInteractive={false}/>
-        <MiniMap pannable zoomable className="!bg-card"/>
+        {minimap ? <MiniMap pannable zoomable className="!bg-card"/> : null}
+        <CanvasControlsBar minimap={minimap} onToggleMinimap={() => setMinimap((open) => !open)}/>
       </ReactFlow>
     </div>);
 }

@@ -1,0 +1,17 @@
+import { MarketingBrandKit } from "../../data/entities.js";
+import { DEFAULT_BRAND_KIT, brandKitSchema } from "./schema.js";
+/**
+ * The brand kit a live send and a preview both read.
+ *
+ * A missing row, or a row written by an older shape, falls back to the built-in kit so a send
+ * still has colors. The same function is what preview, render and test send call, so those
+ * screens cannot drift from the message that actually goes out.
+ */
+export async function loadScopedBrandKit(em, scope) {
+    const row = await em.findOne(MarketingBrandKit, {
+        tenantId: scope.tenantId,
+        organizationId: scope.organizationId,
+    });
+    const parsed = brandKitSchema.safeParse(row?.kit);
+    return parsed.success ? parsed.data : DEFAULT_BRAND_KIT;
+}

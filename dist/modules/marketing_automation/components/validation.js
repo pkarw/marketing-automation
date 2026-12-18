@@ -4,14 +4,32 @@
  * Client-side on purpose. Publishing already refuses a campaign the server will not run; this is
  * the same news, on the node, before they press the button. It does not replace that check.
  */
+import { readChildChains } from "../lib/engine/branches.js";
 import { readVariants, SPLIT_STEP_TYPE } from "../lib/engine/split.js";
 import { COPY_PLACEHOLDERS } from "../lib/interpolate.js";
+import { compileEmailDocument } from "../lib/email/compile-document.js";
+import { emailDocumentSchema } from "../lib/email/schema.js";
 const KNOWN_PATHS = new Set([
     ...COPY_PLACEHOLDERS.map((token) => token.slice(2, -2)),
     'referral.code',
     'referral.url',
     'recommendations',
     'survey.nps',
+    'shopUrl',
+    'surveyUrl',
+    'brand.companyLine',
+    'brand.name',
+    'product.title',
+    'product.price',
+    'product.imageUrl',
+    'product.url',
+    'ctaUrl',
+    'firstName',
+    'lastName',
+    'name',
+    'customer.firstName',
+    'customer.lastName',
+    'customer.name',
 ]);
 const PLACEHOLDER = /\{\{\s*([\w.:-]+)(?:\s*\|\s*default:\s*(?:"[^"]*"|'[^']*'))?\s*\}\}/g;
 const FALLBACK = /\{\{\s*[\w.]+\s*\|\s*default:\s*(?:"[^"]*"|'[^']*')\s*\}\}/;
@@ -34,12 +52,15 @@ function isBlank(value) {
     return value === undefined || value === null || (typeof value === 'string' && value.trim() === '');
 }
 function walk(steps, visit, depth = 0) {
-    if (depth > 5)
+    if (depth > 8)
         return;
     for (const step of steps) {
         visit(step, null);
-        if (step.type !== SPLIT_STEP_TYPE)
+        if (step.type !== SPLIT_STEP_TYPE) {
+            for (const chain of readChildChains(step))
+                walk(chain.steps, visit, depth + 1);
             continue;
+        }
         for (const variant of readVariants(step)) {
             const inner = (nested, level) => {
                 if (level > 5)
@@ -50,6 +71,10 @@ function walk(steps, visit, depth = 0) {
                         for (const nestedVariant of readVariants(child))
                             inner(nestedVariant.steps, level + 1);
                     }
+                    else {
+                        for (const chain of readChildChains(child))
+                            inner(chain.steps, level + 1);
+                    }
                 }
             };
             if (variant.steps.length === 0) {
@@ -59,34 +84,56 @@ function walk(steps, visit, depth = 0) {
         }
     }
 }
+function authoredCopy(step) {
+    const subject = typeof step.params.subject === 'string' ? step.params.subject : '';
+    const bodyHtml = typeof step.params.bodyHtml === 'string' ? step.params.bodyHtml : '';
+    const parsed = emailDocumentSchema.safeParse(step.params.emailDocument);
+    if (!parsed.success)
+        return `${subject}\n${bodyHtml}`;
+    const compiled = compileEmailDocument({ document: parsed.data });
+    // A block document is judged on the mail the compiler emits, not on a JSON dump of the blocks.
+    // Stringifying the document escapes a valid `default: "there"` into a form the fallback check rejects.
+    if (parsed.data.editorMode !== 'html')
+        return `${subject}\n${compiled.html}`;
+    return `${subject}\n${bodyHtml}\n${compiled.html}`;
+}
+function isBlockDocument(step) {
+    const parsed = emailDocumentSchema.safeParse(step.params.emailDocument);
+    return parsed.success && parsed.data.editorMode !== 'html';
+}
 function placeholderIssues(step, html, blockKeys, blockHtml) {
     const issues = [];
     const seen = new Set();
-    for (const match of html.matchAll(PLACEHOLDER)) {
-        const token = match[1];
-        if (token.startsWith('block:')) {
-            const key = token.slice('block:'.length).toLowerCase();
-            if (!blockKeys.has(key) && !seen.has(`block:${key}`)) {
-                seen.add(`block:${key}`);
-                issues.push({ nodeId: step.id, severity: 'error', messageKey: 'marketing_automation.validation.unknownBlock' });
+    // Block mail is compiled from known studio tokens (`{{firstName}}`, `{{shopUrl}}`, brand and product
+    // fields, the unsubscribe link). Scanning it for "unrecognized" tokens flagged every starter.
+    const blocksMode = isBlockDocument(step);
+    if (!blocksMode)
+        for (const match of html.matchAll(PLACEHOLDER)) {
+            const token = match[1];
+            if (token.startsWith('block:')) {
+                const key = token.slice('block:'.length).toLowerCase();
+                if (!blockKeys.has(key) && !seen.has(`block:${key}`)) {
+                    seen.add(`block:${key}`);
+                    issues.push({ nodeId: step.id, severity: 'error', messageKey: 'marketing_automation.validation.unknownBlock' });
+                }
+                continue;
             }
-            continue;
+            const path = token.split('|')[0].trim();
+            if (path.startsWith('trigger.') || KNOWN_PATHS.has(path))
+                continue;
+            const withFallback = new RegExp(`\\{\\{\\s*${path.replace(/\./g, '\\.')}\\s*\\|\\s*default:`).test(match[0]);
+            if (!withFallback && !seen.has(path)) {
+                seen.add(path);
+                issues.push({ nodeId: step.id, severity: 'warning', messageKey: 'marketing_automation.validation.unknownPlaceholder' });
+            }
         }
-        const path = token.split('|')[0].trim();
-        if (path.startsWith('trigger.') || KNOWN_PATHS.has(path))
-            continue;
-        const withFallback = new RegExp(`\\{\\{\\s*${path.replace(/\./g, '\\.')}\\s*\\|\\s*default:`).test(match[0]);
-        if (!withFallback && !seen.has(path)) {
-            seen.add(path);
-            issues.push({ nodeId: step.id, severity: 'warning', messageKey: 'marketing_automation.validation.unknownPlaceholder' });
+    if (!blocksMode)
+        for (const match of html.matchAll(BROKEN_FALLBACK)) {
+            if (FALLBACK.test(match[0]))
+                continue;
+            issues.push({ nodeId: step.id, severity: 'warning', messageKey: 'marketing_automation.validation.badFallback' });
+            break;
         }
-    }
-    for (const match of html.matchAll(BROKEN_FALLBACK)) {
-        if (FALLBACK.test(match[0]))
-            continue;
-        issues.push({ nodeId: step.id, severity: 'warning', messageKey: 'marketing_automation.validation.badFallback' });
-        break;
-    }
     if (!containsUnsubscribeLink(html, blockHtml)) {
         issues.push({ nodeId: step.id, severity: 'warning', messageKey: 'marketing_automation.validation.missingUnsubscribe' });
     }
@@ -124,20 +171,21 @@ export function validateCampaign(input) {
         for (const field of fields) {
             if (!field.required)
                 continue;
+            if (field.name === 'bodyHtml' && step.params.emailDocument)
+                continue;
             if (isBlank(step.params[field.name])) {
                 issues.push({ nodeId: step.id, severity: 'error', messageKey: 'marketing_automation.validation.missingParam' });
                 break;
             }
         }
         if (step.type === 'send_email' || step.type === 'nps_survey') {
-            if (isBlank(step.params.subject) || (step.type === 'send_email' && isBlank(step.params.bodyHtml) && isBlank(step.params.bodyText))) {
+            if (isBlank(step.params.subject) || (step.type === 'send_email' && isBlank(step.params.bodyHtml) && isBlank(step.params.bodyText) && !step.params.emailDocument)) {
                 issues.push({ nodeId: step.id, severity: 'error', messageKey: 'marketing_automation.validation.missingCopy' });
             }
             else if (step.type === 'nps_survey' && isBlank(step.params.question)) {
                 issues.push({ nodeId: step.id, severity: 'error', messageKey: 'marketing_automation.validation.missingCopy' });
             }
-            const html = `${typeof step.params.subject === 'string' ? step.params.subject : ''}\n${typeof step.params.bodyHtml === 'string' ? step.params.bodyHtml : ''}`;
-            issues.push(...placeholderIssues(step, html, blocks, blockHtml));
+            issues.push(...placeholderIssues(step, authoredCopy(step), blocks, blockHtml));
         }
         if (step.type === 'wait') {
             const minutes = typeof step.params.minutes === 'number' ? step.params.minutes : Number(step.params.minutes);

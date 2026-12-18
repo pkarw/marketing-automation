@@ -1,6 +1,6 @@
 import type { EntityManager } from "@mikro-orm/postgresql";
 import { findWithDecryption } from "@open-mercato/shared/lib/encryption/find";
-import { MarketingCampaignRun, MarketingConsent, MarketingDispatchDeadLetter, MarketingConsentEvent, MarketingContactPreference, MarketingCustomerScoreEntry, MarketingInboundRequest, MarketingSubjectErasure, MarketingMessageSend, MarketingMessageSendEvent, MarketingProductWatch, MarketingReferralCode, MarketingReferralRedemption, MarketingSurveyPrompt, } from "../data/entities.js";
+import { MarketingCampaignRun, MarketingConsent, MarketingDispatchDeadLetter, MarketingConsentEvent, MarketingContactPreference, MarketingCustomerScoreEntry, MarketingInboundRequest, MarketingSubjectErasure, MarketingMessageSend, MarketingMessageSendEvent, MarketingProductWatch, MarketingReferralCode, MarketingReferralRedemption, MarketingSurveyPrompt, MarketingEmailIndex, MarketingRunWait, } from "../data/entities.js";
 import type { SubjectScope } from "./subject-document.js";
 /**
  * Everything this module holds about one person, and how to stop holding it.
@@ -297,6 +297,8 @@ export type ErasureReport = {
     deadLettersDeleted: number;
     /** Inbound request log rows deleted: the same reasoning, applied to the one table that keeps a body whole. */
     inboundRequestsDeleted: number;
+    emailIndex: number;
+    runWaits: number;
 };
 /**
  * Forgets the person while keeping the arithmetic true.
@@ -458,6 +460,8 @@ async function eraseWithin(em: EntityManager, subjectEntityId: string, scope: Su
     const referralCodes = await em.nativeUpdate(MarketingReferralCode, { tenantId: scope.tenantId, organizationId: scope.organizationId, referrerEntityId: subjectEntityId }, { referrerEntityId: null, deletedAt: now });
     const referralsMade = await em.nativeUpdate(MarketingReferralRedemption, { tenantId: scope.tenantId, organizationId: scope.organizationId, referrerEntityId: subjectEntityId }, { referrerEntityId: null });
     const referralsReceived = await em.nativeUpdate(MarketingReferralRedemption, { tenantId: scope.tenantId, organizationId: scope.organizationId, referredEntityId: subjectEntityId }, { referredEntityId: null });
+    const emailIndex = await em.nativeUpdate(MarketingEmailIndex, scoped, { subjectEntityId: null });
+    const runWaits = await em.nativeUpdate(MarketingRunWait, scoped, { subjectEntityId: null });
     const consentKept = await em.count(MarketingConsent, scoped);
     /**
      * The one thing written rather than removed: that this happened.
@@ -485,6 +489,8 @@ async function eraseWithin(em: EntityManager, subjectEntityId: string, scope: Su
         linkUrls: Number(linkUrls ?? 0),
         deadLettersDeleted: Number(deadLettersDeleted ?? 0),
         inboundRequestsDeleted: Number(inboundRequestsDeleted ?? 0),
+        emailIndex,
+        runWaits,
     };
 }
 /**
@@ -516,4 +522,6 @@ export const SUBJECT_DATA_TABLES = [
     'marketing_referral_redemptions',
     'marketing_subject_erasures',
     'marketing_inbound_requests',
+    'marketing_email_index',
+    'marketing_run_waits',
 ] as const;

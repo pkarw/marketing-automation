@@ -69,7 +69,7 @@ const ENGAGEMENT_LABELS: Record<string, string> = {
     opened: 'Opened',
     clicked: 'Clicked',
 };
-const STATUS_FILTERS = ['waiting', 'running', 'completed', 'dead'] as const;
+const STATUS_FILTERS = ['waiting', 'running', 'completed', 'exited', 'dead'] as const;
 export default function CampaignRunsPage({ params }: {
     params?: {
         id?: string;
@@ -316,6 +316,9 @@ export default function CampaignRunsPage({ params }: {
             them leaves the author counting rows by hand. */}
           <a className="text-sm underline" href={`/backend/marketing/campaigns/${campaignId}/results`}>
             {t('marketing_automation.results.title', 'Results')}
+          </a>
+          <a className="ml-3 text-sm underline" href={`/backend/marketing/campaigns/${campaignId}/explain`}>
+            {t('marketing_automation.explain.title', 'Explain')}
           </a>
         </div>
         <div className="mb-3 flex flex-wrap items-center gap-2">

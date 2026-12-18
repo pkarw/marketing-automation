@@ -1,0 +1,67 @@
+import { NextResponse } from "next/server";
+import { getAuthFromRequest } from "@open-mercato/shared/lib/auth/server";
+import { organizationScopeRequiredResponse, resolveActiveOrganizationId } from "@open-mercato/shared/lib/auth/organizationScope";
+import { createRequestContainer } from "@open-mercato/shared/lib/di/container";
+import { CrudHttpError } from "@open-mercato/shared/lib/crud/errors";
+import { MarketingEmailTemplate } from "../../data/entities.js";
+import { listStarterTemplates } from "../../lib/email/starter-templates.js";
+import { buildRequestCommandContext } from "../shared.js";
+const routeMetadata = {
+    GET: { requireAuth: true, requireFeatures: ['marketing_automation.campaigns.view'] },
+    POST: { requireAuth: true, requireFeatures: ['marketing_automation.campaigns.manage'] },
+};
+export const metadata = routeMetadata;
+export async function GET(req) {
+    const auth = await getAuthFromRequest(req);
+    if (!auth?.tenantId)
+        return NextResponse.json({ starters: [], items: [] }, { status: 401 });
+    const organizationId = resolveActiveOrganizationId(auth);
+    if (!organizationId)
+        return organizationScopeRequiredResponse();
+    const container = await createRequestContainer();
+    const em = container.resolve('em');
+    const rows = await em.find(MarketingEmailTemplate, {
+        tenantId: auth.tenantId,
+        organizationId,
+        deletedAt: null,
+    }, { orderBy: { updatedAt: 'DESC' }, limit: 100 });
+    return NextResponse.json({
+        starters: listStarterTemplates().map((entry) => ({ key: entry.key, document: entry.document })),
+        items: rows.map((row) => ({
+            id: row.id,
+            name: row.name,
+            key: row.key ?? null,
+            origin: row.origin ?? null,
+            reviewedAt: row.reviewedAt?.toISOString() ?? null,
+            updatedAt: row.updatedAt.toISOString(),
+            document: row.document,
+        })),
+    });
+}
+export async function POST(req) {
+    const auth = await getAuthFromRequest(req);
+    if (!auth?.tenantId)
+        return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    const organizationId = resolveActiveOrganizationId(auth);
+    if (!organizationId)
+        return organizationScopeRequiredResponse();
+    const body = await req.json().catch(() => null);
+    const container = await createRequestContainer();
+    const commandBus = container.resolve('commandBus');
+    try {
+        const { result } = await commandBus.execute('marketing_automation.email_templates.create', {
+            input: body ?? {},
+            ctx: buildRequestCommandContext(container, auth, req),
+        });
+        return NextResponse.json(result);
+    }
+    catch (error) {
+        if (error instanceof CrudHttpError)
+            return NextResponse.json(error.body, { status: error.status });
+        throw error;
+    }
+}
+export const openApi = {
+    GET: { summary: 'List starter and saved email templates', tags: ['Marketing Automation'], responses: { 200: { description: 'Starters plus saved templates' } } },
+    POST: { summary: 'Save an email template', tags: ['Marketing Automation'], responses: { 200: { description: 'Created' } } },
+};

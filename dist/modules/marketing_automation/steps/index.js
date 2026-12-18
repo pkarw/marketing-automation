@@ -6,11 +6,15 @@ import { sendSignalStep } from "./send-signal.js";
 import { assignOwnerStep } from "./assign-owner.js";
 import { issueReferralCodeStep } from "./issue-referral-code.js";
 import { sendEmailStep } from "./send-email.js";
+import { ifElseStep } from "./if-else.js";
 import { splitStep } from "./split.js";
+import { waitForEventStep } from "./wait-for-event.js";
 import { waitStep } from "./wait.js";
 /** Step types this module ships. Other modules add their own through the registry. */
 export const builtInSteps = [
     waitStep,
+    waitForEventStep,
+    ifElseStep,
     splitStep,
     addTagStep,
     addPointsStep,
@@ -21,4 +25,4 @@ export const builtInSteps = [
     notifyStep,
     sendSignalStep,
 ];
-export { addPointsStep, addTagStep, assignOwnerStep, issueReferralCodeStep, notifyStep, npsSurveyStep, sendEmailStep, sendSignalStep, splitStep, waitStep, };
+export { addPointsStep, addTagStep, assignOwnerStep, issueReferralCodeStep, notifyStep, npsSurveyStep, sendEmailStep, sendSignalStep, ifElseStep, splitStep, waitForEventStep, waitStep, };

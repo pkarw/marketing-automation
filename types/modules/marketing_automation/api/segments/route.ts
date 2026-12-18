@@ -38,6 +38,8 @@ function present(segment: MarketingSegment) {
         description: segment.description ?? null,
         expression: segment.expression ?? null,
         updatedAt: segment.updatedAt.toISOString(),
+        origin: segment.origin ?? null,
+        reviewedAt: segment.reviewedAt ? segment.reviewedAt.toISOString() : null,
     };
 }
 export async function GET(req: Request) {

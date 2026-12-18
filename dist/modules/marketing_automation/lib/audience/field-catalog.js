@@ -8,6 +8,9 @@ const key = (path) => `marketing_automation.audience.field.${path}`;
  * first, because that is what most campaigns target; the rarely-used identity fields last.
  */
 export const AUDIENCE_FIELDS = [
+    { path: 'since.orders.count', group: 'journey', labelKey: key('since.orders.count'), kind: 'number', operators: COUNT, exitOnly: true, hintKey: key('since.orders.count.hint') },
+    { path: 'since.orders.totalGross', group: 'journey', labelKey: key('since.orders.totalGross'), kind: 'money', operators: AMOUNT, exitOnly: true, hintKey: key('since.orders.totalGross.hint') },
+    { path: 'since.days', group: 'journey', labelKey: key('since.days'), kind: 'days', operators: COUNT, exitOnly: true, hintKey: key('since.days.hint') },
     { path: 'segments', group: 'lists', labelKey: key('segments'), kind: 'inList', operators: MEMBERSHIP, optionSource: 'segments' },
     { path: 'tags', group: 'lists', labelKey: key('tags'), kind: 'inList', operators: MEMBERSHIP, optionSource: 'tags' },
     {
@@ -104,8 +107,15 @@ export const AUDIENCE_FIELDS = [
     { path: 'customer.displayName', group: 'customer', labelKey: key('customer.displayName'), kind: 'text', operators: ['=', '!=', 'CONTAINS'] },
 ];
 export const AUDIENCE_FIELD_GROUPS = [
-    'lists', 'consent', 'orders', 'value', 'loyalty', 'engagement', 'location', 'survey', 'customer',
+    'journey', 'lists', 'consent', 'orders', 'value', 'loyalty', 'engagement', 'location', 'survey', 'customer',
 ];
+/** Exit criteria see `since.*` first. The entry audience does not see those fields at all. */
+export function fieldsForExit(fields = AUDIENCE_FIELDS) {
+    return [...fields].sort((left, right) => Number(right.exitOnly === true) - Number(left.exitOnly === true));
+}
+export function fieldsForAudience(fields = AUDIENCE_FIELDS) {
+    return fields.filter((field) => field.exitOnly !== true);
+}
 /** The three email-consent states an audience can name. Labels come from i18n, not from here. */
 export const CONSENT_EMAIL_STATES = ['subscribed', 'unsubscribed', 'unrecorded'];
 export function findAudienceField(path) {

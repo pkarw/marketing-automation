@@ -51,6 +51,15 @@ export type ExplainInput = {
      * make this function's evaluation differ from the send path's in the one respect that is hardest to notice.
      */
     logger: EngineLogger;
+    /**
+     * Set when this customer's run already left because `definition.exit` matched.
+     * The gate is recorded first so it is the one that decided.
+     */
+    exit?: {
+        matched: boolean;
+        matchedAt?: string | null;
+        stepId?: string | null;
+    } | null;
 };
 export type Explanation = {
     /** Whether the message would go out right now. */
@@ -63,6 +72,18 @@ export function explainDelivery(input: ExplainInput): Explanation {
     const { facts, policy, now } = input;
     const gates: GateVerdict[] = [];
     let decided: string | null = null;
+    if (input.exit?.matched) {
+        gates.push({
+            gate: 'exit',
+            outcome: 'drop',
+            decisive: true,
+            detail: {
+                matchedAt: input.exit.matchedAt ?? null,
+                stepId: input.exit.stepId ?? null,
+            },
+        });
+        decided = 'exit';
+    }
     const record = (gate: string, outcome: GateVerdict['outcome'], detail?: GateVerdict['detail']): void => {
         const decisive = outcome !== 'pass' && decided === null;
         if (decisive)

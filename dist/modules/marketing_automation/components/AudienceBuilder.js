@@ -29,7 +29,7 @@ const EMPTY = { operator: 'AND', rules: [] };
  * somebody's audience into something the screen happens to understand would change who gets messaged, and
  * that is a worse outcome than admitting one rule needs the advanced view.
  */
-export function AudienceBuilder({ value, onChange, fields, options }) {
+export function AudienceBuilder({ value, onChange, fields, options, emptyLabel }) {
     const t = useT();
     const group = value && isGroup(value) ? value : EMPTY;
     const byGroup = React.useMemo(() => {
@@ -58,7 +58,7 @@ export function AudienceBuilder({ value, onChange, fields, options }) {
             rules: [...group.rules, { field: first.path, operator: first.operators[0], value: defaultValueFor(first) }],
         });
     };
-    return (_jsxs("div", { className: "space-y-3", children: [group.rules.length > 1 ? (_jsxs("div", { className: "flex items-center gap-2 text-sm", children: [_jsx("span", { className: "text-muted-foreground", children: t('marketing_automation.audience.match', 'Match') }), _jsxs(Select, { value: group.operator === 'OR' ? 'OR' : 'AND', onValueChange: (next) => onChange({ ...group, operator: next }), children: [_jsx(SelectTrigger, { className: "w-40", children: _jsx(SelectValue, {}) }), _jsxs(SelectContent, { children: [_jsx(SelectItem, { value: "AND", children: t('marketing_automation.audience.match.all', 'all of these') }), _jsx(SelectItem, { value: "OR", children: t('marketing_automation.audience.match.any', 'any of these') })] })] })] })) : null, group.rules.length === 0 ? (_jsx("div", { className: "rounded-md border border-dashed p-4 text-sm text-muted-foreground", children: t('marketing_automation.audience.empty', 'Everyone the trigger produces. Add a condition to narrow it down.') })) : null, group.rules.map((rule, at) => {
+    return (_jsxs("div", { className: "space-y-3", children: [group.rules.length > 1 ? (_jsxs("div", { className: "flex items-center gap-2 text-sm", children: [_jsx("span", { className: "text-muted-foreground", children: t('marketing_automation.audience.match', 'Match') }), _jsxs(Select, { value: group.operator === 'OR' ? 'OR' : 'AND', onValueChange: (next) => onChange({ ...group, operator: next }), children: [_jsx(SelectTrigger, { className: "w-40", children: _jsx(SelectValue, {}) }), _jsxs(SelectContent, { children: [_jsx(SelectItem, { value: "AND", children: t('marketing_automation.audience.match.all', 'all of these') }), _jsx(SelectItem, { value: "OR", children: t('marketing_automation.audience.match.any', 'any of these') })] })] })] })) : null, group.rules.length === 0 ? (_jsx("div", { className: "rounded-md border border-dashed p-4 text-sm text-muted-foreground", children: emptyLabel ?? t('marketing_automation.audience.empty', 'Everyone the trigger produces. Add a condition to narrow it down.') })) : null, group.rules.map((rule, at) => {
                 if (isGroup(rule) || !isEditableRule(rule.field, String(rule.operator))) {
                     return (_jsx(ReadOnlyRule, { rule: rule, onRemove: () => removeRule(at), label: t('marketing_automation.audience.advancedRule', 'Written in the advanced editor. Shown here so it is not lost, and edited there.'), removeLabel: t('marketing_automation.audience.remove', 'Remove') }, at));
                 }

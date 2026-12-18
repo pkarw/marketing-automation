@@ -1,0 +1,60 @@
+import { NextResponse } from 'next/server'
+import type { EntityManager } from '@mikro-orm/postgresql'
+import type { CommandBus } from '@open-mercato/shared/lib/commands/command-bus'
+import { getAuthFromRequest } from '@open-mercato/shared/lib/auth/server'
+import { organizationScopeRequiredResponse, resolveActiveOrganizationId } from '@open-mercato/shared/lib/auth/organizationScope'
+import { createRequestContainer } from '@open-mercato/shared/lib/di/container'
+import { CrudHttpError } from '@open-mercato/shared/lib/crud/errors'
+import { MarketingEmailTemplate } from '../../../data/entities.js'
+import { buildRequestCommandContext, readPathUuid } from '../../shared.js'
+
+const routeMetadata = {
+  GET: { requireAuth: true, requireFeatures: ['marketing_automation.campaigns.view'] },
+  PUT: { requireAuth: true, requireFeatures: ['marketing_automation.campaigns.manage'] },
+}
+
+export const metadata = routeMetadata
+
+export async function GET(req: Request) {
+  const auth = await getAuthFromRequest(req)
+  if (!auth?.tenantId) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  const organizationId = resolveActiveOrganizationId(auth)
+  if (!organizationId) return organizationScopeRequiredResponse()
+  const id = readPathUuid(req, 1)
+  if (!id) return NextResponse.json({ error: 'Missing id' }, { status: 400 })
+  const container = await createRequestContainer()
+  const em = container.resolve<EntityManager>('em')
+  const row = await em.findOne(MarketingEmailTemplate, { id, tenantId: auth.tenantId, organizationId, deletedAt: null })
+  if (!row) return NextResponse.json({ error: 'Not found' }, { status: 404 })
+  return NextResponse.json({
+    id: row.id,
+    name: row.name,
+    key: row.key ?? null,
+    document: row.document,
+    origin: row.origin ?? null,
+    reviewedAt: row.reviewedAt?.toISOString() ?? null,
+    updatedAt: row.updatedAt.toISOString(),
+  })
+}
+
+export async function PUT(req: Request) {
+  const auth = await getAuthFromRequest(req)
+  if (!auth?.tenantId) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  const organizationId = resolveActiveOrganizationId(auth)
+  if (!organizationId) return organizationScopeRequiredResponse()
+  const id = readPathUuid(req, 1)
+  if (!id) return NextResponse.json({ error: 'Missing id' }, { status: 400 })
+  const body = await req.json().catch(() => null)
+  const container = await createRequestContainer()
+  const commandBus = container.resolve<CommandBus>('commandBus')
+  try {
+    const { result } = await commandBus.execute('marketing_automation.email_templates.update', {
+      input: { ...(body ?? {}), id },
+      ctx: buildRequestCommandContext(container, auth, req),
+    })
+    return NextResponse.json(result)
+  } catch (error) {
+    if (error instanceof CrudHttpError) return NextResponse.json(error.body, { status: error.status })
+    throw error
+  }
+}

@@ -59,6 +59,10 @@ export async function GET(req: Request) {
             }),
         updatedAt: campaign.updatedAt.toISOString(),
         createdAt: campaign.createdAt.toISOString(),
+        mode: campaign.mode ?? 'journey',
+        broadcastConfig: campaign.broadcastConfig ?? null,
+        origin: campaign.origin ?? null,
+        reviewedAt: campaign.reviewedAt ? campaign.reviewedAt.toISOString() : null,
     });
 }
 export async function DELETE(req: Request) {

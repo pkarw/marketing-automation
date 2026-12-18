@@ -10,6 +10,9 @@ import { ListEmptyState } from "@open-mercato/ui/backend/filters/ListEmptyState"
 import { RowActions, type RowActionItem } from "@open-mercato/ui/backend/RowActions";
 import type { LegacyColumnDef as ColumnDef } from "@tanstack/react-table/legacy";
 import { Button } from "@open-mercato/ui/primitives/button";
+import { SegmentedControl, SegmentedControlItem } from "@open-mercato/ui/primitives/segmented-control";
+import { BroadcastListView } from "../../../components/broadcast/BroadcastListView.js";
+import { AiDraftBadge } from "../../../components/ai/AiDraftBadge.js";
 import { apiCall, apiCallOrThrow } from "@open-mercato/ui/backend/utils/apiCall";
 import { CampaignTemplateGallery, type CampaignTemplateOption } from "../../../components/CampaignTemplateGallery.js";
 import { extractOptimisticLockConflict } from "@open-mercato/ui/backend/utils/optimisticLock";
@@ -28,6 +31,9 @@ type CampaignRow = {
     stepCount: number;
     triggerSummary: string;
     updatedAt: string;
+    mode?: string;
+    origin?: 'ai' | 'mcp' | null;
+    reviewedAt?: string | null;
 };
 type CampaignsResponse = {
     page?: unknown;
@@ -44,6 +50,9 @@ type CampaignsResponse = {
             labelKey?: unknown;
         }>;
         updatedAt?: unknown;
+        mode?: unknown;
+        origin?: unknown;
+        reviewedAt?: unknown;
     }>;
     total?: number;
     totalIsCapped?: boolean;
@@ -56,6 +65,16 @@ export default function CampaignsListPage() {
     const scopeVersion = useOrganizationScopeVersion();
     const { confirm, ConfirmDialogElement } = useConfirmDialog();
     const [rows, setRows] = React.useState<CampaignRow[]>([]);
+    const [tab, setTab] = React.useState<'automations' | 'broadcasts'>('automations');
+    React.useEffect(() => {
+        const sync = () => {
+            const value = new URLSearchParams(window.location.search).get('tab');
+            setTab(value === 'broadcasts' ? 'broadcasts' : 'automations');
+        };
+        sync();
+        window.addEventListener('popstate', sync);
+        return () => window.removeEventListener('popstate', sync);
+    }, []);
     const [loading, setLoading] = React.useState(true);
     const [loadFailed, setLoadFailed] = React.useState(false);
     /**
@@ -124,6 +143,9 @@ export default function CampaignsListPage() {
                             .filter(Boolean)
                             .join(', '),
                         updatedAt: typeof item.updatedAt === 'string' ? item.updatedAt : '',
+                        mode: typeof item.mode === 'string' ? item.mode : 'journey',
+                        origin: item.origin === 'ai' || item.origin === 'mcp' ? item.origin : null,
+                        reviewedAt: typeof item.reviewedAt === 'string' ? item.reviewedAt : null,
                     }];
             }));
         }
@@ -139,6 +161,22 @@ export default function CampaignsListPage() {
         // the trigger column in the previous language until something else refetched the list.
     }, [t, page, pageSize]);
     React.useEffect(() => { void load(); }, [load, scopeVersion]);
+    const createBroadcast = async () => {
+        try {
+            const created = await runMutation(() => apiCallOrThrow<{
+                id: string;
+            }>('/api/marketing_automation/broadcasts', {
+                method: 'POST',
+                headers: { 'content-type': 'application/json' },
+                body: JSON.stringify({ name: t('marketing_automation.broadcast.new', 'New broadcast') }),
+            }));
+            if (created.result?.id)
+                router.push(`/backend/marketing/broadcasts/${created.result.id}`);
+        }
+        catch {
+            flash(t('marketing_automation.errors.saveFailed', 'Could not save the campaign.'), 'error');
+        }
+    };
     const createCampaign = async () => {
         try {
             // Guarded like every other write on this page: a mutation guard that covers delete and not create is
@@ -275,6 +313,10 @@ export default function CampaignsListPage() {
         {
             accessorKey: 'name',
             header: t('marketing_automation.list.columns.name', 'Name'),
+            cell: ({ row }) => (<span className="inline-flex items-center gap-2">
+          {row.original.name}
+          <AiDraftBadge origin={row.original.origin} reviewedAt={row.original.reviewedAt}/>
+        </span>),
         },
         {
             accessorKey: 'isEnabled',
@@ -354,20 +396,32 @@ export default function CampaignsListPage() {
           <Button variant="outline" disabled={importing} onClick={() => fileInput.current?.click()}>
             {t('marketing_automation.action.import', 'Import')}
           </Button>
-          <Button onClick={() => void createCampaign()}>
-            {t('marketing_automation.action.create', 'New campaign')}
+          <Button onClick={() => void (tab === 'broadcasts' ? createBroadcast() : createCampaign())}>
+            {tab === 'broadcasts'
+            ? t('marketing_automation.broadcast.new', '+ New broadcast')
+            : t('marketing_automation.action.create', 'New campaign')}
           </Button>
         </div>
+        <SegmentedControl value={tab} onValueChange={(next) => {
+            const value = next === 'broadcasts' ? 'broadcasts' : 'automations';
+            setTab(value);
+            const url = new URL(window.location.href);
+            url.searchParams.set('tab', value);
+            window.history.replaceState(null, '', url);
+        }}>
+          <SegmentedControlItem value="automations">{t('marketing_automation.broadcast.tab.automations', 'Automations')}</SegmentedControlItem>
+          <SegmentedControlItem value="broadcasts">{t('marketing_automation.broadcast.tab.broadcasts', 'Broadcasts')}</SegmentedControlItem>
+        </SegmentedControl>
         {loadFailed ? (<div className="mb-3">
             <ErrorMessage label={t('marketing_automation.errors.loadListFailed', 'Could not load the campaigns.')} action={(<Button variant="outline" size="sm" onClick={() => { void load(); }}>
                   {t('marketing_automation.runs.retry', 'Try again')}
                 </Button>)}/>
           </div>) : null}
         {/* Not under the error: an empty table there would still say "No campaigns yet". */}
-        {loadFailed ? null : (<DataTable title={t('marketing_automation.list.title', 'Campaigns')} titleHeadingLevel={1} titleHelp={{
+        {loadFailed || tab === 'broadcasts' ? null : (<DataTable title={t('marketing_automation.list.title', 'Campaigns')} titleHeadingLevel={1} titleHelp={{
                 title: t('marketing_automation.list.title', 'Campaigns'),
                 body: t('marketing_automation.help.page.campaigns'),
-            }} columns={columns} data={rows} isLoading={loading} pagination={{
+            }} columns={columns} data={rows.filter((row) => row.mode !== 'broadcast')} isLoading={loading} pagination={{
                 page,
                 pageSize,
                 total,
@@ -377,6 +431,7 @@ export default function CampaignsListPage() {
                 pageSizeOptions: [10, 25, 50, 100],
                 onPageSizeChange: (next) => { setPageSize(next); setPage(1); },
             }} emptyState={emptyState}/>)}
+        {tab === 'broadcasts' ? <BroadcastListView /> : null}
         {ConfirmDialogElement}
       </PageBody>
       <CampaignTemplateGallery open={galleryOpen} onOpenChange={setGalleryOpen} busy={importing} onPick={(template: CampaignTemplateOption) => {

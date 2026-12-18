@@ -1,5 +1,6 @@
 import { createLogger } from "@open-mercato/shared/lib/logger";
 import { enqueueDispatch } from "./queue.js";
+import { wakeRunsForEvent } from "./journey-wake.js";
 import { reportError } from "@open-mercato/telemetry";
 export const logger = createLogger('marketing_automation');
 function readScope(payload) {
@@ -29,6 +30,13 @@ export async function forwardEventToCampaigns(eventId, payload, ctx) {
     }
     try {
         const em = ctx.resolve('em');
+        try {
+            await wakeRunsForEvent(em, scope, eventId, payload);
+        }
+        catch (error) {
+            // A wake must not stop the dispatch this function exists to enqueue.
+            reportError(error, { module: 'marketing_automation', code: 'marketing_automation.wait_wake_failed' });
+        }
         /**
          * Counted against LIVE campaigns, not against trigger rows alone.
          *

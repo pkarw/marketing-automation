@@ -1,7 +1,8 @@
 import type { EntityManager } from "@mikro-orm/postgresql";
 import type { SubjectScope } from "../subject-document.js";
 import type { CampaignStep } from "../engine/types.js";
-import { SPLIT_STEP_TYPE, readVariants } from "../engine/split.js";
+import { MAX_LANE_DEPTH } from "../engine/depth.js";
+import { isForkStep, readChildChains } from "../engine/branches.js";
 /**
  * Where people fall out INSIDE a journey.
  *
@@ -43,7 +44,7 @@ export type JourneyStep = {
     shareOfFirst: number | null;
 };
 /** Deep enough for any authored journey; the save rules bound nesting well below this. */
-const MAX_DEPTH = 5;
+const MAX_DEPTH = MAX_LANE_DEPTH;
 type JourneyPosition = {
     stepId: string;
     type: string;
@@ -64,9 +65,9 @@ export function describeJourney(steps: CampaignStep[], variantKey: string | null
     let previous = previousStepId;
     for (const step of steps) {
         positions.push({ stepId: step.id, type: step.type, variantKey, previousStepId: previous });
-        if (step.type === SPLIT_STEP_TYPE) {
-            for (const variant of readVariants(step)) {
-                positions.push(...describeJourney(variant.steps, variant.key, step.id, depth + 1));
+        if (isForkStep(step)) {
+            for (const chain of readChildChains(step)) {
+                positions.push(...describeJourney(chain.steps, chain.key, step.id, depth + 1));
             }
             // Everything after the split measures against the split: the lane somebody walked is path-dependent, and
             // the split is the last point all of them shared.

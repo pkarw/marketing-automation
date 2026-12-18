@@ -130,8 +130,15 @@ transition, now) {
     // spent recovering from an earlier failure are spent, and reporting a `nextRetryAt` on a run
     // that is simply waiting would be misleading.
     const progressed = { ...common, attempts: 0, nextRetryAt: null };
-    const data = transition.kind === 'completed'
-        ? { ...progressed, status: 'completed', completedAt: now, resumeAt: null, claimToken: null, claimedAt: null }
+    const data = transition.kind === 'completed' || transition.kind === 'exited'
+        ? {
+            ...progressed,
+            status: transition.kind === 'exited' ? 'exited' : 'completed',
+            completedAt: now,
+            resumeAt: null,
+            claimToken: null,
+            claimedAt: null,
+        }
         : {
             ...progressed,
             status: 'waiting',

@@ -45,7 +45,7 @@ export type PreviewEntry =
       at: string
       /** When the journey would carry on. */
       until: string
-      reason: 'wait' | 'quiet_hours' | 'send_time' | 'paused'
+      reason: 'wait' | 'quiet_hours' | 'send_time' | 'paused' | 'event'
     }
 
 export type PreviewResult = {
@@ -179,7 +179,7 @@ export async function previewJourney<TDeps>(
       })
     }
 
-    if (transition.kind === 'completed') {
+    if (transition.kind === 'completed' || transition.kind === 'exited') {
       stoppedBecause = 'completed'
       break
     }

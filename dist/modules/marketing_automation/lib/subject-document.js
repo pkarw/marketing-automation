@@ -36,6 +36,32 @@ async function bothModules(em) {
     const capabilities = await readCapabilities(em);
     return capabilities.sales && capabilities.catalog;
 }
+const SINCE_AGGREGATE_SQL = `
+  select
+    count(*)::int as order_count,
+    coalesce(sum(grand_total_gross_amount), 0)::text as total_gross
+  from ${SALES_ORDERS}
+  where customer_entity_id = ?
+    and placed_at > ?
+    and ${PLACED_ORDER_FILTER_SQL}
+`;
+/**
+ * Orders placed after a journey started, plus how many whole days the run has been going.
+ *
+ * Zero is a count. The exit expression is the only reader, and `since.orders.count >= 1` has to be
+ * false for somebody who has not ordered since the run began — not "unknown".
+ */
+export async function loadSinceAggregate(em, subjectEntityId, scope, since, now) {
+    const days = Math.max(0, wholeDaysBetween(since, now));
+    if (!(await hasSales(em)))
+        return { orders: { count: 0, totalGross: 0 }, days };
+    const rows = await em.execute(SINCE_AGGREGATE_SQL, [subjectEntityId, since, scope.tenantId, scope.organizationId]);
+    const totalGross = Number.parseFloat(rows?.[0]?.total_gross ?? '0');
+    return {
+        orders: { count: rows?.[0]?.order_count ?? 0, totalGross: Number.isFinite(totalGross) ? totalGross : 0 },
+        days,
+    };
+}
 export async function loadOrderAggregates(em, subjectEntityId, scope, now) {
     /**
      * Guarded HERE rather than only in `buildSubjectDocument`, because that is not the only caller.

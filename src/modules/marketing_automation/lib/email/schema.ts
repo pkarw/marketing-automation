@@ -1,0 +1,271 @@
+import { z } from 'zod'
+
+/**
+ * The block document a marketer authors, and the only shape the email compiler accepts.
+ *
+ * Versioned and strict on purpose. Stage 2 renders this exact document; a field renamed here
+ * is a blank inspector there. `editorMode: 'html'` keeps the old freeform body available inside
+ * the same document so a template can be either blocks or HTML without a second column.
+ */
+
+export const EMAIL_LOCALES = ['en', 'pl', 'de', 'es', 'ko'] as const
+export type EmailLocale = (typeof EMAIL_LOCALES)[number]
+
+export const COLUMN_LAYOUT_PRESETS = ['100', '50-50', '33-67', '67-33', '33-33-33'] as const
+export type ColumnLayoutPreset = (typeof COLUMN_LAYOUT_PRESETS)[number]
+
+export const EMAIL_BLOCK_TYPES = [
+  'heading',
+  'text',
+  'image',
+  'button',
+  'product_card',
+  'divider',
+  'social',
+  'footer',
+] as const
+export type EmailBlockType = (typeof EMAIL_BLOCK_TYPES)[number]
+
+export const SOCIAL_NETWORKS = ['website', 'instagram', 'linkedin', 'x', 'facebook', 'youtube'] as const
+export type SocialNetwork = (typeof SOCIAL_NETWORKS)[number]
+
+const color = z.string().trim().min(1).max(40)
+const paddingY = z.enum(['none', 'sm', 'md', 'lg'])
+
+export const emailStyleOverridesSchema = z.object({
+  backgroundColor: color.optional(),
+  textColor: color.optional(),
+  paddingY: paddingY.optional(),
+  align: z.enum(['left', 'center', 'right']).optional(),
+  paddingPx: z.number().int().min(0).max(80).optional(),
+  borderRadiusPx: z.number().int().min(0).max(40).optional(),
+  fontSizePx: z.number().int().min(10).max(48).optional(),
+  fontFamily: z.string().max(40).optional(),
+})
+
+export type EmailStyleOverrides = z.infer<typeof emailStyleOverridesSchema>
+
+const blockBase = {
+  id: z.string().trim().min(1).max(80),
+  styleOverrides: emailStyleOverridesSchema.optional(),
+}
+
+export const emailBlockSchema = z.discriminatedUnion('type', [
+  z.object({
+    ...blockBase,
+    type: z.literal('heading'),
+    level: z.enum(['h1', 'h2', 'h3']).default('h1'),
+    text: z.string().max(500),
+  }),
+  z.object({
+    ...blockBase,
+    type: z.literal('text'),
+    text: z.string().max(20_000),
+  }),
+  z.object({
+    ...blockBase,
+    type: z.literal('image'),
+    src: z.string().max(2_000),
+    alt: z.string().max(300),
+    href: z.string().max(2_000).optional(),
+    width: z.number().int().positive().max(1200).optional(),
+  }),
+  z.object({
+    ...blockBase,
+    type: z.literal('button'),
+    label: z.string().max(200),
+    href: z.string().max(2_000),
+  }),
+  z.object({
+    ...blockBase,
+    type: z.literal('product_card'),
+    productId: z.string().max(80).nullable().optional(),
+    title: z.string().max(300),
+    priceText: z.string().max(80),
+    compareAtPriceText: z.string().max(80).optional(),
+    imageUrl: z.string().max(2_000).optional(),
+    ctaLabel: z.string().max(200),
+    ctaUrl: z.string().max(2_000),
+    showPrice: z.boolean().optional(),
+  }),
+  z.object({
+    ...blockBase,
+    type: z.literal('divider'),
+  }),
+  z.object({
+    ...blockBase,
+    type: z.literal('social'),
+    useBrandKitLinks: z.boolean(),
+    links: z.array(z.object({
+      network: z.enum(SOCIAL_NETWORKS),
+      url: z.string().max(2_000),
+    })).max(12).optional(),
+  }),
+  z.object({
+    ...blockBase,
+    type: z.literal('footer'),
+    companyLine: z.string().max(300),
+    addressLine: z.string().max(300).optional(),
+    unsubscribeLabel: z.string().max(80),
+    preferencesLabel: z.string().max(80).optional(),
+    includePreferencesLink: z.boolean().optional(),
+  }),
+])
+
+export type EmailBlock = z.infer<typeof emailBlockSchema>
+
+export const emailColumnSchema = z.object({
+  id: z.string().trim().min(1).max(80),
+  widthPct: z.number().positive().max(100),
+  blocks: z.array(emailBlockSchema).max(40),
+})
+
+export type EmailColumn = z.infer<typeof emailColumnSchema>
+
+export const emailSectionSchema = z.object({
+  id: z.string().trim().min(1).max(80),
+  layout: z.enum(COLUMN_LAYOUT_PRESETS),
+  backgroundColor: color.optional(),
+  paddingY: paddingY.optional(),
+  columns: z.array(emailColumnSchema).min(1).max(3),
+})
+
+export type EmailSection = z.infer<typeof emailSectionSchema>
+
+export const emailBrandOverrideSchema = z.object({
+  backgroundColor: color.optional(),
+  surfaceColor: color.optional(),
+  primaryColor: color.optional(),
+  fontFamily: z.string().max(80).optional(),
+})
+
+const localeCopySchema = z.object({
+  subject: z.string().max(500).optional(),
+  preheader: z.string().max(300).optional(),
+  sections: z.array(emailSectionSchema).max(40).optional(),
+  bodyHtml: z.string().max(200_000).optional(),
+})
+
+export const emailDocumentSchema = z.object({
+  version: z.literal(1),
+  editorMode: z.enum(['blocks', 'html']),
+  defaultLocale: z.enum(EMAIL_LOCALES),
+  brandKitOverride: emailBrandOverrideSchema.optional(),
+  sections: z.array(emailSectionSchema).max(40),
+  localeOverrides: z.partialRecord(z.enum(EMAIL_LOCALES), localeCopySchema).optional(),
+})
+
+export type EmailDocumentV1 = z.infer<typeof emailDocumentSchema>
+export type EmailLocaleCopy = z.infer<typeof localeCopySchema>
+
+export const HEADING_FONTS = ['inter', 'georgia', 'system-sans', 'merriweather', 'helvetica'] as const
+export const BODY_FONTS = ['inter', 'georgia', 'system-sans', 'helvetica'] as const
+
+export const brandKitSchema = z.object({
+  logoUrl: z.string().max(2_000).nullable(),
+  logoAlt: z.string().max(200),
+  logoWidthPx: z.number().int().min(60).max(280).default(140),
+  colors: z.object({
+    primary: color,
+    secondary: color,
+    background: color,
+    surface: color,
+    text: color,
+    mutedText: color,
+    link: color.optional(),
+  }),
+  typography: z.object({
+    headingFont: z.enum(HEADING_FONTS),
+    bodyFont: z.enum(BODY_FONTS),
+    baseFontSizePx: z.union([z.literal(14), z.literal(15), z.literal(16)]),
+  }),
+  buttonStyle: z.object({
+    borderRadiusPx: z.union([z.literal(0), z.literal(4), z.literal(8), z.literal(9999)]),
+    paddingY: z.enum(['sm', 'md', 'lg']),
+    fontWeight: z.enum(['medium', 'semibold', 'bold']),
+  }),
+  footer: z.object({
+    companyLine: z.string().max(300),
+    addressLine: z.string().max(300),
+    socialLinks: z.array(z.object({
+      network: z.enum(SOCIAL_NETWORKS),
+      url: z.string().max(2_000),
+    })).max(12),
+  }),
+})
+
+export type BrandKit = z.infer<typeof brandKitSchema>
+
+export const DEFAULT_BRAND_KIT: BrandKit = {
+  logoUrl: null,
+  logoAlt: '',
+  logoWidthPx: 140,
+  colors: {
+    primary: '#111827',
+    secondary: '#4b5563',
+    background: '#f3f4f6',
+    surface: '#ffffff',
+    text: '#111827',
+    mutedText: '#6b7280',
+    link: '#2563eb',
+  },
+  typography: {
+    headingFont: 'system-sans',
+    bodyFont: 'system-sans',
+    baseFontSizePx: 16,
+  },
+  buttonStyle: {
+    borderRadiusPx: 4,
+    paddingY: 'md',
+    fontWeight: 'semibold',
+  },
+  footer: {
+    companyLine: '',
+    addressLine: '',
+    socialLinks: [],
+  },
+}
+
+export const autoUtmSchema = z.object({
+  enabled: z.boolean().default(true),
+  source: z.string().trim().max(80).optional(),
+  medium: z.string().trim().max(80).optional(),
+  campaign: z.string().trim().max(120).optional(),
+})
+
+export const broadcastVariantSchema = z.object({
+  id: z.string().trim().min(1).max(40),
+  label: z.string().trim().min(1).max(80),
+  subject: z.string().max(500),
+  preheader: z.string().max(300).optional(),
+  fromName: z.string().max(120).optional(),
+  fromEmail: z.string().email().optional(),
+})
+
+export const broadcastConfigSchema = z.object({
+  scheduledAt: z.string().datetime({ offset: true }).nullable().optional(),
+  useRecipientTimezone: z.boolean().default(false),
+  fallbackTimezone: z.string().trim().min(1).max(80).default('UTC'),
+  batchSize: z.number().int().positive().max(10_000).default(500),
+  batchIntervalSeconds: z.number().int().min(0).max(86_400).default(60),
+  fromName: z.string().trim().max(120).nullable().optional(),
+  replyTo: z.string().trim().email().nullable().optional(),
+  autoUtm: autoUtmSchema.optional(),
+  /** Audience subtracted from the include set. Absent means nobody is excluded. */
+  includeAudience: z.unknown().nullable().optional(),
+  excludeAudience: z.unknown().nullable().optional(),
+  abTest: z.object({
+    enabled: z.boolean(),
+    metric: z.enum(['open_rate', 'click_rate', 'conversion_rate']),
+    samplePercent: z.number().positive().max(100),
+    evaluationWindowMinutes: z.number().int().positive().max(60 * 24 * 30),
+    variants: z.array(broadcastVariantSchema).min(2).max(4),
+    /** Which side wins when the rates are equal. `variant_a` is the first authored variant. */
+    tieBreaker: z.string().trim().min(1).max(40).default('variant_a'),
+    winnerVariantId: z.string().max(40).nullable().optional(),
+    evaluatedAt: z.string().datetime({ offset: true }).nullable().optional(),
+  }).optional(),
+})
+
+export type BroadcastConfig = z.infer<typeof broadcastConfigSchema>
+export type BroadcastVariant = z.infer<typeof broadcastVariantSchema>
