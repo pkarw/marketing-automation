@@ -26,6 +26,10 @@ export const emailStyleOverridesSchema = z.object({
     textColor: color.optional(),
     paddingY: paddingY.optional(),
     align: z.enum(['left', 'center', 'right']).optional(),
+    paddingPx: z.number().int().min(0).max(80).optional(),
+    borderRadiusPx: z.number().int().min(0).max(40).optional(),
+    fontSizePx: z.number().int().min(10).max(48).optional(),
+    fontFamily: z.string().max(40).optional(),
 });
 const blockBase = {
     id: z.string().trim().min(1).max(80),
@@ -137,6 +141,7 @@ export const brandKitSchema = z.object({
         surface: color,
         text: color,
         mutedText: color,
+        link: color.optional(),
     }),
     typography: z.object({
         headingFont: z.enum(HEADING_FONTS),
@@ -168,6 +173,7 @@ export const DEFAULT_BRAND_KIT = {
         surface: '#ffffff',
         text: '#111827',
         mutedText: '#6b7280',
+        link: '#2563eb',
     },
     typography: {
         headingFont: 'system-sans',

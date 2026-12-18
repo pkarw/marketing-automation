@@ -57,6 +57,32 @@ describe('validateCampaign', () => {
     expect(issues.some((issue) => issue.messageKey.endsWith('missingUnsubscribe'))).toBe(false)
   })
 
+  test('a block document with a footer unsubscribe link is valid copy', () => {
+    const issues = validateCampaign({
+      triggers: [{ kind: 'event', eventId: 'customers.person.created' }],
+      steps: [email('doc', {
+        bodyHtml: '',
+        emailDocument: {
+          version: 1,
+          editorMode: 'blocks',
+          defaultLocale: 'en',
+          sections: [{
+            id: 's',
+            layout: '100',
+            columns: [{
+              id: 'c',
+              widthPct: 100,
+              blocks: [{ id: 'f', type: 'footer', companyLine: 'Acme', unsubscribeLabel: 'Unsubscribe' }],
+            }],
+          }],
+          localeOverrides: { pl: { bodyHtml: '<p>Cześć</p><a href="{{unsubscribeUrl}}">Wypisz</a>' } },
+        },
+      })],
+      stepsMeta: [{ type: 'send_email', uiFields: [{ name: 'bodyHtml', kind: 'textarea', required: true }] }],
+    })
+    expect(issues.filter((issue) => issue.nodeId === 'doc')).toEqual([])
+  })
+
   test('a content block that also has no unsubscribe link still warns', () => {
     const issues = validateCampaign({
       triggers: [{ kind: 'event', eventId: 'customers.person.created' }],

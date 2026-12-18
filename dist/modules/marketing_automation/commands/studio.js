@@ -5,6 +5,8 @@ import { MarketingBrandKit, MarketingCampaign, MarketingCampaignTrigger, Marketi
 import { campaignDefinitionSchema } from "../data/validators.js";
 import { brandKitSchema, broadcastConfigSchema, emailDocumentSchema } from "../lib/email/schema.js";
 import { broadcastSlug } from "../lib/email/compile-document.js";
+import { enqueueSweep } from "../lib/queue.js";
+import { reportError } from "@open-mercato/telemetry";
 function requireScope(ctx, raw) {
     let tenantId = ctx.auth?.tenantId ?? null;
     let organizationId = ctx.auth?.orgId ?? null;
@@ -56,7 +58,11 @@ const createBroadcast = {
         if (!configParsed.success)
             throw new CrudHttpError(400, { error: 'Invalid broadcast config', code: 'marketing_automation.validation.invalidPayload' });
         const config = configParsed.data;
-        const definition = campaignDefinitionSchema.parse(input.definition ?? { version: 1, steps: [] });
+        const definitionParsed = campaignDefinitionSchema.safeParse(input.definition ?? { version: 1, steps: [] });
+        if (!definitionParsed.success) {
+            throw new CrudHttpError(400, { error: 'Invalid definition', code: 'marketing_automation.validation.invalidPayload' });
+        }
+        const definition = definitionParsed.data;
         const em = ctx.container.resolve('em').fork();
         const origin = readOrigin(input.origin);
         const campaign = em.create(MarketingCampaign, {
@@ -89,8 +95,13 @@ const updateBroadcast = {
         }
         if (typeof input.name === 'string' && input.name.trim())
             campaign.name = input.name.trim();
-        if (input.definition)
-            campaign.definition = campaignDefinitionSchema.parse(input.definition);
+        if (input.definition) {
+            const definitionParsed = campaignDefinitionSchema.safeParse(input.definition);
+            if (!definitionParsed.success) {
+                throw new CrudHttpError(400, { error: 'Invalid definition', code: 'marketing_automation.validation.invalidPayload' });
+            }
+            campaign.definition = definitionParsed.data;
+        }
         if (input.broadcastConfig) {
             const next = broadcastConfigSchema.safeParse(input.broadcastConfig);
             if (!next.success)
@@ -137,6 +148,18 @@ const scheduleBroadcast = {
             });
             em.persist(trigger);
             await em.flush();
+        }
+        if (!scheduledAt) {
+            try {
+                await enqueueSweep(scope);
+            }
+            catch (error) {
+                reportError(error, {
+                    module: 'marketing_automation',
+                    code: 'marketing_automation.broadcast_sweep_enqueue_failed',
+                    attributes: { campaignId: campaign.id },
+                });
+            }
         }
         return { id: campaign.id, scheduledAt, isEnabled: true };
     },

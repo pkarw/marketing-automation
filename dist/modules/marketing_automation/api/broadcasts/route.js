@@ -4,6 +4,7 @@ import { organizationScopeRequiredResponse, resolveActiveOrganizationId } from "
 import { createRequestContainer } from "@open-mercato/shared/lib/di/container";
 import { CrudHttpError } from "@open-mercato/shared/lib/crud/errors";
 import { MarketingCampaign } from "../../data/entities.js";
+import { sqlIn } from "../../lib/sql-in.js";
 import { buildRequestCommandContext } from "../shared.js";
 const routeMetadata = {
     GET: { requireAuth: true, requireFeatures: ['marketing_automation.campaigns.view'] },
@@ -30,17 +31,18 @@ export async function GET(req) {
     const openedByCampaign = new Map();
     const clickedByCampaign = new Map();
     if (ids.length > 0) {
+        const list = sqlIn('campaign_id', ids);
         const sentRows = await em.execute(`select campaign_id, count(*)::int as sent
          from marketing_message_sends
-        where tenant_id = ? and organization_id = ? and campaign_id = any(?::uuid[])
-        group by campaign_id`, [auth.tenantId, organizationId, ids]);
+        where tenant_id = ? and organization_id = ? and ${list.clause}
+        group by campaign_id`, [auth.tenantId, organizationId, ...list.params]);
         for (const row of sentRows)
             sentByCampaign.set(row.campaign_id, Number(row.sent));
         const eventRows = await em.execute(`select campaign_id, type, count(distinct run_id)::int as people
          from marketing_message_send_events
-        where tenant_id = ? and organization_id = ? and campaign_id = any(?::uuid[])
+        where tenant_id = ? and organization_id = ? and ${list.clause}
           and type in ('opened', 'clicked')
-        group by campaign_id, type`, [auth.tenantId, organizationId, ids]);
+        group by campaign_id, type`, [auth.tenantId, organizationId, ...list.params]);
         for (const row of eventRows) {
             const target = row.type === 'opened' ? openedByCampaign : clickedByCampaign;
             target.set(row.campaign_id, Number(row.people));

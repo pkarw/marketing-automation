@@ -1,6 +1,5 @@
 'use client';
 import * as React from "react";
-import { useParams } from "next/navigation";
 import { Page, PageBody } from "@open-mercato/ui/backend/Page";
 import { Button } from "@open-mercato/ui/primitives/button";
 import { Input } from "@open-mercato/ui/primitives/input";
@@ -14,12 +13,13 @@ import { EmailStudio } from "../../../../components/email/EmailStudio.js";
 import { AiReviewBanner } from "../../../../components/ai/AiReviewBanner.js";
 import { emailDocumentSchema, type EmailDocumentV1 } from "../../../../lib/email/schema.js";
 import { emptyBlocksDocument } from "../../../../lib/email/document-edit.js";
-export default function EmailTemplateEditorPage() {
+export default function EmailTemplateEditorPage({ params }: {
+    params?: {
+        id?: string;
+    };
+}) {
     const t = useT();
-    const params = useParams<{
-        id: string;
-    }>();
-    const id = params?.id;
+    const id = typeof params?.id === 'string' ? params.id : '';
     const [name, setName] = React.useState('');
     const [document, setDocument] = React.useState<EmailDocumentV1>(emptyBlocksDocument());
     const [origin, setOrigin] = React.useState<'ai' | 'mcp' | null>(null);

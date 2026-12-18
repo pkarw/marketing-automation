@@ -25,7 +25,7 @@ export async function wakeRunsForEvent(
   const exitCandidates = await em.execute<Array<{ waiting: number }>>(
     `select 1 as waiting from marketing_campaigns
       where tenant_id = ? and organization_id = ? and deleted_at is null and is_enabled = true
-        and definition ? 'exit'
+        and jsonb_exists(definition, 'exit')
       limit 1`,
     [scope.tenantId, scope.organizationId],
   )

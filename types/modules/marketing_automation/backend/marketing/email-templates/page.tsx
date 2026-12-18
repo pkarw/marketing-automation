@@ -68,6 +68,7 @@ export default function EmailTemplatesPage() {
                 {t('marketing_automation.studio.template.use', 'Use')}
               </Button>
             </article>))}
+          {items.length === 0 ? (<p className="text-sm text-muted-foreground md:col-span-3">{t('marketing_automation.studio.template.empty', 'No custom templates yet. Use a starter, or create a blank one.')}</p>) : null}
           {items.map((item) => (<article key={item.id} className="rounded-md border border-border p-3">
               <div className="mb-2 flex flex-wrap items-center gap-2">
                 <div className="text-sm font-medium text-foreground">{item.name}</div>

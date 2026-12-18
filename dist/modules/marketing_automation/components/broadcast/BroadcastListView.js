@@ -97,5 +97,5 @@ export function BroadcastListView() {
             flash(t('marketing_automation.errors.saveFailed', 'Could not save the campaign.'), 'error');
         }
     };
-    return (_jsx(DataTable, { title: t('marketing_automation.broadcast.list', 'Broadcasts'), columns: columns, data: rows, pagination: { page: 1, pageSize: 50, total: rows.length, totalPages: 1, onPageChange: () => undefined, pageSizeOptions: [50], onPageSizeChange: () => undefined } }));
+    return (_jsx(DataTable, { title: t('marketing_automation.broadcast.list', 'Broadcasts'), columns: columns, data: rows, pagination: { page: 1, pageSize: 50, total: rows.length, totalPages: 1, onPageChange: () => undefined, pageSizeOptions: [50], onPageSizeChange: () => undefined }, emptyState: _jsx("p", { className: "text-sm text-muted-foreground", children: t('marketing_automation.broadcast.empty', 'No broadcasts yet. Create one when you are ready to write to a list.') }) }));
 }

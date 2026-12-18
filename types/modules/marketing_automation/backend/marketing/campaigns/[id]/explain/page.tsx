@@ -1,6 +1,5 @@
 'use client';
 import * as React from "react";
-import { useParams } from "next/navigation";
 import { Page, PageBody } from "@open-mercato/ui/backend/Page";
 import { Button } from "@open-mercato/ui/primitives/button";
 import { campaignTabs, MarketingSubNav } from "../../../../../components/MarketingSubNav.js";
@@ -17,12 +16,13 @@ type Gate = {
         stepId?: string | null;
     };
 };
-export default function ExplainPage() {
+export default function ExplainPage({ params }: {
+    params?: {
+        id?: string;
+    };
+}) {
     const t = useT();
-    const params = useParams<{
-        id: string;
-    }>();
-    const campaignId = params?.id ?? '';
+    const campaignId = typeof params?.id === 'string' ? params.id : '';
     const [customerId, setCustomerId] = React.useState('');
     const [gates, setGates] = React.useState<Gate[]>([]);
     useMarketingMutation('explain', campaignId);

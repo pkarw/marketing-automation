@@ -4,9 +4,8 @@ import type { EntityManager } from "@mikro-orm/postgresql";
 import { getAuthFromRequest } from "@open-mercato/shared/lib/auth/server";
 import { organizationScopeRequiredResponse, resolveActiveOrganizationId } from "@open-mercato/shared/lib/auth/organizationScope";
 import { createRequestContainer } from "@open-mercato/shared/lib/di/container";
-import { MarketingBrandKit } from "../../../data/entities.js";
-import { brandKitSchema, emailDocumentSchema } from "../../../lib/email/schema.js";
-import { DEFAULT_BRAND_KIT } from "../../../lib/email/schema.js";
+import { emailDocumentSchema } from "../../../lib/email/schema.js";
+import { loadScopedBrandKit } from "../../../lib/email/brand-kit.js";
 import { compileEmailDocument, resolveDocumentLocale } from "../../../lib/email/compile-document.js";
 import { mayReadSubjectPii } from "../../shared.js";
 import { buildSubjectDocument } from "../../../lib/subject-document.js";
@@ -41,8 +40,7 @@ export async function POST(req: Request) {
     const container = await createRequestContainer();
     const em = container.resolve<EntityManager>('em');
     const scope = { tenantId: auth.tenantId, organizationId };
-    const kitRow = await em.findOne(MarketingBrandKit, scope);
-    const kit = brandKitSchema.safeParse(kitRow?.kit);
+    const brandKit = await loadScopedBrandKit(em, scope);
     let customerLocale = parsed.data.locale ?? null;
     if (parsed.data.subjectEntityId && await mayReadSubjectPii(container, auth)) {
         const tiers = await loadTierThresholds(container, scope);
@@ -56,7 +54,7 @@ export async function POST(req: Request) {
     });
     const compiled = compileEmailDocument({
         document: document.data,
-        brandKit: kit.success ? kit.data : DEFAULT_BRAND_KIT,
+        brandKit,
         sections: resolved.sections,
         bodyHtml: resolved.bodyHtml,
         preheader: parsed.data.preheader ?? resolved.preheader,

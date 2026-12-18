@@ -19,9 +19,12 @@ import { resolveTrackingBaseUrl, resolveTrackingSecret } from "../lib/tracking/s
 import { resolvePreferencesUrl } from "../lib/preferences-link.js";
 import { clickUrl, openPixelUrl, unsubscribeUrl } from "../lib/tracking/urls.js";
 import { MAX_RECOMMENDATIONS } from "../lib/engine/recommendations.js";
-import { DEFAULT_BRAND_KIT, broadcastConfigSchema, emailDocumentSchema } from "../lib/email/schema.js";
+import { broadcastConfigSchema, emailDocumentSchema } from "../lib/email/schema.js";
+import { loadScopedBrandKit } from "../lib/email/brand-kit.js";
 import { applyAutoUtm, broadcastSlug, compileEmailDocument, resolveAutoUtm, resolveDocumentLocale } from "../lib/email/compile-document.js";
+import type { EntityManager } from "@mikro-orm/postgresql";
 import { MarketingCampaign } from "../data/entities.js";
+import type { EmailDocumentV1 } from "../lib/email/schema.js";
 import type { StepHandler } from "../lib/engine/registry.js";
 import type { AutomationContext } from "../lib/engine/types.js";
 import type { StepDeps } from "./deps.js";
@@ -467,36 +470,58 @@ export const sendEmailStep: StepHandler<StepDeps> = {
         return { status: 'done', detail: 'email sent' };
     },
 };
+/**
+ * Compiles a block document with the tenant brand kit, or returns the HTML the author already wrote.
+ *
+ * Live send, preview, render and test send all go through this so a color in the brand kit cannot
+ * show up in one of them and not the others.
+ */
+export async function compileStepDocument(em: EntityManager, scope: {
+    tenantId: string;
+    organizationId: string;
+}, params: {
+    subject: string;
+    bodyHtml?: string;
+    emailDocument?: EmailDocumentV1 | null;
+}, customerLocale?: string | null): Promise<{
+    subject: string;
+    bodyHtml: string;
+    preheader?: string;
+}> {
+    if (!params.emailDocument)
+        return { subject: params.subject, bodyHtml: params.bodyHtml ?? '' };
+    const resolved = resolveDocumentLocale({
+        document: params.emailDocument,
+        customerLocale: customerLocale ?? null,
+        brandDefaultLocale: params.emailDocument.defaultLocale,
+    });
+    const brandKit = await loadScopedBrandKit(em, scope);
+    const compiled = compileEmailDocument({
+        document: params.emailDocument,
+        brandKit,
+        sections: resolved.sections,
+        bodyHtml: resolved.bodyHtml,
+        preheader: resolved.preheader,
+    });
+    return {
+        subject: resolved.subject || params.subject,
+        bodyHtml: compiled.html,
+        ...(resolved.preheader ? { preheader: resolved.preheader } : {}),
+    };
+}
 async function prepareSendCopy(params: z.infer<typeof paramsSchema>, ctx: AutomationContext, deps: StepDeps): Promise<{
     subject: string;
     bodyHtml: string;
     from?: string;
     replyTo?: string;
 }> {
-    let subject = params.subject;
-    let bodyHtml = params.bodyHtml ?? '';
-    let preheader: string | undefined;
     const preference = ctx.subjectEntityId
         ? await loadContactPreference(deps.em, deps.scope, ctx.subjectEntityId).catch(() => null)
         : null;
-    if (params.emailDocument) {
-        const resolved = resolveDocumentLocale({
-            document: params.emailDocument,
-            customerLocale: preference?.locale ?? null,
-            brandDefaultLocale: params.emailDocument.defaultLocale,
-        });
-        const compiled = compileEmailDocument({
-            document: params.emailDocument,
-            brandKit: DEFAULT_BRAND_KIT,
-            sections: resolved.sections,
-            bodyHtml: resolved.bodyHtml,
-            preheader: resolved.preheader,
-        });
-        bodyHtml = compiled.html;
-        if (resolved.subject)
-            subject = resolved.subject;
-        preheader = resolved.preheader;
-    }
+    const compiled = await compileStepDocument(deps.em, deps.scope, params, preference?.locale ?? null);
+    let subject = compiled.subject;
+    let bodyHtml = compiled.bodyHtml;
+    let preheader = compiled.preheader;
     let from: string | undefined;
     let replyTo: string | undefined;
     if (ctx.broadcast === true && ctx.campaignId) {

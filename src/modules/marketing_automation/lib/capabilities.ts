@@ -105,7 +105,12 @@ export async function readStudioFlags(em: EntityManager): Promise<{ hasCatalog: 
   let hasAttachments = false
   try {
     const rows = await em.execute<Array<{ attachments: boolean }>>(
-      `select (to_regclass('files') is not null or to_regclass('storage_files') is not null or to_regclass('media_assets') is not null) as attachments`,
+      `select (
+         to_regclass('attachments') is not null
+         or to_regclass('files') is not null
+         or to_regclass('storage_files') is not null
+         or to_regclass('media_assets') is not null
+       ) as attachments`,
     )
     hasAttachments = rows?.[0]?.attachments === true
   } catch {

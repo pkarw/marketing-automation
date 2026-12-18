@@ -104,6 +104,12 @@ export async function enqueueScoreRulesRecompute(scope: {
 export async function enqueueSegmentAction(job: SegmentActionJob): Promise<void> {
     await getSegmentActionQueue().enqueue(job);
 }
+export async function enqueueSweep(scope: {
+    tenantId: string;
+    organizationId: string;
+}): Promise<void> {
+    await getSweepQueue().enqueue({ scope });
+}
 export async function enqueueDispatch(job: DispatchJob): Promise<void> {
     await getDispatchQueue().enqueue(job);
 }

@@ -1,7 +1,6 @@
 'use client';
 import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
 import * as React from "react";
-import { useParams } from "next/navigation";
 import { Page, PageBody } from "@open-mercato/ui/backend/Page";
 import { Button } from "@open-mercato/ui/primitives/button";
 import { campaignTabs, MarketingSubNav } from "../../../../../components/MarketingSubNav.js";
@@ -9,10 +8,9 @@ import { CustomerPicker } from "../../../../../components/CustomerPicker.js";
 import { apiCall } from "@open-mercato/ui/backend/utils/apiCall";
 import { useT } from "@open-mercato/shared/lib/i18n/context";
 import { useMarketingMutation } from "../../../../../components/useMarketingMutation.js";
-export default function ExplainPage() {
+export default function ExplainPage({ params }) {
     const t = useT();
-    const params = useParams();
-    const campaignId = params?.id ?? '';
+    const campaignId = typeof params?.id === 'string' ? params.id : '';
     const [customerId, setCustomerId] = React.useState('');
     const [gates, setGates] = React.useState([]);
     useMarketingMutation('explain', campaignId);

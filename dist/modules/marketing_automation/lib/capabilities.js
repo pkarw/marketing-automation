@@ -71,7 +71,12 @@ export async function readStudioFlags(em) {
     const capabilities = await readCapabilities(em);
     let hasAttachments = false;
     try {
-        const rows = await em.execute(`select (to_regclass('files') is not null or to_regclass('storage_files') is not null or to_regclass('media_assets') is not null) as attachments`);
+        const rows = await em.execute(`select (
+         to_regclass('attachments') is not null
+         or to_regclass('files') is not null
+         or to_regclass('storage_files') is not null
+         or to_regclass('media_assets') is not null
+       ) as attachments`);
         hasAttachments = rows?.[0]?.attachments === true;
     }
     catch {

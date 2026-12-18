@@ -10,7 +10,7 @@ import { MarketingCampaign } from "../../../../data/entities.js";
 import { readDefinition } from "../../../../lib/dispatcher.js";
 import { locateStep } from "../../../../lib/canvas/step-tree.js";
 import { getMarketingStep } from "../../../../lib/engine/registry.js";
-import { DEFAULT_RECOMMENDATION_COUNT, renderEmail } from "../../../../steps/send-email.js";
+import { DEFAULT_RECOMMENDATION_COUNT, compileStepDocument, renderEmail } from "../../../../steps/send-email.js";
 import { loadProductUrlTemplate, recommendForSubject, referencesRecommendations, renderRecommendationsHtml, } from "../../../../lib/recommendations.js";
 import { buildSubjectDocument } from "../../../../lib/subject-document.js";
 import { renderValuesFromDocument } from "../../../../lib/render-values.js";
@@ -136,9 +136,11 @@ export async function POST(req) {
     if (variant.error) {
         return NextResponse.json({ error: 'Unknown variant', code: 'marketing_automation.validation.unknownVariant' }, { status: 400 });
     }
+    const authored = await compileStepDocument(em, scope, params.data, subject?.customer?.locale ?? null);
     const stepParams = {
         ...params.data,
-        ...(variant.subject ? { subject: variant.subject } : {}),
+        subject: variant.subject ?? authored.subject,
+        bodyHtml: authored.bodyHtml,
     };
     const [blocks, preferencesLink] = await Promise.all([
         loadContentBlocks(em, scope, referencedBlockKeys(stepParams.bodyHtml)),

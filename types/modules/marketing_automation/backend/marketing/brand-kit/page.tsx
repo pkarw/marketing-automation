@@ -11,11 +11,13 @@ import { useT } from "@open-mercato/shared/lib/i18n/context";
 import { CONTENT_TABS, MarketingSubNav } from "../../../components/MarketingSubNav.js";
 import { DEFAULT_BRAND_KIT, type BrandKit } from "../../../lib/email/schema.js";
 import { contrastRatio, meetsWcagAa } from "../../../lib/email/contrast.js";
+import { swatchesFromBrand } from "../../../lib/email/color.js";
+import { ColorPickerField } from "../../../components/email/ColorPickerField.js";
 import { useUnsavedGuard } from "../../../components/useUnsavedGuard.js";
 import { useConfirmDialog } from "@open-mercato/ui/backend/confirm-dialog";
 import { useMarketingMutation } from "../../../components/useMarketingMutation.js";
 import { ImageUrlField } from "../../../components/email/ImageUrlField.js";
-const COLOR_KEYS = ['primary', 'secondary', 'background', 'surface', 'text', 'mutedText'] as const;
+const COLOR_KEYS = ['primary', 'secondary', 'background', 'surface', 'text', 'mutedText', 'link'] as const;
 export default function BrandKitPage() {
     const t = useT();
     const [kit, setKit] = React.useState<BrandKit>(DEFAULT_BRAND_KIT);
@@ -68,10 +70,7 @@ export default function BrandKitPage() {
                 <ImageUrlField value={kit.logoUrl ?? ''} onChange={(url) => setKit({ ...kit, logoUrl: url || null })} allowUpload/>
               </Card>
               <Card title={t('marketing_automation.studio.brand.colors', 'Colors')}>
-                {COLOR_KEYS.map((key) => (<label key={key} className="flex items-center gap-2 text-sm text-foreground">
-                    <span className="w-28">{t(`marketing_automation.studio.brand.color.${key}`, key)}</span>
-                    <Input value={kit.colors[key]} onChange={(event) => setKit({ ...kit, colors: { ...kit.colors, [key]: event.target.value } })}/>
-                  </label>))}
+                {COLOR_KEYS.map((key) => (<ColorPickerField key={key} label={t(`marketing_automation.studio.brand.color.${key}`, key)} value={kit.colors[key] ?? '#2563eb'} swatches={swatchesFromBrand(kit.colors)} onChange={(next) => setKit({ ...kit, colors: { ...kit.colors, [key]: next } })}/>))}
                 <ContrastLine ok={meetsWcagAa(textOnSurface)} ratio={textOnSurface} label={t('marketing_automation.studio.brand.contrastText', 'Text on surface')}/>
                 <ContrastLine ok={meetsWcagAa(primaryOnSurface, true)} ratio={primaryOnSurface} label={t('marketing_automation.studio.brand.contrastButton', 'Primary on surface')}/>
               </Card>
@@ -102,7 +101,9 @@ export default function BrandKitPage() {
                   <div className="mt-3 text-lg" style={{ fontFamily: kit.typography.headingFont }}>{t('marketing_automation.studio.brand.previewHeading', 'A heading')}</div>
                   <p className="mt-2 text-sm" style={{ color: kit.colors.mutedText }}>{t('marketing_automation.studio.brand.previewBody', 'Body text inherits the brand kit.')}</p>
                   <div className="mt-3 inline-block px-3 py-2 text-sm" style={{ background: kit.colors.primary, color: kit.colors.surface, borderRadius: kit.buttonStyle.borderRadiusPx }}>{t('marketing_automation.studio.brand.previewButton', 'Button')}</div>
-                  <p className="mt-4 text-xs" style={{ color: kit.colors.mutedText }}>{kit.footer.companyLine} · {'{{unsubscribeUrl}}'}</p>
+                  <p className="mt-4 text-xs" style={{ color: kit.colors.mutedText }}>
+                    {kit.footer.companyLine} · <a href="https://example.com/unsubscribe">{t('marketing_automation.studio.brand.sampleUnsubscribeLabel', 'Unsubscribe')}</a>
+                  </p>
                 </div>
               </div>
             </div>

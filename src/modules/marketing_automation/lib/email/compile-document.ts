@@ -112,9 +112,12 @@ export function applyAutoUtm(html: string, utm: UtmParams, preserve: readonly st
     if (preserve.some((item) => item && href === item)) return whole
     if (href.includes('{{unsubscribeUrl}}') || href.includes('{{preferencesUrl}}')) return whole
     if (!/^https?:\/\//i.test(href)) return whole
-    if (/[?&]utm_/i.test(href)) return whole
-    const joiner = href.includes('?') ? '&' : '?'
-    return `href=${quote}${href}${joiner}${query}${quote}`
+    const hash = href.indexOf('#')
+    const base = hash >= 0 ? href.slice(0, hash) : href
+    const fragment = hash >= 0 ? href.slice(hash) : ''
+    if (/[?&]utm_/i.test(base)) return whole
+    const joiner = base.includes('?') ? '&' : '?'
+    return `href=${quote}${base}${joiner}${query}${fragment}${quote}`
   })
 }
 
@@ -126,13 +129,15 @@ function buttonPadding(kit: BrandKit): string {
 function renderBlock(block: EmailBlock, kit: BrandKit, warnings: string[]): string {
   const align = alignOf(block, block.type === 'button' ? 'center' : 'left')
   const color = safeColor(block.styleOverrides?.textColor, kit.colors.text)
-  const pad = padOf(block.styleOverrides?.paddingY, block.type === 'divider' ? 8 : 0)
+  const pad = block.styleOverrides?.paddingPx ?? padOf(block.styleOverrides?.paddingY, block.type === 'divider' ? 8 : 0)
   const bg = block.styleOverrides?.backgroundColor
     ? `background-color:${safeColor(block.styleOverrides.backgroundColor, 'transparent')};`
     : ''
+  const fontSize = block.styleOverrides?.fontSizePx ?? kit.typography.baseFontSizePx
+  const family = fontStack(block.styleOverrides?.fontFamily, fontStack(kit.typography.bodyFont, FONT_STACK['system-sans']))
 
   const wrap = (inner: string) =>
-    `<tr><td style="padding:${pad}px 0;text-align:${align};${bg}color:${color};font-family:${fontStack(kit.typography.bodyFont, FONT_STACK['system-sans'])};font-size:${kit.typography.baseFontSizePx}px;line-height:1.5;">${inner}</td></tr>`
+    `<tr><td style="padding:${pad}px 0;text-align:${align};${bg}color:${color};font-family:${family};font-size:${fontSize}px;line-height:1.5;">${inner}</td></tr>`
 
   switch (block.type) {
     case 'heading': {
@@ -158,7 +163,7 @@ function renderBlock(block: EmailBlock, kit: BrandKit, warnings: string[]): stri
         warnings.push(`button ${block.id}: href is not a usable URL`)
         return ''
       }
-      const radius = kit.buttonStyle.borderRadiusPx
+      const radius = block.styleOverrides?.borderRadiusPx ?? kit.buttonStyle.borderRadiusPx
       const weight = kit.buttonStyle.fontWeight === 'bold' ? 700 : kit.buttonStyle.fontWeight === 'medium' ? 500 : 600
       return wrap(
         `<a href="${escapeText(href)}" style="display:inline-block;background:${safeColor(kit.colors.primary, '#111827')};color:#ffffff;text-decoration:none;border-radius:${radius}px;padding:${buttonPadding(kit)};font-weight:${weight};">${escapePreservingPlaceholders(block.label)}</a>`,

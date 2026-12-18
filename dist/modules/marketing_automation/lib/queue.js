@@ -37,6 +37,9 @@ export async function enqueueScoreRulesRecompute(scope) {
 export async function enqueueSegmentAction(job) {
     await getSegmentActionQueue().enqueue(job);
 }
+export async function enqueueSweep(scope) {
+    await getSweepQueue().enqueue({ scope });
+}
 export async function enqueueDispatch(job) {
     await getDispatchQueue().enqueue(job);
 }

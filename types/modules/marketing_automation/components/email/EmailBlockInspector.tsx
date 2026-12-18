@@ -1,12 +1,16 @@
 'use client';
 import * as React from "react";
-import { RotateCcw } from "lucide-react";
+import { AlignCenter, AlignLeft, AlignRight, RotateCcw } from "lucide-react";
 import { Button } from "@open-mercato/ui/primitives/button";
 import { Input } from "@open-mercato/ui/primitives/input";
 import { Textarea } from "@open-mercato/ui/primitives/textarea";
 import { useT } from "@open-mercato/shared/lib/i18n/context";
 import { COPY_PLACEHOLDERS } from "../../lib/interpolate.js";
-import type { BrandKit, EmailBlock } from "../../lib/email/schema.js";
+import { uploadAttachment } from "./upload-attachment.js";
+import { ColorPickerField } from "./ColorPickerField.js";
+import { ProductCombobox } from "./ProductCombobox.js";
+import { swatchesFromBrand } from "../../lib/email/color.js";
+import { HEADING_FONTS, type BrandKit, type EmailBlock, type EmailStyleOverrides } from "../../lib/email/schema.js";
 export function EmailBlockInspector({ block, brandKit, hasCatalog, hasAttachments, onChange, onRemove, }: {
     block: EmailBlock | null;
     brandKit?: BrandKit | null;
@@ -35,6 +39,7 @@ export function EmailBlockInspector({ block, brandKit, hasCatalog, hasAttachment
           <Input value={block.companyLine} aria-label={t('marketing_automation.studio.field.company', 'Company')} onChange={(event) => onChange({ companyLine: event.target.value })}/>
           <Input value={block.unsubscribeLabel} aria-label={t('marketing_automation.studio.field.unsubscribe', 'Unsubscribe label')} onChange={(event) => onChange({ unsubscribeLabel: event.target.value })}/>
         </>) : null}
+      <StyleControls style={block.styleOverrides} swatches={brandKit ? swatchesFromBrand(brandKit.colors) : []} onChange={(styleOverrides) => onChange({ styleOverrides })}/>
       {block.type === 'social' ? (<label className="flex items-center gap-2 text-sm text-foreground">
           <input type="checkbox" checked={block.useBrandKitLinks} onChange={(event) => onChange({ useBrandKitLinks: event.target.checked })}/>
           {t('marketing_automation.studio.field.useBrandSocials', 'Use brand kit social links')}
@@ -79,32 +84,85 @@ function ImageFields({ block, hasAttachments, onChange, }: {
 }) {
     const t = useT();
     const [hint, setHint] = React.useState(false);
+    const [busy, setBusy] = React.useState(false);
+    const send = (file: File) => {
+        setBusy(true);
+        void uploadAttachment(file).then((url) => {
+            setBusy(false);
+            if (url)
+                onChange({ src: url });
+            else
+                setHint(true);
+        });
+    };
     return (<>
-      <Input value={block.src} aria-label={t('marketing_automation.studio.field.url', 'URL')} placeholder={t('marketing_automation.studio.field.url', 'URL')} onChange={(event) => onChange({ src: event.target.value })}/>
-      <Input value={block.alt} aria-label={t('marketing_automation.studio.field.alt', 'Alt text')} onChange={(event) => onChange({ alt: event.target.value })}/>
-      {hasAttachments ? (<input type="file" accept="image/*" aria-label={t('marketing_automation.studio.upload', 'Upload an image')} onChange={(event) => {
+      {block.src ? <img src={block.src} alt={block.alt} className="max-h-24 rounded-md border border-border"/> : null}
+      {hasAttachments ? (<div className="rounded-md border border-dashed border-border p-3 text-center text-xs text-muted-foreground" onDragOver={(event) => event.preventDefault()} onDrop={(event) => {
+                event.preventDefault();
+                const file = event.dataTransfer.files?.[0];
+                if (file)
+                    send(file);
+            }}>
+          {busy ? t('marketing_automation.studio.uploading', 'Uploading…') : t('marketing_automation.studio.dropImage', 'Drop an image, or choose a file')}
+          <input className="mt-2 block w-full" type="file" accept="image/*" aria-label={t('marketing_automation.studio.upload', 'Upload an image')} onChange={(event) => {
                 const file = event.target.files?.[0];
                 event.target.value = '';
-                if (!file)
-                    return;
-                const body = new FormData();
-                body.set('file', file);
-                void fetch('/api/files', { method: 'POST', body }).then(async (response) => {
-                    if (!response.ok) {
-                        setHint(true);
-                        return;
-                    }
-                    const payload = await response.json() as {
-                        url?: string;
-                    };
-                    if (payload.url)
-                        onChange({ src: payload.url });
-                    else
-                        setHint(true);
-                }).catch(() => setHint(true));
-            }}/>) : null}
+                if (file)
+                    send(file);
+            }}/>
+          {block.src ? (<Button type="button" variant="outline" size="sm" className="mt-2" onClick={() => onChange({ src: '' })}>{t('marketing_automation.studio.removeImage', 'Remove image')}</Button>) : null}
+        </div>) : null}
+      <Input value={block.src} aria-label={t('marketing_automation.studio.field.url', 'URL')} placeholder={t('marketing_automation.studio.field.url', 'URL')} onChange={(event) => onChange({ src: event.target.value })}/>
+      <Input value={block.alt} aria-label={t('marketing_automation.studio.field.alt', 'Alt text')} onChange={(event) => onChange({ alt: event.target.value })}/>
       {hint || !hasAttachments ? (<p className="text-xs text-muted-foreground">{t('marketing_automation.studio.uploadFallback', 'Paste an image URL. File upload is not available here.')}</p>) : null}
     </>);
+}
+function StyleControls({ style, swatches, onChange, }: {
+    style?: EmailStyleOverrides;
+    swatches: ReturnType<typeof swatchesFromBrand>;
+    onChange: (style: EmailStyleOverrides) => void;
+}) {
+    const t = useT();
+    const current = style ?? {};
+    const patch = (next: Partial<EmailStyleOverrides>) => onChange({ ...current, ...next });
+    return (<div className="space-y-2 border-t border-border pt-2">
+      <div className="flex gap-1" role="group" aria-label={t('marketing_automation.studio.style.align', 'Alignment')}>
+        {([
+            ['left', AlignLeft],
+            ['center', AlignCenter],
+            ['right', AlignRight],
+        ] as const).map(([align, Icon]) => (<button key={align} type="button" aria-label={t(`marketing_automation.studio.style.${align}`, align)} aria-pressed={(current.align ?? 'left') === align} className={['rounded-md border p-1.5', (current.align ?? 'left') === align ? 'border-primary text-foreground' : 'border-border text-muted-foreground'].join(' ')} onClick={() => patch({ align })}>
+            <Icon className="h-4 w-4"/>
+          </button>))}
+      </div>
+      <ColorPickerField label={t('marketing_automation.studio.style.text', 'Text color')} value={current.textColor ?? '#111827'} swatches={swatches} onChange={(textColor) => patch({ textColor })}/>
+      <ColorPickerField label={t('marketing_automation.studio.style.background', 'Background')} value={current.backgroundColor ?? '#ffffff'} swatches={swatches} onChange={(backgroundColor) => patch({ backgroundColor })}/>
+      <RangeField label={t('marketing_automation.studio.style.padding', 'Padding')} min={0} max={64} value={current.paddingPx ?? 8} onChange={(paddingPx) => patch({ paddingPx })}/>
+      <RangeField label={t('marketing_automation.studio.style.radius', 'Corner radius')} min={0} max={32} value={current.borderRadiusPx ?? 4} onChange={(borderRadiusPx) => patch({ borderRadiusPx })}/>
+      <RangeField label={t('marketing_automation.studio.style.size', 'Font size')} min={12} max={40} value={current.fontSizePx ?? 16} onChange={(fontSizePx) => patch({ fontSizePx })}/>
+      <label className="block text-xs text-muted-foreground">
+        {t('marketing_automation.studio.style.font', 'Font')}
+        <select className="mt-1 w-full rounded-md border border-border bg-card px-2 py-1 text-sm text-foreground" value={current.fontFamily ?? ''} onChange={(event) => patch({ fontFamily: event.target.value || undefined })}>
+          <option value="">{t('marketing_automation.studio.style.fontInherit', 'Brand kit font')}</option>
+          {HEADING_FONTS.map((font) => (<option key={font} value={font} style={{ fontFamily: font }}>{font}</option>))}
+        </select>
+      </label>
+    </div>);
+}
+function RangeField({ label, min, max, value, onChange }: {
+    label: string;
+    min: number;
+    max: number;
+    value: number;
+    onChange: (value: number) => void;
+}) {
+    return (<label className="block text-xs text-muted-foreground">
+      {label} ({value}px)
+      <span className="mt-1 flex items-center gap-2">
+        <input type="range" min={min} max={max} aria-label={label} value={value} onChange={(event) => onChange(Number(event.target.value))}/>
+        <input type="number" min={min} max={max} className="w-16 rounded-md border border-border bg-card px-1 py-0.5 text-foreground" aria-label={`${label} px`} value={value} onChange={(event) => onChange(Math.min(max, Math.max(min, Number(event.target.value) || min)))}/>
+      </span>
+    </label>);
 }
 function ProductFields({ block, hasCatalog, onChange, }: {
     block: Extract<EmailBlock, {
@@ -114,51 +172,20 @@ function ProductFields({ block, hasCatalog, onChange, }: {
     onChange: (patch: Record<string, unknown>) => void;
 }) {
     const t = useT();
-    const [query, setQuery] = React.useState('');
-    const [hint, setHint] = React.useState(false);
-    const search = async () => {
-        try {
-            const response = await fetch(`/api/catalog/products?search=${encodeURIComponent(query)}`);
-            if (!response.ok) {
-                setHint(true);
-                return;
-            }
-            const payload = await response.json() as {
-                items?: Array<{
-                    id?: string;
-                    name?: string;
-                    price?: string;
-                    imageUrl?: string;
-                    url?: string;
-                }>;
-            };
-            const product = payload.items?.[0];
-            if (!product) {
-                setHint(true);
-                return;
-            }
-            onChange({
-                productId: product.id ?? null,
-                title: product.name ?? block.title,
-                priceText: product.price ?? block.priceText,
-                imageUrl: product.imageUrl,
-                ctaUrl: product.url ?? block.ctaUrl,
-            });
-        }
-        catch {
-            setHint(true);
-        }
-    };
     return (<>
-      {hasCatalog ? (<div className="flex gap-1">
-          <Input value={query} aria-label={t('marketing_automation.studio.productSearch', 'Search the catalog')} onChange={(event) => setQuery(event.target.value)}/>
-          <Button type="button" variant="outline" onClick={() => void search()}>{t('marketing_automation.studio.productRefresh', 'Refresh')}</Button>
-        </div>) : (<p className="text-xs text-muted-foreground">{t('marketing_automation.studio.productManual', 'No product catalog is connected. Fill the card in by hand.')}</p>)}
-      {hint ? <p className="text-xs text-muted-foreground">{t('marketing_automation.studio.productManual', 'No product catalog is connected. Fill the card in by hand.')}</p> : null}
-      <Input value={block.title} aria-label={t('marketing_automation.studio.field.title', 'Title')} onChange={(event) => onChange({ title: event.target.value })}/>
-      <Input value={block.priceText} aria-label={t('marketing_automation.studio.field.price', 'Price')} onChange={(event) => onChange({ priceText: event.target.value })}/>
-      <Input value={block.imageUrl ?? ''} aria-label={t('marketing_automation.studio.field.image', 'Image URL')} onChange={(event) => onChange({ imageUrl: event.target.value })}/>
+      {hasCatalog ? (<ProductCombobox onPick={(product) => onChange({
+                productId: product.id,
+                title: product.title,
+                priceText: product.priceText || block.priceText,
+                imageUrl: product.imageUrl,
+                ctaUrl: product.ctaUrl || block.ctaUrl,
+            })}/>) : (<p className="text-xs text-muted-foreground">{t('marketing_automation.studio.productManual', 'No product catalog is connected. Fill the card in by hand.')}</p>)}
+      {!hasCatalog ? (<>
+          <Input value={block.title} aria-label={t('marketing_automation.studio.field.title', 'Title')} onChange={(event) => onChange({ title: event.target.value })}/>
+          <Input value={block.priceText} aria-label={t('marketing_automation.studio.field.price', 'Price')} onChange={(event) => onChange({ priceText: event.target.value })}/>
+          <Input value={block.imageUrl ?? ''} aria-label={t('marketing_automation.studio.field.image', 'Image URL')} onChange={(event) => onChange({ imageUrl: event.target.value })}/>
+          <Input value={block.ctaUrl} aria-label={t('marketing_automation.studio.field.url', 'URL')} onChange={(event) => onChange({ ctaUrl: event.target.value })}/>
+        </>) : null}
       <Input value={block.ctaLabel} aria-label={t('marketing_automation.studio.field.cta', 'Button label')} onChange={(event) => onChange({ ctaLabel: event.target.value })}/>
-      <Input value={block.ctaUrl} aria-label={t('marketing_automation.studio.field.url', 'URL')} onChange={(event) => onChange({ ctaUrl: event.target.value })}/>
     </>);
 }

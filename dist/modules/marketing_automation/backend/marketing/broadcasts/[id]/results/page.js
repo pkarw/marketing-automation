@@ -1,17 +1,15 @@
 'use client';
 import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
 import * as React from "react";
-import { useParams } from "next/navigation";
 import { Page, PageBody } from "@open-mercato/ui/backend/Page";
 import { KpiCard } from "@open-mercato/ui/backend/charts";
 import { StatusBadge } from "@open-mercato/ui/primitives/status-badge";
 import { Spinner } from "@open-mercato/ui/primitives/spinner";
 import { apiCall } from "@open-mercato/ui/backend/utils/apiCall";
 import { useT } from "@open-mercato/shared/lib/i18n/context";
-export default function BroadcastResultsPage() {
+export default function BroadcastResultsPage({ params }) {
     const t = useT();
-    const params = useParams();
-    const id = params?.id;
+    const id = typeof params?.id === 'string' ? params.id : '';
     const [tracking, setTracking] = React.useState(null);
     const [campaign, setCampaign] = React.useState(null);
     React.useEffect(() => {

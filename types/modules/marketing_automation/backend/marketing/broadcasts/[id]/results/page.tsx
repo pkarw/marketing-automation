@@ -1,6 +1,5 @@
 'use client';
 import * as React from "react";
-import { useParams } from "next/navigation";
 import { Page, PageBody } from "@open-mercato/ui/backend/Page";
 import { KpiCard } from "@open-mercato/ui/backend/charts";
 import { StatusBadge } from "@open-mercato/ui/primitives/status-badge";
@@ -37,12 +36,13 @@ type Campaign = {
         } | null;
     } | null;
 };
-export default function BroadcastResultsPage() {
+export default function BroadcastResultsPage({ params }: {
+    params?: {
+        id?: string;
+    };
+}) {
     const t = useT();
-    const params = useParams<{
-        id: string;
-    }>();
-    const id = params?.id;
+    const id = typeof params?.id === 'string' ? params.id : '';
     const [tracking, setTracking] = React.useState<Tracking | null>(null);
     const [campaign, setCampaign] = React.useState<Campaign | null>(null);
     React.useEffect(() => {

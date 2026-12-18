@@ -169,6 +169,19 @@ export function moveBlock(sections, blockId, direction) {
         }),
     }));
 }
+export function duplicateBlock(sections, blockId) {
+    return sections.map((section) => ({
+        ...section,
+        columns: section.columns.map((column) => {
+            const index = column.blocks.findIndex((block) => block.id === blockId);
+            if (index < 0)
+                return column;
+            const blocks = column.blocks.slice();
+            blocks.splice(index + 1, 0, { ...column.blocks[index], id: newEmailId('block') });
+            return { ...column, blocks };
+        }),
+    }));
+}
 export function removeBlock(sections, blockId) {
     return sections.map((section) => ({
         ...section,

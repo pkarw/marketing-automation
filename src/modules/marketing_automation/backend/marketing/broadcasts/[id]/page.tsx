@@ -1,12 +1,10 @@
 'use client'
 
-import { useParams } from 'next/navigation'
 import { Page, PageBody } from '@open-mercato/ui/backend/Page'
 import { BroadcastWizard } from '../../../../components/broadcast/BroadcastWizard'
 
-export default function BroadcastEditorPage() {
-  const params = useParams<{ id: string }>()
-  const id = params?.id
+export default function BroadcastEditorPage({ params }: { params?: { id?: string } }) {
+  const id = typeof params?.id === 'string' ? params.id : ''
   if (!id) return null
   return (
     <Page>

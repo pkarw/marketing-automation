@@ -7,6 +7,8 @@
 import { readChildChains } from "../lib/engine/branches.js";
 import { readVariants, SPLIT_STEP_TYPE } from "../lib/engine/split.js";
 import { COPY_PLACEHOLDERS } from "../lib/interpolate.js";
+import { compileEmailDocument } from "../lib/email/compile-document.js";
+import { emailDocumentSchema } from "../lib/email/schema.js";
 const KNOWN_PATHS = new Set([
     ...COPY_PLACEHOLDERS.map((token) => token.slice(2, -2)),
     'referral.code',
@@ -66,6 +68,15 @@ function walk(steps, visit, depth = 0) {
             inner(variant.steps, depth + 1);
         }
     }
+}
+function authoredCopy(step) {
+    const subject = typeof step.params.subject === 'string' ? step.params.subject : '';
+    const bodyHtml = typeof step.params.bodyHtml === 'string' ? step.params.bodyHtml : '';
+    const parsed = emailDocumentSchema.safeParse(step.params.emailDocument);
+    if (!parsed.success)
+        return `${subject}\n${bodyHtml}`;
+    const compiled = compileEmailDocument({ document: parsed.data });
+    return `${subject}\n${bodyHtml}\n${JSON.stringify(parsed.data.sections)}\n${JSON.stringify(parsed.data.localeOverrides ?? {})}\n${compiled.html}`;
 }
 function placeholderIssues(step, html, blockKeys, blockHtml) {
     const issues = [];
@@ -132,6 +143,8 @@ export function validateCampaign(input) {
         for (const field of fields) {
             if (!field.required)
                 continue;
+            if (field.name === 'bodyHtml' && step.params.emailDocument)
+                continue;
             if (isBlank(step.params[field.name])) {
                 issues.push({ nodeId: step.id, severity: 'error', messageKey: 'marketing_automation.validation.missingParam' });
                 break;
@@ -144,8 +157,7 @@ export function validateCampaign(input) {
             else if (step.type === 'nps_survey' && isBlank(step.params.question)) {
                 issues.push({ nodeId: step.id, severity: 'error', messageKey: 'marketing_automation.validation.missingCopy' });
             }
-            const html = `${typeof step.params.subject === 'string' ? step.params.subject : ''}\n${typeof step.params.bodyHtml === 'string' ? step.params.bodyHtml : ''}`;
-            issues.push(...placeholderIssues(step, html, blocks, blockHtml));
+            issues.push(...placeholderIssues(step, authoredCopy(step), blocks, blockHtml));
         }
         if (step.type === 'wait') {
             const minutes = typeof step.params.minutes === 'number' ? step.params.minutes : Number(step.params.minutes);

@@ -10,6 +10,8 @@ import type { CampaignStep } from "../lib/engine/types.js";
 import type { UiFieldSpec } from "../lib/engine/registry.js";
 import type { CampaignTriggerInput } from "../data/validators.js";
 import { COPY_PLACEHOLDERS } from "../lib/interpolate.js";
+import { compileEmailDocument } from "../lib/email/compile-document.js";
+import { emailDocumentSchema } from "../lib/email/schema.js";
 export type IssueSeverity = 'error' | 'warning';
 export type NodeIssue = {
     nodeId: string;
@@ -99,6 +101,15 @@ function walk(steps: CampaignStep[], visit: (step: CampaignStep, laneKey: string
         }
     }
 }
+function authoredCopy(step: CampaignStep): string {
+    const subject = typeof step.params.subject === 'string' ? step.params.subject : '';
+    const bodyHtml = typeof step.params.bodyHtml === 'string' ? step.params.bodyHtml : '';
+    const parsed = emailDocumentSchema.safeParse(step.params.emailDocument);
+    if (!parsed.success)
+        return `${subject}\n${bodyHtml}`;
+    const compiled = compileEmailDocument({ document: parsed.data });
+    return `${subject}\n${bodyHtml}\n${JSON.stringify(parsed.data.sections)}\n${JSON.stringify(parsed.data.localeOverrides ?? {})}\n${compiled.html}`;
+}
 function placeholderIssues(step: CampaignStep, html: string, blockKeys: Set<string>, blockHtml: Record<string, string>): NodeIssue[] {
     const issues: NodeIssue[] = [];
     const seen = new Set<string>();
@@ -164,6 +175,8 @@ export function validateCampaign(input: ValidationInput): NodeIssue[] {
         for (const field of fields) {
             if (!field.required)
                 continue;
+            if (field.name === 'bodyHtml' && step.params.emailDocument)
+                continue;
             if (isBlank(step.params[field.name])) {
                 issues.push({ nodeId: step.id, severity: 'error', messageKey: 'marketing_automation.validation.missingParam' });
                 break;
@@ -176,8 +189,7 @@ export function validateCampaign(input: ValidationInput): NodeIssue[] {
             else if (step.type === 'nps_survey' && isBlank(step.params.question)) {
                 issues.push({ nodeId: step.id, severity: 'error', messageKey: 'marketing_automation.validation.missingCopy' });
             }
-            const html = `${typeof step.params.subject === 'string' ? step.params.subject : ''}\n${typeof step.params.bodyHtml === 'string' ? step.params.bodyHtml : ''}`;
-            issues.push(...placeholderIssues(step, html, blocks, blockHtml));
+            issues.push(...placeholderIssues(step, authoredCopy(step), blocks, blockHtml));
         }
         if (step.type === 'wait') {
             const minutes = typeof step.params.minutes === 'number' ? step.params.minutes : Number(step.params.minutes);
