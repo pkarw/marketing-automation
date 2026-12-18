@@ -66,3 +66,5 @@ export const CUSTOMER_DEALS = 'customer_deals'
 export const CUSTOMER_DEAL_COMPANIES = 'customer_deal_companies'
 export const CUSTOMER_PERSON_COMPANY_LINKS = 'customer_person_company_links'
 export const CUSTOMER_DEAL_STAGE_TRANSITIONS = 'customer_deal_stage_transitions'
+/** Directory organizations, used to resolve a public landing-page slug to a scope. */
+export const ORGANIZATIONS = 'organizations'

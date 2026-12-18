@@ -180,7 +180,7 @@ describe('eraseSubjectData', () => {
     expect(updates.map((entry) => entry.entity).sort()).toEqual([
       'MarketingCampaignRun', 'MarketingCustomerScoreEntry', 'MarketingEmailIndex', 'MarketingMessageSend',
       'MarketingReferralCode', 'MarketingReferralRedemption', 'MarketingReferralRedemption',
-      'MarketingRunWait',
+      'MarketingRunWait', 'MarketingStaticListMember',
       'MarketingSurveyPrompt',
     ])
     for (const entry of updates) {

@@ -77,6 +77,21 @@ export const privacy: PrivacyModuleDeclaration = {
     marketing_static_lists: {
       reason: 'Authored list names; member addresses live on marketing_static_list_members.',
     },
+    marketing_forms: {
+      reason: 'Authored form definitions; submissions are erased with the contact.',
+    },
+    marketing_form_submissions: {
+      reason: 'Submission payloads are removed with the contact erasure handler when a contact id is known.',
+    },
+    marketing_doi_tokens: {
+      reason: 'Hashed confirmation tokens. Raw tokens are never stored.',
+    },
+    marketing_email_suppressions: {
+      reason: 'Hashed suppression keys, not a subject id.',
+    },
+    marketing_esp_events: {
+      reason: 'Provider event ids for idempotence. Payloads are not stored.',
+    },
   },
 }
 

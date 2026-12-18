@@ -1788,3 +1788,202 @@ export class MarketingStaticListMember {
   @Property({ name: 'added_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() })
   addedAt!: Date
 }
+
+@Entity({ tableName: 'marketing_forms' })
+@Unique({ name: 'marketing_forms_slug_uq', properties: ['tenantId', 'organizationId', 'slug'] })
+@Index({ name: 'marketing_forms_scope_idx', properties: ['tenantId', 'organizationId', 'status'] })
+export class MarketingForm {
+  [OptionalProps]?: 'createdAt' | 'updatedAt' | 'status' | 'origin' | 'doubleOptInEnabled' | 'reviewedAt'
+
+  @PrimaryKey({ type: 'uuid', defaultRaw: 'gen_random_uuid()' })
+  id!: string
+
+  @Property({ name: 'tenant_id', type: 'uuid' })
+  tenantId!: string
+
+  @Property({ name: 'organization_id', type: 'uuid' })
+  organizationId!: string
+
+  @Property({ type: 'text' })
+  slug!: string
+
+  @Property({ type: 'text' })
+  title!: string
+
+  @Property({ type: 'text', nullable: true })
+  description?: string | null
+
+  @Property({ type: 'jsonb' })
+  fields: Record<string, unknown>[] = []
+
+  @Property({ name: 'consent_text', type: 'text', nullable: true })
+  consentText?: string | null
+
+  @Property({ name: 'double_opt_in_enabled', type: 'boolean', default: true })
+  doubleOptInEnabled: boolean = true
+
+  @Property({ name: 'confirmation_email_subject', type: 'text', nullable: true })
+  confirmationEmailSubject?: string | null
+
+  @Property({ name: 'confirmation_email_document', type: 'jsonb', nullable: true })
+  confirmationEmailDocument?: Record<string, unknown> | null
+
+  @Property({ name: 'thank_you_message', type: 'text', nullable: true })
+  thankYouMessage?: string | null
+
+  @Property({ name: 'redirect_url', type: 'text', nullable: true })
+  redirectUrl?: string | null
+
+  @Property({ name: 'static_list_id', type: 'uuid', nullable: true })
+  staticListId?: string | null
+
+  @Property({ name: 'trigger_journey_id', type: 'uuid', nullable: true })
+  triggerJourneyId?: string | null
+
+  @Property({ type: 'text', default: 'draft' })
+  status: 'draft' | 'published' | 'archived' = 'draft'
+
+  @Property({ type: 'text', nullable: true })
+  origin?: 'ai' | 'mcp' | null
+
+  @Property({ name: 'reviewed_at', type: Date, nullable: true })
+  reviewedAt?: Date | null
+
+  @Property({ name: 'created_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() })
+  createdAt!: Date
+
+  @Property({ name: 'updated_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date(), onUpdate: () => new Date() })
+  updatedAt!: Date
+}
+
+@Entity({ tableName: 'marketing_form_submissions' })
+@Index({ name: 'marketing_form_submissions_form_idx', properties: ['tenantId', 'organizationId', 'formId'] })
+export class MarketingFormSubmission {
+  [OptionalProps]?: 'submittedAt' | 'status' | 'contactId' | 'confirmedAt'
+
+  @PrimaryKey({ type: 'uuid', defaultRaw: 'gen_random_uuid()' })
+  id!: string
+
+  @Property({ name: 'tenant_id', type: 'uuid' })
+  tenantId!: string
+
+  @Property({ name: 'organization_id', type: 'uuid' })
+  organizationId!: string
+
+  @Property({ name: 'form_id', type: 'uuid' })
+  formId!: string
+
+  @Property({ type: 'text' })
+  email!: string
+
+  @Property({ name: 'normalized_email_hash', type: 'text' })
+  normalizedEmailHash!: string
+
+  @Property({ type: 'jsonb' })
+  payload: Record<string, unknown> = {}
+
+  @Property({ type: 'text', default: 'pending_doi' })
+  status: 'pending_doi' | 'confirmed' | 'completed' | 'rejected' = 'pending_doi'
+
+  @Property({ name: 'contact_id', type: 'uuid', nullable: true })
+  contactId?: string | null
+
+  @Property({ name: 'ip_hash', type: 'text', nullable: true })
+  ipHash?: string | null
+
+  @Property({ name: 'user_agent', type: 'text', nullable: true })
+  userAgent?: string | null
+
+  @Property({ name: 'submitted_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() })
+  submittedAt!: Date
+
+  @Property({ name: 'confirmed_at', type: Date, nullable: true })
+  confirmedAt?: Date | null
+}
+
+@Entity({ tableName: 'marketing_doi_tokens' })
+@Index({ name: 'marketing_doi_tokens_hash_idx', properties: ['tokenHash'] })
+export class MarketingDoiToken {
+  [OptionalProps]?: 'createdAt' | 'consumedAt'
+
+  @PrimaryKey({ type: 'uuid', defaultRaw: 'gen_random_uuid()' })
+  id!: string
+
+  @Property({ name: 'tenant_id', type: 'uuid' })
+  tenantId!: string
+
+  @Property({ name: 'organization_id', type: 'uuid' })
+  organizationId!: string
+
+  @Property({ name: 'submission_id', type: 'uuid' })
+  submissionId!: string
+
+  @Property({ name: 'token_hash', type: 'text' })
+  tokenHash!: string
+
+  @Property({ type: 'text' })
+  email!: string
+
+  @Property({ name: 'expires_at', type: Date })
+  expiresAt!: Date
+
+  @Property({ name: 'consumed_at', type: Date, nullable: true })
+  consumedAt?: Date | null
+
+  @Property({ name: 'created_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() })
+  createdAt!: Date
+}
+
+@Entity({ tableName: 'marketing_email_suppressions' })
+@Unique({ name: 'marketing_email_suppressions_hash_uq', properties: ['tenantId', 'organizationId', 'emailHash'] })
+export class MarketingEmailSuppression {
+  [OptionalProps]?: 'createdAt'
+
+  @PrimaryKey({ type: 'uuid', defaultRaw: 'gen_random_uuid()' })
+  id!: string
+
+  @Property({ name: 'tenant_id', type: 'uuid' })
+  tenantId!: string
+
+  @Property({ name: 'organization_id', type: 'uuid' })
+  organizationId!: string
+
+  @Property({ name: 'email_hash', type: 'text' })
+  emailHash!: string
+
+  @Property({ type: 'text' })
+  reason!: 'hard_bounce' | 'spam_complaint' | 'manual'
+
+  @Property({ type: 'text' })
+  source!: string
+
+  @Property({ name: 'created_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() })
+  createdAt!: Date
+}
+
+@Entity({ tableName: 'marketing_esp_events' })
+@Unique({ name: 'marketing_esp_events_key_uq', properties: ['tenantId', 'organizationId', 'provider', 'eventKey'] })
+export class MarketingEspEvent {
+  [OptionalProps]?: 'createdAt'
+
+  @PrimaryKey({ type: 'uuid', defaultRaw: 'gen_random_uuid()' })
+  id!: string
+
+  @Property({ name: 'tenant_id', type: 'uuid' })
+  tenantId!: string
+
+  @Property({ name: 'organization_id', type: 'uuid' })
+  organizationId!: string
+
+  @Property({ type: 'text' })
+  provider!: string
+
+  @Property({ name: 'event_key', type: 'text' })
+  eventKey!: string
+
+  @Property({ type: 'text' })
+  kind!: string
+
+  @Property({ name: 'created_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() })
+  createdAt!: Date
+}
