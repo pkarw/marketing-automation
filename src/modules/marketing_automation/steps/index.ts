@@ -15,6 +15,8 @@ import { waitStep } from './wait.js'
 import { createDealStep } from './create-deal.js'
 import { createTaskStep } from './create-task.js'
 import { addNoteStep } from './add-note.js'
+import { httpWebhookStep } from './http-webhook.js'
+import { sendSmsStep } from './send-sms.js'
 
 /** Step types this module ships. Other modules add their own through the registry. */
 export const builtInSteps: StepHandler<StepDeps>[] = [
@@ -33,6 +35,8 @@ export const builtInSteps: StepHandler<StepDeps>[] = [
   createDealStep,
   createTaskStep,
   addNoteStep,
+  httpWebhookStep,
+  sendSmsStep,
 ]
 
 export {

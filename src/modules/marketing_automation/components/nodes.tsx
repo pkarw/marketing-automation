@@ -3,7 +3,7 @@
 import * as React from 'react'
 import { Handle, Position } from '@xyflow/react'
 import {
-  Bell, Briefcase, CheckSquare, Clock, Copy, FileText, Gift, GitBranch, GripVertical, Mail, MessageSquareHeart, Plus, Radio,
+  Bell, Briefcase, CheckSquare, Clock, Copy, FileText, Gift, GitBranch, GripVertical, Mail, MessageSquare, MessageSquareHeart, Plus, Radio, Webhook,
   Star, Tag, UserCheck, Users, Zap, AlertTriangle, CircleAlert,
 } from 'lucide-react'
 import { useT } from '@open-mercato/shared/lib/i18n/context'
@@ -49,6 +49,8 @@ function iconFor(type: string) {
     case 'create_deal': return Briefcase
     case 'create_task': return CheckSquare
     case 'add_note': return FileText
+    case 'http_webhook': return Webhook
+    case 'send_sms': return MessageSquare
     default: return Mail
   }
 }
