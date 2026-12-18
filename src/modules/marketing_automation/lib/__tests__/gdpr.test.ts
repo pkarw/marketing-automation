@@ -288,6 +288,7 @@ describe('eraseSubjectData', () => {
       'marketing_inbound_requests',
       'marketing_email_index',
       'marketing_run_waits',
+      'marketing_static_list_members',
     ])
   })
 

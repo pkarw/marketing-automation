@@ -46,6 +46,7 @@ export function MarketingSubNav({ items }: { items: SubNavItem[] }) {
 
 export const AUDIENCE_TABS: SubNavItem[] = [
   { href: '/backend/marketing/segments', labelKey: 'marketing_automation.nav.tab.segments', fallback: 'Segments' },
+  { href: '/backend/marketing/lists', labelKey: 'marketing_automation.nav.tab.lists', fallback: 'Static lists', match: ['/backend/marketing/lists'] },
   { href: '/backend/marketing/score-rules', labelKey: 'marketing_automation.nav.tab.scoring', fallback: 'Scoring and tiers' },
   { href: '/backend/marketing/consents', labelKey: 'marketing_automation.nav.tab.consents', fallback: 'Consent and suppression' },
 ]

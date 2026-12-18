@@ -1712,3 +1712,79 @@ export class MarketingEmailTemplate {
   @Property({ name: 'deleted_at', type: Date, nullable: true })
   deletedAt?: Date | null
 }
+
+@Entity({ tableName: 'marketing_static_lists' })
+@Index({ name: 'marketing_static_lists_scope_idx', properties: ['tenantId', 'organizationId', 'deletedAt'] })
+export class MarketingStaticList {
+  [OptionalProps]?: 'createdAt' | 'updatedAt' | 'deletedAt' | 'memberCount' | 'origin' | 'source'
+
+  @PrimaryKey({ type: 'uuid', defaultRaw: 'gen_random_uuid()' })
+  id!: string
+
+  @Property({ name: 'tenant_id', type: 'uuid' })
+  tenantId!: string
+
+  @Property({ name: 'organization_id', type: 'uuid' })
+  organizationId!: string
+
+  @Property({ type: 'text' })
+  name!: string
+
+  @Property({ type: 'text', nullable: true })
+  description?: string | null
+
+  @Property({ type: 'text', default: 'manual' })
+  source: string = 'manual'
+
+  @Property({ name: 'member_count', type: 'integer', default: 0 })
+  memberCount: number = 0
+
+  @Property({ type: 'text', nullable: true })
+  origin?: 'ai' | 'mcp' | null
+
+  @Property({ name: 'created_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() })
+  createdAt!: Date
+
+  @Property({ name: 'updated_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date(), onUpdate: () => new Date() })
+  updatedAt!: Date
+
+  @Property({ name: 'deleted_at', type: Date, nullable: true })
+  deletedAt?: Date | null
+}
+
+@Entity({ tableName: 'marketing_static_list_members' })
+@Unique({ name: 'marketing_static_list_members_email_uq', properties: ['tenantId', 'organizationId', 'listId', 'normalizedEmailHash'] })
+@Index({ name: 'marketing_static_list_members_list_idx', properties: ['tenantId', 'organizationId', 'listId'] })
+export class MarketingStaticListMember {
+  [OptionalProps]?: 'addedAt' | 'contactId' | 'consentSource'
+
+  @PrimaryKey({ type: 'uuid', defaultRaw: 'gen_random_uuid()' })
+  id!: string
+
+  @Property({ name: 'tenant_id', type: 'uuid' })
+  tenantId!: string
+
+  @Property({ name: 'organization_id', type: 'uuid' })
+  organizationId!: string
+
+  @Property({ name: 'list_id', type: 'uuid' })
+  listId!: string
+
+  @Property({ name: 'contact_id', type: 'uuid', nullable: true })
+  contactId?: string | null
+
+  @Property({ type: 'text' })
+  email!: string
+
+  @Property({ name: 'normalized_email_hash', type: 'text' })
+  normalizedEmailHash!: string
+
+  @Property({ name: 'consent_status', type: 'text' })
+  consentStatus!: 'subscribed' | 'pending' | 'unsubscribed'
+
+  @Property({ name: 'consent_source', type: 'text', nullable: true })
+  consentSource?: string | null
+
+  @Property({ name: 'added_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() })
+  addedAt!: Date
+}

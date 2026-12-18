@@ -21,6 +21,7 @@ export const privacy: PrivacyModuleDeclaration = {
         'marketing_inbound_requests',
         'marketing_email_index',
         'marketing_run_waits',
+        'marketing_static_list_members',
       ],
       handler: 'marketingAutomationPrivacyHandler',
       eraseMode: 'delete',
@@ -72,6 +73,9 @@ export const privacy: PrivacyModuleDeclaration = {
     },
     marketing_value_boundaries: {
       reason: 'Aggregate RFM quintile cut points per organization; no personal identifiers.',
+    },
+    marketing_static_lists: {
+      reason: 'Authored list names; member addresses live on marketing_static_list_members.',
     },
   },
 }
