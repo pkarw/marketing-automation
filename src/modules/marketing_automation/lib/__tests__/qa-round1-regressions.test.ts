@@ -165,5 +165,6 @@ describe('QA round 1 regressions', () => {
     expect(inspector).toContain('badgeLabel')
     expect(canvas).toContain('flex-wrap')
     expect(canvas).toContain('removeSection')
+    expect(canvas).toContain("maxWidth: width, width: '100%'")
   })
 })

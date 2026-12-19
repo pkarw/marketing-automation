@@ -12,21 +12,45 @@ export type GuardrailDecision =
   | { action: 'substitute'; productId: string }
   | { action: 'skip_email' }
 
+const DEFAULT_LOW_STOCK_BADGE = {
+  enabled: true,
+  threshold: 5,
+  label: 'Last items in stock',
+  tone: 'warning' as const,
+}
+
+function resolveStockGuardrail(block: Extract<EmailBlock, { type: 'product_card' }>) {
+  const guard = block.stockGuardrail
+  if (guard?.enabled === false || !block.productId) return null
+  return {
+    enabled: true as const,
+    onOutOfStock: guard?.onOutOfStock ?? 'hide',
+    substituteRule: guard?.substituteRule,
+    fallbackProductIds: guard?.fallbackProductIds,
+    lowStockBadge: {
+      enabled: guard?.lowStockBadge?.enabled ?? DEFAULT_LOW_STOCK_BADGE.enabled,
+      threshold: guard?.lowStockBadge?.threshold ?? DEFAULT_LOW_STOCK_BADGE.threshold,
+      label: guard?.lowStockBadge?.label ?? DEFAULT_LOW_STOCK_BADGE.label,
+      tone: guard?.lowStockBadge?.tone ?? DEFAULT_LOW_STOCK_BADGE.tone,
+    },
+  }
+}
+
 export function decideStockGuardrail(
   block: Extract<EmailBlock, { type: 'product_card' }>,
   availability: AvailabilitySnapshot | null,
   fallbacks: Array<{ productId: string; availability: AvailabilitySnapshot | null }>,
 ): GuardrailDecision {
-  const guard = block.stockGuardrail
-  if (!guard?.enabled || !block.productId) return { action: 'keep' }
+  const guard = resolveStockGuardrail(block)
+  if (!guard) return { action: 'keep' }
   const out = !availability || availability.state === 'out_of_stock' || availability.canFulfil === false
   if (!out) {
-    const threshold = guard.lowStockBadge?.threshold ?? 5
+    const threshold = guard.lowStockBadge.threshold
     const qty = availability?.availableQuantity
-    const low = guard.lowStockBadge?.enabled && (
+    const low = guard.lowStockBadge.enabled && (
       availability?.state === 'low_stock' || (typeof qty === 'number' && qty <= threshold)
     )
-    return { action: 'keep', badge: low ? (guard.lowStockBadge?.label ?? null) : null }
+    return { action: 'keep', badge: low ? guard.lowStockBadge.label : null }
   }
   if (guard.onOutOfStock === 'hide') return { action: 'hide' }
   if (guard.onOutOfStock === 'skip_email') return { action: 'skip_email' }

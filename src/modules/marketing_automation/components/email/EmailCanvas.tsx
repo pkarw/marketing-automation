@@ -71,7 +71,7 @@ export function EmailCanvas({
           </div>
         ) : null}
       </div>
-      <div className="mx-auto box-border overflow-hidden border border-border bg-card shadow-sm" style={{ width }}>
+      <div className="mx-auto box-border overflow-hidden border border-border bg-card shadow-sm" style={{ maxWidth: width, width: '100%' }}>
         {sections.map((section) => (
           <div key={section.id} className="border-b border-border">
             <div className="flex flex-wrap items-center justify-between gap-2 bg-muted px-3 py-1 text-xs text-muted-foreground">

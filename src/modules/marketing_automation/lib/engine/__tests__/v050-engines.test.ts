@@ -58,6 +58,20 @@ describe('stock guardrails and restock batches', () => {
     expect(decision.action).toBe('hide')
   })
 
+  test('a missing stockGuardrail uses the same defaults as Email Studio', () => {
+    const block = { id: 'c', type: 'product_card' as const, productId: 'p1', title: 'A', priceText: '1', ctaLabel: 'Buy', ctaUrl: 'https://example.com' }
+    expect(decideStockGuardrail(block, { state: 'out_of_stock', availableQuantity: 0, canFulfil: false }, [])).toEqual({ action: 'hide' })
+    expect(decideStockGuardrail(block, { state: 'low_stock', availableQuantity: 3, canFulfil: true }, [])).toEqual({
+      action: 'keep',
+      badge: 'Last items in stock',
+    })
+    expect(decideStockGuardrail(
+      { ...block, stockGuardrail: { enabled: false, onOutOfStock: 'hide' } },
+      { state: 'out_of_stock', availableQuantity: 0, canFulfil: false },
+      [],
+    )).toEqual({ action: 'keep' })
+  })
+
   test('a restock batch never exceeds available quantity', () => {
     expect(nextBatchSize(5, 25, 2)).toBe(5)
     expect(nextBatchSize(1, 25, 2)).toBe(0)

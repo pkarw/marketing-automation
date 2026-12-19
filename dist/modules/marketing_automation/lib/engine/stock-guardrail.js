@@ -1,13 +1,36 @@
-export function decideStockGuardrail(block, availability, fallbacks) {
+const DEFAULT_LOW_STOCK_BADGE = {
+    enabled: true,
+    threshold: 5,
+    label: 'Last items in stock',
+    tone: 'warning',
+};
+function resolveStockGuardrail(block) {
     const guard = block.stockGuardrail;
-    if (!guard?.enabled || !block.productId)
+    if (guard?.enabled === false || !block.productId)
+        return null;
+    return {
+        enabled: true,
+        onOutOfStock: guard?.onOutOfStock ?? 'hide',
+        substituteRule: guard?.substituteRule,
+        fallbackProductIds: guard?.fallbackProductIds,
+        lowStockBadge: {
+            enabled: guard?.lowStockBadge?.enabled ?? DEFAULT_LOW_STOCK_BADGE.enabled,
+            threshold: guard?.lowStockBadge?.threshold ?? DEFAULT_LOW_STOCK_BADGE.threshold,
+            label: guard?.lowStockBadge?.label ?? DEFAULT_LOW_STOCK_BADGE.label,
+            tone: guard?.lowStockBadge?.tone ?? DEFAULT_LOW_STOCK_BADGE.tone,
+        },
+    };
+}
+export function decideStockGuardrail(block, availability, fallbacks) {
+    const guard = resolveStockGuardrail(block);
+    if (!guard)
         return { action: 'keep' };
     const out = !availability || availability.state === 'out_of_stock' || availability.canFulfil === false;
     if (!out) {
-        const threshold = guard.lowStockBadge?.threshold ?? 5;
+        const threshold = guard.lowStockBadge.threshold;
         const qty = availability?.availableQuantity;
-        const low = guard.lowStockBadge?.enabled && (availability?.state === 'low_stock' || (typeof qty === 'number' && qty <= threshold));
-        return { action: 'keep', badge: low ? (guard.lowStockBadge?.label ?? null) : null };
+        const low = guard.lowStockBadge.enabled && (availability?.state === 'low_stock' || (typeof qty === 'number' && qty <= threshold));
+        return { action: 'keep', badge: low ? guard.lowStockBadge.label : null };
     }
     if (guard.onOutOfStock === 'hide')
         return { action: 'hide' };
