@@ -1,12 +1,18 @@
 import { hashForLookup, lookupHashCandidates } from "@open-mercato/shared/lib/encryption/aes";
-/** Shared lookup context so list members, form submissions and suppressions hash the same address identically. */
-export const MARKETING_EMAIL_LOOKUP_CONTEXT = 'marketing_automation:email';
+/**
+ * Host `TenantDataEncryptionSubscriber` writes `normalized_email_hash` with
+ * `hashForLookup(serialized)` and no custom context. Lookups must use the same
+ * context-free digest or encrypted tenants cannot find list members or form submissions.
+ */
 export function normalizeMarketingEmail(email: string): string {
     return email.trim().toLowerCase();
 }
-export function marketingEmailHash(email: string): string {
-    return hashForLookup(normalizeMarketingEmail(email), MARKETING_EMAIL_LOOKUP_CONTEXT);
+export function marketingEmailLookupHash(email: string): string {
+    return hashForLookup(normalizeMarketingEmail(email));
 }
-export function marketingEmailHashCandidates(email: string): string[] {
-    return lookupHashCandidates(normalizeMarketingEmail(email), MARKETING_EMAIL_LOOKUP_CONTEXT);
+export function marketingEmailLookupCandidates(email: string): string[] {
+    return lookupHashCandidates(normalizeMarketingEmail(email));
 }
+export const marketingEmailHash = marketingEmailLookupHash;
+export const marketingEmailHashCandidates = marketingEmailLookupCandidates;
+export const emailHash = marketingEmailLookupHash;

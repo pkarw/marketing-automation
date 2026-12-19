@@ -52,7 +52,7 @@
     "test:encryption": "TENANT_DATA_ENCRYPTION=true LOOKUP_HASH_PEPPER=ci-lookup-hash-pepper-not-for-production npm run test:unit",
     "check:privacy": "jest --config jest.config.cjs --ci src/modules/marketing_automation/__tests__/privacy-coverage.test.ts",
     "check:encryption-backfill": "jest --config jest.config.cjs --ci src/modules/marketing_automation/__tests__/encryption-backfill.test.ts",
-    "check:boundaries": "npx --yes dependency-cruiser@16 --config .dependency-cruiser.cjs \"src/**/*.ts\"",
+    "check:boundaries": "npx --yes dependency-cruiser@16 --config .dependency-cruiser.cjs \"src/**/*.ts\" \"src/**/*.tsx\"",
     "check:unused": "npx --yes knip@5 --config knip.json",
     "check:quality": "npm run check:boundaries && npm run check:unused",
     "prepack": "npm run build"

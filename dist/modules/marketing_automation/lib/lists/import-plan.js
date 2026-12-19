@@ -1,5 +1,4 @@
 import { parseCsv } from "../engine/csv.js";
-import { marketingEmailHash } from "../email-lookup.js";
 const HEADER_ALIASES = {
     email: 'email',
     'e-mail': 'email',
@@ -17,9 +16,10 @@ const HEADER_ALIASES = {
     firma: 'company',
     company: 'company',
 };
-export function emailHash(email) {
-    return marketingEmailHash(email);
-}
+/**
+ * Client-safe CSV planner. Hashing belongs on the server so a `'use client'`
+ * lists page never pulls encryption helpers into the browser bundle.
+ */
 export function planCsvImport(raw, mapping) {
     const table = parseCsv(raw);
     const headers = table.headers;
@@ -43,7 +43,7 @@ export function planCsvImport(raw, mapping) {
         return {
             line: index + 2,
             email,
-            hash: valid ? emailHash(email) : '',
+            hash: '',
             firstName: record.firstName || null,
             lastName: record.lastName || null,
             company: record.company || null,

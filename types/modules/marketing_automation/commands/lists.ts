@@ -7,8 +7,8 @@ import { findOneWithDecryption } from "@open-mercato/shared/lib/encryption/find"
 import { MarketingConsent, MarketingStaticList, MarketingStaticListMember } from "../data/entities.js";
 import { recordConsent } from "../lib/consent.js";
 import { findSubjectByEmailWithIndex, upsertEmailIndex } from "../lib/email-index.js";
-import { marketingEmailHashCandidates } from "../lib/email-lookup.js";
-import { emailHash, planCsvImport } from "../lib/lists/import-plan.js";
+import { emailHash, marketingEmailHash, marketingEmailHashCandidates } from "../lib/email-lookup.js";
+import { planCsvImport } from "../lib/lists/import-plan.js";
 import type { ImportConsentMode } from "../lib/lists/import-plan.js";
 type Scope = {
     tenantId: string;
@@ -141,7 +141,7 @@ const importCsv: CommandHandler<z.infer<typeof importSchema>, {
                     skipped += 1;
                     continue;
                 }
-                const outcome = await upsertMember(em, scope, list.id, row.email, row.hash, input.consentMode, input.consentSource ?? null);
+                const outcome = await upsertMember(em, scope, list.id, row.email, marketingEmailHash(row.email), input.consentMode, input.consentSource ?? null);
                 if (outcome === 'imported')
                     imported += 1;
                 else if (outcome === 'updated')
