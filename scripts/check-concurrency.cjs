@@ -3,9 +3,13 @@
 
 /**
  * Fail-closed gate: workers and subscribers isolate EntityManager with fork(),
- * never clear an unforked root EM, and never emit inside a transaction without
- * deferAfterTransactionCommit.
+ * never clear an unforked root EM, never emit inside a transaction without
+ * deferAfterTransactionCommit, and every advisory-lock namespace matches
+ * `^[a-z][a-z0-9_]*:` (Open Mercato `withAdvisoryXactLock` rejects hyphens).
  */
+
+const LOCK_NAMESPACE = /^[a-z][a-z0-9_]*:/
+const LOCK_CALLEES = new Set(['withAdvisoryXactLock', 'withMarketingXactLock'])
 
 const fs = require('node:fs')
 const path = require('node:path')
@@ -97,6 +101,110 @@ function checkClearAndEmit(file, failures) {
   visit(sourceFile)
 }
 
+function calleeName(node) {
+  if (ts.isIdentifier(node.expression)) return node.expression.text
+  if (ts.isPropertyAccessExpression(node.expression)) return node.expression.name.text
+  return null
+}
+
+function templatePrefix(node) {
+  if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) return node.text
+  if (ts.isTemplateExpression(node)) return node.head.text
+  return null
+}
+
+function findVariableInitializer(sourceFile, name) {
+  let found = null
+  const visit = (node) => {
+    if (found) return
+    if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.name.text === name && node.initializer) {
+      found = node.initializer
+      return
+    }
+    ts.forEachChild(node, visit)
+  }
+  visit(sourceFile)
+  return found
+}
+
+function findFunctionReturnPrefix(sourceFile, name) {
+  let found = null
+  const visit = (node) => {
+    if (found) return
+    if ((ts.isFunctionDeclaration(node) && node.name?.text === name) || (
+      ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.name.text === name
+    )) {
+      const body = ts.isFunctionDeclaration(node)
+        ? node.body
+        : (node.initializer && (ts.isArrowFunction(node.initializer) || ts.isFunctionExpression(node.initializer))
+          ? node.initializer.body
+          : null)
+      if (!body) return
+      if (!ts.isBlock(body)) {
+        found = templatePrefix(body)
+        return
+      }
+      const walk = (child) => {
+        if (found) return
+        if (ts.isReturnStatement(child) && child.expression) {
+          found = templatePrefix(child.expression)
+          return
+        }
+        ts.forEachChild(child, walk)
+      }
+      walk(body)
+      return
+    }
+    ts.forEachChild(node, visit)
+  }
+  visit(sourceFile)
+  return found
+}
+
+function resolveLockKeyPrefix(sourceFile, node) {
+  const direct = templatePrefix(node)
+  if (direct != null) return direct
+  if (ts.isIdentifier(node)) {
+    const initializer = findVariableInitializer(sourceFile, node.text)
+    if (!initializer) return null
+    return resolveLockKeyPrefix(sourceFile, initializer)
+  }
+  if (ts.isCallExpression(node) && ts.isIdentifier(node.expression)) {
+    return findFunctionReturnPrefix(sourceFile, node.expression.text)
+  }
+  return null
+}
+
+function checkLockNamespaces(file, failures) {
+  const source = read(file)
+  if (![...LOCK_CALLEES].some((name) => source.includes(name))) return
+  const sourceFile = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS)
+  const rel = path.relative(ROOT, file)
+  // The wrapper forwards a caller-supplied key; namespaces are checked at withMarketingXactLock call sites.
+  const isLockWrapper = rel.endsWith(`${path.sep}lib${path.sep}concurrency.ts`) || rel.endsWith('/lib/concurrency.ts')
+  const visit = (node) => {
+    if (ts.isCallExpression(node) && LOCK_CALLEES.has(calleeName(node) ?? '')) {
+      if (isLockWrapper && calleeName(node) === 'withAdvisoryXactLock') {
+        ts.forEachChild(node, visit)
+        return
+      }
+      const keyArg = node.arguments[1]
+      if (!keyArg) {
+        failures.push(`${rel}:${lineOf(sourceFile, node)} advisory lock call is missing a key`)
+      } else {
+        const prefix = resolveLockKeyPrefix(sourceFile, keyArg)
+        if (prefix == null) {
+          failures.push(`${rel}:${lineOf(sourceFile, node)} advisory lock key must be a namespaced literal matching /^[a-z][a-z0-9_]*:/`)
+        } else if (!LOCK_NAMESPACE.test(prefix)) {
+          failures.push(`${rel}:${lineOf(sourceFile, node)} advisory lock namespace "${prefix}" must match /^[a-z][a-z0-9_]*:/`)
+        }
+      }
+    }
+    ts.forEachChild(node, visit)
+  }
+  visit(sourceFile)
+}
+
 function walkModule(dir, files = []) {
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
     const full = path.join(dir, entry.name)
@@ -141,7 +249,10 @@ function main(moduleRoot = MODULE_ROOT) {
     checkForkFile(path.join(moduleRoot, rel), failures, { required: true })
   }
 
-  for (const file of walkModule(moduleRoot)) checkClearAndEmit(file, failures)
+  for (const file of walkModule(moduleRoot)) {
+    checkClearAndEmit(file, failures)
+    checkLockNamespaces(file, failures)
+  }
 
   if (failures.length > 0) {
     console.error(`check:concurrency failed (${failures.length}):`)
@@ -153,4 +264,4 @@ function main(moduleRoot = MODULE_ROOT) {
 
 if (require.main === module) main()
 
-module.exports = { main }
+module.exports = { main, checkLockNamespaces, LOCK_NAMESPACE }

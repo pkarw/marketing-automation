@@ -65,7 +65,7 @@ const upsertConnection = {
             }
         }
         return withMarketingCommandWrite(ctx, async (em) => {
-            return withMarketingXactLock(em, `ad-sync:connection:${scope.tenantId}:${scope.organizationId}:${parsed.data.platform}`, async (tx) => {
+            return withMarketingXactLock(em, `ad_sync:connection:${scope.tenantId}:${scope.organizationId}:${parsed.data.platform}`, async (tx) => {
                 const status = parsed.data.action === 'disconnect' ? 'disconnected' : 'connected';
                 const row = await upsertAdSyncConnection(tx, scope, {
                     platform: parsed.data.platform,

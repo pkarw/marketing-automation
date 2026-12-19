@@ -4,6 +4,8 @@ import { consumeWarmupSlot } from '../../lib/warmup'
 import { lockBanditWinner, recalculateBandit } from '../../lib/bandit'
 import { claimReferral } from '../../lib/referrals'
 import { reviewApproval, submitForReview } from '../../lib/approvals'
+import { activateAdSyncRule } from '../../lib/ad-sync'
+import { withAdvisoryXactLock } from '@open-mercato/shared/lib/db/advisoryLock'
 
 const COMMANDS_DIR = path.resolve(__dirname, '../../commands')
 const MODULE_ROOT = path.resolve(__dirname, '../..')
@@ -58,6 +60,10 @@ describe('atomicity: concurrency helpers on remaining hot paths', () => {
     expect(fs.readFileSync(path.join(MODULE_ROOT, 'lib/approvals.ts'), 'utf8')).toContain('withMarketingXactLock')
     expect(fs.readFileSync(path.join(MODULE_ROOT, 'lib/consent.ts'), 'utf8')).toContain('withMarketingXactLock')
     expect(fs.readFileSync(path.join(MODULE_ROOT, 'lib/ad-sync.ts'), 'utf8')).toContain('withMarketingXactLock')
+    expect(fs.readFileSync(path.join(MODULE_ROOT, 'lib/ad-sync.ts'), 'utf8')).toContain('ad_sync:')
+    expect(fs.readFileSync(path.join(MODULE_ROOT, 'lib/ad-sync.ts'), 'utf8')).not.toContain('ad-sync:')
+    expect(fs.readFileSync(path.join(COMMANDS_DIR, 'ad-sync.ts'), 'utf8')).toContain('ad_sync:')
+    expect(fs.readFileSync(path.join(COMMANDS_DIR, 'ad-sync.ts'), 'utf8')).not.toContain('`ad-sync:')
     expect(fs.readFileSync(path.join(MODULE_ROOT, 'lib/gdpr.ts'), 'utf8')).toContain('withMarketingXactLock')
     expect(fs.readFileSync(path.join(MODULE_ROOT, 'lib/loyalty.ts'), 'utf8')).toContain('adjustPoints')
     expect(fs.readFileSync(path.join(MODULE_ROOT, 'lib/loyalty.ts'), 'utf8')).toContain('withMarketingXactLock')
@@ -70,6 +76,48 @@ describe('atomicity: concurrency helpers on remaining hot paths', () => {
     expect(typeof claimReferral).toBe('function')
     expect(typeof reviewApproval).toBe('function')
     expect(typeof submitForReview).toBe('function')
+  })
+})
+
+describe('atomicity: ad_sync advisory lock namespace', () => {
+  it('accepts ad_sync: and rejects the hyphenated ad-sync: namespace', async () => {
+    await expect(withAdvisoryXactLock({} as never, 'ad-sync:rule', async () => 'nope')).rejects.toThrow(TypeError)
+    await expect(withAdvisoryXactLock({
+      fork: () => {
+        throw new Error('namespace-accepted')
+      },
+    } as never, 'ad_sync:rule', async () => 'ok')).rejects.toThrow('namespace-accepted')
+  })
+
+  it('activates an ad-sync rule through the ad_sync: lock path', async () => {
+    const scope = { tenantId: 't1', organizationId: 'o1' }
+    const rule = {
+      id: '11111111-1111-4111-8111-111111111111',
+      ...scope,
+      status: 'draft',
+    }
+    const em = {
+      findOne: async () => rule,
+      flush: async () => undefined,
+      transactional: async (cb: (tx: unknown) => Promise<unknown>) => cb(em),
+    }
+    const activated = await activateAdSyncRule(em as never, scope, rule.id)
+    expect(activated?.status).toBe('active')
+    expect(rule.status).toBe('active')
+  })
+})
+
+describe('atomicity: check:concurrency lock-namespace positive control', () => {
+  it('flags a hyphenated advisory lock namespace', () => {
+    const { checkLockNamespaces } = require('../../../../../scripts/check-concurrency.cjs') as {
+      checkLockNamespaces: (file: string, failures: string[]) => void
+    }
+    const failures: string[] = []
+    const fixture = path.join(fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'check-lock-')), 'bad-lock.ts')
+    fs.writeFileSync(fixture, "withMarketingXactLock(em, `ad-sync:${ruleId}`, async (tx) => tx)\n")
+    checkLockNamespaces(fixture, failures)
+    expect(failures.some((row) => row.includes('must match'))).toBe(true)
+    fs.rmSync(path.dirname(fixture), { recursive: true, force: true })
   })
 })
 

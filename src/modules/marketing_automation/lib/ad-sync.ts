@@ -113,7 +113,7 @@ export async function saveAdSyncRuleDraft(
 }
 
 export async function activateAdSyncRule(em: EntityManager, scope: Scope, ruleId: string) {
-  return withMarketingXactLock(em, `ad-sync:${ruleId}`, async (tx) => {
+  return withMarketingXactLock(em, `ad_sync:${ruleId}`, async (tx) => {
     const rule = await findOneWithDecryption(tx, MarketingAdSyncRule, { ...scope, id: ruleId }, undefined, scope)
     if (!rule) return null
     rule.status = 'active'
@@ -209,7 +209,7 @@ async function deliverDelta(
 }
 
 export async function runAdSyncDelta(em: EntityManager, scope: Scope, ruleId: string, now: Date) {
-  return withMarketingXactLock(em, `ad-sync:${ruleId}`, (tx) => runAdSyncDeltaLocked(tx, scope, ruleId, now))
+  return withMarketingXactLock(em, `ad_sync:${ruleId}`, (tx) => runAdSyncDeltaLocked(tx, scope, ruleId, now))
 }
 
 async function runAdSyncDeltaLocked(em: EntityManager, scope: Scope, ruleId: string, now: Date) {

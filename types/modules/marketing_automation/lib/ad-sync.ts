@@ -99,7 +99,7 @@ export async function saveAdSyncRuleDraft(em: EntityManager, scope: Scope, input
     return rule;
 }
 export async function activateAdSyncRule(em: EntityManager, scope: Scope, ruleId: string) {
-    return withMarketingXactLock(em, `ad-sync:${ruleId}`, async (tx) => {
+    return withMarketingXactLock(em, `ad_sync:${ruleId}`, async (tx) => {
         const rule = await findOneWithDecryption(tx, MarketingAdSyncRule, { ...scope, id: ruleId }, undefined, scope);
         if (!rule)
             return null;
@@ -202,7 +202,7 @@ async function deliverDelta(connection: MarketingAdSyncConnection | null, payloa
     return { ok: true, matchRate: 0.7 };
 }
 export async function runAdSyncDelta(em: EntityManager, scope: Scope, ruleId: string, now: Date) {
-    return withMarketingXactLock(em, `ad-sync:${ruleId}`, (tx) => runAdSyncDeltaLocked(tx, scope, ruleId, now));
+    return withMarketingXactLock(em, `ad_sync:${ruleId}`, (tx) => runAdSyncDeltaLocked(tx, scope, ruleId, now));
 }
 async function runAdSyncDeltaLocked(em: EntityManager, scope: Scope, ruleId: string, now: Date) {
     const rule = await findOneWithDecryption(em, MarketingAdSyncRule, { ...scope, id: ruleId }, undefined, scope);
