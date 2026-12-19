@@ -1,0 +1,125 @@
+import { NextResponse } from "next/server";
+import type { EntityManager } from "@mikro-orm/postgresql";
+import { getAuthFromRequest } from "@open-mercato/shared/lib/auth/server";
+import { organizationScopeRequiredResponse, resolveActiveOrganizationId } from "@open-mercato/shared/lib/auth/organizationScope";
+import { createRequestContainer } from "@open-mercato/shared/lib/di/container";
+import { MarketingCampaign, MarketingCampaignRun, MarketingConsent, MarketingCustomerScoreEntry, MarketingMessageSend } from "../../../data/entities.js";
+import { isMissingRelation, loadSubjectDealFacts, subjectHasOpenDeal } from "../../../lib/crm/deal-read.js";
+import { CUSTOMER_DEAL_PEOPLE, CUSTOMER_ENTITIES, CUSTOMER_PERSON_COMPANY_LINKS } from "../../../lib/external/tables.js";
+const routeMetadata = {
+    GET: { requireAuth: true, requireFeatures: ['marketing_automation.runs.view'] },
+};
+export const metadata = routeMetadata;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+async function personIdsFor(em: EntityManager, scope: {
+    tenantId: string;
+    organizationId: string;
+}, entityType: string, entityId: string): Promise<string[]> {
+    if (entityType === 'person')
+        return [entityId];
+    try {
+        if (entityType === 'company') {
+            const rows = await em.execute<Array<{
+                person_entity_id: string;
+            }>>(`select link.person_entity_id
+           from ${CUSTOMER_PERSON_COMPANY_LINKS} link
+           join ${CUSTOMER_ENTITIES} e on e.id = link.person_entity_id
+          where link.company_entity_id = ?
+            and link.tenant_id = ? and link.organization_id = ?
+            and link.deleted_at is null
+            and e.deleted_at is null
+          limit 50`, [entityId, scope.tenantId, scope.organizationId]);
+            return rows.map((row) => row.person_entity_id);
+        }
+        const rows = await em.execute<Array<{
+            person_entity_id: string;
+        }>>(`select l.person_entity_id
+         from ${CUSTOMER_DEAL_PEOPLE} l
+         join ${CUSTOMER_ENTITIES} e on e.id = l.person_entity_id
+        where l.deal_id = ?
+          and e.tenant_id = ? and e.organization_id = ?
+          and e.deleted_at is null
+        limit 50`, [entityId, scope.tenantId, scope.organizationId]);
+        return rows.map((row) => row.person_entity_id);
+    }
+    catch (error) {
+        if (isMissingRelation(error))
+            return [];
+        throw error;
+    }
+}
+export async function GET(req: Request) {
+    const auth = await getAuthFromRequest(req);
+    if (!auth?.tenantId)
+        return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    const organizationId = resolveActiveOrganizationId(auth);
+    if (!organizationId)
+        return organizationScopeRequiredResponse();
+    const url = new URL(req.url);
+    const entityType = url.searchParams.get('entityType') ?? url.searchParams.get('resourceKind') ?? '';
+    const entityId = url.searchParams.get('entityId') ?? url.searchParams.get('resourceId') ?? '';
+    const normalized = entityType.replace('customers.', '');
+    if (!['person', 'company', 'deal'].includes(normalized) || !UUID.test(entityId)) {
+        return NextResponse.json({ error: 'Invalid entity', code: 'marketing_automation.validation.invalidPayload' }, { status: 400 });
+    }
+    const container = await createRequestContainer();
+    const em = container.resolve<EntityManager>('em');
+    const scope = { tenantId: auth.tenantId, organizationId };
+    const people = await personIdsFor(em, scope, normalized, entityId);
+    if (people.length === 0) {
+        return NextResponse.json({
+            entityType: normalized,
+            entityId,
+            people: [],
+            journeys: [],
+            messages: [],
+            consent: [],
+            openDeal: false,
+        });
+    }
+    const [runs, sends, consents, deals, openDeal, scores] = await Promise.all([
+        em.find(MarketingCampaignRun, { ...scope, subjectEntityId: { $in: people } }, { orderBy: { startedAt: 'DESC' }, limit: 20 }),
+        em.find(MarketingMessageSend, { ...scope, subjectEntityId: { $in: people } }, { orderBy: { sentAt: 'DESC' }, limit: 20 }),
+        em.find(MarketingConsent, { ...scope, subjectEntityId: { $in: people } }),
+        loadSubjectDealFacts(em, people[0], scope, new Date()),
+        subjectHasOpenDeal(em, people[0], scope),
+        em.find(MarketingCustomerScoreEntry, { ...scope, subjectEntityId: { $in: people } }),
+    ]);
+    const score = Math.max(0, Math.min(100, scores.reduce((sum, row) => sum + row.points, 0)));
+    const campaignIds = [...new Set(runs.map((run) => run.campaignId))];
+    const campaigns = campaignIds.length
+        ? await em.find(MarketingCampaign, { ...scope, id: { $in: campaignIds } })
+        : [];
+    const names = new Map(campaigns.map((campaign) => [campaign.id, campaign.name]));
+    return NextResponse.json({
+        entityType: normalized,
+        entityId,
+        people,
+        openDeal,
+        score,
+        deals,
+        consent: consents.map((row) => ({
+            subjectEntityId: row.subjectEntityId,
+            channel: row.channel,
+            state: row.state,
+            source: row.source,
+        })),
+        journeys: runs.map((run) => ({
+            id: run.id,
+            campaignId: run.campaignId,
+            campaignName: names.get(run.campaignId) ?? null,
+            subjectEntityId: run.subjectEntityId,
+            status: run.status,
+            currentStepId: run.currentStepId ?? null,
+            startedAt: run.startedAt.toISOString(),
+        })),
+        messages: sends.map((send) => ({
+            id: send.id,
+            subjectEntityId: send.subjectEntityId,
+            channel: send.channel,
+            status: send.status,
+            suppressionReason: send.suppressionReason ?? null,
+            sentAt: send.sentAt.toISOString(),
+        })),
+    });
+}

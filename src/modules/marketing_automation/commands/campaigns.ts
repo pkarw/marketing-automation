@@ -299,7 +299,11 @@ async function replaceTriggers(
       scheduleValue: schedule ? trigger.scheduleValue : null,
       reentryAfterDays: schedule ? trigger.reentryAfterDays : null,
       sweepSource: schedule ? trigger.sweepSource : null,
-      sweepParams: schedule ? trigger.sweepParams : null,
+      sweepParams: schedule
+        ? trigger.sweepParams
+        : trigger.kind === 'event' && trigger.filters
+          ? trigger.filters
+          : null,
       lastSweptAt: schedule ? sweptAt.get(sweepClockKey(trigger.sweepSource, trigger.scheduleValue)) ?? null : null,
     })
     em.persist(row)

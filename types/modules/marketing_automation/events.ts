@@ -14,6 +14,10 @@ const events = [
     { id: 'marketing_automation.referral.converted', label: 'Referral Converted', entity: 'referral', category: 'lifecycle' },
     // Something outside the platform asking a campaign to run
     { id: 'marketing_automation.inbound.received', label: 'Inbound Hook Received', entity: 'inbound_hook', category: 'lifecycle' },
+    { id: 'marketing_automation.form.submitted', label: 'Form Submitted', entity: 'form', category: 'lifecycle' },
+    { id: 'marketing_automation.doi.confirmed', label: 'Double Opt-In Confirmed', entity: 'form', category: 'lifecycle' },
+    { id: 'marketing_automation.email.bounced', label: 'Email Bounced', entity: 'message', category: 'lifecycle' },
+    { id: 'marketing_automation.email.complained', label: 'Email Complaint', entity: 'message', category: 'lifecycle' },
     /**
      * A campaign step asking the outside world to do something.
      *

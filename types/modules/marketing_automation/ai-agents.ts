@@ -32,6 +32,16 @@ const ALLOWED_TOOLS: readonly string[] = [
     'marketing_automation.update_broadcast',
     'marketing_automation.create_email_template',
     'marketing_automation.update_email_template',
+    'marketing_automation.list_forms',
+    'marketing_automation.create_form_draft',
+    'marketing_automation.update_form_draft',
+    'marketing_automation.list_static_lists',
+    'marketing_automation.create_static_list',
+    'marketing_automation.preview_csv_import',
+    'marketing_automation.get_crm_engagement',
+    'marketing_automation.get_smart_guard_settings',
+    'marketing_automation.get_deliverability_health',
+    'marketing_automation.list_suppressions',
 ];
 const SYSTEM_PROMPT = [
     'ROLE',

@@ -58,7 +58,13 @@ export async function GET(req: Request) {
     definition,
     // Same shape the save endpoint accepts, so an export is a valid import without translation.
     triggers: triggers.map((trigger) => (trigger.kind === 'event'
-      ? { kind: 'event' as const, eventId: trigger.eventId }
+      ? {
+          kind: 'event' as const,
+          eventId: trigger.eventId,
+          ...(trigger.sweepParams && Object.keys(trigger.sweepParams).length > 0
+            ? { filters: trigger.sweepParams }
+            : {}),
+        }
       : {
           kind: 'schedule' as const,
           scheduleValue: trigger.scheduleValue,

@@ -1,0 +1,65 @@
+import { NextResponse } from "next/server";
+import { z } from "zod";
+import { getAuthFromRequest } from "@open-mercato/shared/lib/auth/server";
+import { organizationScopeRequiredResponse, resolveActiveOrganizationId } from "@open-mercato/shared/lib/auth/organizationScope";
+import { createRequestContainer } from "@open-mercato/shared/lib/di/container";
+import { analyzeSms } from "../../lib/engine/sms-segments.js";
+import { substitutePreviewSamples } from "../../lib/email/preview-samples.js";
+export const metadata = {
+    GET: { requireAuth: true, requireFeatures: ['marketing_automation.campaigns.view'] },
+    PUT: { requireAuth: true, requireFeatures: ['marketing_automation.campaigns.manage'] },
+    POST: { requireAuth: true, requireFeatures: ['marketing_automation.test_dispatch'] },
+};
+const CONFIG = 'smsChannel';
+const schema = z.object({
+    provider: z.enum(['twilio', 'vonage', 'custom']).default('twilio'),
+    senderId: z.string().max(20).default(''),
+    quietHoursEnabled: z.boolean().default(true),
+    quietStart: z.string().max(5).default('21:00'),
+    quietEnd: z.string().max(5).default('08:00'),
+});
+async function scopeOf(req) {
+    const auth = await getAuthFromRequest(req);
+    if (!auth?.tenantId)
+        return { error: NextResponse.json({ error: 'Unauthorized' }, { status: 401 }) };
+    const organizationId = resolveActiveOrganizationId(auth);
+    if (!organizationId)
+        return { error: organizationScopeRequiredResponse() };
+    return { auth, organizationId };
+}
+export async function GET(req) {
+    const ctx = await scopeOf(req);
+    if ('error' in ctx && ctx.error)
+        return ctx.error;
+    const container = await createRequestContainer();
+    const service = container.resolve('moduleConfigService');
+    const stored = await service.getValue('marketing_automation', CONFIG, {
+        defaultValue: schema.parse({}),
+        scope: { tenantId: ctx.auth.tenantId, organizationId: ctx.organizationId },
+    }).catch(() => schema.parse({}));
+    const connected = Boolean(process.env.OM_MARKETING_SMS_ACCOUNT_SID && process.env.OM_MARKETING_SMS_AUTH_TOKEN && process.env.OM_MARKETING_SMS_FROM);
+    return NextResponse.json({ ...(stored ?? schema.parse({})), connected });
+}
+export async function PUT(req) {
+    const ctx = await scopeOf(req);
+    if ('error' in ctx && ctx.error)
+        return ctx.error;
+    const parsed = schema.safeParse(await req.json().catch(() => null));
+    if (!parsed.success)
+        return NextResponse.json({ error: 'Invalid request body' }, { status: 400 });
+    const container = await createRequestContainer();
+    const service = container.resolve('moduleConfigService');
+    if (service.setValue) {
+        await service.setValue('marketing_automation', CONFIG, parsed.data, { tenantId: ctx.auth.tenantId, organizationId: ctx.organizationId });
+    }
+    return NextResponse.json({ ok: true });
+}
+export async function POST(req) {
+    const ctx = await scopeOf(req);
+    if ('error' in ctx && ctx.error)
+        return ctx.error;
+    const body = await req.json().catch(() => null);
+    const message = substitutePreviewSamples(body?.message ?? '');
+    const stats = analyzeSms(message);
+    return NextResponse.json({ ok: true, dryRun: !process.env.OM_MARKETING_SMS_ACCOUNT_SID, preview: message, stats });
+}

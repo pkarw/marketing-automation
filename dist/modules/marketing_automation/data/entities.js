@@ -7,7 +7,7 @@ var __decorate = (this && this.__decorate) || function (decorators, target, key,
 var __metadata = (this && this.__metadata) || function (k, v) {
     if (typeof Reflect === "object" && typeof Reflect.metadata === "function") return Reflect.metadata(k, v);
 };
-var _a, _b, _c, _d, _e, _f, _g, _h, _j, _k, _l, _m, _o, _p, _q, _r, _s, _t, _u, _v, _w, _x, _y, _z, _0, _1, _2, _3, _4, _5, _6, _7, _8, _9, _10, _11, _12, _13, _14, _15, _16, _17, _18, _19, _20, _21, _22, _23, _24, _25, _26, _27, _28, _29, _30, _31, _32, _33, _34, _35, _36, _37, _38, _39, _40, _41, _42, _43, _44, _45, _46, _47, _48, _49, _50, _51, _52, _53, _54, _55, _56, _57, _58, _59, _60, _61, _62, _63, _64, _65, _66, _67, _68, _69, _70;
+var _a, _b, _c, _d, _e, _f, _g, _h, _j, _k, _l, _m, _o, _p, _q, _r, _s, _t, _u, _v, _w, _x, _y, _z, _0, _1, _2, _3, _4, _5, _6, _7, _8, _9, _10, _11, _12, _13, _14, _15, _16, _17, _18, _19, _20, _21, _22, _23, _24, _25, _26, _27, _28, _29, _30, _31, _32, _33, _34, _35, _36, _37, _38, _39, _40, _41, _42, _43, _44, _45, _46, _47, _48, _49, _50, _51, _52, _53, _54, _55, _56, _57, _58, _59, _60, _61, _62, _63, _64, _65, _66, _67, _68, _69, _70, _71, _72, _73, _74, _75, _76, _77, _78, _79, _80, _81, _82, _83, _84, _85, _86;
 import { OptionalProps } from "@mikro-orm/core";
 import { Entity, Index, PrimaryKey, Property, Unique } from "@mikro-orm/decorators/legacy";
 /**
@@ -1823,3 +1823,375 @@ MarketingEmailTemplate = __decorate([
     Index({ name: 'marketing_email_templates_scope_idx', properties: ['tenantId', 'organizationId', 'deletedAt'] })
 ], MarketingEmailTemplate);
 export { MarketingEmailTemplate };
+let MarketingStaticList = class MarketingStaticList {
+    constructor() {
+        this.source = 'manual';
+        this.memberCount = 0;
+    }
+};
+__decorate([
+    PrimaryKey({ type: 'uuid', defaultRaw: 'gen_random_uuid()' }),
+    __metadata("design:type", String)
+], MarketingStaticList.prototype, "id", void 0);
+__decorate([
+    Property({ name: 'tenant_id', type: 'uuid' }),
+    __metadata("design:type", String)
+], MarketingStaticList.prototype, "tenantId", void 0);
+__decorate([
+    Property({ name: 'organization_id', type: 'uuid' }),
+    __metadata("design:type", String)
+], MarketingStaticList.prototype, "organizationId", void 0);
+__decorate([
+    Property({ type: 'text' }),
+    __metadata("design:type", String)
+], MarketingStaticList.prototype, "name", void 0);
+__decorate([
+    Property({ type: 'text', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingStaticList.prototype, "description", void 0);
+__decorate([
+    Property({ type: 'text', default: 'manual' }),
+    __metadata("design:type", String)
+], MarketingStaticList.prototype, "source", void 0);
+__decorate([
+    Property({ name: 'member_count', type: 'integer', default: 0 }),
+    __metadata("design:type", Number)
+], MarketingStaticList.prototype, "memberCount", void 0);
+__decorate([
+    Property({ type: 'text', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingStaticList.prototype, "origin", void 0);
+__decorate([
+    Property({ name: 'created_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() }),
+    __metadata("design:type", typeof (_71 = typeof Date !== "undefined" && Date) === "function" ? _71 : Object)
+], MarketingStaticList.prototype, "createdAt", void 0);
+__decorate([
+    Property({ name: 'updated_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date(), onUpdate: () => new Date() }),
+    __metadata("design:type", typeof (_72 = typeof Date !== "undefined" && Date) === "function" ? _72 : Object)
+], MarketingStaticList.prototype, "updatedAt", void 0);
+__decorate([
+    Property({ name: 'deleted_at', type: Date, nullable: true }),
+    __metadata("design:type", Object)
+], MarketingStaticList.prototype, "deletedAt", void 0);
+MarketingStaticList = __decorate([
+    Entity({ tableName: 'marketing_static_lists' }),
+    Index({ name: 'marketing_static_lists_scope_idx', properties: ['tenantId', 'organizationId', 'deletedAt'] })
+], MarketingStaticList);
+export { MarketingStaticList };
+let MarketingStaticListMember = class MarketingStaticListMember {
+};
+__decorate([
+    PrimaryKey({ type: 'uuid', defaultRaw: 'gen_random_uuid()' }),
+    __metadata("design:type", String)
+], MarketingStaticListMember.prototype, "id", void 0);
+__decorate([
+    Property({ name: 'tenant_id', type: 'uuid' }),
+    __metadata("design:type", String)
+], MarketingStaticListMember.prototype, "tenantId", void 0);
+__decorate([
+    Property({ name: 'organization_id', type: 'uuid' }),
+    __metadata("design:type", String)
+], MarketingStaticListMember.prototype, "organizationId", void 0);
+__decorate([
+    Property({ name: 'list_id', type: 'uuid' }),
+    __metadata("design:type", String)
+], MarketingStaticListMember.prototype, "listId", void 0);
+__decorate([
+    Property({ name: 'contact_id', type: 'uuid', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingStaticListMember.prototype, "contactId", void 0);
+__decorate([
+    Property({ type: 'text' }),
+    __metadata("design:type", String)
+], MarketingStaticListMember.prototype, "email", void 0);
+__decorate([
+    Property({ name: 'normalized_email_hash', type: 'text' }),
+    __metadata("design:type", String)
+], MarketingStaticListMember.prototype, "normalizedEmailHash", void 0);
+__decorate([
+    Property({ name: 'consent_status', type: 'text' }),
+    __metadata("design:type", String)
+], MarketingStaticListMember.prototype, "consentStatus", void 0);
+__decorate([
+    Property({ name: 'consent_source', type: 'text', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingStaticListMember.prototype, "consentSource", void 0);
+__decorate([
+    Property({ name: 'added_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() }),
+    __metadata("design:type", typeof (_74 = typeof Date !== "undefined" && Date) === "function" ? _74 : Object)
+], MarketingStaticListMember.prototype, "addedAt", void 0);
+MarketingStaticListMember = __decorate([
+    Entity({ tableName: 'marketing_static_list_members' }),
+    Unique({ name: 'marketing_static_list_members_email_uq', properties: ['tenantId', 'organizationId', 'listId', 'normalizedEmailHash'] }),
+    Index({ name: 'marketing_static_list_members_list_idx', properties: ['tenantId', 'organizationId', 'listId'] })
+], MarketingStaticListMember);
+export { MarketingStaticListMember };
+let MarketingForm = class MarketingForm {
+    constructor() {
+        this.fields = [];
+        this.doubleOptInEnabled = true;
+        this.status = 'draft';
+    }
+};
+__decorate([
+    PrimaryKey({ type: 'uuid', defaultRaw: 'gen_random_uuid()' }),
+    __metadata("design:type", String)
+], MarketingForm.prototype, "id", void 0);
+__decorate([
+    Property({ name: 'tenant_id', type: 'uuid' }),
+    __metadata("design:type", String)
+], MarketingForm.prototype, "tenantId", void 0);
+__decorate([
+    Property({ name: 'organization_id', type: 'uuid' }),
+    __metadata("design:type", String)
+], MarketingForm.prototype, "organizationId", void 0);
+__decorate([
+    Property({ type: 'text' }),
+    __metadata("design:type", String)
+], MarketingForm.prototype, "slug", void 0);
+__decorate([
+    Property({ type: 'text' }),
+    __metadata("design:type", String)
+], MarketingForm.prototype, "title", void 0);
+__decorate([
+    Property({ type: 'text', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingForm.prototype, "description", void 0);
+__decorate([
+    Property({ type: 'jsonb' }),
+    __metadata("design:type", Array)
+], MarketingForm.prototype, "fields", void 0);
+__decorate([
+    Property({ name: 'consent_text', type: 'text', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingForm.prototype, "consentText", void 0);
+__decorate([
+    Property({ name: 'double_opt_in_enabled', type: 'boolean', default: true }),
+    __metadata("design:type", Boolean)
+], MarketingForm.prototype, "doubleOptInEnabled", void 0);
+__decorate([
+    Property({ name: 'confirmation_email_subject', type: 'text', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingForm.prototype, "confirmationEmailSubject", void 0);
+__decorate([
+    Property({ name: 'confirmation_email_document', type: 'jsonb', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingForm.prototype, "confirmationEmailDocument", void 0);
+__decorate([
+    Property({ name: 'thank_you_message', type: 'text', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingForm.prototype, "thankYouMessage", void 0);
+__decorate([
+    Property({ name: 'redirect_url', type: 'text', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingForm.prototype, "redirectUrl", void 0);
+__decorate([
+    Property({ name: 'static_list_id', type: 'uuid', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingForm.prototype, "staticListId", void 0);
+__decorate([
+    Property({ name: 'trigger_journey_id', type: 'uuid', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingForm.prototype, "triggerJourneyId", void 0);
+__decorate([
+    Property({ type: 'text', default: 'draft' }),
+    __metadata("design:type", String)
+], MarketingForm.prototype, "status", void 0);
+__decorate([
+    Property({ type: 'text', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingForm.prototype, "origin", void 0);
+__decorate([
+    Property({ name: 'reviewed_at', type: Date, nullable: true }),
+    __metadata("design:type", Object)
+], MarketingForm.prototype, "reviewedAt", void 0);
+__decorate([
+    Property({ name: 'created_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() }),
+    __metadata("design:type", typeof (_77 = typeof Date !== "undefined" && Date) === "function" ? _77 : Object)
+], MarketingForm.prototype, "createdAt", void 0);
+__decorate([
+    Property({ name: 'updated_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date(), onUpdate: () => new Date() }),
+    __metadata("design:type", typeof (_78 = typeof Date !== "undefined" && Date) === "function" ? _78 : Object)
+], MarketingForm.prototype, "updatedAt", void 0);
+MarketingForm = __decorate([
+    Entity({ tableName: 'marketing_forms' }),
+    Unique({ name: 'marketing_forms_slug_uq', properties: ['tenantId', 'organizationId', 'slug'] }),
+    Index({ name: 'marketing_forms_scope_idx', properties: ['tenantId', 'organizationId', 'status'] })
+], MarketingForm);
+export { MarketingForm };
+let MarketingFormSubmission = class MarketingFormSubmission {
+    constructor() {
+        this.payload = {};
+        this.status = 'pending_doi';
+    }
+};
+__decorate([
+    PrimaryKey({ type: 'uuid', defaultRaw: 'gen_random_uuid()' }),
+    __metadata("design:type", String)
+], MarketingFormSubmission.prototype, "id", void 0);
+__decorate([
+    Property({ name: 'tenant_id', type: 'uuid' }),
+    __metadata("design:type", String)
+], MarketingFormSubmission.prototype, "tenantId", void 0);
+__decorate([
+    Property({ name: 'organization_id', type: 'uuid' }),
+    __metadata("design:type", String)
+], MarketingFormSubmission.prototype, "organizationId", void 0);
+__decorate([
+    Property({ name: 'form_id', type: 'uuid' }),
+    __metadata("design:type", String)
+], MarketingFormSubmission.prototype, "formId", void 0);
+__decorate([
+    Property({ type: 'text' }),
+    __metadata("design:type", String)
+], MarketingFormSubmission.prototype, "email", void 0);
+__decorate([
+    Property({ name: 'normalized_email_hash', type: 'text' }),
+    __metadata("design:type", String)
+], MarketingFormSubmission.prototype, "normalizedEmailHash", void 0);
+__decorate([
+    Property({ type: 'jsonb' }),
+    __metadata("design:type", typeof (_79 = typeof Record !== "undefined" && Record) === "function" ? _79 : Object)
+], MarketingFormSubmission.prototype, "payload", void 0);
+__decorate([
+    Property({ type: 'text', default: 'pending_doi' }),
+    __metadata("design:type", String)
+], MarketingFormSubmission.prototype, "status", void 0);
+__decorate([
+    Property({ name: 'contact_id', type: 'uuid', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingFormSubmission.prototype, "contactId", void 0);
+__decorate([
+    Property({ name: 'ip_hash', type: 'text', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingFormSubmission.prototype, "ipHash", void 0);
+__decorate([
+    Property({ name: 'user_agent', type: 'text', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingFormSubmission.prototype, "userAgent", void 0);
+__decorate([
+    Property({ name: 'submitted_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() }),
+    __metadata("design:type", typeof (_80 = typeof Date !== "undefined" && Date) === "function" ? _80 : Object)
+], MarketingFormSubmission.prototype, "submittedAt", void 0);
+__decorate([
+    Property({ name: 'confirmed_at', type: Date, nullable: true }),
+    __metadata("design:type", Object)
+], MarketingFormSubmission.prototype, "confirmedAt", void 0);
+MarketingFormSubmission = __decorate([
+    Entity({ tableName: 'marketing_form_submissions' }),
+    Index({ name: 'marketing_form_submissions_form_idx', properties: ['tenantId', 'organizationId', 'formId'] })
+], MarketingFormSubmission);
+export { MarketingFormSubmission };
+let MarketingDoiToken = class MarketingDoiToken {
+};
+__decorate([
+    PrimaryKey({ type: 'uuid', defaultRaw: 'gen_random_uuid()' }),
+    __metadata("design:type", String)
+], MarketingDoiToken.prototype, "id", void 0);
+__decorate([
+    Property({ name: 'tenant_id', type: 'uuid' }),
+    __metadata("design:type", String)
+], MarketingDoiToken.prototype, "tenantId", void 0);
+__decorate([
+    Property({ name: 'organization_id', type: 'uuid' }),
+    __metadata("design:type", String)
+], MarketingDoiToken.prototype, "organizationId", void 0);
+__decorate([
+    Property({ name: 'submission_id', type: 'uuid' }),
+    __metadata("design:type", String)
+], MarketingDoiToken.prototype, "submissionId", void 0);
+__decorate([
+    Property({ name: 'token_hash', type: 'text' }),
+    __metadata("design:type", String)
+], MarketingDoiToken.prototype, "tokenHash", void 0);
+__decorate([
+    Property({ type: 'text' }),
+    __metadata("design:type", String)
+], MarketingDoiToken.prototype, "email", void 0);
+__decorate([
+    Property({ name: 'expires_at', type: Date }),
+    __metadata("design:type", typeof (_82 = typeof Date !== "undefined" && Date) === "function" ? _82 : Object)
+], MarketingDoiToken.prototype, "expiresAt", void 0);
+__decorate([
+    Property({ name: 'consumed_at', type: Date, nullable: true }),
+    __metadata("design:type", Object)
+], MarketingDoiToken.prototype, "consumedAt", void 0);
+__decorate([
+    Property({ name: 'created_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() }),
+    __metadata("design:type", typeof (_84 = typeof Date !== "undefined" && Date) === "function" ? _84 : Object)
+], MarketingDoiToken.prototype, "createdAt", void 0);
+MarketingDoiToken = __decorate([
+    Entity({ tableName: 'marketing_doi_tokens' }),
+    Index({ name: 'marketing_doi_tokens_hash_idx', properties: ['tokenHash'] })
+], MarketingDoiToken);
+export { MarketingDoiToken };
+let MarketingEmailSuppression = class MarketingEmailSuppression {
+};
+__decorate([
+    PrimaryKey({ type: 'uuid', defaultRaw: 'gen_random_uuid()' }),
+    __metadata("design:type", String)
+], MarketingEmailSuppression.prototype, "id", void 0);
+__decorate([
+    Property({ name: 'tenant_id', type: 'uuid' }),
+    __metadata("design:type", String)
+], MarketingEmailSuppression.prototype, "tenantId", void 0);
+__decorate([
+    Property({ name: 'organization_id', type: 'uuid' }),
+    __metadata("design:type", String)
+], MarketingEmailSuppression.prototype, "organizationId", void 0);
+__decorate([
+    Property({ name: 'email_hash', type: 'text' }),
+    __metadata("design:type", String)
+], MarketingEmailSuppression.prototype, "emailHash", void 0);
+__decorate([
+    Property({ type: 'text' }),
+    __metadata("design:type", String)
+], MarketingEmailSuppression.prototype, "reason", void 0);
+__decorate([
+    Property({ type: 'text' }),
+    __metadata("design:type", String)
+], MarketingEmailSuppression.prototype, "source", void 0);
+__decorate([
+    Property({ name: 'created_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() }),
+    __metadata("design:type", typeof (_85 = typeof Date !== "undefined" && Date) === "function" ? _85 : Object)
+], MarketingEmailSuppression.prototype, "createdAt", void 0);
+MarketingEmailSuppression = __decorate([
+    Entity({ tableName: 'marketing_email_suppressions' }),
+    Unique({ name: 'marketing_email_suppressions_hash_uq', properties: ['tenantId', 'organizationId', 'emailHash'] })
+], MarketingEmailSuppression);
+export { MarketingEmailSuppression };
+let MarketingEspEvent = class MarketingEspEvent {
+};
+__decorate([
+    PrimaryKey({ type: 'uuid', defaultRaw: 'gen_random_uuid()' }),
+    __metadata("design:type", String)
+], MarketingEspEvent.prototype, "id", void 0);
+__decorate([
+    Property({ name: 'tenant_id', type: 'uuid' }),
+    __metadata("design:type", String)
+], MarketingEspEvent.prototype, "tenantId", void 0);
+__decorate([
+    Property({ name: 'organization_id', type: 'uuid' }),
+    __metadata("design:type", String)
+], MarketingEspEvent.prototype, "organizationId", void 0);
+__decorate([
+    Property({ type: 'text' }),
+    __metadata("design:type", String)
+], MarketingEspEvent.prototype, "provider", void 0);
+__decorate([
+    Property({ name: 'event_key', type: 'text' }),
+    __metadata("design:type", String)
+], MarketingEspEvent.prototype, "eventKey", void 0);
+__decorate([
+    Property({ type: 'text' }),
+    __metadata("design:type", String)
+], MarketingEspEvent.prototype, "kind", void 0);
+__decorate([
+    Property({ name: 'created_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() }),
+    __metadata("design:type", typeof (_86 = typeof Date !== "undefined" && Date) === "function" ? _86 : Object)
+], MarketingEspEvent.prototype, "createdAt", void 0);
+MarketingEspEvent = __decorate([
+    Entity({ tableName: 'marketing_esp_events' }),
+    Unique({ name: 'marketing_esp_events_key_uq', properties: ['tenantId', 'organizationId', 'provider', 'eventKey'] })
+], MarketingEspEvent);
+export { MarketingEspEvent };

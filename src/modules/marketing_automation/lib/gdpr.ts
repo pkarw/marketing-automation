@@ -17,6 +17,7 @@ import {
   MarketingSurveyPrompt,
   MarketingEmailIndex,
   MarketingRunWait,
+  MarketingStaticListMember,
 } from '../data/entities.js'
 import type { SubjectScope } from './subject-document.js'
 
@@ -493,6 +494,7 @@ async function eraseWithin(
   )
 
   const emailIndex = await em.nativeUpdate(MarketingEmailIndex, scoped, { subjectEntityId: null })
+  await em.nativeUpdate(MarketingStaticListMember, { ...scoped, contactId: subjectEntityId }, { contactId: null, email: '' })
   const runWaits = await em.nativeUpdate(MarketingRunWait, scoped, { subjectEntityId: null })
 
   const consentKept = await em.count(MarketingConsent, scoped)
@@ -565,4 +567,5 @@ export const SUBJECT_DATA_TABLES = [
   'marketing_inbound_requests',
   'marketing_email_index',
   'marketing_run_waits',
+  'marketing_static_list_members',
 ] as const

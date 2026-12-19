@@ -43,7 +43,13 @@ function serializeTriggers(triggers: MarketingCampaignTrigger[]): unknown[] {
             sweepSource: trigger.sweepSource ?? null,
             sweepParams: trigger.sweepParams ?? null,
         }
-        : { kind: 'event' as const, eventId: trigger.eventId ?? null }));
+        : {
+            kind: 'event' as const,
+            eventId: trigger.eventId ?? null,
+            ...(trigger.sweepParams && Object.keys(trigger.sweepParams).length > 0
+                ? { filters: trigger.sweepParams }
+                : {}),
+        }));
 }
 /**
  * Writes the revision for a save that has already committed.

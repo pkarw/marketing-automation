@@ -180,11 +180,15 @@ describe('eraseSubjectData', () => {
     expect(updates.map((entry) => entry.entity).sort()).toEqual([
       'MarketingCampaignRun', 'MarketingCustomerScoreEntry', 'MarketingEmailIndex', 'MarketingMessageSend',
       'MarketingReferralCode', 'MarketingReferralRedemption', 'MarketingReferralRedemption',
-      'MarketingRunWait',
+      'MarketingRunWait', 'MarketingStaticListMember',
       'MarketingSurveyPrompt',
     ])
     for (const entry of updates) {
       if (entry.entity.startsWith('MarketingReferral')) continue
+      if (entry.entity === 'MarketingStaticListMember') {
+        expect(entry.data).toMatchObject({ contactId: null })
+        continue
+      }
       expect(entry.data).toMatchObject({ subjectEntityId: null })
       expect(entry.where).toMatchObject({ tenantId: 't1', organizationId: 'o1', subjectEntityId: 'c1' })
     }
@@ -288,6 +292,7 @@ describe('eraseSubjectData', () => {
       'marketing_inbound_requests',
       'marketing_email_index',
       'marketing_run_waits',
+      'marketing_static_list_members',
     ])
   })
 

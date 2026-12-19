@@ -1,0 +1,37 @@
+'use client';
+import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
+import * as React from "react";
+import Link from "next/link";
+import { Page, PageBody } from "@open-mercato/ui/backend/Page";
+import { Button } from "@open-mercato/ui/primitives/button";
+import { Input } from "@open-mercato/ui/primitives/input";
+import { Label } from "@open-mercato/ui/primitives/label";
+import { EmptyState } from "@open-mercato/ui/primitives/empty-state";
+import { Spinner } from "@open-mercato/ui/primitives/spinner";
+import { apiCall, apiCallOrThrow } from "@open-mercato/ui/backend/utils/apiCall";
+import { useT } from "@open-mercato/shared/lib/i18n/context";
+import { ACQUISITION_TABS, MarketingSubNav } from "../../../components/MarketingSubNav.js";
+import { useMarketingMutation } from "../../../components/useMarketingMutation.js";
+export default function FormsPage() {
+    const t = useT();
+    const runMutation = useMarketingMutation('forms');
+    const [rows, setRows] = React.useState([]);
+    const [loading, setLoading] = React.useState(true);
+    const [title, setTitle] = React.useState('');
+    const [slug, setSlug] = React.useState('');
+    const load = React.useCallback(async () => {
+        setLoading(true);
+        const result = await apiCall('/api/marketing_automation/forms');
+        if (result.ok && result.result)
+            setRows(result.result.items);
+        setLoading(false);
+    }, []);
+    React.useEffect(() => { void load(); }, [load]);
+    return (_jsx(Page, { children: _jsxs(PageBody, { children: [_jsx(MarketingSubNav, { items: ACQUISITION_TABS }), _jsxs("div", { className: "mb-4 flex flex-wrap items-end gap-2", children: [_jsxs("div", { children: [_jsx(Label, { htmlFor: "form-title", children: t('marketing_automation.forms.field.title', 'Title') }), _jsx(Input, { id: "form-title", value: title, onChange: (event) => setTitle(event.target.value) })] }), _jsxs("div", { children: [_jsx(Label, { htmlFor: "form-slug", children: t('marketing_automation.forms.field.slug', 'Slug') }), _jsx(Input, { id: "form-slug", value: slug, onChange: (event) => setSlug(event.target.value) })] }), _jsx(Button, { disabled: !title || !slug, onClick: () => {
+                                void runMutation(() => apiCallOrThrow('/api/marketing_automation/forms', {
+                                    method: 'POST',
+                                    headers: { 'content-type': 'application/json' },
+                                    body: JSON.stringify({ title, slug }),
+                                }).then(() => { setTitle(''); setSlug(''); return load(); }));
+                            }, children: t('marketing_automation.forms.create', 'New form') })] }), loading ? _jsx(Spinner, {}) : null, !loading && rows.length === 0 ? _jsx(EmptyState, { title: t('marketing_automation.forms.empty', 'No forms yet.') }) : null, _jsx("ul", { className: "space-y-2 text-sm", children: rows.map((row) => (_jsxs("li", { children: [_jsx(Link, { className: "underline", href: `/backend/marketing/forms/${row.id}`, children: row.title }), _jsxs("span", { className: "ml-2 text-muted-foreground", children: [row.status, " \u00B7 /lp/", row.slug] })] }, row.id))) })] }) }));
+}

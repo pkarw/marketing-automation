@@ -22,6 +22,7 @@ export { PLACED_ORDER_FILTER_SQL, PLACED_ORDER_FILTER_SQL_ALIASED, PLACED_ORDER_
 import { PLACED_ORDER_FILTER_SQL, PLACED_ORDER_FILTER_SQL_ALIASED, PLACED_ORDER_LINE_FILTER_SQL_ALIASED } from './order-filter.js'
 import { hasSales, readCapabilities } from './capabilities.js'
 import { loadConsentState } from './consent.js'
+import { isMissingRelation, loadSubjectDealFacts } from './crm/deal-read.js'
 import {
   CATALOG_PRODUCT_CATEGORIES,
   CATALOG_PRODUCT_CATEGORY_ASSIGNMENTS,
@@ -510,6 +511,7 @@ export async function buildSubjectDocument(
       engagement: { sent: 0, opened: 0, clicked: 0 },
       // No subject, so no membership. A segment describes a customer, and there is none here.
       segments: [],
+      staticLists: [],
       trigger,
       consent: { email: 'unrecorded' },
     }
@@ -536,7 +538,7 @@ export async function buildSubjectDocument(
    */
   const capabilities = await readCapabilities(em)
 
-  const [tags, orders, scorePoints, skus, categories, channels, locale, address, nps, engagement, emailConsent] = await Promise.all([
+  const [tags, orders, scorePoints, skus, categories, channels, locale, address, nps, engagement, emailConsent, deals, staticLists] = await Promise.all([
     loadTagSlugs(em, subjectEntityId, scope),
     capabilities.sales ? loadOrderAggregates(em, subjectEntityId, scope, now) : Promise.resolve(null),
     loadScorePoints(em, subjectEntityId, scope),
@@ -548,6 +550,8 @@ export async function buildSubjectDocument(
     loadLatestNps(em, subjectEntityId, scope),
     loadEngagement(em, subjectEntityId, scope, now),
     loadConsentState(em, subjectEntityId, scope, 'email'),
+    loadSubjectDealFacts(em, subjectEntityId, scope, now),
+    loadStaticListIds(em, subjectEntityId, scope),
   ])
 
   const tier = resolveTier(scorePoints, options?.tierThresholds)
@@ -594,6 +598,8 @@ export async function buildSubjectDocument(
     engagement,
     // Filled below, once the rest of the document exists: membership is computed FROM it.
     segments: [],
+    staticLists,
+    ...(deals ? { deals } : {}),
     trigger,
     // A missing row is its own state. Collapsing it into `subscribed` would make "explicitly opted in"
     // and "never asked" the same audience, which is the distinction the field exists to draw.
@@ -608,4 +614,25 @@ export async function buildSubjectDocument(
    */
   document.segments = computeSegmentSlugs(document, segmentDefinitions, now)
   return document
+}
+
+async function loadStaticListIds(
+  em: EntityManager,
+  subjectEntityId: string,
+  scope: SubjectScope,
+): Promise<string[]> {
+  try {
+    const rows = await em.execute<Array<{ list_id: string }>>(
+      `select list_id
+         from marketing_static_list_members
+        where tenant_id = ? and organization_id = ?
+          and contact_id = ?
+          and consent_status <> 'unsubscribed'`,
+      [scope.tenantId, scope.organizationId, subjectEntityId],
+    )
+    return rows.map((row) => row.list_id).filter(Boolean)
+  } catch (error) {
+    if (isMissingRelation(error)) return []
+    throw error
+  }
 }

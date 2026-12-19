@@ -42,6 +42,8 @@ const COMPLETE: SubjectDocument = {
     daysSinceEngaged: 9,
   },
   segments: ['lapsed-vip'],
+  staticLists: ['list-1'],
+  deals: { openCount: 1, openValue: 20, lastOutcome: 'won', daysSinceClosed: 4, stage: 'Won' },
   trigger: {},
   consent: { email: 'subscribed' },
   since: { orders: { count: 1, totalGross: 20 }, days: 3 },

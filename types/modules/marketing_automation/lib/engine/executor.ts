@@ -25,6 +25,14 @@ export type SendPolicy = {
     sendHour?: number | null;
     frequencyCap: FrequencyCap | null;
     quietHours: QuietHoursWindow | null;
+    /**
+     * Hold a promotional send while the person or their company has an open deal.
+     *
+     * Off unless the campaign or the tenant default says so. A service message leaves it unset.
+     */
+    pauseOnOpenDeal?: boolean;
+    /** How long a hold may last before the send is skipped. Ninety days when omitted. */
+    openDealHoldDays?: number;
 };
 /** The mutable part of a run, as a plain shape so the executor can be tested without a database. */
 export type RunState = {
@@ -70,7 +78,7 @@ export type RunTransition = {
     nextStepId: string | null;
     stepLog: StepOutcome[];
     context: AutomationContext;
-    reason: 'wait' | 'quiet_hours' | 'send_time' | 'paused' | 'event';
+    reason: 'wait' | 'quiet_hours' | 'send_time' | 'paused' | 'event' | 'open_deal';
 }
 /**
  * A step threw.
@@ -171,6 +179,13 @@ export type ExecutorSideEffects<TDeps> = {
      * asks for it — it is a query per send, and an unused one would be pure cost.
      */
     resolvePreferredSendHour(subjectEntityId: string | null | undefined): Promise<number | null>;
+    /**
+     * Whether this person, or a company they work at, has an open CRM deal.
+     *
+     * Absent in tests that never ask. A throw is treated as "no open deal": the guard must not
+     * stop a send because the deals table is missing.
+     */
+    hasOpenActiveDeal?(subjectEntityId: string | null | undefined): Promise<boolean>;
     /**
      * Which way an if/else goes. Absent in tests that never reach one; the executor then takes no.
      * A throw here is the caller's problem — the executor treats it as no, so a broken condition
@@ -281,6 +296,46 @@ export async function executeRun<TDeps>(run: RunState, steps: CampaignStep[], po
              * than deferring it, and records the suppression so the reason is visible in reporting instead of
              * the message simply never appearing.
              */
+            if (policy.pauseOnOpenDeal && effects.hasOpenActiveDeal) {
+                let open = false;
+                try {
+                    open = await effects.hasOpenActiveDeal(run.subjectEntityId);
+                }
+                catch (error) {
+                    logger.warn('[internal] open-deal guard could not be read, sending', {
+                        campaignId: run.campaignId,
+                        error: error instanceof Error ? error.message : String(error),
+                    });
+                }
+                if (open) {
+                    const heldRaw = context.openDealHeldSince;
+                    const heldSince = typeof heldRaw === 'string' ? new Date(heldRaw) : now;
+                    const maxDays = policy.openDealHoldDays && policy.openDealHoldDays > 0 ? policy.openDealHoldDays : 90;
+                    if (Number.isFinite(heldSince.getTime()) && now.getTime() - heldSince.getTime() >= maxDays * 86400000) {
+                        await effects.recordSend({
+                            channel: handler.channel,
+                            status: 'suppressed',
+                            stepId: step.id,
+                            suppressionReason: 'open_deal_expired',
+                        });
+                        stepLog.push(outcome(step, 'skipped', now, 'open active deal hold expired'));
+                        continue;
+                    }
+                    if (typeof context.openDealHeldSince !== 'string')
+                        context.openDealHeldSince = now.toISOString();
+                    return {
+                        kind: 'waiting',
+                        reason: 'open_deal',
+                        resumeAt: new Date(now.getTime() + 60 * 60000),
+                        nextStepIndex: index,
+                        nextStepId: step.id,
+                        stepLog,
+                        context,
+                    };
+                }
+                if (typeof context.openDealHeldSince === 'string')
+                    delete context.openDealHeldSince;
+            }
             if (await effects.isChannelSuppressed(run.subjectEntityId, handler.channel)) {
                 await effects.recordSend({
                     channel: handler.channel,

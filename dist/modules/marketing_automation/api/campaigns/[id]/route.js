@@ -47,7 +47,13 @@ export async function GET(req) {
         isEnabled: campaign.isEnabled,
         definition,
         triggers: triggers.map((trigger) => trigger.kind === 'event'
-            ? { kind: 'event', eventId: trigger.eventId }
+            ? {
+                kind: 'event',
+                eventId: trigger.eventId,
+                ...(trigger.sweepParams && Object.keys(trigger.sweepParams).length > 0
+                    ? { filters: trigger.sweepParams }
+                    : {}),
+            }
             : {
                 kind: 'schedule',
                 scheduleValue: trigger.scheduleValue,

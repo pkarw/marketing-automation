@@ -22,8 +22,16 @@ export async function uploadAttachment(file) {
         const url = payload.item?.url || payload.url;
         if (!url)
             return null;
-        if (url.startsWith('/') && typeof window !== 'undefined')
-            return `${window.location.origin}${url}`;
+        if (url.startsWith('http://') || url.startsWith('https://')) {
+            try {
+                const parsed = new URL(url);
+                if (parsed.pathname.startsWith('/api/attachments/file/'))
+                    return parsed.pathname;
+            }
+            catch {
+                return url;
+            }
+        }
         return url;
     }
     catch {

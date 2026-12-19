@@ -5,6 +5,7 @@ import { createRequestContainer } from "@open-mercato/shared/lib/di/container";
 import { MarketingCampaign } from "../../../../data/entities.js";
 import { campaignDefinitionSchema } from "../../../../data/validators.js";
 import { estimateAudience } from "../../../../lib/audience/estimate.js";
+import { createSqlCandidateSource } from "../../../../lib/audience/set-resolver.js";
 import { readPathUuid } from "../../../shared.js";
 /**
  * How many customers an audience would reach.
@@ -56,7 +57,8 @@ export async function POST(req) {
         return NextResponse.json({ error: 'Not found' }, { status: 404 });
     const estimate = await estimateAudience(em, container, scope, parsed.data, new Date());
     const { sampleIds: _sampleIds, ...publicEstimate } = estimate;
-    return NextResponse.json(publicEstimate);
+    const openDealIds = await createSqlCandidateSource(em, scope, new Date()).openDealMembers().catch(() => []);
+    return NextResponse.json({ ...publicEstimate, openDealCount: openDealIds.length });
 }
 export const openApi = {
     POST: {

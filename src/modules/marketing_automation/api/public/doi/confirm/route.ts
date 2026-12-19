@@ -1,0 +1,46 @@
+import { createHash } from 'node:crypto'
+import { NextResponse } from 'next/server'
+import type { EntityManager } from '@mikro-orm/postgresql'
+import { createRequestContainer } from '@open-mercato/shared/lib/di/container'
+import { MarketingDoiToken, MarketingForm, MarketingFormSubmission } from '../../../../data/entities.js'
+import { completeSubmission } from '../../forms/[slug]/submit/route.js'
+import { emitMarketingAutomationEvent } from '../../../../events.js'
+import { enforceMarketingRateLimit, optOutRateLimitConfig } from '../../../../lib/rate-limit.js'
+
+export const metadata = { GET: { requireAuth: false } }
+
+export async function GET(req: Request) {
+  const token = new URL(req.url).searchParams.get('token') ?? ''
+  const container = await createRequestContainer()
+  const limited = await enforceMarketingRateLimit({
+    req,
+    container,
+    config: optOutRateLimitConfig,
+    namespace: 'doi-confirm',
+    credential: new URL(req.url).searchParams.get('token'),
+    errorMessage: 'Too many confirmation attempts',
+    posture: 'fail-closed',
+  })
+  if (limited) return limited
+  if (!token) return NextResponse.json({ ok: false }, { status: 400 })
+  const tokenHash = createHash('sha256').update(token).digest('hex')
+  const em = container.resolve<EntityManager>('em')
+  const row = await em.findOne(MarketingDoiToken, { tokenHash })
+  if (!row || row.consumedAt || row.expiresAt.getTime() < Date.now()) {
+    return NextResponse.json({ ok: false, expired: true }, { status: 410 })
+  }
+  const submission = await em.findOne(MarketingFormSubmission, { id: row.submissionId, tenantId: row.tenantId, organizationId: row.organizationId })
+  const form = submission ? await em.findOne(MarketingForm, { id: submission.formId, tenantId: row.tenantId, organizationId: row.organizationId }) : null
+  if (!submission || !form) return NextResponse.json({ ok: false }, { status: 404 })
+  row.consumedAt = new Date()
+  const scope = { tenantId: row.tenantId, organizationId: row.organizationId }
+  const payload = submission.payload as { firstName?: string; lastName?: string }
+  await completeSubmission(container, em, scope, form, submission, row.email, payload)
+  await emitMarketingAutomationEvent('marketing_automation.doi.confirmed', {
+    id: submission.id,
+    tenantId: scope.tenantId,
+    organizationId: scope.organizationId,
+  }, { persistent: true })
+  if (form.redirectUrl) return NextResponse.redirect(form.redirectUrl)
+  return NextResponse.json({ ok: true, message: form.thankYouMessage ?? 'Confirmed' })
+}

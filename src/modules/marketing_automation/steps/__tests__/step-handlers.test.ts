@@ -14,8 +14,10 @@ jest.mock('../../lib/referrals.js', () => ({
 }))
 jest.mock('../../lib/lead-routing.js', () => ({ decideAssignment: (...a: unknown[]) => decideAssignment(...a) }))
 
+import { addNoteStep } from '../add-note'
 import { addPointsStep } from '../add-points'
 import { addTagStep } from '../add-tag'
+import { createTaskStep } from '../create-task'
 import { issueReferralCodeStep } from '../issue-referral-code'
 import type { AutomationContext } from '../../lib/engine/types'
 
@@ -118,6 +120,38 @@ describe('add_tag', () => {
     const result = await addTagStep.execute(ctx({ subjectEntityId: null }), { tagId: '11111111-1111-4111-8111-111111111111' }, deps)
     expect(result).toMatchObject({ status: 'skipped' })
     expect(execute).not.toHaveBeenCalled()
+  })
+})
+
+describe('add_note and create_task', () => {
+  it('writes a note through the canonical 0.12 interactions command', async () => {
+    execute.mockResolvedValue({ result: { interactionId: 'note-1' } })
+    const result = await addNoteStep.execute(ctx(), { body: 'Called the buyer' }, deps)
+    expect(execute.mock.calls[0][0]).toBe('customers.interactions.create')
+    expect(execute.mock.calls[0][1].input).toMatchObject({
+      entityId: 'cust-1',
+      interactionType: 'note',
+      body: 'Called the buyer',
+      status: 'done',
+      ...scope,
+    })
+    expect(result).toMatchObject({ status: 'done', detail: 'logged activity note-1' })
+  })
+
+  it('writes a task through customers.interactions.create so the assignee is kept', async () => {
+    execute.mockResolvedValue({ result: { interactionId: 'task-1' } })
+    const result = await createTaskStep.execute(
+      ctx(),
+      { title: 'Follow up', ownerUserId: '11111111-1111-4111-8111-111111111111' },
+      deps,
+    )
+    expect(execute.mock.calls[0][0]).toBe('customers.interactions.create')
+    expect(execute.mock.calls[0][1].input).toMatchObject({
+      interactionType: 'task',
+      ownerUserId: '11111111-1111-4111-8111-111111111111',
+      status: 'planned',
+    })
+    expect(result).toMatchObject({ status: 'done', detail: 'created task task-1' })
   })
 })
 

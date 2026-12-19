@@ -43,7 +43,12 @@ function readTriggers(raw) {
         const eventId = trigger.eventId;
         if (typeof eventId !== 'string' || !eventId)
             return [];
-        return [{ kind: 'event', eventId }];
+        const filters = trigger.filters;
+        return [{
+                kind: 'event',
+                eventId,
+                ...(filters && typeof filters === 'object' ? { filters } : {}),
+            }];
     });
 }
 export async function POST(req) {

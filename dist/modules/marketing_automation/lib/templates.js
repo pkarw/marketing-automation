@@ -306,6 +306,97 @@ const postPurchase = {
         triggers: [{ kind: 'schedule', scheduleValue: '1d', sweepSource: 'fulfilled_orders', sweepParams: { withinDays: 3 }, reentryAfterDays: null }],
     },
 };
+const closedLostWinBack = {
+    id: 'closed_lost_winback',
+    labelKey: 'marketing_automation.template.closed_lost_winback.label',
+    descriptionKey: 'marketing_automation.template.closed_lost_winback.description',
+    requiresKey: 'marketing_automation.template.requires.emailChannel',
+    document: {
+        formatVersion: PORTABLE_FORMAT_VERSION,
+        name: 'Closed-lost win-back',
+        description: 'Waits after a lost deal, then writes if there is still no open deal.',
+        definition: {
+            version: 1,
+            audience: null,
+            sendPolicy: { frequencyCap: null, quietHours: null, optimizeSendTime: false, sendHour: null, pauseOnOpenDeal: true },
+            exitCriteria: { pauseOnOpenDeal: true },
+            steps: [
+                { id: 'winback-wait', type: 'wait', params: { minutes: 86400 } },
+                {
+                    id: 'winback-open',
+                    type: 'if_else',
+                    params: {
+                        condition: { field: 'deals.openCount', operator: '=', value: 0 },
+                        yesSteps: [
+                            {
+                                id: 'winback-email',
+                                type: 'send_email',
+                                params: {
+                                    subject: 'What changed since we last spoke',
+                                    bodyHtml: '<p>Hello {{customer.displayName}}. A lot has moved on since the deal closed. If the timing is better now, reply and a person will pick it up.</p>',
+                                },
+                            },
+                        ],
+                        noSteps: [],
+                    },
+                },
+                {
+                    id: 'winback-task',
+                    type: 'create_task',
+                    params: { title: 'Lost deal came back — call {{customer.displayName}}', dueOffsetDays: 1, priority: 'high' },
+                },
+            ],
+        },
+        triggers: [{ kind: 'event', eventId: 'customers.deal.lost' }],
+    },
+};
+const closedWonOnboarding = {
+    id: 'closed_won_onboarding',
+    labelKey: 'marketing_automation.template.closed_won_onboarding.label',
+    descriptionKey: 'marketing_automation.template.closed_won_onboarding.description',
+    requiresKey: 'marketing_automation.template.requires.emailChannel',
+    document: {
+        formatVersion: PORTABLE_FORMAT_VERSION,
+        name: 'Closed-won onboarding',
+        description: 'Welcomes a won deal and books a kickoff. Service mail, so an open upsell deal does not hold it.',
+        definition: {
+            version: 1,
+            audience: null,
+            sendPolicy: { frequencyCap: null, quietHours: null, optimizeSendTime: false, sendHour: null, pauseOnOpenDeal: false },
+            steps: [
+                {
+                    id: 'won-welcome',
+                    type: 'send_email',
+                    params: {
+                        subject: 'Welcome aboard, {{customer.displayName}}',
+                        bodyHtml: '<p>The deal is won. Here is how the first week usually goes, and who to write if you need a person.</p>',
+                    },
+                },
+                {
+                    id: 'won-task',
+                    type: 'create_task',
+                    params: { title: 'Kickoff call with {{customer.displayName}}', dueOffsetDays: 3, priority: 'high' },
+                },
+                { id: 'won-wait', type: 'wait', params: { minutes: 10080 } },
+                {
+                    id: 'won-resources',
+                    type: 'send_email',
+                    params: {
+                        subject: 'A few things that help in week one',
+                        bodyHtml: '<p>The questions we hear most, and where the answers live.</p>',
+                    },
+                },
+                { id: 'won-nps-wait', type: 'wait', params: { minutes: 30240 } },
+                {
+                    id: 'won-nps',
+                    type: 'nps_survey',
+                    params: { subject: 'How is the start going?', question: 'How likely are you to recommend us after the first weeks?' },
+                },
+            ],
+        },
+        triggers: [{ kind: 'event', eventId: 'customers.deal.won' }],
+    },
+};
 export const CAMPAIGN_TEMPLATES = [
     welcome,
     winBack,
@@ -315,6 +406,8 @@ export const CAMPAIGN_TEMPLATES = [
     birthday,
     abPromo,
     postPurchase,
+    closedLostWinBack,
+    closedWonOnboarding,
 ];
 export function findCampaignTemplate(id) {
     return CAMPAIGN_TEMPLATES.find((template) => template.id === id);
