@@ -185,7 +185,7 @@ Rationale and the production incidents behind these rules: [`.ai/docs/marketing-
 This repository is the standalone package. Run these from the repository root. Node `>=24`.
 
 ```bash
-npm run install:ci
+npm ci
 npm run typecheck
 npm run build
 npm test                  # Jest unit suite, then the dist contract tests in tests/*.test.cjs

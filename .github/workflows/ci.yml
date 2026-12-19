@@ -18,7 +18,7 @@ jobs:
           node-version: '24'
           cache: npm
       - name: Install
-        run: npm run install:ci
+        run: npm ci
       - name: Typecheck
         run: npm run typecheck
       - name: Build

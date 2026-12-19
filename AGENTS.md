@@ -32,10 +32,10 @@ This repository is the package. It is not a workspace inside the Open Mercato mo
 
 ## Validation Commands
 
-Node `>=24`. Install with `npm run install:ci` (Open Mercato `0.12.0` is unpublished, so this builds the pinned `main` commit until the packages land on npm).
+Node `>=24`. Install from the lockfile (`npm ci`). Open Mercato `0.12.0` is vendored under `vendor/open-mercato/` until that version is published.
 
 ```bash
-npm run install:ci
+npm ci
 npm run typecheck
 npm run build
 npm test

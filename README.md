@@ -144,7 +144,7 @@ The backoffice has six marketing sections: **Overview**, **Campaigns** (with **A
 
 ## Requirements and scope
 
-**Open Mercato `>=0.12.0-0`.** This module targets Open Mercato `0.12+` only. It is tested against `@open-mercato/*@0.12.0` from current `main`; see [COMPATIBILITY.md](./COMPATIBILITY.md) for details. Node.js 24 or newer is required for development.
+**Open Mercato `>=0.12.0-0`.** This module supports Open Mercato `0.12` and later only. `0.11` and earlier are not supported. It is tested against Open Mercato `0.12.0` from `open-mercato/open-mercato` `main` (`f6a30d7`); see [COMPATIBILITY.md](./COMPATIBILITY.md). Node.js 24 or newer is required for development.
 
 **Required Open Mercato modules:** `customers`, `business_rules`, `customer_accounts`.
 
@@ -327,7 +327,7 @@ Finally open **Marketing → Overview** (`/backend/marketing/setup`) and work th
 ### Local development
 
 ```bash
-npm run install:ci   # installs Open Mercato 0.12+ (builds main while 0.12.0 is unpublished)
+npm ci
 npm run typecheck
 npm run build
 npm test   # Jest unit suite + dist contract tests

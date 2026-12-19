@@ -1,6 +1,7 @@
 node_modules
 .cache
 *.tgz
+!vendor/open-mercato/*.tgz
 .env*
 !.env.example
 .npmrc
