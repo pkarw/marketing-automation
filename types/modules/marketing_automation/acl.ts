@@ -147,5 +147,26 @@ export const features = [
         module: 'marketing_automation',
         dependsOn: ['marketing_automation.campaigns.view'],
     },
+    { id: 'portal.marketing.preferences.view', title: 'View marketing preferences in the portal', module: 'marketing_automation' },
+    {
+        id: 'portal.marketing.preferences.manage',
+        title: 'Update marketing preferences in the portal',
+        module: 'marketing_automation',
+        dependsOn: ['portal.marketing.preferences.view'],
+    },
+    { id: 'portal.marketing.loyalty.view', title: 'View loyalty in the portal', module: 'marketing_automation' },
+    {
+        id: 'portal.marketing.loyalty.redeem',
+        title: 'Redeem loyalty rewards in the portal',
+        module: 'marketing_automation',
+        dependsOn: ['portal.marketing.loyalty.view'],
+    },
+    { id: 'portal.marketing.messages.view', title: 'View portal marketing messages', module: 'marketing_automation' },
+    {
+        id: 'portal.marketing.messages.manage',
+        title: 'Record portal marketing message events',
+        module: 'marketing_automation',
+        dependsOn: ['portal.marketing.messages.view'],
+    },
 ];
 export default features;

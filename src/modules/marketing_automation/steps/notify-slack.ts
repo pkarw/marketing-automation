@@ -4,6 +4,7 @@ import { findOneWithDecryption } from '@open-mercato/shared/lib/encryption/find'
 import { MarketingEcosystemConnectorConfig } from '../data/entities.js'
 import { buildSlackCard } from '../lib/integrations/ecosystem.js'
 import { fetchWithTimeout } from '../lib/integrations/http.js'
+import { SsrfError } from '../lib/ssrf-guard.js'
 import type { StepHandler } from '../lib/engine/registry.js'
 import type { StepDeps } from './deps.js'
 
@@ -50,12 +51,17 @@ export const notifySlackStep: StepHandler<StepDeps> = {
       ctaLabel: params.ctaLabel,
       ctaUrl: params.ctaUrl,
     })
-    const response = await fetchWithTimeout(row.webhookUrl, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify(payload),
-    })
-    if (!response.ok) return { status: 'skipped', detail: `slack http ${response.status}` }
-    return { status: 'done', detail: 'slack notified' }
+    try {
+      const response = await fetchWithTimeout(row.webhookUrl, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(payload),
+      })
+      if (!response.ok) return { status: 'skipped', detail: `slack http ${response.status}` }
+      return { status: 'done', detail: 'slack notified' }
+    } catch (error) {
+      if (error instanceof SsrfError) return { status: 'skipped', detail: 'slack url blocked' }
+      throw error
+    }
   },
 }

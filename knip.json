@@ -1,11 +1,25 @@
 {
   "$schema": "https://unpkg.com/knip@5/schema.json",
   "entry": [
+    "src/index.ts",
     "src/modules/marketing_automation/index.ts",
     "src/sdk.ts",
     "src/sdk/server.ts",
     "src/sdk/client.ts",
     "src/modules/marketing_automation/sdk.ts",
+    "src/modules/marketing_automation/ce.ts",
+    "src/modules/marketing_automation/di.ts",
+    "src/modules/marketing_automation/acl.ts",
+    "src/modules/marketing_automation/setup.ts",
+    "src/modules/marketing_automation/privacy.ts",
+    "src/modules/marketing_automation/encryption.ts",
+    "src/modules/marketing_automation/events.ts",
+    "src/modules/marketing_automation/notifications.ts",
+    "src/modules/marketing_automation/notifications.client.ts",
+    "src/modules/marketing_automation/ai-agents.ts",
+    "src/modules/marketing_automation/ai-tools.ts",
+    "src/modules/marketing_automation/commands/*.ts",
+    "src/modules/marketing_automation/lib/staff-privacy.ts",
     "src/modules/marketing_automation/**/route.ts",
     "src/modules/marketing_automation/**/page.tsx",
     "src/modules/marketing_automation/**/page.meta.ts",
@@ -14,16 +28,31 @@
     "src/modules/marketing_automation/migrations/Migration*.ts",
     "src/modules/marketing_automation/widgets/**/*.ts",
     "src/modules/marketing_automation/widgets/**/*.tsx",
-    "build.cjs"
+    "src/modules/marketing_automation/**/__tests__/**/*.ts"
   ],
   "project": [
     "src/**/*.{ts,tsx}",
-    "build.cjs",
     "tests/**/*.cjs"
   ],
   "ignore": [
-    "src/modules/marketing_automation/__integration__/**",
-    "dist/**",
-    "types/**"
-  ]
+    "src/modules/marketing_automation/__integration__/**"
+  ],
+  "ignoreDependencies": [
+    "@open-mercato/events",
+    "@open-mercato/search",
+    "@radix-ui/react-checkbox",
+    "@radix-ui/react-label",
+    "@tanstack/react-query",
+    "bullmq",
+    "bullmq-otel",
+    "class-variance-authority",
+    "clsx",
+    "ioredis",
+    "tailwind-merge",
+    "dependency-cruiser",
+    "@jest/globals",
+    "ai"
+  ],
+  "ignoreExportsUsedInFile": true,
+  "exclude": ["exports", "types", "nsExports", "classMembers", "enumMembers", "duplicates"]
 }

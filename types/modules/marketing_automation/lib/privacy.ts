@@ -401,7 +401,14 @@ export function createMarketingAutomationPrivacyHandler(em: EntityManager): Priv
                 const records = await resolveRecords(ownerEm, request);
                 const now = new Date();
                 if (records.campaignRuns.length > 0) {
-                    await ownerEm.nativeUpdate(MarketingCampaignRun, { id: { $in: records.campaignRuns.map((row) => row.id) }, status: { $in: [...ACTIVE_RUN_STATUSES] } }, { status: 'exited', completedAt: now, resumeAt: null });
+                    for (const run of records.campaignRuns) {
+                        if ((ACTIVE_RUN_STATUSES as readonly string[]).includes(run.status)) {
+                            run.status = 'exited';
+                            run.completedAt = now;
+                            run.resumeAt = null;
+                        }
+                    }
+                    await ownerEm.flush();
                 }
                 if (records.runWaits.length > 0) {
                     await ownerEm.nativeUpdate(MarketingRunWait, { id: { $in: records.runWaits.map((row) => row.id) }, status: 'waiting' }, { status: 'timed_out' });

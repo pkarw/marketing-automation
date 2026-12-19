@@ -2,6 +2,8 @@ import type { EntityManager } from "@mikro-orm/postgresql";
 import { MarketingFatigueDecision, MarketingFatiguePolicy, MarketingMessageSend, MarketingRunWait, } from "../data/entities.js";
 import { DEFAULT_FATIGUE_POLICY, evaluateFatigue, inferPriority, nextFatigueSlot, type FatigueChannel, type FatigueCounts, type FatigueDecision, type FatiguePolicy, type FatiguePriority, } from "./engine/fatigue.js";
 import { loadContactPreference } from "./preferences.js";
+import { markPrimarySticky, withMarketingXactLock, withPrimaryRead } from "./concurrency.js";
+import { isTransientLockDbError, isUniqueViolation } from "@open-mercato/shared/lib/db/pg-errors";
 export type FatigueScope = {
     tenantId: string;
     organizationId: string;
@@ -38,7 +40,23 @@ export async function countMarketingSends(em: EntityManager, scope: FatigueScope
         sentAt: { $gte: since30 },
     });
     const marketing = rows.filter((row) => MARKETING_CHANNELS.includes(row.channel as FatigueChannel) || row.channel === 'email' || row.channel === 'sms' || row.channel === 'push');
-    const inWindow = (hours: number) => marketing.filter((row) => row.sentAt.getTime() >= now.getTime() - hours * 3600000);
+    const sendRunIds = new Set(rows.map((row) => row.runId).filter((id): id is string => typeof id === 'string' && id.length > 0));
+    /**
+     * Allow decisions are the reservation that closes the check-then-increment race.
+     * A later send for the same run is counted once: the send row replaces the allow.
+     */
+    const allows = await em.find(MarketingFatigueDecision, {
+        ...scope,
+        subjectEntityId,
+        action: 'allow',
+        createdAt: { $gte: since30 },
+    });
+    const pendingAllows = allows.filter((row) => !row.runId || !sendRunIds.has(row.runId));
+    const stamps = [
+        ...marketing.map((row) => ({ at: row.sentAt, channel: row.channel })),
+        ...pendingAllows.map((row) => ({ at: row.createdAt, channel: row.channel })),
+    ];
+    const inWindow = (hours: number) => stamps.filter((row) => row.at.getTime() >= now.getTime() - hours * 3600000);
     const last7 = inWindow(24 * 7);
     const channel7d: FatigueCounts['channel7d'] = {};
     for (const row of last7) {
@@ -50,7 +68,7 @@ export async function countMarketingSends(em: EntityManager, scope: FatigueScope
     return {
         last24h: inWindow(24).length,
         last7d: last7.length,
-        last30d: marketing.length,
+        last30d: stamps.length,
         channel7d,
     };
 }
@@ -66,53 +84,66 @@ export async function evaluateSubjectFatigue(em: EntityManager, scope: FatigueSc
 }): Promise<FatigueDecision & {
     slot: Date | null;
 }> {
-    const policyRow = await loadFatiguePolicy(em, scope, input.salesChannelId);
-    const policy = toEnginePolicy(policyRow);
-    const counts = await countMarketingSends(em, scope, input.subjectEntityId, input.now, input.salesChannelId, policyRow?.scope);
-    const preference = await loadContactPreference(em, scope, input.subjectEntityId);
-    const decision = evaluateFatigue({
-        policy,
-        counts,
-        channel: input.channel,
-        priority: input.priority,
-        preferenceMaxPerWeek: preference?.maxPerWeek ?? null,
-        snoozed: Boolean((preference?.pausedUntil && preference.pausedUntil.getTime() > input.now.getTime())
-            || (preference?.snoozedUntil && preference.snoozedUntil.getTime() > input.now.getTime())),
-    });
-    const jitter = 5 + (Math.abs(hashCode(input.subjectEntityId)) % 11);
-    const slot = decision.action === 'defer' && decision.deferHours
-        ? nextFatigueSlot(input.now, Math.min(decision.deferHours, 24), jitter)
-        : null;
-    if (input.persist !== false && decision.action !== 'allow') {
-        em.persist(em.create(MarketingFatigueDecision, {
-            ...scope,
-            subjectEntityId: input.subjectEntityId,
-            campaignId: input.campaignId ?? null,
-            runId: input.runId ?? null,
-            channel: input.channel,
-            priority: input.priority,
-            action: decision.action,
-            reason: decision.reason,
-            deferredUntil: slot,
-        }));
-        if (decision.action === 'defer' && slot && input.runId && input.campaignId) {
-            const existing = await em.findOne(MarketingRunWait, { ...scope, runId: input.runId, eventId: 'marketing_automation.fatigue.slot' });
-            if (!existing) {
-                em.persist(em.create(MarketingRunWait, {
+    const lockKey = `fatigue:${scope.tenantId}:${scope.organizationId}:${input.subjectEntityId}`;
+    try {
+        return await withPrimaryRead(() => withMarketingXactLock(em, lockKey, async (tx) => {
+            const policyRow = await loadFatiguePolicy(tx, scope, input.salesChannelId);
+            const policy = toEnginePolicy(policyRow);
+            const counts = await countMarketingSends(tx, scope, input.subjectEntityId, input.now, input.salesChannelId, policyRow?.scope);
+            const preference = await loadContactPreference(tx, scope, input.subjectEntityId);
+            const decision = evaluateFatigue({
+                policy,
+                counts,
+                channel: input.channel,
+                priority: input.priority,
+                preferenceMaxPerWeek: preference?.maxPerWeek ?? null,
+                snoozed: Boolean((preference?.pausedUntil && preference.pausedUntil.getTime() > input.now.getTime())
+                    || (preference?.snoozedUntil && preference.snoozedUntil.getTime() > input.now.getTime())),
+            });
+            const jitter = 5 + (Math.abs(hashCode(input.subjectEntityId)) % 11);
+            const slot = decision.action === 'defer' && decision.deferHours
+                ? nextFatigueSlot(input.now, Math.min(decision.deferHours, 24), jitter)
+                : null;
+            if (input.persist !== false) {
+                tx.persist(tx.create(MarketingFatigueDecision, {
                     ...scope,
-                    runId: input.runId,
-                    campaignId: input.campaignId,
                     subjectEntityId: input.subjectEntityId,
-                    eventId: 'marketing_automation.fatigue.slot',
-                    stepId: 'fatigue',
-                    timeoutAt: slot,
-                    status: 'waiting',
+                    campaignId: input.campaignId ?? null,
+                    runId: input.runId ?? null,
+                    channel: input.channel,
+                    priority: input.priority,
+                    action: decision.action,
+                    reason: decision.reason,
+                    deferredUntil: slot,
+                    createdAt: input.now,
                 }));
+                if (decision.action === 'defer' && slot && input.runId && input.campaignId) {
+                    const existing = await tx.findOne(MarketingRunWait, { ...scope, runId: input.runId, eventId: 'marketing_automation.fatigue.slot' });
+                    if (!existing) {
+                        tx.persist(tx.create(MarketingRunWait, {
+                            ...scope,
+                            runId: input.runId,
+                            campaignId: input.campaignId,
+                            subjectEntityId: input.subjectEntityId,
+                            eventId: 'marketing_automation.fatigue.slot',
+                            stepId: 'fatigue',
+                            timeoutAt: slot,
+                            status: 'waiting',
+                        }));
+                    }
+                }
+                await tx.flush();
+                markPrimarySticky();
             }
-        }
-        await em.flush();
+            return { ...decision, slot };
+        }));
     }
-    return { ...decision, slot };
+    catch (error) {
+        if (isUniqueViolation(error) || isTransientLockDbError(error)) {
+            return { action: 'skip', reason: 'concurrent_cap', deferHours: null, slot: null };
+        }
+        throw error;
+    }
 }
 export function campaignPriority(definition: Record<string, unknown> | null | undefined): FatiguePriority {
     const sendPolicy = (definition?.sendPolicy ?? {}) as Record<string, unknown>;

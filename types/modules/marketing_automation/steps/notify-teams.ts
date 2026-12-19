@@ -4,6 +4,7 @@ import { findOneWithDecryption } from "@open-mercato/shared/lib/encryption/find"
 import { MarketingEcosystemConnectorConfig } from "../data/entities.js";
 import { buildTeamsCard } from "../lib/integrations/ecosystem.js";
 import { fetchWithTimeout } from "../lib/integrations/http.js";
+import { SsrfError } from "../lib/ssrf-guard.js";
 import type { StepHandler } from "../lib/engine/registry.js";
 import type { StepDeps } from "./deps.js";
 const paramsSchema = z.object({
@@ -38,13 +39,20 @@ export const notifyTeamsStep: StepHandler<StepDeps> = {
             ctaLabel: params.ctaLabel,
             ctaUrl: params.ctaUrl,
         });
-        const response = await fetchWithTimeout(row.webhookUrl, {
-            method: 'POST',
-            headers: { 'content-type': 'application/json' },
-            body: JSON.stringify(payload),
-        });
-        if (!response.ok)
-            return { status: 'skipped', detail: `teams http ${response.status}` };
-        return { status: 'done', detail: 'teams notified' };
+        try {
+            const response = await fetchWithTimeout(row.webhookUrl, {
+                method: 'POST',
+                headers: { 'content-type': 'application/json' },
+                body: JSON.stringify(payload),
+            });
+            if (!response.ok)
+                return { status: 'skipped', detail: `teams http ${response.status}` };
+            return { status: 'done', detail: 'teams notified' };
+        }
+        catch (error) {
+            if (error instanceof SsrfError)
+                return { status: 'skipped', detail: 'teams url blocked' };
+            throw error;
+        }
     },
 };

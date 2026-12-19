@@ -3,6 +3,7 @@ import type { EntityManager } from '@mikro-orm/postgresql'
 import { createRequestContainer } from '@open-mercato/shared/lib/di/container'
 import { enforceMarketingRateLimit, inboundRateLimitConfig } from '../../../lib/rate-limit.js'
 import { findConnectorByInboundToken } from '../../../lib/integrations/ecosystem.js'
+import { readBoundedJson } from '../../../lib/bounded-json.js'
 
 export const metadata = { POST: { requireAuth: false } }
 
@@ -19,6 +20,8 @@ export async function POST(req: Request) {
     posture: 'fail-closed',
   })
   if (limited) return limited
+  const body = await readBoundedJson(req)
+  if (!body.ok) return body.response
   if (!token) return NextResponse.json({ accepted: true })
   const em = container.resolve<EntityManager>('em')
   const connector = await findConnectorByInboundToken(em, token)

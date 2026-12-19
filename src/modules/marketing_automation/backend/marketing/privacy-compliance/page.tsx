@@ -16,6 +16,7 @@ import { MarketingSubNav, SETTINGS_TABS } from '../../../components/MarketingSub
 import { CustomerPicker } from '../../../components/CustomerPicker'
 import { useMarketingMutation } from '../../../components/useMarketingMutation'
 import type { LegacyColumnDef as ColumnDef } from '@tanstack/react-table/legacy'
+import { csvCell } from '../../../lib/csv-cell'
 
 type ExportRow = {
   id: string
@@ -39,7 +40,7 @@ function toCsv(payload: unknown): string {
       rows.push([section, '', typeof value === 'object' ? JSON.stringify(value) : String(value ?? '')])
     }
   }
-  return rows.map((row) => row.map((cell) => `"${cell.replace(/"/g, '""')}"`).join(',')).join('\n')
+  return rows.map((row) => row.map((cell) => csvCell(cell)).join(',')).join('\n')
 }
 
 export default function PrivacyCompliancePage() {

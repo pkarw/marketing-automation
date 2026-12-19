@@ -1,6 +1,9 @@
 import { createHash } from "node:crypto";
 import { NextResponse } from "next/server";
 import { createRequestContainer } from "@open-mercato/shared/lib/di/container";
+import { deferAfterTransactionCommit } from "@open-mercato/shared/lib/db/afterCommit";
+import { isUniqueViolation } from "@open-mercato/shared/lib/db/pg-errors";
+import { markPrimarySticky } from "@open-mercato/shared/lib/db/read-routing";
 import { MarketingEmailIndex, MarketingEmailSuppression, MarketingEspEvent } from "../../../../data/entities.js";
 import { providerSecret, verifyHmacSha256 } from "../../../../lib/esp/verify.js";
 import { parseEspPayload } from "../../../../lib/esp/parse-payload.js";
@@ -8,15 +11,20 @@ import { emitMarketingAutomationEvent } from "../../../../events.js";
 import { emailHash, marketingEmailHashCandidates } from "../../../../lib/email-lookup.js";
 import { computeEmailHmac, emailIndexSecrets } from "../../../../lib/email-index.js";
 import { enforceMarketingRateLimit, optOutRateLimitConfig } from "../../../../lib/rate-limit.js";
+import { readBoundedText } from "../../../../lib/bounded-json.js";
+import { confirmSnsSubscription, SnsVerifyError, verifySnsMessage } from "../../../../lib/sns-verify.js";
 export const metadata = { POST: { requireAuth: false } };
 function readProvider(req) {
     const parts = new URL(req.url).pathname.split('/').filter(Boolean);
     return parts[parts.length - 1] ?? '';
 }
-async function resolveScope(em, email, hinted) {
-    if (hinted.tenantId && hinted.organizationId) {
-        return { tenantId: hinted.tenantId, organizationId: hinted.organizationId };
-    }
+/**
+ * Tenant and organization come from the email index (or a previously recorded send),
+ * never from tenant or organization identifiers on the webhook payload. An
+ * unauthenticated caller who can guess a victim address must not be able to write
+ * a suppression into another tenant.
+ */
+async function resolveScope(em, email) {
     if (!email)
         return null;
     const secrets = emailIndexSecrets();
@@ -45,12 +53,10 @@ export async function POST(req) {
     if (!['resend', 'postmark', 'ses'].includes(provider)) {
         return NextResponse.json({ error: 'Unknown provider' }, { status: 404 });
     }
-    const raw = await req.text();
-    const secret = providerSecret(provider);
-    const signature = req.headers.get('x-signature') ?? req.headers.get('svix-signature') ?? req.headers.get('x-postmark-signature');
-    if (provider !== 'ses' && !verifyHmacSha256(secret ?? '', raw, signature)) {
-        return NextResponse.json({ error: 'Invalid signature' }, { status: 401 });
-    }
+    const bounded = await readBoundedText(req);
+    if (!bounded.ok)
+        return bounded.response;
+    const raw = bounded.text;
     let body = {};
     try {
         body = JSON.parse(raw);
@@ -58,32 +64,66 @@ export async function POST(req) {
     catch {
         return NextResponse.json({ error: 'Invalid body' }, { status: 400 });
     }
+    if (provider === 'ses') {
+        try {
+            await verifySnsMessage(body);
+        }
+        catch (error) {
+            const status = error instanceof SnsVerifyError ? 401 : 401;
+            return NextResponse.json({ error: 'Invalid signature' }, { status });
+        }
+    }
+    else {
+        const secret = providerSecret(provider);
+        const signature = req.headers.get('x-signature') ?? req.headers.get('svix-signature') ?? req.headers.get('x-postmark-signature');
+        if (!verifyHmacSha256(secret ?? '', raw, signature)) {
+            return NextResponse.json({ error: 'Invalid signature' }, { status: 401 });
+        }
+    }
     const parsed = parseEspPayload(provider, body, req.headers);
     if (parsed.subscriptionUrl) {
-        const subscribeUrl = parsed.subscriptionUrl;
-        if (!subscribeUrl.startsWith('https://sns.') || !subscribeUrl.includes('.amazonaws.com/')) {
+        try {
+            await confirmSnsSubscription(parsed.subscriptionUrl);
+        }
+        catch {
             return NextResponse.json({ error: 'Invalid subscription url' }, { status: 400 });
         }
-        await fetch(subscribeUrl, { method: 'GET' }).catch(() => undefined);
         return NextResponse.json({ ok: true, confirmed: true });
     }
-    const em = container.resolve('em');
-    const scope = await resolveScope(em, parsed.email, { tenantId: parsed.tenantId, organizationId: parsed.organizationId });
+    const rootEm = container.resolve('em');
+    const em = typeof rootEm.fork === 'function' ? rootEm.fork() : rootEm;
+    const scope = await resolveScope(em, parsed.email);
     if (!scope)
         return NextResponse.json({ ok: true });
     const eventKey = parsed.eventKey ?? createHash('sha256').update(raw).digest('hex');
-    const seen = await em.findOne(MarketingEspEvent, { ...scope, provider, eventKey });
-    if (seen)
-        return NextResponse.json({ ok: true, duplicate: true });
-    em.persist(em.create(MarketingEspEvent, { ...scope, provider, eventKey, kind: parsed.kind }));
-    if ((parsed.kind === 'hard_bounce' || parsed.kind === 'spam_complaint') && parsed.email) {
-        const hash = emailHash(parsed.email);
-        const existing = await em.findOne(MarketingEmailSuppression, { ...scope, emailHash: { $in: marketingEmailHashCandidates(parsed.email) } });
-        if (!existing) {
-            em.persist(em.create(MarketingEmailSuppression, { ...scope, emailHash: hash, reason: parsed.kind, source: provider }));
-        }
-        await emitMarketingAutomationEvent(parsed.kind === 'spam_complaint' ? 'marketing_automation.email.complained' : 'marketing_automation.email.bounced', { id: eventKey, tenantId: scope.tenantId, organizationId: scope.organizationId }, { persistent: true });
+    try {
+        const duplicate = await em.transactional(async (tx) => {
+            const seen = await tx.findOne(MarketingEspEvent, { ...scope, provider, eventKey });
+            if (seen)
+                return true;
+            tx.persist(tx.create(MarketingEspEvent, { ...scope, provider, eventKey, kind: parsed.kind }));
+            if ((parsed.kind === 'hard_bounce' || parsed.kind === 'spam_complaint') && parsed.email) {
+                const hash = emailHash(parsed.email);
+                const existing = await tx.findOne(MarketingEmailSuppression, { ...scope, emailHash: { $in: marketingEmailHashCandidates(parsed.email) } });
+                if (!existing) {
+                    tx.persist(tx.create(MarketingEmailSuppression, { ...scope, emailHash: hash, reason: parsed.kind, source: provider }));
+                }
+                await deferAfterTransactionCommit(tx, async () => {
+                    await emitMarketingAutomationEvent(parsed.kind === 'spam_complaint' ? 'marketing_automation.email.complained' : 'marketing_automation.email.bounced', { id: eventKey, tenantId: scope.tenantId, organizationId: scope.organizationId }, { persistent: true });
+                });
+            }
+            await tx.flush();
+            return false;
+        });
+        markPrimarySticky();
+        if (duplicate)
+            return NextResponse.json({ ok: true, duplicate: true });
+        return NextResponse.json({ ok: true });
     }
-    await em.flush();
-    return NextResponse.json({ ok: true });
+    catch (error) {
+        if (isUniqueViolation(error)) {
+            return NextResponse.json({ ok: true, duplicate: true });
+        }
+        throw error;
+    }
 }

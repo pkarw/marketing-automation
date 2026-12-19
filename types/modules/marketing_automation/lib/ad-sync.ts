@@ -9,6 +9,8 @@ import { resolveSegmentMembers } from "./segment-members.js";
 import { marketingEmailHashCandidates } from "./email-lookup.js";
 import { createRequestContainer } from "@open-mercato/shared/lib/di/container";
 import type { ConditionExpression } from "@open-mercato/core/modules/business_rules/lib/expression-evaluator";
+import { assertPublicHttpUrl, SsrfError } from "./ssrf-guard.js";
+import { fetchPublicHttp } from "./safe-fetch.js";
 type Scope = {
     tenantId: string;
     organizationId: string;
@@ -49,8 +51,12 @@ export async function upsertAdSyncConnection(em: EntityManager, scope: Scope, in
         row.accountLabel = input.accountLabel;
     if (input.accountExternalId !== undefined)
         row.accountExternalId = input.accountExternalId;
-    if (input.webhookUrl !== undefined)
+    if (input.webhookUrl !== undefined) {
+        if (input.webhookUrl) {
+            await assertPublicHttpUrl(input.webhookUrl, undefined, { httpsOnly: true });
+        }
         row.webhookUrl = input.webhookUrl;
+    }
     if (input.webhookSecret !== undefined)
         row.webhookSecret = input.webhookSecret;
     if (input.lastError !== undefined)
@@ -170,18 +176,22 @@ async function deliverDelta(connection: MarketingAdSyncConnection | null, payloa
             ? createHmac('sha256', connection.webhookSecret).update(body).digest('hex')
             : '';
         try {
-            const response = await fetch(connection.webhookUrl, {
+            await assertPublicHttpUrl(connection.webhookUrl, undefined, { httpsOnly: true });
+            const response = await fetchPublicHttp(connection.webhookUrl, {
                 method: 'POST',
                 headers: {
                     'content-type': 'application/json',
                     ...(signature ? { 'x-ma-signature': signature } : {}),
                 },
                 body,
+                httpsOnly: true,
             });
             if (!response.ok)
                 return { ok: false, matchRate: 0, error: `http_${response.status}` };
         }
         catch (error) {
+            if (error instanceof SsrfError)
+                return { ok: false, matchRate: 0, error: 'webhook_url_blocked' };
             return { ok: false, matchRate: 0, error: error instanceof Error ? error.message : 'webhook_failed' };
         }
     }

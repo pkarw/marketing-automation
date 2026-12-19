@@ -260,7 +260,20 @@ async function eraseWithin(em, subjectEntityId, scope, now) {
     const inboundRequestsDeleted = await em.execute(`delete from marketing_inbound_requests
       where tenant_id = ? and organization_id = ?
         and subject_entity_id = ?`, [scope.tenantId, scope.organizationId, subjectEntityId]);
-    const runs = await em.nativeUpdate(MarketingCampaignRun, scoped, { subjectEntityId: null });
+    /**
+     * Encrypted entities are loaded, mutated and flushed so `TenantDataEncryptionSubscriber`
+     * recomputes hashes and ciphertext. `nativeUpdate` writes around that subscriber and
+     * leaves a stale `normalizedEmailHash` / `triggerContext` behind.
+     */
+    const runRows = await findWithDecryption(em, MarketingCampaignRun, scoped, undefined, scope);
+    for (const run of runRows) {
+        run.subjectEntityId = null;
+        run.triggerContext = null;
+        if (run.context && typeof run.context === 'object') {
+            run.context = { ...run.context, subjectEntityId: null };
+        }
+    }
+    const runs = runRows.length;
     const messages = await em.nativeUpdate(MarketingMessageSend, scoped, { subjectEntityId: null });
     const scoreEntries = await em.nativeUpdate(MarketingCustomerScoreEntry, scoped, { subjectEntityId: null });
     /**
@@ -299,7 +312,12 @@ async function eraseWithin(em, subjectEntityId, scope, now) {
      * audiences on `marketing_survey_prompts.subject_entity_id`, so while the id stayed an erased person was
      * still produced as a candidate for every `survey.nps <= 6` campaign.
      */
-    const surveyAnswers = await em.nativeUpdate(MarketingSurveyPrompt, scoped, { subjectEntityId: null, comment: null });
+    const surveyRows = await findWithDecryption(em, MarketingSurveyPrompt, scoped, undefined, scope);
+    for (const prompt of surveyRows) {
+        prompt.subjectEntityId = null;
+        prompt.comment = null;
+    }
+    const surveyAnswers = surveyRows.length;
     const preferencesDeleted = await em.nativeDelete(MarketingContactPreference, scoped);
     const productWatchesDeleted = await em.nativeDelete(MarketingProductWatch, scoped);
     /**
@@ -314,8 +332,14 @@ async function eraseWithin(em, subjectEntityId, scope, now) {
     const referralsMade = await em.nativeUpdate(MarketingReferralRedemption, { tenantId: scope.tenantId, organizationId: scope.organizationId, referrerEntityId: subjectEntityId }, { referrerEntityId: null });
     const referralsReceived = await em.nativeUpdate(MarketingReferralRedemption, { tenantId: scope.tenantId, organizationId: scope.organizationId, referredEntityId: subjectEntityId }, { referredEntityId: null });
     const emailIndex = await em.nativeUpdate(MarketingEmailIndex, scoped, { subjectEntityId: null });
-    await em.nativeUpdate(MarketingStaticListMember, { ...scoped, contactId: subjectEntityId }, { contactId: null, email: '' });
+    const listMembers = await findWithDecryption(em, MarketingStaticListMember, { tenantId: scope.tenantId, organizationId: scope.organizationId, contactId: subjectEntityId }, undefined, scope);
+    for (const member of listMembers) {
+        member.contactId = null;
+        member.email = '';
+        member.normalizedEmailHash = `erased:${member.id}`;
+    }
     const runWaits = await em.nativeUpdate(MarketingRunWait, scoped, { subjectEntityId: null });
+    await em.flush();
     const consentKept = await em.count(MarketingConsent, scoped);
     /**
      * The one thing written rather than removed: that this happened.

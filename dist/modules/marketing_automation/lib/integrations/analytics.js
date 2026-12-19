@@ -42,7 +42,7 @@ export async function loadAnalyticsConfig(em, scope, salesChannelId) {
 }
 export async function saveAnalyticsConfig(em, scope, input) {
     if (input.posthogRegion === 'self' && input.posthogHost) {
-        await assertPublicHttpUrl(input.posthogHost);
+        await assertPublicHttpUrl(input.posthogHost, undefined, { httpsOnly: true });
     }
     let row = await findOneWithDecryption(em, MarketingAnalyticsUtmConfig, {
         ...scope,

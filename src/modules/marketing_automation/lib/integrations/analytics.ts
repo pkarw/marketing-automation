@@ -66,7 +66,7 @@ export async function saveAnalyticsConfig(
   },
 ) {
   if (input.posthogRegion === 'self' && input.posthogHost) {
-    await assertPublicHttpUrl(input.posthogHost)
+    await assertPublicHttpUrl(input.posthogHost, undefined, { httpsOnly: true })
   }
   let row = await findOneWithDecryption(em, MarketingAnalyticsUtmConfig, {
     ...scope,

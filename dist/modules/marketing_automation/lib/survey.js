@@ -72,7 +72,11 @@ export async function recordSurveyAsked(em, input) {
 }
 /** Marks the prompt as sent, once the transport has accepted it. */
 export async function markSurveySent(em, scope, promptId, now) {
-    await em.nativeUpdate(MarketingSurveyPrompt, { id: promptId, ...scope }, { sentAt: now });
+    const prompt = await findOneWithDecryption(em, MarketingSurveyPrompt, { id: promptId, ...scope }, undefined, scope);
+    if (!prompt)
+        return;
+    prompt.sentAt = now;
+    await em.flush();
 }
 /**
  * Records an answer, or a change of mind.

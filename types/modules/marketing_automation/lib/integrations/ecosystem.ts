@@ -1,4 +1,5 @@
 import { createHmac, randomBytes } from "node:crypto";
+import { timingSafeEqualText } from "../timing-safe.js";
 import type { EntityManager } from "@mikro-orm/postgresql";
 import { findOneWithDecryption, findWithDecryption } from "@open-mercato/shared/lib/encryption/find";
 import { hashForLookup, lookupHashCandidates } from "@open-mercato/shared/lib/encryption/aes";
@@ -78,7 +79,7 @@ export async function connectEcosystemConnector(em: EntityManager, scope: Scope,
     if (input.webhookUrl) {
         assertConnectorUrl(input.connectorType, input.webhookUrl);
         if (input.connectorType === 'n8n' || input.connectorType === 'make' || input.connectorType === 'zapier') {
-            await assertPublicHttpUrl(input.webhookUrl);
+            await assertPublicHttpUrl(input.webhookUrl, undefined, { httpsOnly: true });
         }
     }
     let row = await findOneWithDecryption(em, MarketingEcosystemConnectorConfig, { ...scope, connectorType: input.connectorType }, undefined, scope);
@@ -162,7 +163,7 @@ export async function findConnectorByInboundToken(em: EntityManager, token: stri
             tenantId: row.tenant_id,
             organizationId: row.organization_id,
         }, undefined, { tenantId: row.tenant_id, organizationId: row.organization_id });
-        if (decrypted?.inboundToken === token)
+        if (decrypted?.inboundToken && timingSafeEqualText(decrypted.inboundToken, token))
             return decrypted;
     }
     return null;
