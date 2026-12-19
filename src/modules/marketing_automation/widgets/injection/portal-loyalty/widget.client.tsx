@@ -39,13 +39,16 @@ export default function PortalLoyaltyWidget() {
         {data.account.availablePoints === 0 ? (
           <p className="text-sm text-muted-foreground">{t('marketing_automation.v08.portal.loyalty.empty', 'Place an order or invite a friend to earn the first points.')}</p>
         ) : null}
-        <div className="grid gap-2 md:grid-cols-3">
+        <div className="space-y-2">
           {data.rewards.map((reward) => (
-            <div key={reward.id} className="rounded-md border p-2 text-sm">
-              <div>{reward.name}</div>
-              <div>{reward.pointsCost} {currency}</div>
+            <div key={reward.id} className="flex items-center justify-between gap-2 rounded-md border p-2.5 text-sm">
+              <div className="min-w-0">
+                <div>{reward.name}</div>
+                <div>{reward.pointsCost} {currency}</div>
+              </div>
               <Button
                 size="sm"
+                className="shrink-0"
                 disabled={data.account.availablePoints < reward.pointsCost}
                 onClick={() => {
                   void apiCall<{ code: string }>('/api/marketing_automation/portal/loyalty/redeem', {

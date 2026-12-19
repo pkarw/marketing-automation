@@ -207,4 +207,13 @@ describe('v0.8 QA round 1 regressions', () => {
     expect(loyaltyState).toBeLessThan(loadingReturn)
     expect(loyaltyEffect).toBeLessThan(loadingReturn)
   })
+
+  test('R3-P1-1 portal loyalty rewards stack vertically in the narrow dashboard card', () => {
+    const widget = read('widgets/injection/portal-loyalty/widget.client.tsx')
+    expect(widget).not.toContain('md:grid-cols-3')
+    expect(widget).toContain('className="space-y-2"')
+    expect(widget).toContain('flex items-center justify-between gap-2 rounded-md border p-2.5 text-sm')
+    expect(widget).toContain('className="min-w-0"')
+    expect(widget).toContain('className="shrink-0"')
+  })
 })
