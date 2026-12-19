@@ -1,0 +1,229 @@
+import type { DataExitModuleDeclaration } from "@open-mercato/shared/modules/data-exit";
+function collectLeafPaths(value: unknown, prefix = ''): string[] {
+    if (value === null || typeof value !== 'object' || Array.isArray(value)) {
+        return prefix ? [prefix] : [];
+    }
+    const keys = Object.keys(value as Record<string, unknown>);
+    if (keys.length === 0)
+        return prefix ? [prefix] : [];
+    const out: string[] = [];
+    for (const key of keys) {
+        const next = prefix ? `${prefix}.${key}` : key;
+        out.push(...collectLeafPaths((value as Record<string, unknown>)[key], next));
+    }
+    return out;
+}
+async function resolveRowNestedPaths(ctx: {
+    row: Record<string, unknown>;
+}) {
+    const allowNestedPaths: Record<string, string[]> = {};
+    for (const [column, value] of Object.entries(ctx.row)) {
+        if (value !== null && typeof value === 'object' && !Array.isArray(value) && !(value instanceof Date)) {
+            allowNestedPaths[column] = collectLeafPaths(value);
+        }
+    }
+    return { allowNestedPaths };
+}
+export const dataExit: DataExitModuleDeclaration = {
+    denyFields: {
+        'marketing_automation:marketing_campaign_run': ['trigger_context', 'claim_token'],
+        'marketing_automation:marketing_dispatch_dead_letter': ['payload', 'error'],
+        'marketing_automation:marketing_inbound_hook': ['signing_secret'],
+        'marketing_automation:marketing_inbound_request': ['body'],
+        'marketing_automation:marketing_email_index': ['email_hmac'],
+        'marketing_automation:marketing_static_list_member': ['normalized_email_hash'],
+        'marketing_automation:marketing_form_submission': ['normalized_email_hash', 'ip_hash'],
+        'marketing_automation:marketing_doi_token': ['token_hash'],
+        'marketing_automation:marketing_email_suppression': ['email_hash'],
+    },
+    exclude: {
+        'marketing_automation:marketing_email_index': { reason: 'Derived HMAC blind index; not part of a tenant offboarding package.' },
+        'marketing_automation:marketing_run_wait': { reason: 'Ephemeral wait-state for in-flight runs.' },
+        'marketing_automation:marketing_doi_token': { reason: 'One-time confirmation tokens.' },
+        'marketing_automation:marketing_job_run': { reason: 'Operational job counters.' },
+        'marketing_automation:marketing_esp_event': { reason: 'Provider idempotence keys.' },
+        'marketing_automation:marketing_staff_push_throttle': { reason: 'Ephemeral staff notification throttles.' },
+        'marketing_automation:marketing_dispatch_dead_letter': { reason: 'Operational failed-dispatch queue with encrypted payloads.' },
+    },
+    gdprReturn: {
+        entities: {
+            'marketing_automation:marketing_campaign': {
+                allowFields: ['id', 'organization_id', 'tenant_id', 'name', 'description', 'breaker_reset_at', 'breaker_tripped_at', 'is_enabled', 'mode', 'origin', 'reviewed_at', 'created_at', 'updated_at', 'deleted_at', 'sales_channel_id'],
+                dynamicNestedColumns: ['definition', 'broadcast_config'],
+                resolveDynamicNestedPaths: resolveRowNestedPaths,
+            },
+            'marketing_automation:marketing_campaign_trigger': {
+                allowFields: ['id', 'campaign_id', 'organization_id', 'tenant_id', 'kind', 'event_id', 'schedule_value', 'reentry_after_days', 'sweep_source', 'last_swept_at', 'created_at', 'updated_at'],
+                dynamicNestedColumns: ['sweep_params'],
+                resolveDynamicNestedPaths: resolveRowNestedPaths,
+            },
+            'marketing_automation:marketing_campaign_run': {
+                allowFields: ['id', 'campaign_id', 'organization_id', 'tenant_id', 'subject_entity_id', 'trigger_event_id', 'occurrence_key', 'current_step_index', 'current_step_id', 'step_log', 'status', 'resume_at', 'claimed_at', 'attempts', 'last_error', 'next_retry_at', 'started_at', 'completed_at', 'created_at', 'updated_at'],
+                dynamicNestedColumns: ['variant_choices', 'context'],
+                resolveDynamicNestedPaths: resolveRowNestedPaths,
+            },
+            'marketing_automation:marketing_dispatch_dead_letter': {
+                allowFields: ['id', 'organization_id', 'tenant_id', 'source', 'event_id', 'campaign_id', 'created_at', 'updated_at'],
+                dynamicNestedColumns: ['payload'],
+                resolveDynamicNestedPaths: resolveRowNestedPaths,
+                allowNestedPaths: {
+                    payload: ['email', 'firstName', 'lastName', 'phone', 'company', 'consent'],
+                },
+            },
+            'marketing_automation:marketing_message_send': {
+                allowFields: ['id', 'organization_id', 'tenant_id', 'campaign_id', 'run_id', 'step_id', 'subject_entity_id', 'channel', 'status', 'suppression_reason', 'sent_at', 'created_at', 'updated_at'],
+            },
+            'marketing_automation:marketing_message_send_event': {
+                allowFields: ['id', 'organization_id', 'tenant_id', 'campaign_id', 'run_id', 'step_id', 'send_id', 'type', 'link_url', 'occurred_at', 'created_at'],
+            },
+            'marketing_automation:marketing_customer_score_entry': {
+                allowFields: ['id', 'organization_id', 'tenant_id', 'subject_entity_id', 'points', 'reason', 'source', 'campaign_id', 'run_id', 'step_id', 'rule_sequence', 'occurred_at', 'created_at'],
+            },
+            'marketing_automation:marketing_consent': {
+                allowFields: ['id', 'organization_id', 'tenant_id', 'subject_entity_id', 'channel', 'state', 'reason', 'source', 'sales_channel_id', 'created_at', 'updated_at'],
+            },
+            'marketing_automation:marketing_consent_event': {
+                allowFields: ['id', 'organization_id', 'tenant_id', 'subject_entity_id', 'channel', 'state', 'reason', 'source', 'campaign_id', 'occurred_at'],
+            },
+            'marketing_automation:marketing_survey_prompt': {
+                allowFields: ['id', 'organization_id', 'tenant_id', 'subject_entity_id', 'campaign_id', 'run_id', 'step_id', 'question', 'score', 'comment', 'asked_at', 'sent_at', 'answered_at'],
+            },
+            'marketing_automation:marketing_content_block': {
+                allowFields: ['id', 'organization_id', 'tenant_id', 'key', 'name', 'html', 'created_at', 'updated_at', 'deleted_at'],
+            },
+            'marketing_automation:marketing_inbound_hook': {
+                allowFields: ['id', 'organization_id', 'tenant_id', 'campaign_id', 'name', 'revoked_at', 'received_count', 'last_received_at', 'last_outcome', 'created_at', 'updated_at', 'deleted_at'],
+            },
+            'marketing_automation:marketing_campaign_revision': {
+                allowFields: ['id', 'organization_id', 'tenant_id', 'campaign_id', 'version', 'name', 'actor_id', 'note', 'origin', 'reviewed_at', 'created_at'],
+                dynamicNestedColumns: ['definition', 'triggers'],
+                resolveDynamicNestedPaths: resolveRowNestedPaths,
+            },
+            'marketing_automation:marketing_job_run': {
+                allowFields: ['id', 'organization_id', 'tenant_id', 'kind', 'campaign_id', 'started_at', 'finished_at', 'status', 'error'],
+                dynamicNestedColumns: ['counters'],
+                resolveDynamicNestedPaths: resolveRowNestedPaths,
+            },
+            'marketing_automation:marketing_inbound_request': {
+                allowFields: ['id', 'organization_id', 'tenant_id', 'hook_id', 'subject_entity_id', 'outcome', 'body_bytes', 'received_at'],
+                dynamicNestedColumns: ['body'],
+                resolveDynamicNestedPaths: resolveRowNestedPaths,
+            },
+            'marketing_automation:marketing_referral_code': {
+                allowFields: ['id', 'organization_id', 'tenant_id', 'referrer_entity_id', 'code', 'created_at', 'updated_at', 'deleted_at'],
+            },
+            'marketing_automation:marketing_referral_redemption': {
+                allowFields: ['id', 'organization_id', 'tenant_id', 'code_id', 'referrer_entity_id', 'referred_entity_id', 'status', 'order_id', 'order_total', 'converted_at', 'created_at'],
+            },
+            'marketing_automation:marketing_segment': {
+                allowFields: ['id', 'organization_id', 'tenant_id', 'slug', 'name', 'description', 'origin', 'reviewed_at', 'created_at', 'updated_at', 'deleted_at'],
+                dynamicNestedColumns: ['expression'],
+                resolveDynamicNestedPaths: resolveRowNestedPaths,
+            },
+            'marketing_automation:marketing_segment_snapshot': {
+                allowFields: ['id', 'organization_id', 'tenant_id', 'segment_id', 'day', 'size', 'qualifier', 'taken_at'],
+            },
+            'marketing_automation:marketing_product_watch': {
+                allowFields: ['id', 'organization_id', 'tenant_id', 'subject_entity_id', 'sku', 'watch_kind', 'warehouse_id', 'catalog_product_id', 'catalog_variant_id', 'batch_status', 'currency_code', 'watched_price_gross', 'notified_at', 'last_scanned_at', 'notified_count', 'created_at', 'updated_at', 'deleted_at'],
+            },
+            'marketing_automation:marketing_contact_preference': {
+                allowFields: ['id', 'organization_id', 'tenant_id', 'subject_entity_id', 'max_per_week', 'paused_until', 'locale', 'source', 'created_at', 'updated_at', 'consent_portal', 'snoozed_until', 'preferred_locale', 'subscribed_topic_list_ids', 'sales_channel_id'],
+            },
+            'marketing_automation:marketing_value_boundaries': {
+                allowFields: ['id', 'organization_id', 'tenant_id', 'buyer_count', 'computed_at', 'created_at', 'updated_at'],
+                dynamicNestedColumns: ['boundaries'],
+                resolveDynamicNestedPaths: resolveRowNestedPaths,
+            },
+            'marketing_automation:marketing_score_rule': {
+                allowFields: ['id', 'organization_id', 'tenant_id', 'name', 'description', 'points', 'is_enabled', 'created_at', 'updated_at', 'deleted_at'],
+                dynamicNestedColumns: ['expression'],
+                resolveDynamicNestedPaths: resolveRowNestedPaths,
+            },
+            'marketing_automation:marketing_subject_erasure': {
+                allowFields: ['id', 'organization_id', 'tenant_id', 'subject_entity_id', 'erased_at'],
+            },
+            'marketing_automation:marketing_email_index': {
+                allowFields: ['id', 'tenant_id', 'organization_id', 'subject_entity_id', 'created_at', 'updated_at'],
+            },
+            'marketing_automation:marketing_brand_kit': {
+                allowFields: ['id', 'tenant_id', 'organization_id', 'sales_channel_id', 'created_at', 'updated_at'],
+                dynamicNestedColumns: ['kit'],
+                resolveDynamicNestedPaths: resolveRowNestedPaths,
+            },
+            'marketing_automation:marketing_run_wait': {
+                allowFields: ['id', 'tenant_id', 'organization_id', 'run_id', 'campaign_id', 'subject_entity_id', 'event_id', 'step_id', 'timeout_at', 'status', 'created_at', 'updated_at'],
+            },
+            'marketing_automation:marketing_email_template': {
+                allowFields: ['id', 'tenant_id', 'organization_id', 'name', 'key', 'origin', 'reviewed_at', 'created_at', 'updated_at', 'deleted_at'],
+                dynamicNestedColumns: ['document'],
+                resolveDynamicNestedPaths: resolveRowNestedPaths,
+            },
+            'marketing_automation:marketing_static_list': {
+                allowFields: ['id', 'tenant_id', 'organization_id', 'name', 'description', 'source', 'member_count', 'origin', 'created_at', 'updated_at', 'deleted_at'],
+            },
+            'marketing_automation:marketing_static_list_member': {
+                allowFields: ['id', 'tenant_id', 'organization_id', 'list_id', 'contact_id', 'email', 'consent_status', 'consent_source', 'added_at'],
+            },
+            'marketing_automation:marketing_form': {
+                allowFields: ['id', 'tenant_id', 'organization_id', 'slug', 'title', 'description', 'fields', 'consent_text', 'double_opt_in_enabled', 'confirmation_email_subject', 'thank_you_message', 'redirect_url', 'static_list_id', 'trigger_journey_id', 'status', 'origin', 'reviewed_at', 'sales_channel_id', 'created_at', 'updated_at'],
+                dynamicNestedColumns: ['confirmation_email_document'],
+                resolveDynamicNestedPaths: resolveRowNestedPaths,
+            },
+            'marketing_automation:marketing_form_submission': {
+                allowFields: ['id', 'tenant_id', 'organization_id', 'form_id', 'email', 'status', 'contact_id', 'user_agent', 'submitted_at', 'confirmed_at'],
+                dynamicNestedColumns: ['payload'],
+                resolveDynamicNestedPaths: resolveRowNestedPaths,
+                allowNestedPaths: {
+                    payload: ['email', 'firstName', 'lastName', 'phone', 'company', 'consent'],
+                },
+            },
+            'marketing_automation:marketing_doi_token': {
+                allowFields: ['id', 'tenant_id', 'organization_id', 'submission_id', 'email', 'expires_at', 'consumed_at', 'created_at'],
+            },
+            'marketing_automation:marketing_email_suppression': {
+                allowFields: ['id', 'tenant_id', 'organization_id', 'reason', 'source', 'created_at'],
+            },
+            'marketing_automation:marketing_esp_event': {
+                allowFields: ['id', 'tenant_id', 'organization_id', 'provider', 'event_key', 'kind', 'created_at'],
+            },
+            'marketing_automation:marketing_rfm_snapshot': {
+                allowFields: ['id', 'organization_id', 'tenant_id', 'subject_entity_id', 'previous_group', 'current_group', 'changed_at'],
+            },
+            'marketing_automation:marketing_sales_reply_pause': {
+                allowFields: ['id', 'organization_id', 'tenant_id', 'run_id', 'campaign_id', 'subject_entity_id', 'conversation_id', 'message_id', 'channel_id', 'channel_type', 'message_url', 'paused_at', 'resume_at', 'reaction', 'explain', 'resumed_at'],
+            },
+            'marketing_automation:marketing_issued_coupon': {
+                allowFields: ['id', 'organization_id', 'tenant_id', 'campaign_id', 'run_id', 'contact_id', 'promotion_id', 'code', 'expires_at', 'redeemed_at', 'order_id', 'discount_amount', 'currency_code', 'created_at'],
+            },
+            'marketing_automation:marketing_portal_message': {
+                allowFields: ['id', 'organization_id', 'tenant_id', 'customer_id', 'campaign_id', 'run_id', 'placement', 'variant', 'title', 'body', 'cta_label', 'cta_url', 'coupon_code', 'priority', 'is_service_notice', 'expires_at', 'impressions', 'clicked_at', 'dismissed_at', 'created_at'],
+            },
+            'marketing_automation:marketing_staff_push_throttle': {
+                allowFields: ['id', 'organization_id', 'tenant_id', 'user_id', 'contact_id', 'count', 'sent_at'],
+            },
+            'marketing_automation:marketing_holdout_group': {
+                allowFields: ['id', 'tenant_id', 'organization_id', 'sales_channel_id', 'scope', 'campaign_id', 'name', 'holdout_percent', 'status', 'starts_at', 'ends_at', 'auto_end', 'created_by', 'created_at', 'updated_at'],
+            },
+            'marketing_automation:marketing_holdout_assignment': {
+                allowFields: ['id', 'tenant_id', 'organization_id', 'holdout_group_id', 'subject_id', 'bucket', 'assigned_at'],
+            },
+            'marketing_automation:marketing_campaign_approval': {
+                allowFields: ['id', 'tenant_id', 'organization_id', 'resource_type', 'resource_id', 'revision_id', 'status', 'submitted_by', 'submitted_at', 'reviewed_by', 'reviewed_at', 'workflow_task_id'],
+                dynamicNestedColumns: ['guardrails_snapshot_json'],
+                resolveDynamicNestedPaths: resolveRowNestedPaths,
+            },
+            'marketing_automation:marketing_approval_comment': {
+                allowFields: ['id', 'tenant_id', 'organization_id', 'approval_id', 'author_id', 'target_step_id', 'body', 'created_at'],
+            },
+            'marketing_automation:marketing_predictive_daily_snapshot': {
+                allowFields: ['id', 'tenant_id', 'organization_id', 'day', 'computed_at'],
+                dynamicNestedColumns: ['payload'],
+                resolveDynamicNestedPaths: resolveRowNestedPaths,
+                allowNestedPaths: {
+                    payload: ['email', 'firstName', 'lastName', 'phone', 'company', 'consent'],
+                },
+            },
+        },
+    },
+};
+export default dataExit;

@@ -33,7 +33,7 @@ function routeFiles(dir: string): string[] {
 describe('routes that decrypt a customer', () => {
   const decrypting = routeFiles(API_ROOT)
     .map((path) => ({ path, source: readFileSync(path, 'utf8') }))
-    .filter(({ source }) => /findWithDecryption|findOneWithDecryption/.test(source))
+    .filter(({ source }) => /(?:findWithDecryption|findOneWithDecryption)\([\s\S]*?(?:CustomerEntity|CustomerPerson)/.test(source))
 
   it('finds the routes it is meant to be guarding', () => {
     // A rename that empties this list would turn the whole suite into a silent pass.

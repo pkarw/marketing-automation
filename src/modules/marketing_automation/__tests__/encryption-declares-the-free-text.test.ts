@@ -1,13 +1,34 @@
-import maps from '../encryption'
+import fs from 'node:fs'
+import path from 'node:path'
+import maps, { ENCRYPTION_NON_PII_TABLES } from '../encryption'
+import { defaultEncryptionMaps } from '../encryption'
 
-/**
- * The module shipped with no `encryption.ts` at all.
- *
- * Defensible for most of its schema — ids, counts, timestamps, enum-shaped strings — and wrong for the
- * three places it holds text it did not write: a survey comment is the customer's own words, a run's
- * trigger payload is whatever a partner posted to an inbound hook, and the inbound-request log keeps the
- * SAME partner body a second time, outside any run. Core encrypts the equivalent customer comment.
- */
+const ENCRYPTED_ENTITY_IDS = [
+  'marketing_automation:marketing_survey_prompt',
+  'marketing_automation:marketing_campaign_run',
+  'marketing_automation:marketing_inbound_request',
+  'marketing_automation:marketing_static_list_member',
+  'marketing_automation:marketing_form_submission',
+  'marketing_automation:marketing_doi_token',
+  'marketing_automation:marketing_dispatch_dead_letter',
+  'marketing_automation:marketing_portal_message',
+  'marketing_automation:marketing_approval_comment',
+  'marketing_automation:marketing_sales_reply_pause',
+]
+
+const ENCRYPTED_CLASSES = [
+  'MarketingSurveyPrompt',
+  'MarketingCampaignRun',
+  'MarketingInboundRequest',
+  'MarketingStaticListMember',
+  'MarketingFormSubmission',
+  'MarketingDoiToken',
+  'MarketingDispatchDeadLetter',
+  'MarketingPortalMessage',
+  'MarketingApprovalComment',
+  'MarketingSalesReplyPause',
+]
+
 describe('the module encryption declaration', () => {
   it('covers the survey comment', () => {
     const survey = maps.find((map) => map.entityId === 'marketing_automation:marketing_survey_prompt')
@@ -15,35 +36,83 @@ describe('the module encryption declaration', () => {
   })
 
   it('covers the trigger payload, and by its column name', () => {
-    // The declaration is read against the database column, not the entity property.
     const run = maps.find((map) => map.entityId === 'marketing_automation:marketing_campaign_run')
     expect(run?.fields.map((field) => field.field)).toEqual(['trigger_context'])
   })
 
-  /**
-   * The gap this guards: the inbound-request log stores the SAME partner body `trigger_context` encrypts
-   * when a run starts, but the log itself shipped with no declaration — every row was written in clear
-   * text while the sibling column one hop away was ciphertext.
-   */
   it('covers the inbound-request body', () => {
     const inboundRequest = maps.find((map) => map.entityId === 'marketing_automation:marketing_inbound_request')
     expect(inboundRequest?.fields.map((field) => field.field)).toEqual(['body'])
   })
 
-  /**
-   * Encrypting `context` whole is the mistake this shape exists to avoid: the erasure finds a person's runs
-   * with `context ->> 'subjectEntityId'`, and ciphertext cannot answer that.
-   */
-  it('never declares the queryable context column', () => {
+  it('covers every v0.7.1 plaintext PII entity', () => {
+    expect(defaultEncryptionMaps.map((map) => map.entityId).sort()).toEqual([...ENCRYPTED_ENTITY_IDS].sort())
+    const list = maps.find((map) => map.entityId === 'marketing_automation:marketing_static_list_member')
+    expect(list?.fields).toEqual([
+      expect.objectContaining({ field: 'email', hashField: 'normalized_email_hash', requireKeyedHash: true }),
+    ])
+    const submission = maps.find((map) => map.entityId === 'marketing_automation:marketing_form_submission')
+    expect(submission?.fields.map((field) => field.field).sort()).toEqual(['email', 'payload', 'user_agent'])
+  })
+
+  it('never declares the queryable context column or blind-index hashes', () => {
     for (const map of maps) {
-      expect(map.fields.map((field) => field.field)).not.toContain('context')
+      const fields = map.fields.map((field) => field.field)
+      expect(fields).not.toContain('context')
+      expect(fields).not.toContain('normalized_email_hash')
+      expect(fields).not.toContain('email_hash')
+      expect(fields).not.toContain('email_hmac')
+      expect(fields).not.toContain('token_hash')
     }
   })
 
   it('names entities by their registered ids, so the maps resolve', () => {
-    // A typo here does not fail — it silently encrypts nothing.
     for (const map of maps) {
       expect(map.entityId.startsWith('marketing_automation:')).toBe(true)
     }
+  })
+
+  it('accounts for every module table as encrypted or explicitly non-PII', () => {
+    const entities = fs.readFileSync(path.join(__dirname, '../data/entities.ts'), 'utf8')
+    const tables = [...entities.matchAll(/tableName: '([^']+)'/g)].map((match) => match[1])
+    expect(tables).toHaveLength(45)
+    const encryptedTables = new Set([
+      'marketing_survey_prompts',
+      'marketing_campaign_runs',
+      'marketing_inbound_requests',
+      'marketing_static_list_members',
+      'marketing_form_submissions',
+      'marketing_doi_tokens',
+      'marketing_dispatch_dead_letters',
+      'marketing_portal_messages',
+      'marketing_approval_comments',
+      'marketing_sales_reply_pauses',
+    ])
+    for (const table of tables) {
+      expect(encryptedTables.has(table) || Boolean(ENCRYPTION_NON_PII_TABLES[table])).toBe(true)
+    }
+  })
+
+  it('does not read encrypted entities through a raw em.find', () => {
+    const root = path.join(__dirname, '..')
+    const offenders: string[] = []
+    const walk = (dir: string) => {
+      for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+        const full = path.join(dir, entry.name)
+        if (entry.isDirectory()) {
+          if (entry.name === '__tests__' || entry.name === '__integration__') continue
+          walk(full)
+          continue
+        }
+        if (!entry.name.endsWith('.ts') && !entry.name.endsWith('.tsx')) continue
+        const source = fs.readFileSync(full, 'utf8')
+        for (const cls of ENCRYPTED_CLASSES) {
+          const raw = new RegExp(String.raw`\.(find|findOne|findAndCount)\(\s*${cls}\b`)
+          if (raw.test(source)) offenders.push(`${path.relative(root, full)}:${cls}`)
+        }
+      }
+    }
+    walk(root)
+    expect(offenders).toEqual([])
   })
 })

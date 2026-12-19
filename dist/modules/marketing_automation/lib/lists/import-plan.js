@@ -1,5 +1,5 @@
-import { createHash } from "node:crypto";
 import { parseCsv } from "../engine/csv.js";
+import { marketingEmailHash } from "../email-lookup.js";
 const HEADER_ALIASES = {
     email: 'email',
     'e-mail': 'email',
@@ -18,7 +18,7 @@ const HEADER_ALIASES = {
     company: 'company',
 };
 export function emailHash(email) {
-    return createHash('sha256').update(email.trim().toLowerCase()).digest('hex');
+    return marketingEmailHash(email);
 }
 export function planCsvImport(raw, mapping) {
     const table = parseCsv(raw);

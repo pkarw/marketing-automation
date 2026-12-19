@@ -13,7 +13,8 @@ import {
   MarketingMessageSend,
 } from './data/entities.js'
 import { registerMarketingSteps } from './lib/engine/registry.js'
-import { createMarketingAutomationPrivacyHandler } from './lib/privacy.js'
+import { createMarketingAutomationPostEraseHandler, createMarketingAutomationPrivacyHandler } from './lib/privacy.js'
+import { createMarketingAutomationStaffPrivacyHandler } from './lib/staff-privacy.js'
 import { builtInSteps } from './steps/index.js'
 
 const logger = createLogger('marketing_automation')
@@ -46,6 +47,12 @@ export function register(container: AwilixContainer): void {
     MarketingDispatchDeadLetter: asValue(MarketingDispatchDeadLetter),
     marketingAutomationPrivacyHandler: asScopedService((scope) =>
       createMarketingAutomationPrivacyHandler(scope.resolve<EntityManager>('em')),
+    ),
+    marketingAutomationStaffPrivacyHandler: asScopedService((scope) =>
+      createMarketingAutomationStaffPrivacyHandler(scope.resolve<EntityManager>('em')),
+    ),
+    marketingAutomationPostEraseHandler: asScopedService((scope) =>
+      createMarketingAutomationPostEraseHandler(scope.resolve<EntityManager>('em')),
     ),
   })
 }

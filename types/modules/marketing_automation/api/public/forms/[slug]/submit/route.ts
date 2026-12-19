@@ -6,7 +6,9 @@ import type { CommandBus } from "@open-mercato/shared/lib/commands/command-bus";
 import { createRequestContainer } from "@open-mercato/shared/lib/di/container";
 import { MarketingBrandKit, MarketingDoiToken, MarketingForm, MarketingFormSubmission, MarketingStaticListMember } from "../../../../../data/entities.js";
 import { ORGANIZATIONS } from "../../../../../lib/external/tables.js";
+import { findOneWithDecryption } from "@open-mercato/shared/lib/encryption/find";
 import { emailHash } from "../../../../../lib/lists/import-plan.js";
+import { marketingEmailHashCandidates } from "../../../../../lib/email-lookup.js";
 import { findSubjectByEmailWithIndex, upsertEmailIndex } from "../../../../../lib/email-index.js";
 import { enforceMarketingRateLimit, optOutRateLimitConfig } from "../../../../../lib/rate-limit.js";
 import { emitMarketingAutomationEvent } from "../../../../../events.js";
@@ -159,7 +161,7 @@ export async function completeSubmission(container: Awaited<ReturnType<typeof cr
         await upsertEmailIndex(em, scope, contactId, email).catch(() => undefined);
     if (form.staticListId && contactId) {
         const hash = emailHash(email);
-        const existing = await em.findOne(MarketingStaticListMember, { ...scope, listId: form.staticListId, normalizedEmailHash: hash });
+        const existing = await findOneWithDecryption(em, MarketingStaticListMember, { ...scope, listId: form.staticListId, normalizedEmailHash: { $in: marketingEmailHashCandidates(email) } }, undefined, scope);
         if (!existing) {
             em.persist(em.create(MarketingStaticListMember, {
                 ...scope,

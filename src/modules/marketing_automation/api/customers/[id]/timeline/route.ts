@@ -144,10 +144,12 @@ export async function GET(req: Request) {
   // at most the handful of rows at one instant, never under-fetches.
   const olderThan = <T extends string>(field: T) => (before ? { [field]: { $lte: before.at } } : {})
 
-  const runs = await em.find(
+  const runs = await findWithDecryption(
+    em,
     MarketingCampaignRun,
     { subjectEntityId: customerId, ...scope },
     { orderBy: { startedAt: 'DESC' }, limit: RUN_LOOKUP_CAP },
+    scope,
   )
   const runIds = runs.map((run) => run.id)
   const campaignIdOfRun = new Map(runs.map((run) => [run.id, run.campaignId]))

@@ -14,9 +14,9 @@ export async function exportSubjectData(em, subjectEntityId, scope, now) {
         em.find(MarketingConsent, where),
         em.find(MarketingConsentEvent, where, { orderBy: { occurredAt: 'DESC' } }),
         em.find(MarketingCustomerScoreEntry, where, { orderBy: { occurredAt: 'DESC' } }),
-        em.find(MarketingCampaignRun, where, { orderBy: { startedAt: 'DESC' } }),
+        findWithDecryption(em, MarketingCampaignRun, where, { orderBy: { startedAt: 'DESC' } }, scope),
         em.find(MarketingMessageSend, where, { orderBy: { sentAt: 'DESC' } }),
-        em.find(MarketingSurveyPrompt, where, { orderBy: { askedAt: 'DESC' } }),
+        findWithDecryption(em, MarketingSurveyPrompt, where, { orderBy: { askedAt: 'DESC' } }, scope),
         em.findOne(MarketingContactPreference, where),
         em.find(MarketingProductWatch, { ...where, deletedAt: null }, { orderBy: { createdAt: 'DESC' } }),
         em.findOne(MarketingReferralCode, {
@@ -44,12 +44,12 @@ export async function exportSubjectData(em, subjectEntityId, scope, now) {
          * else's row; the null-scope branch covers the dead letters the dispatcher records when it could not
          * resolve a scope, which are the ones most likely to hold an unparsed payload.
          */
-        em.find(MarketingDispatchDeadLetter, {
+        findWithDecryption(em, MarketingDispatchDeadLetter, {
             $and: [
                 { $or: [{ tenantId: scope.tenantId }, { tenantId: null }] },
                 { $or: [{ organizationId: scope.organizationId }, { organizationId: null }] },
             ],
-        }, { orderBy: { createdAt: 'DESC' } }).then((rows) => rows.filter((row) => JSON.stringify(row.payload ?? {}).includes(subjectEntityId))),
+        }, { orderBy: { createdAt: 'DESC' } }, scope).then((rows) => rows.filter((row) => JSON.stringify(row.payload ?? {}).includes(subjectEntityId))),
         // `body` is encrypted at rest (the same fix that closed the gap it used to sit outside of) — read through
         // the decrypting helper, or a subject access request would hand back ciphertext instead of what arrived.
         findWithDecryption(em, MarketingInboundRequest, where, { orderBy: { receivedAt: 'DESC' } }, scope),

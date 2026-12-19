@@ -3,7 +3,7 @@ import { organizationScopeRequiredResponse, resolveActiveOrganizationId } from '
 import type { EntityManager } from '@mikro-orm/postgresql'
 import { getAuthFromRequest } from '@open-mercato/shared/lib/auth/server'
 import { createRequestContainer } from '@open-mercato/shared/lib/di/container'
-import { findOneWithDecryption } from '@open-mercato/shared/lib/encryption/find'
+import { findOneWithDecryption, findWithDecryption } from '@open-mercato/shared/lib/encryption/find'
 import { CustomerEntity } from '@open-mercato/core/modules/customers/data/entities'
 import {
   MarketingCampaignRun,
@@ -158,10 +158,12 @@ export async function GET(req: Request) {
       { ...scope, subjectEntityId: customerId },
       { orderBy: { occurredAt: 'DESC' }, limit: RECENT_LIMIT },
     ),
-    em.find(
+    findWithDecryption(
+      em,
       MarketingCampaignRun,
       { ...scope, subjectEntityId: customerId },
       { orderBy: { startedAt: 'DESC' }, limit: RECENT_LIMIT },
+      scope,
     ),
     em.count(MarketingMessageSend, { ...scope, subjectEntityId: customerId, status: 'sent' }),
     em.count(MarketingMessageSend, { ...scope, subjectEntityId: customerId, status: 'suppressed' }),

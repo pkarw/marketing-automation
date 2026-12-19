@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { organizationScopeRequiredResponse, resolveActiveOrganizationId } from "@open-mercato/shared/lib/auth/organizationScope";
 import { getAuthFromRequest } from "@open-mercato/shared/lib/auth/server";
 import { createRequestContainer } from "@open-mercato/shared/lib/di/container";
-import { findOneWithDecryption } from "@open-mercato/shared/lib/encryption/find";
+import { findOneWithDecryption, findWithDecryption } from "@open-mercato/shared/lib/encryption/find";
 import { CustomerEntity } from "@open-mercato/core/modules/customers/data/entities";
 import { MarketingCampaignRun, MarketingCustomerScoreEntry, MarketingMessageSend, } from "../../../../data/entities.js";
 import { loadOrderAggregates, loadTagSlugs } from "../../../../lib/subject-document.js";
@@ -127,7 +127,7 @@ export async function GET(req) {
     const referral = await loadReferralSummary(em, scope, customerId, await loadReferralUrlTemplate(container, scope));
     const [scoreEntries, runs, sent, suppressed] = await Promise.all([
         em.find(MarketingCustomerScoreEntry, { ...scope, subjectEntityId: customerId }, { orderBy: { occurredAt: 'DESC' }, limit: RECENT_LIMIT }),
-        em.find(MarketingCampaignRun, { ...scope, subjectEntityId: customerId }, { orderBy: { startedAt: 'DESC' }, limit: RECENT_LIMIT }),
+        findWithDecryption(em, MarketingCampaignRun, { ...scope, subjectEntityId: customerId }, { orderBy: { startedAt: 'DESC' }, limit: RECENT_LIMIT }, scope),
         em.count(MarketingMessageSend, { ...scope, subjectEntityId: customerId, status: 'sent' }),
         em.count(MarketingMessageSend, { ...scope, subjectEntityId: customerId, status: 'suppressed' }),
     ]);

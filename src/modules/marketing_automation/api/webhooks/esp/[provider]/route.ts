@@ -7,6 +7,7 @@ import { providerSecret, verifyHmacSha256 } from '../../../../lib/esp/verify.js'
 import { parseEspPayload } from '../../../../lib/esp/parse-payload.js'
 import { emitMarketingAutomationEvent } from '../../../../events.js'
 import { emailHash } from '../../../../lib/lists/import-plan.js'
+import { marketingEmailHashCandidates } from '../../../../lib/email-lookup.js'
 import { computeEmailHmac, emailIndexSecrets } from '../../../../lib/email-index.js'
 import { enforceMarketingRateLimit, optOutRateLimitConfig } from '../../../../lib/rate-limit.js'
 
@@ -77,7 +78,7 @@ export async function POST(req: Request) {
   em.persist(em.create(MarketingEspEvent, { ...scope, provider, eventKey, kind: parsed.kind }))
   if ((parsed.kind === 'hard_bounce' || parsed.kind === 'spam_complaint') && parsed.email) {
     const hash = emailHash(parsed.email)
-    const existing = await em.findOne(MarketingEmailSuppression, { ...scope, emailHash: hash })
+    const existing = await em.findOne(MarketingEmailSuppression, { ...scope, emailHash: { $in: marketingEmailHashCandidates(parsed.email) } })
     if (!existing) {
       em.persist(em.create(MarketingEmailSuppression, { ...scope, emailHash: hash, reason: parsed.kind, source: provider }))
     }

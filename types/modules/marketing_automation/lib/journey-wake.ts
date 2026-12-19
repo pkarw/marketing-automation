@@ -1,4 +1,5 @@
 import type { EntityManager } from "@mikro-orm/postgresql";
+import { findWithDecryption } from "@open-mercato/shared/lib/encryption/find";
 import { MarketingCampaignRun } from "../data/entities.js";
 import { findTrigger } from "./trigger-catalog.js";
 import { matchWaitingRunById, matchWaitingRuns } from "./run-waits.js";
@@ -40,11 +41,11 @@ export async function wakeRunsForEvent(em: EntityManager, scope: {
     const matched = await matchWaitingRuns(em, scope, eventId, subjectEntityId, now);
     const exitRuns = exitCandidates.length === 0
         ? []
-        : await em.find(MarketingCampaignRun, {
+        : await findWithDecryption(em, MarketingCampaignRun, {
             ...scope,
             subjectEntityId,
             status: 'waiting',
-        }, { fields: ['id'] });
+        }, { fields: ['id'] }, scope);
     const runIds = new Set([...matched, ...exitRuns.map((row) => row.id)]);
     if (runIds.size === 0)
         return;

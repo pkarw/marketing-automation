@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { NextResponse } from "next/server";
 import type { EntityManager } from "@mikro-orm/postgresql";
 import { createRequestContainer } from "@open-mercato/shared/lib/di/container";
+import { findOneWithDecryption } from "@open-mercato/shared/lib/encryption/find";
 import { MarketingDoiToken, MarketingForm, MarketingFormSubmission } from "../../../../data/entities.js";
 import { completeSubmission } from "../../forms/[slug]/submit/route.js";
 import { emitMarketingAutomationEvent } from "../../../../events.js";
@@ -25,11 +26,15 @@ export async function GET(req: Request) {
         return NextResponse.json({ ok: false }, { status: 400 });
     const tokenHash = createHash('sha256').update(token).digest('hex');
     const em = container.resolve<EntityManager>('em');
-    const row = await em.findOne(MarketingDoiToken, { tokenHash });
+    const located = await findOneWithDecryption(em, MarketingDoiToken, { tokenHash }, { fields: ['id', 'tenantId', 'organizationId'] });
+    if (!located)
+        return NextResponse.json({ ok: false, expired: true }, { status: 410 });
+    const decryptScope = { tenantId: located.tenantId, organizationId: located.organizationId };
+    const row = await findOneWithDecryption(em, MarketingDoiToken, { id: located.id, ...decryptScope }, undefined, decryptScope);
     if (!row || row.consumedAt || row.expiresAt.getTime() < Date.now()) {
         return NextResponse.json({ ok: false, expired: true }, { status: 410 });
     }
-    const submission = await em.findOne(MarketingFormSubmission, { id: row.submissionId, tenantId: row.tenantId, organizationId: row.organizationId });
+    const submission = await findOneWithDecryption(em, MarketingFormSubmission, { id: row.submissionId, tenantId: row.tenantId, organizationId: row.organizationId }, undefined, decryptScope);
     const form = submission ? await em.findOne(MarketingForm, { id: submission.formId, tenantId: row.tenantId, organizationId: row.organizationId }) : null;
     if (!submission || !form)
         return NextResponse.json({ ok: false }, { status: 404 });

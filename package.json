@@ -1,6 +1,6 @@
 {
   "name": "@piotrkarwatka/marketing-automation",
-  "version": "0.7.0",
+  "version": "0.7.1",
   "description": "Visual marketing automation campaigns for Open Mercato: triggers, audience conditions, and delayed action chains.",
   "keywords": [
     "open-mercato",
@@ -49,6 +49,9 @@
     "test:unit": "jest --config jest.config.cjs --ci",
     "test:contract": "node --test tests/*.test.cjs",
     "test": "npm run test:unit && npm run test:contract",
+    "test:encryption": "TENANT_DATA_ENCRYPTION=true LOOKUP_HASH_PEPPER=ci-lookup-hash-pepper-not-for-production npm run test:unit",
+    "check:privacy": "jest --config jest.config.cjs --ci src/modules/marketing_automation/__tests__/privacy-coverage.test.ts",
+    "check:encryption-backfill": "jest --config jest.config.cjs --ci src/modules/marketing_automation/__tests__/encryption-backfill.test.ts",
     "check:boundaries": "npx --yes dependency-cruiser@16 --config .dependency-cruiser.cjs \"src/**/*.ts\"",
     "check:unused": "npx --yes knip@5 --config knip.json",
     "check:quality": "npm run check:boundaries && npm run check:unused",

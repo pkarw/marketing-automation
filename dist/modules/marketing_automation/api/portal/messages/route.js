@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getCustomerAuthFromRequest } from "@open-mercato/core/modules/customer_accounts/lib/customerAuth";
 import { createRequestContainer } from "@open-mercato/shared/lib/di/container";
+import { findWithDecryption } from "@open-mercato/shared/lib/encryption/find";
 import { MarketingPortalMessage } from "../../../data/entities.js";
 import { pickPortalMessage } from "../../../lib/engine/portal-message.js";
 const routeMetadata = {
@@ -17,11 +18,11 @@ export async function GET(req) {
     const placement = new URL(req.url).searchParams.get('placement') === 'home' ? 'home' : 'dashboard';
     const container = await createRequestContainer();
     const em = container.resolve('em');
-    const rows = await em.find(MarketingPortalMessage, {
-        tenantId: auth.tenantId,
-        organizationId: auth.orgId,
+    const scope = { tenantId: auth.tenantId, organizationId: auth.orgId };
+    const rows = await findWithDecryption(em, MarketingPortalMessage, {
+        ...scope,
         customerId: auth.personEntityId,
-    }, { orderBy: { createdAt: 'DESC' }, limit: 50 });
+    }, { orderBy: { createdAt: 'DESC' }, limit: 50 }, scope);
     const picked = pickPortalMessage(rows.map((row) => ({
         id: row.id,
         priority: row.priority,

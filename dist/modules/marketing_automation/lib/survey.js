@@ -1,4 +1,5 @@
 import { UniqueConstraintViolationException } from "@mikro-orm/core";
+import { findOneWithDecryption, findWithDecryption } from "@open-mercato/shared/lib/encryption/find";
 import { MarketingSurveyPrompt } from "../data/entities.js";
 /**
  * Net Promoter Score: one question, an answer between 0 and 10.
@@ -60,12 +61,12 @@ export async function recordSurveyAsked(em, input) {
          * indistinguishable while the row's existence was the whole record, so a transport hiccup silently
          * cancelled the survey.
          */
-        const existing = await em.fork().findOne(MarketingSurveyPrompt, {
+        const existing = await findOneWithDecryption(em.fork(), MarketingSurveyPrompt, {
             tenantId: input.scope.tenantId,
             organizationId: input.scope.organizationId,
             runId: input.runId,
             stepId: input.stepId,
-        });
+        }, undefined, input.scope);
         return { asked: false, alreadySent: Boolean(existing?.sentAt), promptId: existing?.id ?? null };
     }
 }
@@ -81,12 +82,12 @@ export async function markSurveySent(em, scope, promptId, now) {
  * visible because `answeredAt` moves.
  */
 export async function recordSurveyAnswer(em, input) {
-    const prompt = await em.findOne(MarketingSurveyPrompt, {
+    const prompt = await findOneWithDecryption(em, MarketingSurveyPrompt, {
         tenantId: input.scope.tenantId,
         organizationId: input.scope.organizationId,
         runId: input.runId,
         stepId: input.stepId,
-    });
+    }, undefined, input.scope);
     if (!prompt)
         return 'unknown_prompt';
     const changed = prompt.score !== null && prompt.score !== input.score;
@@ -106,12 +107,12 @@ export async function recordSurveyAnswer(em, input) {
  * history would make an old bad experience permanently outweigh a recent good one.
  */
 export async function loadLatestNps(em, subjectEntityId, scope) {
-    const rows = await em.find(MarketingSurveyPrompt, {
+    const rows = await findWithDecryption(em, MarketingSurveyPrompt, {
         tenantId: scope.tenantId,
         organizationId: scope.organizationId,
         subjectEntityId,
         score: { $ne: null },
-    }, { orderBy: { answeredAt: 'DESC' }, limit: 1 });
+    }, { orderBy: { answeredAt: 'DESC' }, limit: 1 }, scope);
     const latest = rows[0];
     if (!latest || latest.score === null || latest.score === undefined)
         return null;

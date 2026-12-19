@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { organizationScopeRequiredResponse, resolveActiveOrganizationId } from "@open-mercato/shared/lib/auth/organizationScope";
 import { getAuthFromRequest } from "@open-mercato/shared/lib/auth/server";
 import { createRequestContainer } from "@open-mercato/shared/lib/di/container";
-import { findWithDecryption } from "@open-mercato/shared/lib/encryption/find";
+import { findOneWithDecryption, findWithDecryption } from "@open-mercato/shared/lib/encryption/find";
 import { CustomerEntity } from "@open-mercato/core/modules/customers/data/entities";
 import { MarketingCampaign, MarketingCampaignRun } from "../../../../data/entities.js";
 import { findTrigger } from "../../../../lib/trigger-catalog.js";
@@ -255,11 +255,11 @@ export async function POST(req) {
      * campaign in their organization by naming it here — the route's path would say one thing and the write do
      * another.
      */
-    const run = await em.findOne(MarketingCampaignRun, {
+    const run = await findOneWithDecryption(em, MarketingCampaignRun, {
         id: parsed.data.runId,
         campaignId,
         ...scope,
-    });
+    }, undefined, scope);
     if (!run)
         return NextResponse.json({ error: 'Not found' }, { status: 404 });
     const revived = await retryDeadRun(em, scope, parsed.data.runId, new Date());

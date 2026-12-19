@@ -80,7 +80,7 @@ export async function GET(req) {
     // shares the cursor's exact instant but lost the tiebreak on the previous page — this over-fetches by
     // at most the handful of rows at one instant, never under-fetches.
     const olderThan = (field) => (before ? { [field]: { $lte: before.at } } : {});
-    const runs = await em.find(MarketingCampaignRun, { subjectEntityId: customerId, ...scope }, { orderBy: { startedAt: 'DESC' }, limit: RUN_LOOKUP_CAP });
+    const runs = await findWithDecryption(em, MarketingCampaignRun, { subjectEntityId: customerId, ...scope }, { orderBy: { startedAt: 'DESC' }, limit: RUN_LOOKUP_CAP }, scope);
     const runIds = runs.map((run) => run.id);
     const campaignIdOfRun = new Map(runs.map((run) => [run.id, run.campaignId]));
     const [sends, events, points, consents, surveys, referrals, inbound] = await Promise.all([

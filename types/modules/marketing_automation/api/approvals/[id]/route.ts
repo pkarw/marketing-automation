@@ -3,6 +3,7 @@ import type { EntityManager } from "@mikro-orm/postgresql";
 import { getAuthFromRequest } from "@open-mercato/shared/lib/auth/server";
 import { organizationScopeRequiredResponse, resolveActiveOrganizationId } from "@open-mercato/shared/lib/auth/organizationScope";
 import { createRequestContainer } from "@open-mercato/shared/lib/di/container";
+import { findWithDecryption } from "@open-mercato/shared/lib/encryption/find";
 import { MarketingApprovalComment, MarketingCampaign, MarketingCampaignApproval, MarketingCampaignRevision, MarketingForm } from "../../../data/entities.js";
 import { buildCampaignPreflight } from "../../../lib/approvals.js";
 import { readPathUuid } from "../../shared.js";
@@ -25,7 +26,7 @@ export async function GET(req: Request) {
     const approval = await em.findOne(MarketingCampaignApproval, { id, ...scope });
     if (!approval)
         return NextResponse.json({ error: 'Not found' }, { status: 404 });
-    const comments = await em.find(MarketingApprovalComment, { ...scope, approvalId: approval.id }, { orderBy: { createdAt: 'ASC' } });
+    const comments = await findWithDecryption(em, MarketingApprovalComment, { ...scope, approvalId: approval.id }, { orderBy: { createdAt: 'ASC' } }, scope);
     let before: unknown = null;
     let after: unknown = null;
     let name = approval.resourceId;

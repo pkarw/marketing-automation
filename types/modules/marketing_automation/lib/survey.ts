@@ -1,5 +1,6 @@
 import { UniqueConstraintViolationException } from "@mikro-orm/core";
 import type { EntityManager } from "@mikro-orm/postgresql";
+import { findOneWithDecryption, findWithDecryption } from "@open-mercato/shared/lib/encryption/find";
 import { MarketingSurveyPrompt } from "../data/entities.js";
 import type { SubjectScope } from "./scope.js";
 /**
@@ -89,12 +90,12 @@ export async function recordSurveyAsked(em: EntityManager, input: AskInput): Pro
          * indistinguishable while the row's existence was the whole record, so a transport hiccup silently
          * cancelled the survey.
          */
-        const existing = await em.fork().findOne(MarketingSurveyPrompt, {
+        const existing = await findOneWithDecryption(em.fork(), MarketingSurveyPrompt, {
             tenantId: input.scope.tenantId,
             organizationId: input.scope.organizationId,
             runId: input.runId,
             stepId: input.stepId,
-        });
+        }, undefined, input.scope);
         return { asked: false, alreadySent: Boolean(existing?.sentAt), promptId: existing?.id ?? null };
     }
 }
@@ -118,12 +119,12 @@ export async function recordSurveyAnswer(em: EntityManager, input: {
     comment?: string | null;
     now: Date;
 }): Promise<AnswerOutcome> {
-    const prompt = await em.findOne(MarketingSurveyPrompt, {
+    const prompt = await findOneWithDecryption(em, MarketingSurveyPrompt, {
         tenantId: input.scope.tenantId,
         organizationId: input.scope.organizationId,
         runId: input.runId,
         stepId: input.stepId,
-    });
+    }, undefined, input.scope);
     if (!prompt)
         return 'unknown_prompt';
     const changed = prompt.score !== null && prompt.score !== input.score;
@@ -146,12 +147,12 @@ export async function loadLatestNps(em: EntityManager, subjectEntityId: string, 
     score: number;
     answeredAt: string;
 } | null> {
-    const rows = await em.find(MarketingSurveyPrompt, {
+    const rows = await findWithDecryption(em, MarketingSurveyPrompt, {
         tenantId: scope.tenantId,
         organizationId: scope.organizationId,
         subjectEntityId,
         score: { $ne: null },
-    }, { orderBy: { answeredAt: 'DESC' }, limit: 1 });
+    }, { orderBy: { answeredAt: 'DESC' }, limit: 1 }, scope);
     const latest = rows[0];
     if (!latest || latest.score === null || latest.score === undefined)
         return null;

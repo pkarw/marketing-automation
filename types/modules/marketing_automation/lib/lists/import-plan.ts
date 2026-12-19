@@ -1,5 +1,5 @@
-import { createHash } from "node:crypto";
 import { parseCsv } from "../engine/csv.js";
+import { marketingEmailHash } from "../email-lookup.js";
 export type ImportConsentMode = 'pending' | 'subscribed';
 export type ImportRowPlan = {
     line: number;
@@ -29,7 +29,7 @@ const HEADER_ALIASES: Record<string, string> = {
     company: 'company',
 };
 export function emailHash(email: string): string {
-    return createHash('sha256').update(email.trim().toLowerCase()).digest('hex');
+    return marketingEmailHash(email);
 }
 export function planCsvImport(raw: string, mapping?: Record<string, string>): {
     headers: string[];

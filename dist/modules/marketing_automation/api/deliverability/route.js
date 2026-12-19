@@ -2,7 +2,9 @@ import { NextResponse } from "next/server";
 import { getAuthFromRequest } from "@open-mercato/shared/lib/auth/server";
 import { organizationScopeRequiredResponse, resolveActiveOrganizationId } from "@open-mercato/shared/lib/auth/organizationScope";
 import { createRequestContainer } from "@open-mercato/shared/lib/di/container";
+import { findWithDecryption } from "@open-mercato/shared/lib/encryption/find";
 import { MarketingEmailSuppression, MarketingEspEvent, MarketingMessageSend, MarketingMessageSendEvent, MarketingStaticListMember } from "../../data/entities.js";
+import { marketingEmailHashCandidates } from "../../lib/email-lookup.js";
 export const metadata = {
     GET: { requireAuth: true, requireFeatures: ['marketing_automation.campaigns.view'] },
     DELETE: { requireAuth: true, requireFeatures: ['marketing_automation.consent.manage'] },
@@ -28,9 +30,14 @@ export async function GET(req) {
     const complaints = await em.count(MarketingEspEvent, { ...scope, kind: 'spam_complaint', createdAt: { $gte: since } });
     const hashes = suppressions.map((row) => row.emailHash);
     const members = hashes.length
-        ? await em.find(MarketingStaticListMember, { ...scope, normalizedEmailHash: { $in: hashes } })
+        ? await findWithDecryption(em, MarketingStaticListMember, { ...scope }, undefined, scope)
         : [];
-    const emails = new Map(members.map((row) => [row.normalizedEmailHash, row.email]));
+    const emails = new Map();
+    for (const row of members) {
+        emails.set(row.normalizedEmailHash, row.email);
+        for (const candidate of marketingEmailHashCandidates(row.email))
+            emails.set(candidate, row.email);
+    }
     const bounceRate = sent > 0 ? bounced / sent : 0;
     const complaintRate = sent > 0 ? complaints / sent : 0;
     return NextResponse.json({

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { EntityManager } from "@mikro-orm/postgresql";
+import { findWithDecryption } from "@open-mercato/shared/lib/encryption/find";
 import { MarketingIssuedCoupon, MarketingPortalMessage, MarketingContactPreference } from "../data/entities.js";
 import { listActivePromotions } from "../lib/coupons.js";
 import { attributeCoupons } from "../lib/engine/coupon-attribution.js";
@@ -62,7 +63,7 @@ export const marketingCommerceAiTools: MarketingAiToolDefinition[] = [
         async handler(_input, context) {
             const scope = requireToolScope(context);
             const em = context.container.resolve<EntityManager>('em');
-            const rows = await em.find(MarketingPortalMessage, scope, { limit: 50, orderBy: { createdAt: 'DESC' } });
+            const rows = await findWithDecryption(em, MarketingPortalMessage, scope, { limit: 50, orderBy: { createdAt: 'DESC' } }, scope);
             return {
                 items: rows.map((row) => ({
                     id: row.id,
