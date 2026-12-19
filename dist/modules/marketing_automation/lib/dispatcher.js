@@ -68,6 +68,10 @@ function readSendPolicy(definition, pauseOnOpenDeal = false) {
         serviceGuard: definition.sendPolicy?.serviceGuard !== false,
         serviceGuardHoldDays: definition.sendPolicy?.serviceGuardHoldDays ?? 14,
         serviceGuardBehavior: definition.sendPolicy?.serviceGuardBehavior ?? 'hold',
+        invoiceGuard: definition.sendPolicy?.invoiceGuardBypass !== true,
+        invoiceGuardHoldDays: definition.sendPolicy?.invoiceGuardHoldDays ?? 30,
+        invoiceGuardBehavior: definition.sendPolicy?.invoiceGuardBehavior
+            ?? (definition.sendPolicy?.invoiceGuardAction === 'skip_step' ? 'skip' : definition.sendPolicy?.invoiceGuardAction === 'exit_journey' ? 'exit' : 'hold'),
     };
 }
 async function policyFor(deps, campaign, definition) {
@@ -174,6 +178,12 @@ export function buildEffects(deps, run) {
             const { loadOpenServiceCases } = await import("./service-guard-read.js");
             const cases = await loadOpenServiceCases(deps.em, deps.scope, subjectEntityId);
             return cases.length > 0;
+        },
+        hasOverdueInvoice: async (subjectEntityId) => {
+            if (!subjectEntityId)
+                return false;
+            const { subjectHasActiveInvoiceGuard } = await import("./invoice-guard.js");
+            return subjectHasActiveInvoiceGuard(deps.em, deps.scope, subjectEntityId);
         },
         resolvePreferredSendHour: async (subjectEntityId) => {
             if (!subjectEntityId)

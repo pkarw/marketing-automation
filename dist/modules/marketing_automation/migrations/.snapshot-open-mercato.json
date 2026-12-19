@@ -5,7 +5,55 @@
   ],
   "tables": [
     {
+      "name": "marketing_ad_sync_connections",
+      "schema": "public",
+      "columns": {},
+      "indexes": [],
+      "checks": [],
+      "foreignKeys": []
+    },
+    {
+      "name": "marketing_ad_sync_memberships",
+      "schema": "public",
+      "columns": {},
+      "indexes": [],
+      "checks": [],
+      "foreignKeys": []
+    },
+    {
+      "name": "marketing_ad_sync_rules",
+      "schema": "public",
+      "columns": {},
+      "indexes": [],
+      "checks": [],
+      "foreignKeys": []
+    },
+    {
+      "name": "marketing_ad_sync_runs",
+      "schema": "public",
+      "columns": {},
+      "indexes": [],
+      "checks": [],
+      "foreignKeys": []
+    },
+    {
       "name": "marketing_approval_comments",
+      "schema": "public",
+      "columns": {},
+      "indexes": [],
+      "checks": [],
+      "foreignKeys": []
+    },
+    {
+      "name": "marketing_bandit_states",
+      "schema": "public",
+      "columns": {},
+      "indexes": [],
+      "checks": [],
+      "foreignKeys": []
+    },
+    {
+      "name": "marketing_bandit_weight_logs",
       "schema": "public",
       "columns": {},
       "indexes": [],
@@ -2591,6 +2639,22 @@
       "foreignKeys": []
     },
     {
+      "name": "marketing_domain_warmup_daily_logs",
+      "schema": "public",
+      "columns": {},
+      "indexes": [],
+      "checks": [],
+      "foreignKeys": []
+    },
+    {
+      "name": "marketing_domain_warmup_plans",
+      "schema": "public",
+      "columns": {},
+      "indexes": [],
+      "checks": [],
+      "foreignKeys": []
+    },
+    {
       "name": "marketing_email_index",
       "schema": "public",
       "columns": {},
@@ -2648,6 +2712,14 @@
     },
     {
       "name": "marketing_forms",
+      "schema": "public",
+      "columns": {},
+      "indexes": [],
+      "checks": [],
+      "foreignKeys": []
+    },
+    {
+      "name": "marketing_gdpr_audit_exports",
       "schema": "public",
       "columns": {},
       "indexes": [],
@@ -3127,6 +3199,22 @@
       "triggers": [],
       "foreignKeys": {},
       "comment": null
+    },
+    {
+      "name": "marketing_invoice_guard_policies",
+      "schema": "public",
+      "columns": {},
+      "indexes": [],
+      "checks": [],
+      "foreignKeys": []
+    },
+    {
+      "name": "marketing_invoice_guard_states",
+      "schema": "public",
+      "columns": {},
+      "indexes": [],
+      "checks": [],
+      "foreignKeys": []
     },
     {
       "name": "marketing_issued_coupons",
@@ -5423,6 +5511,22 @@
       "triggers": [],
       "foreignKeys": {},
       "comment": null
+    },
+    {
+      "name": "marketing_sunset_policies",
+      "schema": "public",
+      "columns": {},
+      "indexes": [],
+      "checks": [],
+      "foreignKeys": []
+    },
+    {
+      "name": "marketing_sunset_states",
+      "schema": "public",
+      "columns": {},
+      "indexes": [],
+      "checks": [],
+      "foreignKeys": []
     },
     {
       "name": "marketing_survey_prompts",

@@ -20,6 +20,7 @@ import { useOrganizationScopeVersion } from "@open-mercato/shared/lib/frontend/u
 import { readApiErrorField } from "../../../components/apiError.js";
 import { MarketingSubNav, SETTINGS_TABS } from "../../../components/MarketingSubNav.js";
 import { FatigueGovernancePanel } from "../../../components/FatigueGovernancePanel.js";
+import { InvoiceGuardPanel } from "../../../components/InvoiceGuardPanel.js";
 const SETTINGS_PATH = '/api/marketing_automation/settings';
 type Settings = {
     productUrlTemplate: string;
@@ -533,6 +534,7 @@ export default function MarketingSettingsPage() {
           </div>
 
           <FatigueGovernancePanel />
+          <InvoiceGuardPanel />
 
           {/* Outside the grid: it saves the whole page, so it belongs under both columns rather than in one. */}
           <div>

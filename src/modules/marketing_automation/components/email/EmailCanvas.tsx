@@ -208,6 +208,12 @@ function BlockCard({
             {block.showExpiry ? <div className="text-xs text-muted-foreground">{t('marketing_automation.emailStudio.blocks.couponCode.previewExpiry', 'Valid for 48 hours')}</div> : null}
           </div>
         ) : null}
+        {block.type === 'erp_quote_summary' || block.type === 'erp_invoice_status' || block.type === 'erp_shipment_tracking' || block.type === 'erp_recurring_order' || block.type === 'erp_catalog_live_sku' ? (
+          <div className="rounded-md border border-border p-2 text-xs">
+            <div className="font-medium">{t(`marketing_automation.studio.block.${block.type}`, block.type)}</div>
+            <div>{t('marketing_automation.v09.erp.samplePreview', 'Live ERP preview uses sample records, never raw tokens.')}</div>
+          </div>
+        ) : null}
         {block.type === 'cart_summary' ? (
           <div>
             <div className="mb-1 text-xs font-medium">{t('marketing_automation.stockGuardrail.live', 'WMS Live Guard')}</div>

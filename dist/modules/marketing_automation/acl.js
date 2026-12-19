@@ -111,5 +111,23 @@ export const features = [
         module: 'marketing_automation',
         dependsOn: ['marketing_automation.campaigns.manage'],
     },
+    {
+        id: 'marketing_automation.privacy.audit',
+        title: 'Generate GDPR and PKE audit packs',
+        module: 'marketing_automation',
+        dependsOn: ['marketing_automation.campaigns.view'],
+    },
+    {
+        id: 'marketing_automation.ads.view',
+        title: 'View paid ad audience sync',
+        module: 'marketing_automation',
+        dependsOn: ['marketing_automation.campaigns.view'],
+    },
+    {
+        id: 'marketing_automation.ads.manage',
+        title: 'Connect ad accounts and manage audience sync rules',
+        module: 'marketing_automation',
+        dependsOn: ['marketing_automation.ads.view'],
+    },
 ];
 export default features;

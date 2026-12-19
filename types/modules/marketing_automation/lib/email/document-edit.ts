@@ -30,6 +30,11 @@ export function emptyBlock(type: EmailBlockType, id = newEmailId('block')): Emai
             ctaLabel: 'Return to cart', ctaUrl: '/cart',
             stockGuardrail: { enabled: true, onOutOfStock: 'hide', lowStockBadge: true, lowStockThreshold: 5 },
         };
+        case 'erp_quote_summary': return { id, type, source: 'latest_open', showLines: true, maxLines: 5, showTotals: true, showAcceptCta: true, fallbackMode: 'hide' };
+        case 'erp_invoice_status': return { id, type, fallbackMode: 'hide' };
+        case 'erp_shipment_tracking': return { id, type, fallbackMode: 'hide' };
+        case 'erp_recurring_order': return { id, type, fallbackMode: 'hide' };
+        case 'erp_catalog_live_sku': return { id, type, productId: null, fallbackMode: 'hide' };
         case 'divider': return { id, type };
         case 'social': return { id, type, useBrandKitLinks: true };
         case 'footer': return { id, type, companyLine: '', unsubscribeLabel: '{{unsubscribeUrl}}', includePreferencesLink: true };

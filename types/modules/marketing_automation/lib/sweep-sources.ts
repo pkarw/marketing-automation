@@ -361,7 +361,60 @@ const reorderDue: RowSweepSource = {
         });
     },
 };
-export const ROW_SWEEP_SOURCES: RowSweepSource[] = [expiringQuotes, fulfilledOrders, birthdays, reorderDue];
+export const OVERDUE_INVOICES_SOURCE_ID = 'overdue_invoices';
+export const RECURRING_RENEWALS_SOURCE_ID = 'recurring_renewals';
+const overdueInvoices: RowSweepSource = {
+    id: OVERDUE_INVOICES_SOURCE_ID,
+    labelKey: 'marketing_automation.v09.sweep.overdueInvoices',
+    requiresModule: 'sales',
+    available: true,
+    triggerEventId: 'marketing_automation.invoice.overdue',
+    contextKeys: ['trigger.invoiceNumber', 'trigger.daysOverdue', 'trigger.outstandingAmount'],
+    defaultWithinDays: 3,
+    async collect(em, scope, params, now, limit, offset = 0) {
+        const { loadOverdueInvoices } = await import("./external/sales-docs.js");
+        const { linked } = await loadOverdueInvoices(em, scope, now);
+        const grace = params.withinDays ?? this.defaultWithinDays;
+        return linked
+            .filter((row) => {
+            const due = new Date(row.due_date);
+            return Math.floor((now.getTime() - due.getTime()) / 86400000) >= grace;
+        })
+            .slice(offset, offset + limit)
+            .flatMap((row) => row.customer_entity_id ? [{
+                subjectEntityId: row.customer_entity_id,
+                trigger: {
+                    invoiceId: row.invoice_id,
+                    invoiceNumber: row.invoice_number,
+                    outstandingAmount: row.outstanding_amount,
+                    currencyCode: row.currency_code,
+                },
+            }] : []);
+    },
+};
+const recurringRenewals: RowSweepSource = {
+    id: RECURRING_RENEWALS_SOURCE_ID,
+    labelKey: 'marketing_automation.v09.sweep.recurringRenewals',
+    requiresModule: 'sales',
+    available: true,
+    triggerEventId: 'marketing_automation.recurrence.due',
+    contextKeys: ['trigger.nextInvoiceOn', 'trigger.frequency', 'trigger.cancelRequested'],
+    defaultWithinDays: 14,
+    async collect(em, scope, params, now, limit, offset = 0) {
+        const { loadDueRecurrences } = await import("./external/sales-docs.js");
+        const rows = await loadDueRecurrences(em, scope, now, params.withinDays ?? this.defaultWithinDays);
+        return rows.slice(offset, offset + limit).map((row) => ({
+            subjectEntityId: row.customer_entity_id,
+            trigger: {
+                recurrenceId: row.id,
+                nextInvoiceOn: row.next_invoice_on,
+                frequency: row.frequency,
+                cancelRequested: Boolean(row.cancel_requested_at),
+            },
+        }));
+    },
+};
+export const ROW_SWEEP_SOURCES: RowSweepSource[] = [expiringQuotes, fulfilledOrders, birthdays, reorderDue, overdueInvoices, recurringRenewals];
 export function findRowSweepSource(id: string | null | undefined): RowSweepSource | undefined {
     return ROW_SWEEP_SOURCES.find((source) => source.id === id);
 }

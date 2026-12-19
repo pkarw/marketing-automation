@@ -69,6 +69,7 @@ export default function CrmEngagementWidget({
   const [loading, setLoading] = React.useState(true)
   const [failed, setFailed] = React.useState(false)
   const [loyalty, setLoyalty] = React.useState<{ loyalty?: { account?: { availablePoints?: number; tierKey?: string } }; fatigue?: { used7d?: number; max7d?: number; email?: number; sms?: number; portal?: number }; zeroParty?: Array<{ id: string }> } | null>(null)
+  const [b2b, setB2b] = React.useState<{ invoiceGuard?: { active: boolean; count: number; totalBaseAmount: number; invoices: Array<{ invoiceNumber?: string; daysOverdue?: number; outstandingBaseAmount?: number }> }; quotes?: Array<{ quoteNumber?: string; validUntil?: string }>; recurrences?: Array<{ nextInvoiceOn?: string; frequency?: string }> } | null>(null)
 
   const load = React.useCallback(async () => {
     if (!target) {
@@ -90,6 +91,12 @@ export default function CrmEngagementWidget({
     if (!target || target.entityType !== 'person') return
     void apiCall<typeof loyalty>(`/api/marketing_automation/loyalty/customers/${target.entityId}`).then((result) => {
       if (result.ok && result.result) setLoyalty(result.result)
+    })
+  }, [target?.entityId, target?.entityType])
+  React.useEffect(() => {
+    if (!target) return
+    void apiCall<typeof b2b>(`/api/marketing_automation/crm/b2b?entityId=${target.entityId}`).then((result) => {
+      if (result.ok && result.result) setB2b(result.result)
     })
   }, [target?.entityId, target?.entityType])
 
@@ -152,6 +159,28 @@ export default function CrmEngagementWidget({
           )}
           {data.predictive.sto ? <p className="mt-2 text-muted-foreground">{data.predictive.sto.explanation}</p> : null}
         </div>
+      ) : null}
+      {b2b?.invoiceGuard?.active ? (
+        <Alert status="warning">
+          <AlertDescription>
+            {t('marketing_automation.v09.guards.invoice.crmBadge', 'Invoice Guard active')}
+            {` · ${b2b.invoiceGuard.count} · ${b2b.invoiceGuard.totalBaseAmount}`}
+            <ul className="mt-1 list-disc pl-4">
+              {(b2b.invoiceGuard.invoices ?? []).map((invoice) => (
+                <li key={String(invoice.invoiceNumber)}>{invoice.invoiceNumber} · {invoice.daysOverdue}d · {invoice.outstandingBaseAmount}</li>
+              ))}
+            </ul>
+          </AlertDescription>
+        </Alert>
+      ) : null}
+      {(b2b?.quotes ?? []).length > 0 ? <StatusBadge variant="warning">{t('marketing_automation.v09.b2b.openQuote', 'Open quote')}: {b2b?.quotes?.[0]?.quoteNumber}</StatusBadge> : null}
+      {(b2b?.recurrences ?? []).length > 0 ? <StatusBadge variant="neutral">{t('marketing_automation.v09.b2b.recurring', 'Recurring renewal')}: {b2b?.recurrences?.[0]?.nextInvoiceOn}</StatusBadge> : null}
+      {target.entityType === 'person' ? (
+        <Button size="sm" variant="outline" onClick={() => void apiCall('/api/marketing_automation/privacy-compliance/export', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ scopeKind: 'subject', subjectEntityId: target.entityId, format: 'zip' }),
+        })}>{t('marketing_automation.v09.privacy.crmExport', 'GDPR / PKE pack')}</Button>
       ) : null}
       {data.serviceGuard?.active ? (
         <Alert status="warning">

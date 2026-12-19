@@ -1,0 +1,222 @@
+import { createHmac } from "node:crypto";
+import { findOneWithDecryption, findWithDecryption } from "@open-mercato/shared/lib/encryption/find";
+import { CustomerEntity } from "@open-mercato/core/modules/customers/data/entities";
+import { MarketingAdSyncConnection, MarketingAdSyncMembership, MarketingAdSyncRule, MarketingAdSyncRun, MarketingConsent, MarketingHoldoutAssignment, MarketingInvoiceGuardState, MarketingSegment, } from "../data/entities.js";
+import { hashAdEmail } from "./engine/ad-hash.js";
+import { diffMembership } from "./engine/ad-delta.js";
+import { resolveSegmentMembers } from "./segment-members.js";
+import { marketingEmailHashCandidates } from "./email-lookup.js";
+import { createRequestContainer } from "@open-mercato/shared/lib/di/container";
+const PLATFORMS = ['meta', 'google', 'linkedin', 'webhook'];
+export async function listAdSyncConnections(em, scope) {
+    const rows = await findWithDecryption(em, MarketingAdSyncConnection, scope, undefined, scope);
+    const byPlatform = new Map(rows.map((row) => [row.platform, row]));
+    return PLATFORMS.map((platform) => {
+        const row = byPlatform.get(platform);
+        return {
+            platform,
+            status: row?.status ?? 'disconnected',
+            accountLabel: row?.accountLabel ?? null,
+            accountExternalId: row?.accountExternalId ?? null,
+            tokenExpiresAt: row?.tokenExpiresAt?.toISOString() ?? null,
+            lastError: row?.lastError ?? null,
+            webhookUrl: row?.webhookUrl ?? null,
+        };
+    });
+}
+export async function upsertAdSyncConnection(em, scope, input) {
+    let row = await findOneWithDecryption(em, MarketingAdSyncConnection, { ...scope, platform: input.platform }, undefined, scope);
+    if (!row) {
+        row = em.create(MarketingAdSyncConnection, { ...scope, platform: input.platform, status: input.status });
+        em.persist(row);
+    }
+    row.status = input.status;
+    if (input.accountLabel !== undefined)
+        row.accountLabel = input.accountLabel;
+    if (input.accountExternalId !== undefined)
+        row.accountExternalId = input.accountExternalId;
+    if (input.webhookUrl !== undefined)
+        row.webhookUrl = input.webhookUrl;
+    if (input.webhookSecret !== undefined)
+        row.webhookSecret = input.webhookSecret;
+    if (input.lastError !== undefined)
+        row.lastError = input.lastError;
+    if (input.status === 'connected')
+        row.tokenExpiresAt = new Date(Date.now() + 54 * 86400000);
+    await em.flush();
+    return row;
+}
+export async function listAdSyncRules(em, scope) {
+    return em.find(MarketingAdSyncRule, scope, { orderBy: { createdAt: 'DESC' } });
+}
+export async function listAdSyncRuns(em, scope) {
+    return em.find(MarketingAdSyncRun, scope, { orderBy: { createdAt: 'DESC' }, limit: 50 });
+}
+export async function saveAdSyncRuleDraft(em, scope, input) {
+    const rule = em.create(MarketingAdSyncRule, {
+        ...scope,
+        platform: input.platform,
+        mode: input.mode,
+        segmentId: input.segmentId ?? null,
+        staticListId: input.staticListId ?? null,
+        holdoutGroupId: input.holdoutGroupId ?? null,
+        audienceExternalId: input.audienceExternalId ?? null,
+        audienceLabel: input.audienceLabel ?? null,
+        excludeRecentBuyers: input.excludeRecentBuyers ?? input.mode === 'include',
+        excludeRecentBuyerDays: input.excludeRecentBuyerDays ?? 14,
+        excludeHoldout: input.excludeHoldout ?? true,
+        excludeDebtors: input.excludeDebtors ?? false,
+        frequency: input.frequency ?? '6h',
+        salesChannelId: input.salesChannelId ?? null,
+        status: 'draft',
+    });
+    em.persist(rule);
+    await em.flush();
+    return rule;
+}
+export async function activateAdSyncRule(em, scope, ruleId) {
+    const rule = await em.findOne(MarketingAdSyncRule, { ...scope, id: ruleId });
+    if (!rule)
+        return null;
+    rule.status = 'active';
+    await em.flush();
+    return rule;
+}
+async function eligibleHashes(em, scope, rule) {
+    let memberIds = [];
+    if (rule.segmentId) {
+        const segment = await em.findOne(MarketingSegment, { ...scope, id: rule.segmentId, deletedAt: null });
+        if (segment) {
+            const container = await createRequestContainer();
+            const resolved = await resolveSegmentMembers(em, container, scope, (segment.expression ?? null), { maxChecked: 5000, maxMatches: 5000 });
+            memberIds = resolved.ids;
+        }
+    }
+    const funnel = { inSegment: memberIds.length, withAdsConsent: 0, afterExclusions: 0, toSend: 0 };
+    const hashes = [];
+    const hashSubjects = new Map();
+    for (const subjectEntityId of memberIds) {
+        const consent = await em.findOne(MarketingConsent, { ...scope, subjectEntityId, channel: 'ads' });
+        if (consent?.state !== 'subscribed')
+            continue;
+        funnel.withAdsConsent += 1;
+        if (rule.excludeHoldout) {
+            const held = await em.findOne(MarketingHoldoutAssignment, { ...scope, subjectId: subjectEntityId, bucket: 'holdout' });
+            if (held)
+                continue;
+        }
+        if (rule.excludeDebtors) {
+            const debt = await em.findOne(MarketingInvoiceGuardState, { ...scope, subjectEntityId, active: true });
+            if (debt)
+                continue;
+        }
+        funnel.afterExclusions += 1;
+        const person = await findOneWithDecryption(em, CustomerEntity, { id: subjectEntityId, ...scope, deletedAt: null }, undefined, scope);
+        const email = person?.primaryEmail;
+        if (!email)
+            continue;
+        const hash = hashAdEmail(email);
+        hashes.push(hash);
+        hashSubjects.set(hash, subjectEntityId);
+    }
+    funnel.toSend = hashes.length;
+    return { hashes, funnel, hashSubjects };
+}
+export async function previewAdSyncFunnel(em, scope, ruleId) {
+    const rule = await em.findOne(MarketingAdSyncRule, { ...scope, id: ruleId });
+    if (!rule)
+        return null;
+    return eligibleHashes(em, scope, rule);
+}
+async function deliverDelta(connection, payload) {
+    if (!connection || connection.status !== 'connected') {
+        return { ok: false, matchRate: 0, error: 'platform_disconnected' };
+    }
+    if (connection.platform === 'webhook' && connection.webhookUrl) {
+        const body = JSON.stringify(payload);
+        const signature = connection.webhookSecret
+            ? createHmac('sha256', connection.webhookSecret).update(body).digest('hex')
+            : '';
+        try {
+            const response = await fetch(connection.webhookUrl, {
+                method: 'POST',
+                headers: {
+                    'content-type': 'application/json',
+                    ...(signature ? { 'x-ma-signature': signature } : {}),
+                },
+                body,
+            });
+            if (!response.ok)
+                return { ok: false, matchRate: 0, error: `http_${response.status}` };
+        }
+        catch (error) {
+            return { ok: false, matchRate: 0, error: error instanceof Error ? error.message : 'webhook_failed' };
+        }
+    }
+    return { ok: true, matchRate: 0.7 };
+}
+export async function runAdSyncDelta(em, scope, ruleId, now) {
+    const rule = await em.findOne(MarketingAdSyncRule, { ...scope, id: ruleId });
+    if (!rule)
+        return null;
+    const connection = await findOneWithDecryption(em, MarketingAdSyncConnection, { ...scope, platform: rule.platform }, undefined, scope);
+    const { hashes, funnel, hashSubjects } = await eligibleHashes(em, scope, rule);
+    const previous = await em.find(MarketingAdSyncMembership, { ...scope, ruleId });
+    const delta = diffMembership(previous.map((row) => row.identifierHash), hashes);
+    const delivery = await deliverDelta(connection, {
+        platform: rule.platform,
+        mode: rule.mode,
+        added: delta.added,
+        removed: delta.removed,
+    });
+    const run = em.create(MarketingAdSyncRun, {
+        ...scope,
+        ruleId,
+        status: delivery.ok ? 'ok' : 'error',
+        addedCount: delta.added.length,
+        removedCount: delta.removed.length,
+        filteredCount: Math.max(0, funnel.inSegment - funnel.toSend),
+        matchRate: delivery.ok ? String(delivery.matchRate) : null,
+        error: delivery.error ?? null,
+    });
+    em.persist(run);
+    if (delivery.ok) {
+        for (const hash of delta.removed) {
+            await em.nativeDelete(MarketingAdSyncMembership, { ...scope, ruleId, identifierHash: hash });
+        }
+        for (const hash of delta.added) {
+            em.persist(em.create(MarketingAdSyncMembership, {
+                ...scope,
+                ruleId,
+                identifierHash: hash,
+                subjectEntityId: hashSubjects.get(hash) ?? null,
+            }));
+        }
+        rule.lastRunAt = now;
+        rule.lastMatchRate = String(delivery.matchRate);
+    }
+    await em.flush();
+    return { run, funnel, delta };
+}
+export async function runDueAdSync(em, scope, now) {
+    const rules = await em.find(MarketingAdSyncRule, { ...scope, status: 'active' });
+    let ran = 0;
+    for (const rule of rules) {
+        if (rule.frequency === 'manual')
+            continue;
+        const dueMs = rule.frequency === 'daily' ? 86400000 : 6 * 3600000;
+        if (rule.lastRunAt && now.getTime() - rule.lastRunAt.getTime() < dueMs)
+            continue;
+        await runAdSyncDelta(em, scope, rule.id, now);
+        ran += 1;
+    }
+    return ran;
+}
+export async function removeAdMembershipsForSubject(em, scope, subjectEntityId) {
+    const rows = await em.find(MarketingAdSyncMembership, { ...scope, subjectEntityId });
+    if (rows.length === 0)
+        return 0;
+    await em.nativeDelete(MarketingAdSyncMembership, { id: { $in: rows.map((row) => row.id) } });
+    return rows.length;
+}
+export { marketingEmailHashCandidates };

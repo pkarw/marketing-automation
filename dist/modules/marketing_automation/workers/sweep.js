@@ -612,6 +612,51 @@ export default async function handle(job, ctx) {
             error: error instanceof Error ? error.message : String(error),
         });
     }
+    try {
+        const { sweepInvoiceGuard } = await import("../lib/invoice-guard.js");
+        await sweepInvoiceGuard(deps.em, scope, deps.now);
+    }
+    catch (error) {
+        logger.warn('[internal] marketing invoice guard sweep failed', {
+            error: error instanceof Error ? error.message : String(error),
+        });
+    }
+    try {
+        const { recalculateAllBandits } = await import("../lib/bandit.js");
+        await recalculateAllBandits(deps.em, scope, deps.now);
+    }
+    catch (error) {
+        logger.warn('[internal] marketing bandit recalculation failed', {
+            error: error instanceof Error ? error.message : String(error),
+        });
+    }
+    try {
+        const { rollupWarmupDay } = await import("../lib/warmup.js");
+        await rollupWarmupDay(deps.em, scope, deps.now);
+    }
+    catch (error) {
+        logger.warn('[internal] marketing warmup rollup failed', {
+            error: error instanceof Error ? error.message : String(error),
+        });
+    }
+    try {
+        const { evaluateSunset } = await import("../lib/sunset.js");
+        await evaluateSunset(deps.em, scope, deps.now);
+    }
+    catch (error) {
+        logger.warn('[internal] marketing sunset evaluation failed', {
+            error: error instanceof Error ? error.message : String(error),
+        });
+    }
+    try {
+        const { runDueAdSync } = await import("../lib/ad-sync.js");
+        await runDueAdSync(deps.em, scope, deps.now);
+    }
+    catch (error) {
+        logger.warn('[internal] marketing ad sync failed', {
+            error: error instanceof Error ? error.message : String(error),
+        });
+    }
     // Pruned here rather than by a job of its own: a cleanup task nobody scheduled is a table that grows
     // until somebody notices it.
     try {

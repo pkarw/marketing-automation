@@ -375,7 +375,7 @@ export class MarketingMessageSend {
     @Property({ name: 'subject_entity_id', type: 'uuid', nullable: true })
     subjectEntityId?: string | null;
     @Property({ type: 'text' })
-    channel!: 'email' | 'sms' | 'push' | 'portal';
+    channel!: 'email' | 'sms' | 'push' | 'portal' | 'ads';
     /** `suppressed` records a send the frequency cap or quiet hours refused, with a reason. */
     /**
      * `reserved` is a send that has been counted against the frequency caps and has not gone out yet.
@@ -555,7 +555,7 @@ export class MarketingConsent {
     @Property({ name: 'subject_entity_id', type: 'uuid' })
     subjectEntityId!: string;
     @Property({ type: 'text' })
-    channel!: 'email' | 'sms' | 'push' | 'portal';
+    channel!: 'email' | 'sms' | 'push' | 'portal' | 'ads';
     @Property({ type: 'text' })
     state!: 'subscribed' | 'unsubscribed';
     /** What the customer said, or what an operator recorded. Never interpreted. */
@@ -592,7 +592,7 @@ export class MarketingConsentEvent {
     @Property({ name: 'subject_entity_id', type: 'uuid' })
     subjectEntityId!: string;
     @Property({ type: 'text' })
-    channel!: 'email' | 'sms' | 'push' | 'portal';
+    channel!: 'email' | 'sms' | 'push' | 'portal' | 'ads';
     @Property({ type: 'text' })
     state!: 'subscribed' | 'unsubscribed';
     @Property({ type: 'text', nullable: true })
@@ -2260,6 +2260,421 @@ export class MarketingFatigueDecision {
     reason!: string;
     @Property({ name: 'deferred_until', type: Date, nullable: true })
     deferredUntil?: Date | null;
+    @Property({ name: 'created_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() })
+    createdAt!: Date;
+}
+@Entity({ tableName: 'marketing_invoice_guard_policies' })
+@Index({ name: 'marketing_invoice_guard_policies_scope_idx', properties: ['tenantId', 'organizationId'] })
+export class MarketingInvoiceGuardPolicy {
+    [OptionalProps]?: 'createdAt' | 'updatedAt' | 'enabled' | 'graceDays' | 'minAmount' | 'entityScope' | 'action' | 'allowQuoteFollowup' | 'salesChannelId' | 'lastSweptAt' | 'lastSweepCustomers' | 'skippedUnlinkedInvoices' | 'lastSweepError';
+    @PrimaryKey({ type: 'uuid', defaultRaw: 'gen_random_uuid()' })
+    id!: string;
+    @Property({ name: 'tenant_id', type: 'uuid' })
+    tenantId!: string;
+    @Property({ name: 'organization_id', type: 'uuid' })
+    organizationId!: string;
+    @Property({ name: 'sales_channel_id', type: 'uuid', nullable: true })
+    salesChannelId?: string | null;
+    @Property({ type: 'boolean', default: false })
+    enabled: boolean = false;
+    @Property({ name: 'grace_days', type: 'int', default: 7 })
+    graceDays: number = 7;
+    @Property({ name: 'min_amount', type: 'numeric', default: '100' })
+    minAmount: string = '100';
+    @Property({ name: 'entity_scope', type: 'text', default: 'company_and_contacts' })
+    entityScope: 'company_and_contacts' | 'person_only' = 'company_and_contacts';
+    @Property({ type: 'text', default: 'pause_until_paid' })
+    action: 'pause_until_paid' | 'skip_step' | 'exit_journey' = 'pause_until_paid';
+    @Property({ name: 'allow_quote_followup', type: 'boolean', default: false })
+    allowQuoteFollowup: boolean = false;
+    @Property({ name: 'last_swept_at', type: Date, nullable: true })
+    lastSweptAt?: Date | null;
+    @Property({ name: 'last_sweep_customers', type: 'int', default: 0 })
+    lastSweepCustomers: number = 0;
+    @Property({ name: 'skipped_unlinked_invoices', type: 'int', default: 0 })
+    skippedUnlinkedInvoices: number = 0;
+    @Property({ name: 'last_sweep_error', type: 'text', nullable: true })
+    lastSweepError?: string | null;
+    @Property({ name: 'created_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() })
+    createdAt!: Date;
+    @Property({ name: 'updated_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date(), onUpdate: () => new Date() })
+    updatedAt!: Date;
+}
+@Entity({ tableName: 'marketing_invoice_guard_states' })
+@Unique({ name: 'marketing_invoice_guard_states_subject_uq', properties: ['tenantId', 'organizationId', 'subjectEntityId'] })
+@Index({ name: 'marketing_invoice_guard_states_active_idx', properties: ['tenantId', 'organizationId', 'active'] })
+export class MarketingInvoiceGuardState {
+    [OptionalProps]?: 'createdAt' | 'updatedAt' | 'active' | 'overdueInvoiceCount' | 'totalOverdueBaseAmount' | 'salesChannelId' | 'companyEntityId' | 'invoiceSummary';
+    @PrimaryKey({ type: 'uuid', defaultRaw: 'gen_random_uuid()' })
+    id!: string;
+    @Property({ name: 'tenant_id', type: 'uuid' })
+    tenantId!: string;
+    @Property({ name: 'organization_id', type: 'uuid' })
+    organizationId!: string;
+    @Property({ name: 'subject_entity_id', type: 'uuid' })
+    subjectEntityId!: string;
+    @Property({ name: 'company_entity_id', type: 'uuid', nullable: true })
+    companyEntityId?: string | null;
+    @Property({ name: 'sales_channel_id', type: 'uuid', nullable: true })
+    salesChannelId?: string | null;
+    @Property({ type: 'boolean', default: false })
+    active: boolean = false;
+    @Property({ name: 'overdue_invoice_count', type: 'int', default: 0 })
+    overdueInvoiceCount: number = 0;
+    @Property({ name: 'total_overdue_base_amount', type: 'numeric', default: '0' })
+    totalOverdueBaseAmount: string = '0';
+    @Property({ name: 'invoice_summary', type: 'jsonb', nullable: true })
+    invoiceSummary?: Array<Record<string, unknown>> | null;
+    @Property({ name: 'last_swept_at', type: Date, nullable: true })
+    lastSweptAt?: Date | null;
+    @Property({ name: 'created_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() })
+    createdAt!: Date;
+    @Property({ name: 'updated_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date(), onUpdate: () => new Date() })
+    updatedAt!: Date;
+}
+@Entity({ tableName: 'marketing_bandit_states' })
+@Unique({ name: 'marketing_bandit_states_step_uq', properties: ['tenantId', 'organizationId', 'campaignId', 'stepId'] })
+export class MarketingBanditState {
+    [OptionalProps]?: 'createdAt' | 'updatedAt' | 'goal' | 'explorationFloor' | 'minSampleSize' | 'minConversions' | 'lockedWinner' | 'coldStart' | 'weights' | 'stats' | 'lastRecalculatedAt';
+    @PrimaryKey({ type: 'uuid', defaultRaw: 'gen_random_uuid()' })
+    id!: string;
+    @Property({ name: 'tenant_id', type: 'uuid' })
+    tenantId!: string;
+    @Property({ name: 'organization_id', type: 'uuid' })
+    organizationId!: string;
+    @Property({ name: 'campaign_id', type: 'uuid' })
+    campaignId!: string;
+    @Property({ name: 'step_id', type: 'text' })
+    stepId!: string;
+    @Property({ type: 'text', default: 'net_revenue' })
+    goal: 'net_revenue' | 'conversion' | 'clicks' = 'net_revenue';
+    @Property({ name: 'exploration_floor', type: 'numeric', default: '0.10' })
+    explorationFloor: string = '0.10';
+    @Property({ name: 'min_sample_size', type: 'int', default: 100 })
+    minSampleSize: number = 100;
+    @Property({ name: 'min_conversions', type: 'int', default: 15 })
+    minConversions: number = 15;
+    @Property({ name: 'locked_winner', type: 'text', nullable: true })
+    lockedWinner?: string | null;
+    @Property({ name: 'cold_start', type: 'boolean', default: true })
+    coldStart: boolean = true;
+    @Property({ type: 'jsonb' })
+    weights: Record<string, number> = {};
+    @Property({ type: 'jsonb' })
+    stats: Record<string, unknown> = {};
+    @Property({ name: 'last_recalculated_at', type: Date, nullable: true })
+    lastRecalculatedAt?: Date | null;
+    @Property({ name: 'created_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() })
+    createdAt!: Date;
+    @Property({ name: 'updated_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date(), onUpdate: () => new Date() })
+    updatedAt!: Date;
+}
+@Entity({ tableName: 'marketing_bandit_weight_logs' })
+@Index({ name: 'marketing_bandit_weight_logs_step_idx', properties: ['tenantId', 'organizationId', 'campaignId', 'stepId', 'createdAt'] })
+export class MarketingBanditWeightLog {
+    [OptionalProps]?: 'createdAt';
+    @PrimaryKey({ type: 'uuid', defaultRaw: 'gen_random_uuid()' })
+    id!: string;
+    @Property({ name: 'tenant_id', type: 'uuid' })
+    tenantId!: string;
+    @Property({ name: 'organization_id', type: 'uuid' })
+    organizationId!: string;
+    @Property({ name: 'campaign_id', type: 'uuid' })
+    campaignId!: string;
+    @Property({ name: 'step_id', type: 'text' })
+    stepId!: string;
+    @Property({ name: 'previous_weights', type: 'jsonb' })
+    previousWeights: Record<string, number> = {};
+    @Property({ name: 'next_weights', type: 'jsonb' })
+    nextWeights: Record<string, number> = {};
+    @Property({ type: 'jsonb' })
+    stats: Record<string, unknown> = {};
+    @Property({ name: 'created_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() })
+    createdAt!: Date;
+}
+@Entity({ tableName: 'marketing_domain_warmup_plans' })
+@Index({ name: 'marketing_domain_warmup_plans_scope_idx', properties: ['tenantId', 'organizationId', 'status'] })
+export class MarketingDomainWarmupPlan {
+    [OptionalProps]?: 'createdAt' | 'updatedAt' | 'status' | 'dayIndex' | 'startPerDay' | 'targetPerDay' | 'profile' | 'customRate' | 'bounceBrake' | 'spamBrake' | 'prioritizeEngaged' | 'brakeReason' | 'pausedAt' | 'salesChannelId';
+    @PrimaryKey({ type: 'uuid', defaultRaw: 'gen_random_uuid()' })
+    id!: string;
+    @Property({ name: 'tenant_id', type: 'uuid' })
+    tenantId!: string;
+    @Property({ name: 'organization_id', type: 'uuid' })
+    organizationId!: string;
+    @Property({ name: 'sales_channel_id', type: 'uuid', nullable: true })
+    salesChannelId?: string | null;
+    @Property({ name: 'communication_channel_id', type: 'uuid' })
+    communicationChannelId!: string;
+    @Property({ name: 'channel_label', type: 'text' })
+    channelLabel!: string;
+    @Property({ type: 'text', default: 'draft' })
+    status: 'draft' | 'active' | 'paused' | 'completed' = 'draft';
+    @Property({ name: 'day_index', type: 'int', default: 0 })
+    dayIndex: number = 0;
+    @Property({ name: 'start_per_day', type: 'int', default: 200 })
+    startPerDay: number = 200;
+    @Property({ name: 'target_per_day', type: 'int', default: 20000 })
+    targetPerDay: number = 20000;
+    @Property({ type: 'text', default: 'standard' })
+    profile: 'conservative' | 'standard' | 'custom' = 'standard';
+    @Property({ name: 'custom_rate', type: 'numeric', nullable: true })
+    customRate?: string | null;
+    @Property({ name: 'bounce_brake', type: 'numeric', default: '0.02' })
+    bounceBrake: string = '0.02';
+    @Property({ name: 'spam_brake', type: 'numeric', default: '0.001' })
+    spamBrake: string = '0.001';
+    @Property({ name: 'prioritize_engaged', type: 'boolean', default: true })
+    prioritizeEngaged: boolean = true;
+    @Property({ name: 'brake_reason', type: 'text', nullable: true })
+    brakeReason?: string | null;
+    @Property({ name: 'paused_at', type: Date, nullable: true })
+    pausedAt?: Date | null;
+    @Property({ name: 'created_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() })
+    createdAt!: Date;
+    @Property({ name: 'updated_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date(), onUpdate: () => new Date() })
+    updatedAt!: Date;
+}
+@Entity({ tableName: 'marketing_domain_warmup_daily_logs' })
+@Unique({ name: 'marketing_domain_warmup_daily_logs_day_uq', properties: ['planId', 'day'] })
+export class MarketingDomainWarmupDailyLog {
+    [OptionalProps]?: 'createdAt' | 'sent' | 'hardBounces' | 'complaints' | 'queued';
+    @PrimaryKey({ type: 'uuid', defaultRaw: 'gen_random_uuid()' })
+    id!: string;
+    @Property({ name: 'tenant_id', type: 'uuid' })
+    tenantId!: string;
+    @Property({ name: 'organization_id', type: 'uuid' })
+    organizationId!: string;
+    @Property({ name: 'plan_id', type: 'uuid' })
+    planId!: string;
+    @Property({ type: 'date' })
+    day!: string;
+    @Property({ name: 'daily_limit', type: 'int' })
+    dailyLimit!: number;
+    @Property({ type: 'int', default: 0 })
+    sent: number = 0;
+    @Property({ name: 'hard_bounces', type: 'int', default: 0 })
+    hardBounces: number = 0;
+    @Property({ type: 'int', default: 0 })
+    complaints: number = 0;
+    @Property({ type: 'int', default: 0 })
+    queued: number = 0;
+    @Property({ name: 'created_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() })
+    createdAt!: Date;
+}
+@Entity({ tableName: 'marketing_sunset_policies' })
+@Index({ name: 'marketing_sunset_policies_scope_idx', properties: ['tenantId', 'organizationId'] })
+export class MarketingSunsetPolicy {
+    [OptionalProps]?: 'createdAt' | 'updatedAt' | 'enabled' | 'inactiveDays' | 'minCampaigns' | 'ignoreAppleMpp' | 'excludeRecentBuyersDays' | 'excludeVip' | 'excludeOpenDeal' | 'winbackDays' | 'afterWinback' | 'winbackCampaignId' | 'salesChannelId' | 'lastPreviewCount';
+    @PrimaryKey({ type: 'uuid', defaultRaw: 'gen_random_uuid()' })
+    id!: string;
+    @Property({ name: 'tenant_id', type: 'uuid' })
+    tenantId!: string;
+    @Property({ name: 'organization_id', type: 'uuid' })
+    organizationId!: string;
+    @Property({ name: 'sales_channel_id', type: 'uuid', nullable: true })
+    salesChannelId?: string | null;
+    @Property({ type: 'boolean', default: false })
+    enabled: boolean = false;
+    @Property({ name: 'inactive_days', type: 'int', default: 120 })
+    inactiveDays: number = 120;
+    @Property({ name: 'min_campaigns', type: 'int', default: 6 })
+    minCampaigns: number = 6;
+    @Property({ name: 'ignore_apple_mpp', type: 'boolean', default: true })
+    ignoreAppleMpp: boolean = true;
+    @Property({ name: 'exclude_recent_buyers_days', type: 'int', default: 180 })
+    excludeRecentBuyersDays: number = 180;
+    @Property({ name: 'exclude_vip', type: 'boolean', default: true })
+    excludeVip: boolean = true;
+    @Property({ name: 'exclude_open_deal', type: 'boolean', default: true })
+    excludeOpenDeal: boolean = true;
+    @Property({ name: 'winback_campaign_id', type: 'uuid', nullable: true })
+    winbackCampaignId?: string | null;
+    @Property({ name: 'winback_days', type: 'int', default: 14 })
+    winbackDays: number = 14;
+    @Property({ name: 'after_winback', type: 'text', default: 'suppress' })
+    afterWinback: 'suppress' | 'keep' = 'suppress';
+    @Property({ name: 'last_preview_count', type: 'int', default: 0 })
+    lastPreviewCount: number = 0;
+    @Property({ name: 'created_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() })
+    createdAt!: Date;
+    @Property({ name: 'updated_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date(), onUpdate: () => new Date() })
+    updatedAt!: Date;
+}
+@Entity({ tableName: 'marketing_sunset_states' })
+@Unique({ name: 'marketing_sunset_states_subject_uq', properties: ['tenantId', 'organizationId', 'subjectEntityId'] })
+export class MarketingSunsetState {
+    [OptionalProps]?: 'createdAt' | 'updatedAt' | 'status' | 'winbackStartedAt';
+    @PrimaryKey({ type: 'uuid', defaultRaw: 'gen_random_uuid()' })
+    id!: string;
+    @Property({ name: 'tenant_id', type: 'uuid' })
+    tenantId!: string;
+    @Property({ name: 'organization_id', type: 'uuid' })
+    organizationId!: string;
+    @Property({ name: 'subject_entity_id', type: 'uuid' })
+    subjectEntityId!: string;
+    @Property({ type: 'text', default: 'watching' })
+    status: 'watching' | 'winback' | 'suppressed' = 'watching';
+    @Property({ name: 'winback_started_at', type: Date, nullable: true })
+    winbackStartedAt?: Date | null;
+    @Property({ name: 'created_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() })
+    createdAt!: Date;
+    @Property({ name: 'updated_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date(), onUpdate: () => new Date() })
+    updatedAt!: Date;
+}
+@Entity({ tableName: 'marketing_gdpr_audit_exports' })
+@Index({ name: 'marketing_gdpr_audit_exports_scope_idx', properties: ['tenantId', 'organizationId', 'createdAt'] })
+export class MarketingGdprAuditExport {
+    [OptionalProps]?: 'createdAt' | 'subjectEntityId' | 'periodFrom' | 'periodTo' | 'generatedBy' | 'payload';
+    @PrimaryKey({ type: 'uuid', defaultRaw: 'gen_random_uuid()' })
+    id!: string;
+    @Property({ name: 'tenant_id', type: 'uuid' })
+    tenantId!: string;
+    @Property({ name: 'organization_id', type: 'uuid' })
+    organizationId!: string;
+    @Property({ name: 'scope_kind', type: 'text' })
+    scopeKind: 'subject' | 'tenant' = 'subject';
+    @Property({ name: 'subject_entity_id', type: 'uuid', nullable: true })
+    subjectEntityId?: string | null;
+    @Property({ name: 'period_from', type: Date, nullable: true })
+    periodFrom?: Date | null;
+    @Property({ name: 'period_to', type: Date, nullable: true })
+    periodTo?: Date | null;
+    @Property({ type: 'text' })
+    format: 'zip' | 'pdf' = 'zip';
+    @Property({ name: 'file_sha256', type: 'text' })
+    fileSha256!: string;
+    @Property({ type: 'jsonb' })
+    payload: Record<string, unknown> = {};
+    @Property({ name: 'generated_by', type: 'uuid', nullable: true })
+    generatedBy?: string | null;
+    @Property({ name: 'created_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() })
+    createdAt!: Date;
+}
+@Entity({ tableName: 'marketing_ad_sync_connections' })
+@Unique({ name: 'marketing_ad_sync_connections_platform_uq', properties: ['tenantId', 'organizationId', 'platform'] })
+export class MarketingAdSyncConnection {
+    [OptionalProps]?: 'createdAt' | 'updatedAt' | 'status' | 'accountLabel' | 'accountExternalId' | 'tokenExpiresAt' | 'lastError' | 'webhookUrl' | 'webhookSecret';
+    @PrimaryKey({ type: 'uuid', defaultRaw: 'gen_random_uuid()' })
+    id!: string;
+    @Property({ name: 'tenant_id', type: 'uuid' })
+    tenantId!: string;
+    @Property({ name: 'organization_id', type: 'uuid' })
+    organizationId!: string;
+    @Property({ type: 'text' })
+    platform!: 'meta' | 'google' | 'linkedin' | 'webhook';
+    @Property({ type: 'text', default: 'disconnected' })
+    status: 'disconnected' | 'connected' | 'expired' | 'error' = 'disconnected';
+    @Property({ name: 'account_label', type: 'text', nullable: true })
+    accountLabel?: string | null;
+    @Property({ name: 'account_external_id', type: 'text', nullable: true })
+    accountExternalId?: string | null;
+    @Property({ name: 'token_expires_at', type: Date, nullable: true })
+    tokenExpiresAt?: Date | null;
+    @Property({ name: 'last_error', type: 'text', nullable: true })
+    lastError?: string | null;
+    @Property({ name: 'webhook_url', type: 'text', nullable: true })
+    webhookUrl?: string | null;
+    @Property({ name: 'webhook_secret', type: 'text', nullable: true })
+    webhookSecret?: string | null;
+    @Property({ name: 'created_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() })
+    createdAt!: Date;
+    @Property({ name: 'updated_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date(), onUpdate: () => new Date() })
+    updatedAt!: Date;
+}
+@Entity({ tableName: 'marketing_ad_sync_rules' })
+@Index({ name: 'marketing_ad_sync_rules_scope_idx', properties: ['tenantId', 'organizationId', 'status'] })
+export class MarketingAdSyncRule {
+    [OptionalProps]?: 'createdAt' | 'updatedAt' | 'status' | 'excludeRecentBuyers' | 'excludeRecentBuyerDays' | 'excludeHoldout' | 'excludeDebtors' | 'frequency' | 'salesChannelId' | 'audienceLabel' | 'lastRunAt' | 'lastMatchRate' | 'segmentId' | 'staticListId' | 'holdoutGroupId' | 'audienceExternalId';
+    @PrimaryKey({ type: 'uuid', defaultRaw: 'gen_random_uuid()' })
+    id!: string;
+    @Property({ name: 'tenant_id', type: 'uuid' })
+    tenantId!: string;
+    @Property({ name: 'organization_id', type: 'uuid' })
+    organizationId!: string;
+    @Property({ name: 'sales_channel_id', type: 'uuid', nullable: true })
+    salesChannelId?: string | null;
+    @Property({ name: 'segment_id', type: 'uuid', nullable: true })
+    segmentId?: string | null;
+    @Property({ name: 'static_list_id', type: 'uuid', nullable: true })
+    staticListId?: string | null;
+    @Property({ name: 'holdout_group_id', type: 'uuid', nullable: true })
+    holdoutGroupId?: string | null;
+    @Property({ type: 'text' })
+    platform!: 'meta' | 'google' | 'linkedin' | 'webhook';
+    @Property({ type: 'text' })
+    mode!: 'include' | 'suppress';
+    @Property({ name: 'audience_external_id', type: 'text', nullable: true })
+    audienceExternalId?: string | null;
+    @Property({ name: 'audience_label', type: 'text', nullable: true })
+    audienceLabel?: string | null;
+    @Property({ type: 'text', default: 'draft' })
+    status: 'draft' | 'active' | 'paused' = 'draft';
+    @Property({ name: 'exclude_recent_buyers', type: 'boolean', default: true })
+    excludeRecentBuyers: boolean = true;
+    @Property({ name: 'exclude_recent_buyer_days', type: 'int', default: 14 })
+    excludeRecentBuyerDays: number = 14;
+    @Property({ name: 'exclude_holdout', type: 'boolean', default: true })
+    excludeHoldout: boolean = true;
+    @Property({ name: 'exclude_debtors', type: 'boolean', default: false })
+    excludeDebtors: boolean = false;
+    @Property({ type: 'text', default: '6h' })
+    frequency: '6h' | 'daily' | 'manual' = '6h';
+    @Property({ name: 'last_run_at', type: Date, nullable: true })
+    lastRunAt?: Date | null;
+    @Property({ name: 'last_match_rate', type: 'numeric', nullable: true })
+    lastMatchRate?: string | null;
+    @Property({ name: 'created_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() })
+    createdAt!: Date;
+    @Property({ name: 'updated_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date(), onUpdate: () => new Date() })
+    updatedAt!: Date;
+}
+@Entity({ tableName: 'marketing_ad_sync_memberships' })
+@Unique({ name: 'marketing_ad_sync_memberships_hash_uq', properties: ['ruleId', 'identifierHash'] })
+@Index({ name: 'marketing_ad_sync_memberships_subject_idx', properties: ['tenantId', 'organizationId', 'subjectEntityId'] })
+export class MarketingAdSyncMembership {
+    [OptionalProps]?: 'createdAt' | 'updatedAt' | 'subjectEntityId';
+    @PrimaryKey({ type: 'uuid', defaultRaw: 'gen_random_uuid()' })
+    id!: string;
+    @Property({ name: 'tenant_id', type: 'uuid' })
+    tenantId!: string;
+    @Property({ name: 'organization_id', type: 'uuid' })
+    organizationId!: string;
+    @Property({ name: 'rule_id', type: 'uuid' })
+    ruleId!: string;
+    @Property({ name: 'subject_entity_id', type: 'uuid', nullable: true })
+    subjectEntityId?: string | null;
+    @Property({ name: 'identifier_hash', type: 'text' })
+    identifierHash!: string;
+    @Property({ name: 'created_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() })
+    createdAt!: Date;
+    @Property({ name: 'updated_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date(), onUpdate: () => new Date() })
+    updatedAt!: Date;
+}
+@Entity({ tableName: 'marketing_ad_sync_runs' })
+@Index({ name: 'marketing_ad_sync_runs_rule_idx', properties: ['tenantId', 'organizationId', 'ruleId', 'createdAt'] })
+export class MarketingAdSyncRun {
+    [OptionalProps]?: 'createdAt' | 'addedCount' | 'removedCount' | 'filteredCount' | 'matchRate' | 'error' | 'status';
+    @PrimaryKey({ type: 'uuid', defaultRaw: 'gen_random_uuid()' })
+    id!: string;
+    @Property({ name: 'tenant_id', type: 'uuid' })
+    tenantId!: string;
+    @Property({ name: 'organization_id', type: 'uuid' })
+    organizationId!: string;
+    @Property({ name: 'rule_id', type: 'uuid' })
+    ruleId!: string;
+    @Property({ type: 'text', default: 'ok' })
+    status: 'ok' | 'error' | 'retry' = 'ok';
+    @Property({ name: 'added_count', type: 'int', default: 0 })
+    addedCount: number = 0;
+    @Property({ name: 'removed_count', type: 'int', default: 0 })
+    removedCount: number = 0;
+    @Property({ name: 'filtered_count', type: 'int', default: 0 })
+    filteredCount: number = 0;
+    @Property({ name: 'match_rate', type: 'numeric', nullable: true })
+    matchRate?: string | null;
+    @Property({ type: 'text', nullable: true })
+    error?: string | null;
     @Property({ name: 'created_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() })
     createdAt!: Date;
 }

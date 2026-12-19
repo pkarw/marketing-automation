@@ -595,6 +595,69 @@ const creditLimitAlert = {
         triggers: [{ kind: 'event', eventId: 'customer_groups.credit.limit_exceeded' }],
     },
 };
+const quoteFollowupB2b = {
+    id: 'b2b_quote_followup',
+    labelKey: 'marketing_automation.v09.template.quoteFollowup.label',
+    descriptionKey: 'marketing_automation.v09.template.quoteFollowup.description',
+    requiresKey: 'marketing_automation.template.requires.sales',
+    document: {
+        formatVersion: PORTABLE_FORMAT_VERSION,
+        name: 'B2B Quote Follow-Up and Expiry',
+        description: 'Reminds a buyer before a quote expires and alerts the owner if they open it.',
+        definition: {
+            version: 1,
+            audience: null,
+            sendPolicy: { frequencyCap: null, quietHours: null, optimizeSendTime: false, sendHour: null, invoiceGuardBypass: false },
+            steps: [
+                { id: 'quote-email', type: 'send_email', params: { subject: 'Your quote expires soon', bodyHtml: '<p>Your quote is still open. Review the live quote summary and accept it online.</p>' } },
+                { id: 'quote-wait', type: 'wait', params: { minutes: 1440 } },
+                { id: 'quote-push', type: 'notify_staff_push', params: { title: 'Quote still open', body: 'A buyer still has an open quote. Call them now.', recipient: 'crm_owner', urgency: 'normal' } },
+            ],
+        },
+        triggers: [{ kind: 'schedule', scheduleValue: '1d', sweepSource: 'expiring_quotes', reentryAfterDays: 7 }],
+    },
+};
+const softDunning = {
+    id: 'soft_invoice_dunning',
+    labelKey: 'marketing_automation.v09.template.softDunning.label',
+    descriptionKey: 'marketing_automation.v09.template.softDunning.description',
+    requiresKey: 'marketing_automation.template.requires.sales',
+    document: {
+        formatVersion: PORTABLE_FORMAT_VERSION,
+        name: 'Soft Invoice Dunning',
+        description: 'Sends polite payment reminders. This journey bypasses Overdue Invoice Guard.',
+        definition: {
+            version: 1,
+            audience: null,
+            sendPolicy: { frequencyCap: null, quietHours: null, optimizeSendTime: false, sendHour: null, invoiceGuardBypass: true },
+            steps: [
+                { id: 'dunning-email', type: 'send_email', params: { subject: 'Friendly reminder about your invoice', bodyHtml: '<p>This is a polite reminder that an invoice is past its due date. The live invoice status is included below.</p>' } },
+                { id: 'dunning-wait', type: 'wait', params: { minutes: 10080 } },
+                { id: 'dunning-portal', type: 'send_portal_message', params: { title: 'Invoice reminder', body: 'An invoice is still outstanding. Your account team can help.', placement: 'dashboard', variant: 'info', isServiceNotice: true } },
+            ],
+        },
+        triggers: [{ kind: 'schedule', scheduleValue: '1d', sweepSource: 'overdue_invoices', reentryAfterDays: 14 }],
+    },
+};
+const recurringRenewal = {
+    id: 'recurring_order_renewal',
+    labelKey: 'marketing_automation.v09.template.recurring.label',
+    descriptionKey: 'marketing_automation.v09.template.recurring.description',
+    requiresKey: 'marketing_automation.template.requires.sales',
+    document: {
+        formatVersion: PORTABLE_FORMAT_VERSION,
+        name: 'Recurring Order Renewal and Retention',
+        description: 'Warns before the next recurring invoice and follows a cancellation request.',
+        definition: {
+            version: 1,
+            audience: null,
+            steps: [
+                { id: 'renewal-email', type: 'send_email', params: { subject: 'Your recurring order renews soon', bodyHtml: '<p>Your recurring order is due to renew. Review the live renewal summary in this message.</p>' } },
+            ],
+        },
+        triggers: [{ kind: 'schedule', scheduleValue: '1d', sweepSource: 'recurring_renewals', reentryAfterDays: 20 }],
+    },
+};
 export const CAMPAIGN_TEMPLATES = [
     welcome,
     winBack,
@@ -614,6 +677,9 @@ export const CAMPAIGN_TEMPLATES = [
     postDeliveryReview,
     expiringQuote,
     creditLimitAlert,
+    quoteFollowupB2b,
+    softDunning,
+    recurringRenewal,
 ];
 export function findCampaignTemplate(id) {
     return CAMPAIGN_TEMPLATES.find((template) => template.id === id);

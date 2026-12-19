@@ -9,6 +9,22 @@ import { useT } from "@open-mercato/shared/lib/i18n/context";
 function CardShell({ title, badge, children, href, cta }) {
     return (_jsxs("div", { className: "rounded-lg border border-border bg-card p-3 text-sm", children: [_jsxs("div", { className: "mb-2 flex items-center justify-between gap-2", children: [_jsx("div", { className: "font-medium text-foreground", children: title }), _jsx(StatusBadge, { variant: "warning", children: badge })] }), children, _jsx("div", { className: "mt-3", children: _jsx(Button, { size: "sm", asChild: true, children: _jsx(Link, { href: href, children: cta }) }) })] }));
 }
+export function BanditReportCard({ payload }) {
+    const t = useT();
+    const data = (payload ?? {});
+    const href = data.reviewUrl ?? (data.campaignId ? `/backend/marketing/campaigns/${data.campaignId}/results` : '/backend/marketing/campaigns');
+    return (_jsx(CardShell, { title: t('marketing_automation.v09.bandit.title', 'Intelligent Selection'), badge: t('marketing_automation.v09.hitl', 'Needs a person'), href: href, cta: t('marketing_automation.v09.openStudio', 'Open in Studio'), children: _jsx("p", { children: data.states?.[0]?.coldStart ? t('marketing_automation.v09.bandit.coldStart', 'Collecting baseline data') : t('marketing_automation.v09.bandit.active', 'Weights update on a schedule') }) }));
+}
+export function DeliverabilityPlanCard({ payload }) {
+    const t = useT();
+    const data = (payload ?? {});
+    return (_jsx(CardShell, { title: t('marketing_automation.v09.deliverability.plan', 'Deliverability plan'), badge: t('marketing_automation.v09.hitl', 'Needs a person'), href: data.reviewUrl ?? '/backend/marketing/deliverability', cta: t('marketing_automation.v09.deliverability.review', 'Review in Deliverability'), children: _jsx("p", { children: data.kind === 'sunset' ? t('marketing_automation.v09.sunset.tab', 'Smart Sunset') : t('marketing_automation.v09.warmup.tab', 'Domain warmup') }) }));
+}
+export function AdSyncProposalCard({ payload }) {
+    const t = useT();
+    const data = (payload ?? {});
+    return (_jsx(CardShell, { title: t('marketing_automation.v09.adSync.title', 'Paid ad audiences'), badge: t('marketing_automation.v09.adSync.consentLock', 'SHA-256 + consent required'), href: data.reviewUrl ?? '/backend/marketing/ad-sync', cta: t('marketing_automation.v09.adSync.open', 'Open ad audience sync'), children: _jsxs("p", { children: [data.platform, " \u00B7 ", data.mode] }) }));
+}
 function HitlDiff({ diff }) {
     const t = useT();
     if (!diff || ((diff.added?.length ?? 0) + (diff.changed?.length ?? 0) + (diff.removed?.length ?? 0) === 0))

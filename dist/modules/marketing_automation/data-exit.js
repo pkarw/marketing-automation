@@ -33,6 +33,8 @@ export const dataExit = {
         'marketing_automation:marketing_doi_token': ['token_hash'],
         'marketing_automation:marketing_email_suppression': ['email_hash'],
         'marketing_automation:marketing_quiz_session': ['normalized_email_hash'],
+        'marketing_automation:marketing_ad_sync_membership': ['identifier_hash'],
+        'marketing_automation:marketing_ad_sync_connection': ['webhook_secret'],
     },
     exclude: {
         'marketing_automation:marketing_email_index': { reason: 'Derived HMAC blind index; not part of a tenant offboarding package.' },
@@ -263,6 +265,53 @@ export const dataExit = {
             },
             'marketing_automation:marketing_fatigue_decision': {
                 allowFields: ['id', 'tenant_id', 'organization_id', 'subject_entity_id', 'campaign_id', 'run_id', 'channel', 'priority', 'action', 'reason', 'deferred_until', 'created_at'],
+            },
+            'marketing_automation:marketing_invoice_guard_policy': {
+                allowFields: ['id', 'tenant_id', 'organization_id', 'sales_channel_id', 'enabled', 'grace_days', 'min_amount', 'entity_scope', 'action', 'allow_quote_followup', 'last_swept_at', 'last_sweep_customers', 'skipped_unlinked_invoices', 'created_at', 'updated_at'],
+            },
+            'marketing_automation:marketing_invoice_guard_state': {
+                allowFields: ['id', 'tenant_id', 'organization_id', 'subject_entity_id', 'company_entity_id', 'sales_channel_id', 'active', 'overdue_invoice_count', 'total_overdue_base_amount', 'last_swept_at', 'created_at', 'updated_at'],
+                dynamicNestedColumns: ['invoice_summary'],
+                resolveDynamicNestedPaths: resolveRowNestedPaths,
+            },
+            'marketing_automation:marketing_bandit_state': {
+                allowFields: ['id', 'tenant_id', 'organization_id', 'campaign_id', 'step_id', 'goal', 'exploration_floor', 'min_sample_size', 'min_conversions', 'locked_winner', 'cold_start', 'last_recalculated_at', 'created_at', 'updated_at'],
+                dynamicNestedColumns: ['weights', 'stats'],
+                resolveDynamicNestedPaths: resolveRowNestedPaths,
+            },
+            'marketing_automation:marketing_bandit_weight_log': {
+                allowFields: ['id', 'tenant_id', 'organization_id', 'campaign_id', 'step_id', 'created_at'],
+                dynamicNestedColumns: ['previous_weights', 'next_weights', 'stats'],
+                resolveDynamicNestedPaths: resolveRowNestedPaths,
+            },
+            'marketing_automation:marketing_domain_warmup_plan': {
+                allowFields: ['id', 'tenant_id', 'organization_id', 'sales_channel_id', 'communication_channel_id', 'channel_label', 'status', 'day_index', 'start_per_day', 'target_per_day', 'profile', 'custom_rate', 'bounce_brake', 'spam_brake', 'prioritize_engaged', 'brake_reason', 'paused_at', 'created_at', 'updated_at'],
+            },
+            'marketing_automation:marketing_domain_warmup_daily_log': {
+                allowFields: ['id', 'tenant_id', 'organization_id', 'plan_id', 'day', 'daily_limit', 'sent', 'hard_bounces', 'complaints', 'queued', 'created_at'],
+            },
+            'marketing_automation:marketing_sunset_policy': {
+                allowFields: ['id', 'tenant_id', 'organization_id', 'sales_channel_id', 'enabled', 'inactive_days', 'min_campaigns', 'ignore_apple_mpp', 'exclude_recent_buyers_days', 'exclude_vip', 'exclude_open_deal', 'winback_campaign_id', 'winback_days', 'after_winback', 'last_preview_count', 'created_at', 'updated_at'],
+            },
+            'marketing_automation:marketing_sunset_state': {
+                allowFields: ['id', 'tenant_id', 'organization_id', 'subject_entity_id', 'status', 'winback_started_at', 'created_at', 'updated_at'],
+            },
+            'marketing_automation:marketing_gdpr_audit_export': {
+                allowFields: ['id', 'tenant_id', 'organization_id', 'scope_kind', 'subject_entity_id', 'period_from', 'period_to', 'format', 'file_sha256', 'generated_by', 'created_at'],
+                dynamicNestedColumns: ['payload'],
+                resolveDynamicNestedPaths: resolveRowNestedPaths,
+            },
+            'marketing_automation:marketing_ad_sync_connection': {
+                allowFields: ['id', 'tenant_id', 'organization_id', 'platform', 'status', 'account_label', 'account_external_id', 'token_expires_at', 'last_error', 'webhook_url', 'created_at', 'updated_at'],
+            },
+            'marketing_automation:marketing_ad_sync_rule': {
+                allowFields: ['id', 'tenant_id', 'organization_id', 'sales_channel_id', 'segment_id', 'static_list_id', 'holdout_group_id', 'platform', 'mode', 'audience_external_id', 'audience_label', 'status', 'exclude_recent_buyers', 'exclude_recent_buyer_days', 'exclude_holdout', 'exclude_debtors', 'frequency', 'last_run_at', 'last_match_rate', 'created_at', 'updated_at'],
+            },
+            'marketing_automation:marketing_ad_sync_membership': {
+                allowFields: ['id', 'tenant_id', 'organization_id', 'rule_id', 'subject_entity_id', 'created_at', 'updated_at'],
+            },
+            'marketing_automation:marketing_ad_sync_run': {
+                allowFields: ['id', 'tenant_id', 'organization_id', 'rule_id', 'status', 'added_count', 'removed_count', 'filtered_count', 'match_rate', 'error', 'created_at'],
             },
         },
     },

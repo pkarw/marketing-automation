@@ -14,6 +14,7 @@ import { marketingAnalyticsAiTools } from './ai-tools/analytics-pack.js'
 import { marketingCommerceAiTools } from './ai-tools/commerce-pack.js'
 import { marketingEnterpriseAiTools } from './ai-tools/enterprise-pack.js'
 import { marketingStrategistAiTools } from './ai-tools/strategist-pack.js'
+import { marketingV090AiTools } from './ai-tools/v090-pack.js'
 import type { MarketingAiToolDefinition } from './ai-tools/types.js'
 
 export const aiTools = [
@@ -23,6 +24,7 @@ export const aiTools = [
   ...marketingCommerceAiTools,
   ...marketingEnterpriseAiTools,
   ...marketingStrategistAiTools,
+  ...marketingV090AiTools,
 ] as MarketingAiToolDefinition[]
 
 export default aiTools

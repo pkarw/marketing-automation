@@ -29,6 +29,42 @@ function CardShell({ title, badge, children, href, cta }: {
       </div>
     </div>);
 }
+export function BanditReportCard({ payload }: AiUiPartProps) {
+    const t = useT();
+    const data = (payload ?? {}) as {
+        states?: Array<{
+            weights?: Record<string, number>;
+            coldStart?: boolean;
+        }>;
+        reviewUrl?: string;
+        campaignId?: string;
+    };
+    const href = data.reviewUrl ?? (data.campaignId ? `/backend/marketing/campaigns/${data.campaignId}/results` : '/backend/marketing/campaigns');
+    return (<CardShell title={t('marketing_automation.v09.bandit.title', 'Intelligent Selection')} badge={t('marketing_automation.v09.hitl', 'Needs a person')} href={href} cta={t('marketing_automation.v09.openStudio', 'Open in Studio')}>
+      <p>{data.states?.[0]?.coldStart ? t('marketing_automation.v09.bandit.coldStart', 'Collecting baseline data') : t('marketing_automation.v09.bandit.active', 'Weights update on a schedule')}</p>
+    </CardShell>);
+}
+export function DeliverabilityPlanCard({ payload }: AiUiPartProps) {
+    const t = useT();
+    const data = (payload ?? {}) as {
+        kind?: string;
+        reviewUrl?: string;
+    };
+    return (<CardShell title={t('marketing_automation.v09.deliverability.plan', 'Deliverability plan')} badge={t('marketing_automation.v09.hitl', 'Needs a person')} href={data.reviewUrl ?? '/backend/marketing/deliverability'} cta={t('marketing_automation.v09.deliverability.review', 'Review in Deliverability')}>
+      <p>{data.kind === 'sunset' ? t('marketing_automation.v09.sunset.tab', 'Smart Sunset') : t('marketing_automation.v09.warmup.tab', 'Domain warmup')}</p>
+    </CardShell>);
+}
+export function AdSyncProposalCard({ payload }: AiUiPartProps) {
+    const t = useT();
+    const data = (payload ?? {}) as {
+        platform?: string;
+        mode?: string;
+        reviewUrl?: string;
+    };
+    return (<CardShell title={t('marketing_automation.v09.adSync.title', 'Paid ad audiences')} badge={t('marketing_automation.v09.adSync.consentLock', 'SHA-256 + consent required')} href={data.reviewUrl ?? '/backend/marketing/ad-sync'} cta={t('marketing_automation.v09.adSync.open', 'Open ad audience sync')}>
+      <p>{data.platform} · {data.mode}</p>
+    </CardShell>);
+}
 function HitlDiff({ diff }: {
     diff?: Diff;
 }) {
