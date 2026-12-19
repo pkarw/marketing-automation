@@ -1,0 +1,163 @@
+name: Deploy landing page to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'docs/**'
+      - '.github/workflows/pages.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/configure-pages@v5
+        with:
+          enablement: true
+      - name: Assemble _site
+        run: |
+          set -euo pipefail
+          rm -rf _site
+          mkdir -p _site
+          cp -a docs/landing/. _site/
+          cp -a docs/videos _site/videos
+          cp -a docs/screenshots _site/screenshots
+          python3 - <<'PY'
+          from pathlib import Path
+
+          replacements = (
+              ("../videos/", "./videos/"),
+              ("../screenshots/", "./screenshots/"),
+          )
+          for name in ("index.html", "app.js"):
+              path = Path("_site") / name
+              text = path.read_text(encoding="utf-8")
+              for old, new in replacements:
+                  text = text.replace(old, new)
+              if name == "index.html":
+                  # Local browsing uses ../../README.md from docs/landing/.
+                  # GitHub Pages serves _site/ at the site root, so point the
+                  # published footer at the repository README instead.
+                  text = text.replace(
+                      'href="../../README.md"',
+                      'href="https://github.com/pkarw/marketing-automation/blob/main/README.md"',
+                  )
+              path.write_text(text, encoding="utf-8")
+
+          Path("_site/.nojekyll").write_text("", encoding="utf-8")
+          PY
+      - name: Verify referenced local assets exist
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import re
+          import sys
+          from pathlib import Path
+          from urllib.parse import unquote, urlparse
+
+          site = Path("_site").resolve()
+          sources = [site / "index.html", site / "app.js"]
+          attr_re = re.compile(
+              r"""(?:href|src|poster)\s*=\s*['"]([^'"]+)['"]""",
+              re.IGNORECASE,
+          )
+          quoted_re = re.compile(r"""['"]([^'"]+)['"]""")
+          local_ext_re = re.compile(
+              r"""\.(?:css|js|png|jpe?g|gif|webp|svg|mp4|webm|ico|woff2?|ttf|map)$""",
+              re.IGNORECASE,
+          )
+
+          def is_external(value: str) -> bool:
+              lowered = value.lower()
+              return (
+                  lowered.startswith(("http://", "https://", "data:", "mailto:", "javascript:", "blob:"))
+                  or value.startswith("#")
+                  or value.startswith("//")
+              )
+
+          def looks_like_local_asset(value: str) -> bool:
+              if not value or is_external(value):
+                  return False
+              parsed = urlparse(value)
+              path = unquote(parsed.path)
+              if not path or path in {".", "./"}:
+                  return False
+              return bool(local_ext_re.search(path) or path.startswith(("./", "../")))
+
+          missing = []
+          checked = []
+
+          def check(raw: str, origin: str) -> None:
+              if not looks_like_local_asset(raw):
+                  return
+              parsed = urlparse(raw)
+              rel = unquote(parsed.path)
+              target = (site / rel).resolve() if not rel.startswith("/") else (site / rel.lstrip("/")).resolve()
+              try:
+                  target.relative_to(site)
+              except ValueError:
+                  missing.append(f"{origin}: {raw} resolves outside _site/")
+                  return
+              checked.append(raw)
+              if not target.exists():
+                  missing.append(f"{origin}: {raw} -> {target.relative_to(site)}")
+
+          html = (site / "index.html").read_text(encoding="utf-8")
+          for match in attr_re.finditer(html):
+              check(match.group(1), "index.html")
+
+          js = (site / "app.js").read_text(encoding="utf-8")
+          for match in quoted_re.finditer(js):
+              check(match.group(1), "app.js")
+
+          leftover = []
+          for source in sources:
+              text = source.read_text(encoding="utf-8")
+              if "../videos/" in text or "../screenshots/" in text:
+                  leftover.append(str(source.relative_to(site)))
+
+          if leftover:
+              print("Published files still contain docs/landing-relative media paths:")
+              for item in leftover:
+                  print(f"  {item}")
+              sys.exit(1)
+
+          if not (site / ".nojekyll").exists():
+              print("Missing _site/.nojekyll")
+              sys.exit(1)
+
+          if missing:
+              print("Missing local assets referenced by the published landing page:")
+              for item in missing:
+                  print(f"  {item}")
+              sys.exit(1)
+
+          unique = sorted(set(checked))
+          print(f"Verified {len(unique)} local asset references in _site/index.html and _site/app.js")
+          for item in unique:
+              print(f"  {item}")
+          PY
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
