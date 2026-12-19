@@ -1,6 +1,6 @@
 {
   "name": "@piotrkarwatka/marketing-automation",
-  "version": "0.7.1",
+  "version": "0.8.0",
   "description": "Visual marketing automation campaigns for Open Mercato: triggers, audience conditions, and delayed action chains.",
   "keywords": [
     "open-mercato",

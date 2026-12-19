@@ -2,16 +2,16 @@
 
 # Marketing Automation for Open Mercato
 
-**v0.7.0 — Enterprise Analytics, Holdout Lift, Governance & Multi-Brand**
+**v0.8.0 — Zero-Party Data Quizzes, Loyalty & Referral 2.0, AI Growth Strategist & Fatigue Cap 2.0**
 
-**Prove true incremental revenue lift with deterministic Global Holdout Groups, forecast retention and churn directly from live ERP orders with Apple MPP-filtered 7×24 Send-Time Optimization, govern every launch with maker-checker Approval Workflows and 16 Pre-Flight Guardrails, and isolate multi-store Brand Kits, senders and Customer Portal consents — all natively inside Open Mercato `v0.12+`.**
+**Capture zero-party preferences with live Catalog + WMS product quizzes, run native VIP Loyalty & Referral 2.0 inside your Customer Portal, turn ERP and warehouse anomalies into 100% Human-in-the-Loop AI Growth Briefings, and enforce cross-channel Fatigue Cap 2.0 governance — all natively inside Open Mercato `v0.12+` with full `56/56` table privacy, data-exit, and AES-GCM tenant encryption compliance.**
 
 [![CI](https://github.com/pkarw/marketing-automation/actions/workflows/ci.yml/badge.svg)](https://github.com/pkarw/marketing-automation/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](./LICENSE)
 [![Open Mercato](https://img.shields.io/badge/Open%20Mercato-%3E%3D0.12.0%20(v0.12%2B%20only)-0f172a.svg)](#requirements-and-scope)
 [![Locales](https://img.shields.io/badge/locales-en%20%7C%20pl%20%7C%20de%20%7C%20es%20%7C%20ko-6366f1.svg)](#for-developers)
 
-[Live Landing Page](https://pkarw.github.io/marketing-automation/) · [Product Demo](#product-demo) · [Why Open Mercato Marketing Automation?](#why-open-mercato-marketing-automation-vs-klaviyo-hubspot-customerio-brevo--mautic) · [What's new in v0.7.0](#whats-new-in-v070) · [Screenshots](#screenshots) · [Requirements](#requirements-and-scope) · [Install](#installation) · [First campaign in 10 minutes](#your-first-campaign-in-10-minutes) · [Templates](#built-in-templates) · [Consent, GDPR & Deliverability](#consent-gdpr-and-deliverability) · [Troubleshooting](#troubleshooting) · [For developers](#for-developers)
+[Live Landing Page](https://pkarw.github.io/marketing-automation/) · [Product Demo](#product-demo) · [Why Open Mercato Marketing Automation?](#why-open-mercato-marketing-automation-vs-klaviyo-hubspot-customerio-brevo--mautic) · [What's new in v0.8.0](#whats-new-in-v080) · [Screenshots](#screenshots) · [Requirements](#requirements-and-scope) · [Install](#installation) · [First campaign in 10 minutes](#your-first-campaign-in-10-minutes) · [Templates](#built-in-templates) · [Consent, GDPR & Deliverability](#consent-gdpr-and-deliverability) · [Troubleshooting](#troubleshooting) · [For developers](#for-developers)
 
 </div>
 
@@ -19,11 +19,11 @@
 
 <div align="center">
 
-<a href="./docs/videos/marketing-automation-v0.7.0-demo.mp4"><img src="./docs/videos/v0.7.0-thumbnail.png" alt="Marketing Automation v0.7.0 — Enterprise Analytics, Holdout Lift & Governance: Global Holdout Testing, ERP Retention Cohorts, Explainable STO with Apple MPP filter, Approval Workflows and Multi-Brand isolation. Click to watch the demo." width="100%" /></a>
+<a href="./docs/videos/marketing-automation-v0.8.0-demo.mp4"><img src="./docs/videos/v0.8.0-thumbnail.png" alt="Marketing Automation v0.8.0 — Zero-Party Data Quizzes with Catalog & WMS Stock Picker, Loyalty & Referral 2.0 in Customer Portal, AI Growth Briefings (100% HITL), Fatigue Cap 2.0 Governance, and AES-GCM Encryption. Click to watch the demo." width="100%" /></a>
 
-**[▶ Watch the v0.7.0 product demo](./docs/videos/marketing-automation-v0.7.0-demo.mp4)** (MP4, 52 seconds, 3.3 MB)
+**[▶ Watch the v0.8.0 product demo](./docs/videos/marketing-automation-v0.8.0-demo.mp4)** (MP4, 51.9 seconds, 2.9 MB)
 
-Prefer a quick look? [Watch the 13.5s silent overview loop](./docs/videos/marketing-automation-v0.7.0-hero-loop.mp4) (MP4, 935 KB) · [Live landing page](https://pkarw.github.io/marketing-automation/) ([source](./docs/landing/index.html))
+Prefer a quick look? [Watch the 14.0s silent overview loop](./docs/videos/marketing-automation-v0.8.0-hero-loop.mp4) (MP4, 833 KB) · [Live landing page](https://pkarw.github.io/marketing-automation/) ([source](./docs/landing/index.html))
 
 </div>
 
@@ -31,120 +31,130 @@ Prefer a quick look? [Watch the 13.5s silent overview loop](./docs/videos/market
 
 ## Why Open Mercato Marketing Automation vs Klaviyo, HubSpot, Customer.io, Brevo & Mautic
 
-External marketing clouds sit outside your ERP, warehouse, CRM and customer portal — forcing you to maintain brittle contact syncs, trust self-attributed gross revenue claims, pay extra for multi-brand workspaces or approval governance, and absorb steep per-contact pricing tiers as your audience scales. **Open Mercato Marketing Automation runs natively inside your Open Mercato `v0.12+` instance**, directly on your live **CRM, Sales, Catalog, WMS and Customer Portal** data.
+External marketing clouds sit outside your ERP, warehouse, CRM, loyalty ledger and customer portal — forcing you to stitch together brittle contact syncs, bolt on separate quiz and loyalty SaaS subscriptions, trust self-attributed gross revenue claims, and pay steep per-contact SaaS tiers as your audience grows. **Open Mercato Marketing Automation runs natively inside your Open Mercato `v0.12+` instance**, directly on your live **CRM, Sales, Catalog, WMS and Customer Portal** data.
 
-**What sets v0.7.0 apart:**
+**What sets `v0.8.0` apart:**
 
-1. **Zero-ETL across CRM + Sales + Catalog + WMS + Customer Portal.** No third-party connectors, webhook bridges or duplicated contact tables. Campaigns, broadcasts, cohorts, predictive scores and holdout experiments query live customers, deals, orders, returns, warranty claims, catalog items and warehouse stock — while native widgets inject directly into CRM **Person / Company / Deal** tabs and the **Customer Portal** (`portal:home:before`, `portal:dashboard:before`, `portal:profile:after`).
-2. **True Incremental Lift & ERP-Grade Attribution (no inflated SaaS math).** Measure **True Net Paid** revenue (net of refunds, cancellations and multi-currency FX) for both B2C orders and B2B won deals, track **1:1 Coupon ROI** (AOV with vs. without code), and prove causality with deterministic **Global Holdout Groups** using **Welch's t-test** and **two-proportion z-test** (95% confidence intervals and p-values).
-3. **Explainable ERP Retention, Predictive LTV/Churn & Privacy-First STO.** Compute 30d/60d/90d/180d retention cohorts, churn risk, LTV tiers and next-order windows straight from live order history with plain-English `Why?` explanations — plus a **7×24 Explainable Send-Time Optimization** heatmap that filters **Apple Mail Privacy Protection (MPP)** prefetch opens (`< 2s` after delivery) without storing IP addresses or User-Agents.
-4. **Enterprise Governance & Multi-Brand Isolation Included.** Ship safely with opt-in **Enterprise Review** maker-checker approvals, revision diffs, **16 automated Pre-Flight Guardrails** (9 blockers, 7 warnings), **Service Guard**, **Active-Deal Smart Guard**, **Live WMS Stock Guardrails**, and **Multi-Store / Multi-Brand** channel-to-Brand-Kit mapping with per-brand Customer Portal consents.
-5. **Zero per-contact SaaS tax.** Open source (MIT) and self-hosted inside your Open Mercato app — scaling from 5,000 to 250,000+ contacts never bumps you into a $1,500–$3,000+/month SaaS tier. You pay only for hosting and email/SMS transport.
-6. **Agent-Native with Human-in-the-Loop (47 MCP Tools + 6 Copilot Cards).** Built on `@open-mercato/ai-assistant` with **47 `marketing_automation.*` tools** and **6 rich Copilot UI cards** (Campaign, Broadcast, Form, Segment, Holdout Lift and Approval Review) enforcing a draft-only workflow: AI proposes drafts, runs pre-flight checks and submits for review; humans approve and publish.
+- **Zero-ETL ERP, CRM, Catalog, WMS & Customer Portal symbiosis** — read live orders, deals, SKUs, warehouse stock, promotions and customer portal profiles directly. No Zapier bridges, no duplicate contact databases, and no out-of-stock quiz or email recommendations.
+- **Zero per-contact SaaS tax** — MIT-licensed and self-hosted inside Open Mercato. Scale from 10,000 to 500,000+ contacts without paying $1,500–$5,000+/month for contact tiers, loyalty add-ons, or multi-brand workspaces.
+- **Zero-Party Quizzes + Native Loyalty & Referral 2.0** — replace standalone quiz popups and loyalty apps with a native 4-step Quiz Editor (live Catalog + WMS stock picker) and a brand-aware Loyalty & VIP Tiers program embedded directly in the Customer Portal.
+- **True Net Paid Revenue + Deterministic Holdout Lift** — measure B2C paid orders (net of refunds, multi-currency FX) and B2B won deals, prove incremental lift with deterministic Global Holdout Groups (Welch's t-test & two-proportion z-test), and run ERP Retention Cohorts, Predictive LTV/Churn, and Apple MPP-filtered 7×24 STO.
+- **Autonomous AI Growth Strategist (100% HITL) + 60 MCP Tools** — detect RFM at-risk waves, WMS overstock, revenue anomalies and deliverability drops, and generate draft-only campaign plans alongside 60 MCP tools and 7 rich AI Copilot cards — a human always reviews the diff and approves before anything publishes.
+- **Fatigue Cap 2.0 + Enterprise Governance + Full `56/56` Privacy & AES-GCM Encryption** — enforce a shared Email + SMS + Portal message budget with quiet hours and transactional exemptions, gate launches with maker-checker Approval Workflows and 16 Pre-Flight Guardrails, and ship with `56/56` tables covered by `privacy.ts`, `data-exit.ts`, and AES-GCM tenant encryption (`TENANT_DATA_ENCRYPTION=true`).
 
-| Capability | Open Mercato Marketing Automation (`v0.7.0`) | Klaviyo / HubSpot / Customer.io / Brevo | Mautic (self-hosted) |
-| :--- | :--- | :--- | :--- |
-| **ERP / CRM / WMS / Portal data** | **Zero-ETL native** on live Open Mercato tables + native CRM tabs & Customer Portal widgets | External ETL / webhooks / duplicated contact & order syncs | External sync plugins; separate database |
-| **Revenue & incrementality** | **True Net Paid** (B2C + B2B + FX) + **1:1 Coupon ROI** + **Global Holdout Groups** (Welch's t-test / z-test) | Often gross revenue or view-through attribution; holdout lift gated to top enterprise tiers | Basic conversion tracking; no native ERP holdout lift |
-| **Cohorts, Predictive & STO** | **ERP Retention Cohorts** (30/60/90/180d), explainable **LTV/Churn**, **7×24 STO** with **Apple MPP filter** (no IP/UA stored) | Predictive analytics & STO usually locked behind higher-tier plans; opaque black-box scores | No built-in ERP cohort matrix or predictive LTV/churn |
-| **Enterprise governance** | **Maker-checker Approval Workflows**, revision diff, **16 Pre-Flight Guardrails**, **Service Guard**, **Active-Deal Guard**, **Live WMS Guardrails** | Approval workflows & sandbox governance restricted to Enterprise plans; no live WMS or CRM return/warranty guards | Limited approval workflows; no native ERP/WMS guards |
-| **Multi-brand & Portal consents** | **Multi-Store / Multi-Brand** channel mapping + **per-brand Customer Portal consents** & **30-day Snooze** | Separate workspaces or paid business-unit add-ons; hosted external preference pages | Separate instances or manual custom fields |
-| **Privacy & GDPR** | Native Open Mercato GDPR export/anonymize/delete, encrypted PII, HMAC blind index, strict opt-in, DOI, RFC 8058 | SaaS-hosted PII outside your ERP; per-vendor DPA | Self-hosted, separate from ERP GDPR workflows |
-| **Channels** | **Email**, **SMS**, **Customer Portal In-App Banners**, **HTTP/Webhook** (SSRF-guarded) & **Internal Staff Push** | Email + SMS + many suites also offer WhatsApp or external customer Web/Mobile Push | Email + SMS/push depending on plugins |
-| **Cost model** | **MIT license; zero per-contact SaaS tax** | Commercial SaaS plans tiered by contacts or volume | Open source; separate infrastructure to host |
-| **AI / MCP Copilot** | **47 MCP / assistant tools** + **6 rich Copilot cards** with HITL diff & draft-only review | Vendor-specific AI assistants (usually not open MCP) | Limited native agent tooling |
-
-**Honest scope note:** `v0.7.0` covers **Email, SMS, and Customer Portal In-App Messaging** for customers, plus **Internal Staff Push** (`notify_staff_push`) for sales/ops teams. It does **not** yet include WhatsApp or external customer-facing Web Push / mobile push.
+| Capability | Open Mercato Marketing Automation (`v0.8.0`) | Klaviyo | HubSpot | Customer.io | Brevo | Mautic |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| **ERP / CRM / Catalog / WMS integration** | **Native Zero-ETL** (CRM, Sales, Catalog, WMS, Promotions, Portal) | Sync / connectors | Native CRM; ERP via sync | Event/API sync | Sync / plugins | Plugins / sync |
+| **Pricing model at scale** | **MIT open-source, $0 per-contact tax** | Steep per-active-profile tiers | High per-marketing-contact tiers | Per-profile & volume tiers | Volume + add-on tiers | Open-source (self-hosted) |
+| **Zero-party quizzes with live WMS stock** | **Native** (4-step Quiz Editor + live Catalog & WMS stock picker, hosted & embed) | Add-on / third-party | Third-party | Third-party | Third-party | Forms only |
+| **Loyalty, VIP Tiers & Referral 2.0** | **Native** (earn rules, return clawback, VIP tiers, 1:1 coupon rewards, Customer Portal card) | Separate paid add-on | Third-party | Third-party | Basic loyalty add-on | None |
+| **Revenue attribution & holdout lift** | **True Net Paid (B2C + B2B) + Global Holdout Lift** (Welch t-test, z-test) | Self-attributed gross; holdout on upper plans | Attribution on Enterprise | Basic conversion goals | Basic campaign revenue | Basic |
+| **Predictive cohorts & STO** | **ERP Retention Cohorts, LTV/Churn, Apple MPP-filtered 7×24 STO** | Predictive & STO (paid tiers) | Enterprise tiers | Limited | Paid add-on | None |
+| **Cross-channel Fatigue Cap 2.0** | **Shared Email + SMS + Portal budget** (24h/7d/30d, quiet hours, deferral, audit log) | Smart Sending (basic window) | Basic frequency cap | Basic frequency cap | Basic | Basic |
+| **AI Copilot & Autonomous Strategist** | **AI Growth Briefings (100% HITL) + 60 MCP tools + 7 Copilot cards** | Proprietary AI (closed) | Breeze AI (closed) | Basic AI | Basic AI | None |
+| **CRM & Service Guards** | **Active-Deal Guard, Sales-Reply Auto-Pause & Service Guard** (open claims/returns) | None natively | Workflows (manual setup) | Manual | Manual | Manual |
+| **Privacy, GDPR & Tenant Encryption** | **`56/56` tables in `privacy.ts` + `data-exit.ts` + AES-GCM `encryptionMaps`** | SaaS-hosted | SaaS-hosted | SaaS-hosted | SaaS-hosted | Self-hosted (manual PII enc.) |
 
 ---
 
-## What's new in v0.7.0
+## What's new in v0.8.0
 
-| Pillar | What you get in v0.7.0 |
-| :--- | :--- |
-| **1. Global Holdout Groups & True Incremental Lift** | Create org-wide or campaign-scoped holdout experiments (`5%–20%`, default `10%`) under **Overview → Experiments and holdout**. Contacts are bucketed deterministically via FNV-1a across 10,000 slots (`tenantId:holdoutId:subjectId`) so treated and holdout populations remain consistent across sends. Transactional, Double Opt-In and service messages are never held out. Computes **B2C orders** and **B2B won deals** incremental lift with **Welch's t-test** (revenue per contact) and **two-proportion z-test** (95% confidence intervals, p-values, and honest `Collecting data` state when sample sizes are small), plus explicit disclosure of excluded guest checkout and unassigned-channel orders. |
-| **2. ERP Retention Cohorts, Predictive LTV / Churn & Explainable STO (7×24)** | Under **Overview → Cohorts and prediction**, analyze **30d / 60d / 90d / 180d** retention rate and net revenue cohorts grouped by **Acquisition month**, **Source**, **Campaign**, or **Sales channel** (incomplete windows show dashed `in progress` badges instead of misleading `0%`). Inspect explainable **Churn Risk** (`high`, `medium`, `low`), **Projected 12-month LTV** tiers (`vip`, `high`, `medium`, `low`), and **Expected orders in 14 days** with plain-English `Why?` reasons, one-click **Create high-churn segment** / **Create replenishment segment** / **Win-back draft** actions, and predictive segment fields (`predictive.churnRisk`, `predictive.ltvTier`, `predictive.nextOrderDays`). Use the **7×24 Explainable Send-Time Optimization (STO)** heatmap with built-in **Apple Mail Privacy Protection (MPP)** filtering (`< 2s` immediate prefetch opens excluded without storing IPs or User-Agents; clicks are never filtered). |
-| **3. Enterprise Campaign Approval Workflows & Pre-Flight Guardrails** | Enable **Enterprise Review** mode under **Settings** (Light mode remains default) to enforce maker-checker governance (`draft` → `in_review` → `changes_requested` / `approved` → `published`) with a self-approval guard (`submittedBy !== reviewerId`), full-screen revision diffs, reviewer comments, and automatic approval invalidation on post-approval edits. Runs **16 automated Pre-Flight Guardrails** on submit and publish: **9 blockers** (missing unsubscribe link, missing sender, missing form consent field, unresolved variables, empty CTA links, missing image alt text, brand mismatch, zero WMS stock, missing default locale) and **7 warnings** requiring explicit reviewer acknowledgement (low contrast, missing preheader, low stock, Active-Deal Guard off, Service Guard off, active Global Holdout, missing translations). |
-| **4. Multi-Store / Multi-Brand Workspace Isolation** | Map each Open Mercato **Sales Channel** to its own **Brand Kit** and **Sender Profile** under **Settings → Brands & channels** (`/backend/marketing/brands`). Filter **Overview**, **Revenue and ROI**, **Experiments and holdout**, and **Cohorts and prediction** by brand or view **All brands** rolled up. In the **Customer Portal** (`portal:profile:after`), shoppers see granular **Brand consents** with per-brand toggles and a one-click **Unsubscribe from all brands** control while order confirmations, invoices and returns remain unaffected. |
+### 1. Zero-Party Data Quizzes & Interactive Capture
+- **4-step Quiz Editor** under **Acquisition and programs → Quizzes** (`Questions → CRM mapping → Results and SKUs → Display`): build single- or multi-choice preference quizzes, map answers directly to CRM custom fields, and configure hosted or embedded display rules.
+- **Live Catalog + WMS stock picker:** pick product recommendations straight from your Open Mercato **Catalog** with a live warehouse check (`resolveAvailabilityBatch`) that automatically hides out-of-stock SKUs so customers never get recommended unavailable items.
+- **Privacy-first capture:** hosted (`/[orgSlug]/quiz/[slug]`) and embeddable (`/embed/[slug]`) quiz pages support optional **Double Opt-In before writing CRM fields** and an **"Allow skipping email and still show results"** mode where anonymous sessions never create empty CRM contacts.
 
-Plus **10 new AI / MCP tools** in `enterprise-pack.ts` (**47 total**), **2 new AI Copilot cards** (`HoldoutLiftCard`, `ApprovalReviewCard` — **6 total**), and **4 new RBAC ACL flags** (`analytics.view`, `holdout.manage`, `campaigns.approve`, `brands.manage` — **10 total**).
+### 2. Loyalty & Referral 2.0
+- **Brand-aware Loyalty Engine** under **Acquisition and programs → Loyalty and referrals** with dedicated tabs for **Points and rewards**, **VIP tiers**, and **Referrals 2.0**.
+- **Order-native earn rules & return clawback:** award points for paid orders (with configurable pending days and automatic return clawback), account creation, and quiz completion.
+- **VIP Tiers & 1:1 Coupon Rewards:** configure tiers (e.g. Bronze, Silver, Gold) with point multipliers, downgrade grace periods (default 30 days), protection for manually assigned VIP tiers, and reward redemption that issues native 1:1 Open Mercato promotion coupons.
+- **Customer Portal integration & Referral 2.0:** native **Loyalty** dashboard card (`portal:dashboard:sections`) showing live point balance, tier progress, stacked one-click **Redeem code** rewards, and personal referral code (with self-referral and partial-return protection), plus full loyalty history in **Profile** (`portal:profile:after`).
+
+### 3. Autonomous AI Growth Strategist (100% HITL)
+- **Overview → AI Growth Briefings:** scans live ERP, WMS, RFM and deliverability telemetry (guarded by a transparent 14-day baseline collector before anomaly alerts fire, plus on-demand **Scan now**) to surface **RFM at-risk waves**, **slow-moving warehouse overstock**, **revenue anomalies**, and **deliverability drops** with concrete evidence counts and estimated revenue impact.
+- **100% Human-in-the-Loop draft workflow:** every briefing offers **Save as draft**, **Review draft**, **Snooze 14 days**, or **Dismiss**, backed by the new `GrowthPlanCard` in AI Copilot and **13 new MCP tools** in `strategist-pack.ts` (bringing the module to **60 MCP tools** and **7 AI Copilot cards**). AI never publishes or sends without explicit human approval.
+
+### 4. Fatigue Cap 2.0 Cross-Channel Governance
+- **Settings → Frequency Governance 2.0:** enforce a **shared Email, SMS, and Customer Portal message budget** (global per tenant or scoped per Sales Channel) with rolling **24-hour**, **7-day**, and **30-day** limits plus per-channel 7-day caps.
+- **Smart deferral & exemptions:** respect customer quiet hours, choose overflow behavior (**Move to the next free slot** up to a configurable deferral window or skip, with optional high-priority overflow), guarantee that **transactional and Double Opt-In messages never consume the budget**, and audit every decision (`sent`, `deferred`, `skipped`, `bypassed`) in the live decision log.
+
+### 5. Full Open Mercato `v0.12.0+` Privacy, Data-Exit & AES-GCM Tenant Encryption Compliance
+- **`56/56` table coverage:** every single one of the module's 56 MikroORM tables is declared and verified by automated tests across `privacy.ts`, `data-exit.ts` (GDPR export/erasure with deny-listed hashes, tokens, and secrets), and `encryption.ts` (**12 PII / free-text entities** encrypted via AES-GCM envelope encryption + keyed blind-index hashes, plus **44 explicitly documented non-PII tables**).
+- **Verified with `TENANT_DATA_ENCRYPTION=true`:** includes encryption backfill migrations (`Migration20261220120000_marketing_encryption_backfill` and `Migration20261221130000_marketing_v080_encryption_backfill`) and CI checks (`npm run test:encryption`, `npm run check:privacy`, `npm run check:encryption-backfill`).
+
+<details>
+<summary><strong>Everything included from v0.3.0 – v0.7.0</strong></summary>
+
+- **Enterprise Measurement & Multi-Brand (`v0.7.0`):** deterministic Global Holdout Groups (5%–20%, Welch's t-test & two-proportion z-test), ERP Retention Cohorts (30d/60d/90d/180d), Predictive LTV / Churn & Apple MPP-filtered 7×24 STO heatmap, maker-checker Approval Workflows with 16 Pre-Flight Guardrails (9 blockers + 7 warnings), and Multi-Store / Multi-Brand workspace isolation with per-brand Customer Portal consents.
+- **Full-Lifecycle Commerce, 1:1 Coupons & Service Guard (`v0.6.0`):** native 1:1 Promotion Codes with Coupon ROI attribution, Abandoned Cart / Failed Checkout / B2B Cart Approval recovery, Email Studio 2.0 (`coupon_code`, `cart_summary` with live WMS Guardrails, conditional visibility, Media Library Picker), Customer Portal banners & 30-day Snooze, Service Guard (auto-pause on open warranty/return claims), and Internal Staff Push (`notify_staff_push`).
+- **Revenue Attribution, Commerce Intelligence & AI Copilot (`v0.5.0`):** Zero-ETL True Net Paid Revenue Attribution (B2C paid orders net of refunds + B2B won deals, FX, A/B winner by revenue), Back-in-Stock & Price-Drop 2.0, Live WMS Send-Time Stock Guardrails, RFM & Replenishment/Cross-Sell, ABM Buying-Group & Sales-Reply Auto-Pause.
+- **Growth, Deep CRM & Omnichannel (`v0.4.0`):** CRM Marketing tab on Person/Company/Deal, Active-Deal Smart Guard, CRM journey steps, split-view Forms Studio + hosted `/[orgSlug]/lp/[slug]` + Double Opt-In, Static Lists & 4-step CSV import (hard opt-out protection), Deliverability Health (Resend/Postmark/SES webhooks), `HTTP / Webhook` step with SSRF guard, and `SMS` step with GSM-7/UCS-2 counter.
+- **Marketer-Ready Studio (`v0.3.0`):** Visual Email Block Builder (`EmailDocumentV1`, Brand Kit, `localeOverrides`), 4-step Broadcasts Studio (A/B subject, timezone scheduling, Auto-UTM), Journey Canvas 2.0 (`if_else`, `wait_for_event` with timeout, Exit Criteria, Re-entry, Undo/Redo), and `marketing_email_index` keyed HMAC lookup.
+
+</details>
 
 ---
 
 ## Screenshots
 
-<table>
-  <tr>
-    <td width="50%">
-      <strong>Global Holdout Groups &amp; Incremental Lift</strong><br />
-      <img src="./docs/screenshots/v0.7.0/01-experiments-holdout-dashboard.png" alt="Experiments and holdout dashboard showing Q4 2026 Global Promotional Holdout (10%), Net lift for B2C orders and B2B deals, Statistical reliability indicator, Revenue per 1,000 contacts chart comparing Holdout vs Treated, and excluded guest/unassigned order disclosure" /><br />
-      Measure true incremental revenue per 1,000 contacts across <strong>B2C orders</strong> and <strong>B2B won deals</strong> with deterministic holdout bucketing, Welch's t-test reliability, and transparent exclusion counts.
-    </td>
-    <td width="50%">
-      <strong>ERP Retention Cohorts (30d / 60d / 90d / 180d)</strong><br />
-      <img src="./docs/screenshots/v0.7.0/03-predictive-cohorts-sto.png" alt="Cohorts and prediction screen showing Retention cohorts grouped by Acquisition month with 30d, 60d, 90d and 180d retention percentages, Retention % and Net revenue toggle, and dashed in-progress cells for incomplete windows" /><br />
-      Track real ERP repeat-purchase retention and net revenue by acquisition month, source, campaign, or channel — with incomplete windows clearly marked <code>in progress</code>.
-    </td>
-  </tr>
-  <tr>
-    <td width="50%">
-      <strong>Explainable Predictive LTV &amp; Churn</strong><br />
-      <img src="./docs/screenshots/v0.7.0/04-predictive-ltv-churn.png" alt="LTV and churn tab showing High churn risk 39, Projected 12-month LTV 22.7K, Expected orders in 14 days 44, tier distribution chart (vip, high, medium, low), one-click Create high-churn and Create replenishment segment buttons, and At-risk contacts table with Why explanations and Win-back draft actions" /><br />
-      Turn live order cadence into explainable churn risk, 12-month LTV tiers, one-click predictive segments, and instant <strong>Win-back draft</strong> launches.
-    </td>
-    <td width="50%">
-      <strong>Explainable 7×24 STO Heatmap &amp; Apple MPP Filter</strong><br />
-      <img src="./docs/screenshots/v0.7.0/04b-predictive-sto-heatmap.png" alt="Explainable send time tab showing recommended send time 15:00 UTC from 567 clicks and 1,715 genuine opens with Apple Mail Privacy Protection opens filtered count and a 7x24 Monday-Sunday hourly engagement heatmap" /><br />
-      Identify peak engagement hours from genuine human opens and clicks while automatically filtering immediate <strong>Apple MPP</strong> prefetch opens without storing IPs or User-Agents.
-    </td>
-  </tr>
-  <tr>
-    <td width="50%">
-      <strong>Enterprise Approval Reviewer Panel &amp; Pre-Flight Guardrails</strong><br />
-      <img src="./docs/screenshots/v0.7.0/06-approval-reviewer-panel.png" alt="Approval reviewer panel showing campaign revision in review, Full-screen diff button, Pre-flight guardrails amber warnings (Preheader is missing, active global holdout notice), I acknowledge the warnings checkbox, Comment box, Approve revision and Request changes actions" /><br />
-      Enforce maker-checker review with full-screen revision diffs, automated <strong>Pre-Flight Guardrails</strong>, explicit warning acknowledgement, and reviewer audit comments.
-    </td>
-    <td width="50%">
-      <strong>Multi-Store / Multi-Brand Channel Mapping</strong><br />
-      <img src="./docs/screenshots/v0.7.0/09b-brands-configure-dialog.png" alt="Configure Field Sales dialog over the Brand and channel mapping table, binding a Brand kit and Sender profile to a specific sales channel" /><br />
-      Bind every Open Mercato <strong>Sales Channel</strong> to its own <strong>Brand Kit</strong> and <strong>Sender Profile</strong> so each storefront stays visually and legally isolated.
-    </td>
-  </tr>
-  <tr>
-    <td colspan="2">
-      <strong>Customer Portal Per-Brand Consents &amp; 30-Day Snooze</strong><br />
-      <img src="./docs/screenshots/v0.7.0/12-portal-per-brand-consents.png" alt="Customer Portal Communication preferences and consent widget showing Marketing email, SMS and Customer portal notifications toggles, locale selector, Snooze for 30 days button, per-brand consent toggles for Field Sales, Mercato Fashion Online and Online Store, and Unsubscribe from all brands button" /><br />
-      Give shoppers channel-level toggles, <strong>30-day Snooze</strong>, and granular <strong>per-brand consent controls</strong> (plus one-click <em>Unsubscribe from all brands</em>) right inside the Open Mercato Customer Portal.
-    </td>
-  </tr>
-</table>
+### 1. Zero-Party Quiz Builder — Questions & Privacy Controls
+Build multi-step preference quizzes with Double Opt-In before CRM writes and optional anonymous results that never pollute your CRM with empty contacts.
+
+![Quiz Builder — Questions and Privacy Controls](./docs/screenshots/v0.8.0/02-quiz-builder-questions.png)
+
+### 2. Quiz Results & Live Catalog + WMS Stock Picker
+Map quiz answers directly to Open Mercato Catalog SKUs while automatically hiding out-of-stock items via a live warehouse check.
+
+![Quiz Builder — Catalog and Live WMS Stock Picker](./docs/screenshots/v0.8.0/03-quiz-builder-catalog-picker.png)
+
+### 3. Hosted & Embeddable Public Quiz
+Publish quizzes on a hosted URL (`/[orgSlug]/quiz/[slug]`) or embed them (`/embed/[slug]`) with explicit email consent and skip-to-results support.
+
+![Hosted and Embeddable Public Quiz](./docs/screenshots/v0.8.0/04-public-quiz-embed.png)
+
+### 4. Loyalty & Referral 2.0 — VIP Tiers Configuration
+Configure brand-scoped loyalty programs, Bronze/Silver/Gold point multipliers, downgrade grace periods, and manual VIP tier protection.
+
+![Loyalty Program — VIP Tiers Configuration](./docs/screenshots/v0.8.0/05-loyalty-program-tiers.png)
+
+### 5. Customer Portal — Native Loyalty, Rewards & Referral Card
+Customers see live points, VIP tier progress, stacked 1:1 coupon rewards with one-click redemption, and their personal referral code directly on the Portal Dashboard.
+
+![Customer Portal — Loyalty Points, Rewards and Referral Card](./docs/screenshots/v0.8.0/06-portal-loyalty-referral.png)
+
+### 6. Autonomous AI Growth Briefings (100% Human-in-the-Loop)
+Surface RFM at-risk waves and slow-moving WMS overstock with evidence counts and estimated revenue impact — creating draft-only plans that a human must review and publish.
+
+![AI Growth Briefings — 100% Human-in-the-Loop](./docs/screenshots/v0.8.0/07-ai-growth-briefings.png)
+
+### 7. Fatigue Cap 2.0 — Cross-Channel Frequency Governance
+Enforce shared 24h / 7d / 30d and per-channel caps across Email, SMS, and Customer Portal with quiet hours, automatic deferral, transactional exemptions, and a live decision audit log.
+
+![Fatigue Cap 2.0 — Cross-Channel Frequency Governance](./docs/screenshots/v0.8.0/08-fatigue-cap-settings.png)
 
 ---
 
 ## Requirements and scope
 
-**Open Mercato `>= 0.12.0` (`v0.12+` only).** `v0.7.0` targets Open Mercato `0.12+` (`peerDependencies` require `>=0.12.0-0`). If you are on Open Mercato `0.11.x`, stay on `@piotrkarwatka/marketing-automation@0.3.0`. Node.js 24 or newer is required for development. See [COMPATIBILITY.md](./COMPATIBILITY.md) for details.
+> **Minimum version requirement:** `v0.8.0` requires **Open Mercato `>= 0.12.0` (`v0.12+` only)** and **Node.js `>= 24`**. Apps still running Open Mercato `0.11.x` should stay on `v0.3.0`.
 
-**Required Open Mercato modules:** `customers`, `business_rules`, `customer_accounts`.
-
-| | Core (no optional modules) | Unlocked by `sales` / `promotions` | Unlocked by `catalog` / `wms` | Unlocked by `cart` / `checkout` / `communication_channels` |
-| :--- | :--- | :--- | :--- | :--- |
-| **Global Holdout Groups** (B2B deals lift), **Enterprise Approval Workflows & 16 Pre-Flight Guardrails**, **Multi-Brand mapping**, **Explainable 7×24 STO (Apple MPP filter)**, native CRM Marketing tab, Customer Portal banners & per-brand consents / 30-day Snooze, Internal Staff Push | ✅ | | | |
-| Email Studio 2.0 (10 blocks, conditional visibility, Media Library Picker), Brand Kit, Broadcasts, Forms Studio & Double Opt-In, Static Lists & CSV import, Deliverability Health, SMS & HTTP Webhook steps, **47 AI/MCP tools + 6 Copilot cards** | ✅ | | | |
-| **True Net Paid** B2C order attribution, **B2C Holdout Lift**, **ERP Retention Cohorts**, **Predictive LTV / Churn**, **1:1 Dynamic Coupons & Coupon ROI**, **Service Guard** (returns & warranty claims), RFM presets, replenishment & cross-sell | | ✅ | | |
-| Product cards from catalog, Price-Drop watches, **Live WMS Stock Guardrails** & **Back-in-Stock** alerts | | | ✅ | |
-| **Abandoned Cart Recovery**, **Failed Checkout Recovery**, **B2B Cart Approval Nudge** (`cart`/`checkout`); **Sales-Reply Auto-Pause** (`communication_channels`) | | | | ✅ |
+| Capability | `customers` | `sales` | `catalog` + `wms` | `cart` / `promotions` / `portal` |
+| :--- | :---: | :---: | :---: | :---: |
+| Broadcasts, Forms & DOI, Static Lists, Email Studio, Journey Canvas, Holdout Lift, Approvals, **AI Growth Briefings**, **Fatigue Cap 2.0** | ✅ | | | |
+| **True Net Paid Revenue Attribution**, **ERP Retention Cohorts**, **Predictive LTV/Churn**, **Loyalty Order Earn & Return Clawback**, Active-Deal Guard | ✅ | ✅ | | |
+| **Zero-Party Quizzes with Live WMS Stock Picker**, Product cards, Price-Drop & Back-in-Stock, **Live WMS Stock Guardrails**, **WMS Overstock Briefings** | ✅ | | ✅ | |
+| **1:1 Promotion Coupons & Loyalty Reward Redemption**, Abandoned Cart & Failed Checkout Recovery, **Customer Portal Banners, Preferences, Snooze & Loyalty Card** | ✅ | ✅ | | ✅ |
 
 When optional modules are absent, the module degrades gracefully and **Overview** reports which capabilities are unavailable.
 
-**Channels.** Customer-facing channels support **Email** (including NPS surveys), **SMS** (`send_sms`), and **Customer Portal In-App Banners** (`send_portal_message`). Internal & system actions include **Internal Staff Push** (`notify_staff_push` with throttling), **HTTP / Webhook** (`http_webhook` with SSRF guard), CRM actions (**Create deal**, **Create task**, **Add note**), in-app colleague notifications (*Tell a colleague*) and outbound signals (*Signal an outside system*).
+**Channels.** Customer-facing channels support **Email** (including NPS surveys), **SMS** (`send_sms`), and **Customer Portal In-App Messaging & Loyalty Cards** (`send_portal_message` + portal widgets). Internal & system actions include **Internal Staff Push** (`notify_staff_push` with throttling), **HTTP / Webhook** (`http_webhook` with SSRF guard), CRM actions (**Create deal**, **Create task**, **Add note**), in-app colleague notifications (*Tell a colleague*), and outbound signals (*Signal an outside system*).
 
-**Current limits (v0.7.0):**
+**Current limits (`v0.8.0`):**
 - No WhatsApp channel yet.
 - No external customer-facing Web Push or mobile push yet (`notify_staff_push` is strictly for internal staff alerts).
 - Price-drop and back-in-stock watch subscriptions are created via API by your storefront, while alert checking and batch sending are managed from the backoffice **Price watches** screen.
 
-**Languages:** English, Polish, German, Spanish and Korean.
+**Languages:** English, Polish, German, Spanish, and Korean.
 
 ---
 
@@ -171,116 +181,81 @@ yarn generate
 yarn db:migrate
 ```
 
-Set the required environment variables for signed tracking, Double Opt-In, NPS and unsubscribe links:
+### Environment variables
+
+Set these in your Open Mercato app's `.env` before sending live campaigns:
 
 ```bash
-APP_URL=https://your-app.example.com
-OM_MARKETING_TRACKING_SECRET=replace-with-a-long-random-secret   # e.g. output of: openssl rand -hex 32
+OM_MARKETING_TRACKING_SECRET="replace-with-32-plus-char-random-secret"
+APP_URL="https://your-open-mercato-domain.example"
 ```
 
-Until both are set, marketing emails are refused rather than delivered without working unsubscribe links. `OM_MARKETING_TRACKING_SECRET_PREVIOUS` is optional and only needed while rotating the secret.
-
-**Optional environment variables:**
-- **ESP webhooks (Deliverability Health):** `OM_MARKETING_ESP_RESEND_SECRET`, `OM_MARKETING_ESP_POSTMARK_SECRET` (HMAC-SHA256 verification for Resend and Postmark; Amazon SES validates SNS subscription URLs).
-- **SMS delivery (Twilio):** `OM_MARKETING_SMS_ACCOUNT_SID`, `OM_MARKETING_SMS_AUTH_TOKEN`, `OM_MARKETING_SMS_FROM`.
-- **HTTP / Webhook step secrets:** `OM_MARKETING_WEBHOOK_SECRET_<NAME>` (for Bearer, API Key or Basic auth).
-
-Finally open **Marketing → Overview** (`/backend/marketing/setup`) and work through the readiness checklist.
-
-**Upgrading from v0.6.0:** ensure your host app is on **Open Mercato `>= 0.12.0`**, install `0.7.0`, and run `yarn generate && yarn db:migrate` to apply `Migration20261219200000_marketing_v070` (adds `marketing_holdout_groups`, `marketing_holdout_assignments`, `marketing_campaign_approvals`, `marketing_approval_comments`, `marketing_predictive_daily_snapshots` and brand-isolation / per-brand consent columns on existing tables) and register the 10 new `enterprise-pack` MCP tools, 2 new AI Copilot cards, and 4 new RBAC ACL flags.
+Optional variables: `OM_MARKETING_TRACKING_SECRET_PREVIOUS` (zero-downtime key rotation), `OM_MARKETING_ESP_RESEND_SECRET`, `OM_MARKETING_ESP_POSTMARK_SECRET`, `OM_MARKETING_SMS_ACCOUNT_SID`, `OM_MARKETING_SMS_AUTH_TOKEN`, `OM_MARKETING_SMS_FROM`, `OM_MARKETING_WEBHOOK_SECRET_<NAME>`, and Open Mercato's `TENANT_DATA_ENCRYPTION=true` + `LOOKUP_HASH_PEPPER` when tenant encryption is enabled.
 
 ---
 
 ## Your first campaign in 10 minutes
 
-1. **Check readiness & map brands.** Open **Marketing → Overview** to verify your email channel, signing secret, public URL and periodic jobs, then bind your **Sales Channels** to Brand Kits and Sender Profiles under **Settings → Brands & channels**.
-2. **Configure Smart Guards & Governance.** Under **Settings → Customer protection (Smart Guards)**, enable **Service Guard** (open returns/warranty claims), **Active-Deal Smart Guard**, and **Sales-Reply Auto-Pause**; optionally turn on **Enterprise Review** mode for maker-checker approvals.
-3. **Launch a Global Holdout baseline.** Open **Overview → Experiments and holdout** and create a 10% Global Promotional Holdout so every campaign automatically measures true incremental B2C/B2B revenue lift.
-4. **Start from a template or predictive segment.** Open **Overview → Cohorts and prediction → LTV and churn** to generate a one-click high-churn or replenishment segment, or go to **Campaigns → Start from a template…** and pick **Abandoned Cart Recovery**.
-5. **Polish in Email Studio 2.0 & pass Pre-Flight.** Add **Cart summary** (with Live WMS Stock Guardrails) and **Coupon code** blocks, run **Pre-Flight Guardrails**, and submit for reviewer sign-off if Enterprise Review is enabled.
-6. **Track Incremental Lift, Coupon ROI & STO.** Publish the campaign and monitor **Overview → Experiments and holdout**, **Revenue and ROI**, and **Cohorts and prediction** for net incremental lift, redemption ROI, and Apple MPP-filtered send-time engagement.
+1. Open **Marketing → Overview** and confirm your Brand Kit, default sender, and active optional modules (`sales`, `catalog`, `wms`, `promotions`, `portal`).
+2. Configure **Settings → Frequency Governance 2.0** to set your shared Email + SMS + Portal caps and quiet hours.
+3. Launch a **Zero-Party Quiz** under **Acquisition and programs → Quizzes** (link Catalog SKUs with live WMS stock) or configure **Loyalty & VIP Tiers** under **Loyalty and referrals**.
+4. Pick one of the **18 built-in templates** (e.g. *Welcome series*, *Abandoned cart recovery*, or *Closed-lost win-back*) or open **Overview → AI Growth Briefings** to turn a live ERP/WMS opportunity into a draft campaign.
+5. Run **Pre-Flight Guardrails**, send a test email, and publish (or submit for maker-checker review if Enterprise Review mode is enabled).
 
 ---
 
 ## Built-in templates
 
-**Journey templates (18)** — created disabled, with starter copy meant to be adapted:
+Marketing Automation ships with **18 ready-to-use journey templates**:
 
-| Template | What it does |
+| Lifecycle stage | Included templates |
 | :--- | :--- |
-| **Welcome a new customer** | A greeting when somebody registers, and a follow-up two days later. |
-| **Win back a lapsed customer** | Reaches people who have bought before and not for three months, with recommendations. |
-| **Ask for a review** | Asks a week after an order was delivered, once per order ever. |
-| **Check satisfaction, and escalate** | Asks one question, then tells the customer's owner when the answer is poor. |
-| **Remind when it is time to reorder** | Uses each customer's own purchase interval, so nothing needs configuring per product. |
-| **Birthday greeting** | Sends on the day, once a year, matching the month and day only. |
-| **A/B promotion test** | Announces a promotion, then tests two offers. |
-| **Post-purchase follow-up** | Asks for a review, then an NPS score, then shares a referral code. |
-| **Closed-lost win-back** | Writes again sixty days after a deal is lost, if none is open. |
-| **Closed-won onboarding** | Welcomes a won deal and books a kickoff. Not held by a later open deal. |
-| **Replenishment** | Reminds a customer when a repeat purchase is due, then follows up if they have not ordered. |
-| **Post-purchase cross-sell** | Suggests related products five days after an order is confirmed. |
-| **Abandoned Cart Recovery** | Reminds a shopper about an open cart, then offers a 1:1 promotion code (requires `cart`). |
-| **Failed Checkout Recovery** | Waits for a retry, then offers a calm payment reminder (requires `checkout`). |
-| **B2B Cart Approval Nudge** | Reminds a buyer that a cart is waiting for approval (requires `cart`). |
-| **Post-Delivery Review & Care** | Asks for a review after delivery unless a service case is open (requires shipping carriers). |
-| **Expiring Quote Reminder** | Reminds a B2B buyer before an open quote expires. |
-| **Credit Limit Alert** | Notifies the account and internal team when a customer's credit limit is exceeded. |
-
-**Email starter templates (6)** (in **Content → Email templates**): Welcome, Product promo, Post-purchase NPS, Win back, Minimal letter, Newsletter digest.
+| **Acquisition & Onboarding** | Welcome series (`welcome`), Closed-won onboarding (`closed-won-onboarding`) |
+| **Cart & Checkout Recovery** | Abandoned cart recovery (`abandoned-cart`), Failed checkout recovery (`failed-checkout`), B2B cart approval nudge (`b2b-cart-approval`) |
+| **Post-Purchase & Retention** | Post-purchase follow-up (`post-purchase`), Post-delivery review (`post-delivery-review`), Review request (`review-request`), NPS follow-up (`nps-follow-up`), Replenishment (`replenishment`), Cross-sell (`cross-sell`), Reorder reminder (`reorder`) |
+| **Win-Back & B2B Sales** | Customer win-back (`win-back`), Closed-lost win-back (`closed-lost-win-back`), Expiring quote follow-up (`expiring-quote`), Credit limit alert (`credit-limit-alert`) |
+| **Promotions & Milestones** | A/B promo broadcast (`ab-promo`), Birthday reward (`birthday`) |
 
 ---
 
 ## Consent, GDPR and deliverability
 
-- **Per-brand & per-channel Customer Portal preferences:** *Subscribed*, *No decision recorded* and *Unsubscribed / suppression* on **Audiences → Consent and suppression**, plus Email, SMS, Customer Portal and **per-brand** toggles with **30-day Snooze** and one-click **Unsubscribe from all brands** (`portal:profile:after`) and consent audit trail.
-- **Strict opt-in by default:** new installations only email contacts with a recorded subscription unless you explicitly change the policy.
-- **True Double Opt-In & CSV import lock:** Forms Studio supports email confirmation (`pending_doi` → SHA-256 token → `marketing_automation.doi.confirmed`), and 4-step CSV import never overwrites `Unsubscribed` to `Subscribed`.
-- **Service Guard, Smart Guards & Holdouts:** promotional sends pause automatically during open returns/warranty claims (**Service Guard**), open sales deals (**Active-Deal Smart Guard**), inbound sales replies (**Sales-Reply Auto-Pause**), or active **Global Holdouts**; transactional, DOI and service messages are never held.
-- **Deliverability Health & ESP webhooks:** monitor Bounce rate, Spam complaint rate (Gmail/Yahoo 0.1% / 0.3% guidance), Active suppressions and Delivered 30d; ingest hard bounces and complaints automatically from **Resend**, **Postmark** and **Amazon SES**.
-- **Privacy-first analytics, GDPR & encryption:** Apple MPP open filtering uses delivery-to-open latency (`< 2s`) without storing IP addresses or User-Agents; RFC 8058 one-click unsubscribe headers; native Open Mercato GDPR export, anonymization and hard delete; encrypted free-text fields; and keyed HMAC blind index (`marketing_email_index`).
+- **Strict opt-in & Double Opt-In:** hosted forms, quizzes, and CSV imports enforce explicit consent and never overwrite an existing `Unsubscribed` status.
+- **RFC 8058 One-Click Unsubscribe & Customer Portal Preference Center:** every marketing email includes signed `List-Unsubscribe` / `List-Unsubscribe-Post` headers and links to the Customer Portal preference center (per-brand consents, 30-day Snooze, and consent audit history).
+- **Full `56/56` table GDPR & Tenant Encryption:** `privacy.ts` and `data-exit.ts` cover all 56 module tables for subject export, anonymization, and erasure; `encryption.ts` encrypts 12 PII/free-text entities with AES-GCM + keyed blind-index hashes and documents all 44 non-PII tables.
+- **Deliverability Health:** native bounce and complaint webhooks for Resend, Postmark, and Amazon SES automatically suppress hard bounces and complaints.
 
 ---
 
 ## Troubleshooting
 
-| Symptom | Likely cause | What to do |
-| :--- | :--- | :--- |
-| Campaign **Publish** button is blocked in Enterprise Review mode | Current revision has not been approved, or was edited after approval (editing resets status to `draft`) | Run **Pre-Flight Guardrails**, resolve all blockers, and submit the latest revision for another teammate (`campaigns.approve`) to sign off. |
-| Experiments and holdout shows `Collecting data` | Treated or holdout sample size is still below the threshold for Welch's t-test / z-test significance | Let the experiment accumulate more conversions; avoid shrinking the holdout below `5%` on small audiences. |
-| Contact did not receive a promotional email and `/explain` shows `holdout` | Contact was deterministically assigned to the active Global Holdout group | Expected experiment behavior — transactional, DOI and service emails still deliver normally. |
-| Contact did not receive a promotional email and CRM card shows amber `Service Guard active` | Customer has an open return (`sales_returns`) or warranty claim (`warranty_claims`) | Expected protection — close the service case or adjust **Settings → Customer protection (Smart Guards)**; inspect details on `/explain`. |
-| Customer Portal banner or per-brand consents widget is missing | Host app is on Open Mercato `< 0.12.0` or `yarn generate` was not run after upgrading | Upgrade Open Mercato to `>= 0.12.0` and run `yarn generate && yarn db:migrate`. |
-| `Notify staff push` step is skipped with `skipped: throttled` | Per-recipient throttle window was reached in `marketing_staff_push_throttles` | Expected anti-spam guard — widen or adjust the step's **Throttle window** if needed. |
-| Revenue and ROI shows an amber missing-exchange-rate banner | Orders or deals exist in a currency with no FX rate to the base currency | Add the missing exchange rates in Open Mercato before treating converted totals as finance numbers. |
-| Messages are refused; tracking, DOI or unsubscribe links fail | `APP_URL` and/or `OM_MARKETING_TRACKING_SECRET` not set | Set both in the environment and restart the app. |
-| HTTP / Webhook step is skipped with `webhook url blocked` | **SSRF guard** blocked `localhost`, a private IP or a cloud metadata host | Point the step at a public HTTP(S) endpoint. |
+- **Quizzes hide certain SKUs on the public page:** the live WMS stock check hides SKUs with zero available stock. Check stock levels in **WMS** or verify the product is published in **Catalog**.
+- **AI Growth Briefings shows "Collecting a 14-day baseline":** anomaly detection waits for 14 daily predictive snapshots before firing automatic alerts; use **Scan now** to inspect immediate RFM and WMS overstock signals.
+- **Messages are deferred instead of sent immediately:** check **Settings → Frequency Governance 2.0** (shared 24h/7d/30d caps, per-channel caps, and quiet hours) and inspect the live decision log for `7d_cap_reached` or `quiet_hours` entries.
+- **Tenant encryption errors after upgrading:** run `yarn db:migrate` to apply `Migration20261220120000_marketing_encryption_backfill` and `Migration20261221130000_marketing_v080_encryption_backfill`, and ensure `LOOKUP_HASH_PEPPER` is set when `TENANT_DATA_ENCRYPTION=true`.
 
 ---
 
 ## For developers
 
 <details>
-<summary><strong>Architecture, module inventory, local development and publishing</strong></summary>
+<summary><strong>Module inventory (v0.8.0), local development &amp; marketplace metadata</strong></summary>
 
-### Module inventory (`v0.7.0`)
+### Module inventory (`v0.8.0`)
 
-| Area | Details |
+| Area | Verified count / details (`v0.8.0`) |
 | :--- | :--- |
-| **Module ID** | `marketing_automation` (`formatVersion: 1`) |
-| **Open Mercato target** | `>= 0.12.0` (`v0.12+` only; Node.js `>= 24`) |
-| **Database** | 45 MikroORM entities across 15 PostgreSQL migrations — `Migration20261219200000_marketing_v070` adds `marketing_holdout_groups`, `marketing_holdout_assignments`, `marketing_campaign_approvals`, `marketing_approval_comments`, `marketing_predictive_daily_snapshots` and alters `marketing_campaigns`, `marketing_forms`, `marketing_brand_kits`, `marketing_consents`, `marketing_contact_preferences` |
-| **API** | 107 route files (146 HTTP handlers: 65 GET, 54 POST, 15 PUT, 9 DELETE, 3 PATCH) covering campaigns, broadcasts, journeys, Email Studio, Media Library, 1:1 coupons, Portal messages & per-brand preferences, Forms & DOI, Static Lists & CSV import, Deliverability & ESP webhooks, Revenue & Coupon ROI, Holdout experiments, Retention cohorts, Predictive LTV/churn & STO, Approval workflows & Pre-Flight Guardrails, Brand/channel mapping, and CRM engagement |
-| **Backoffice UI** | 36 backoffice screens (adding `/marketing/experiments`, `/marketing/analytics/predictive`, `/marketing/approvals`, `/marketing/approvals/[id]`, `/marketing/brands`), 1 dashboard widget, 3 injection widgets across 6 spots (`detail:customers.person:tabs`, `detail:customers.company:tabs`, `detail:customers.deal:tabs`, `portal:home:before`, `portal:dashboard:before`, `portal:profile:after`), and 2 storefront/portal pages (`/[orgSlug]/lp/[slug]`, `/[orgSlug]/portal/marketing-preferences`) |
-| **RBAC ACL flags** | 10 features: `campaigns.view`, `campaigns.manage`, `campaigns.publish`, `test_dispatch`, `consent.manage`, `runs.view`, plus 4 new in `v0.7.0`: `analytics.view`, `holdout.manage`, `campaigns.approve`, `brands.manage` |
-| **Email Studio blocks** | 10 (`heading`, `text`, `image`, `button`, `product_card`, `coupon_code`, `cart_summary`, `divider`, `social`, `footer`) with conditional visibility & Media Library Picker |
-| **Email starter templates** | 6 (`welcome`, `product_promo`, `post_purchase_nps`, `win_back`, `minimal_letter`, `newsletter_digest`) |
-| **Journey step types** | 20: `send_email`, `send_sms`, `send_portal_message`, `issue_promotion_code`, `notify_staff_push`, `wait`, `wait_for_event`, `if_else`, `split`, `http_webhook`, `create_deal`, `create_task`, `add_note`, `add_points`, `add_tag`, `assign_owner`, `notify`, `nps_survey`, `issue_referral_code`, `send_signal` |
-| **Journey templates** | 18 (`welcome`, `win_back`, `review_request`, `nps_follow_up`, `reorder`, `birthday`, `ab_promo`, `post_purchase`, `closed_lost_winback`, `closed_won_onboarding`, `replenishment`, `cross_sell`, `abandoned_cart`, `failed_checkout`, `b2b_cart_approval`, `post_delivery_review`, `expiring_quote`, `credit_limit_alert`) |
-| **AI / MCP tools & Copilot cards** | **47 tools** (all prefixed `marketing_automation.`) + **6 rich UI cards** via `@open-mercato/ui/ai` (`CampaignPreviewCard`, `BroadcastPreviewCard`, `FormPreviewCard`, `SegmentPreviewCard`, `HoldoutLiftCard`, `ApprovalReviewCard`) — `v0.7.0` adds 10 tools in `enterprise-pack.ts`: `create_holdout_draft`, `get_holdout_lift`, `get_cohort_retention`, `get_predictive_summary`, `create_predictive_segment`, `get_sto_explanation`, `run_preflight_guardrails`, `submit_for_review`, `get_approval_status`, `list_brands` |
-| **Environment variables** | Required for sending: `OM_MARKETING_TRACKING_SECRET`, `APP_URL` (or `NEXT_PUBLIC_APP_URL`). Optional: `OM_MARKETING_TRACKING_SECRET_PREVIOUS`, `OM_MARKETING_ESP_RESEND_SECRET`, `OM_MARKETING_ESP_POSTMARK_SECRET`, `OM_MARKETING_SMS_ACCOUNT_SID`, `OM_MARKETING_SMS_AUTH_TOKEN`, `OM_MARKETING_SMS_FROM`, `OM_MARKETING_WEBHOOK_SECRET_<NAME>` |
-| **Internationalization** | 5 locale bundles: `en`, `pl`, `de`, `es`, `ko` (2,203 keys each) |
-| **Package contents** | npm `files` contains `src`, `dist`, `types`, `build.cjs`, `README.md` and `LICENSE`; `docs/` is excluded from the npm tarball |
+| **MikroORM entities** | **56** entities (+11 in `v0.8.0`: quizzes, loyalty configs/tiers/rewards/accounts/ledger/redemptions, growth recommendations, fatigue policies/decisions) |
+| **PostgreSQL migrations** | **18** migrations (including `Migration20261221120000_marketing_v080` and both AES-GCM encryption backfill migrations) |
+| **API surface** | **129** route files / **173** HTTP handlers |
+| **UI screens & widgets** | **40** backoffice pages, **4** public/portal frontend pages (`/[orgSlug]/quiz/[slug]`, `/embed/[slug]`, `/[orgSlug]/lp/[slug]`, `/[orgSlug]/portal/marketing-preferences`), **1** dashboard widget, **5** injection widgets across **7** slots (`person`, `company`, `deal`, `portal:home:before`, `portal:dashboard:before`, `portal:dashboard:sections`, `portal:profile:after`) |
+| **Journey & Email Studio** | **20** built-in step types, **18** built-in campaign templates, **10** Email Studio blocks, **16** Pre-Flight Guardrails (9 blockers + 7 warnings) |
+| **Background processing** | **7** BullMQ workers, **61** event subscribers |
+| **AI / MCP & Copilot** | **60** MCP tools across **7** packs (+13 new in `strategist-pack.ts`), **7** rich AI Copilot cards (+1 new: `GrowthPlanCard`) |
+| **RBAC ACL flags** | **17** granular `marketing_automation.*` permissions |
+| **Privacy & Encryption** | **56/56** tables in `privacy.ts` + `data-exit.ts`; **12** AES-GCM encrypted PII entities + **44** documented non-PII tables in `encryption.ts` |
+| **Internationalization** | **5** locale bundles: `en`, `pl`, `de`, `es`, `ko` (**2,377** keys each) |
+| **Package contents** | npm `files` contains `src`, `dist`, `types`, `build.cjs`, `README.md`, and `LICENSE`; `docs/` is excluded from the npm tarball |
 
 ### Local development
 
@@ -288,7 +263,9 @@ Finally open **Marketing → Overview** (`/backend/marketing/setup`) and work th
 npm ci
 npm run typecheck
 npm run build
-npm test   # Jest unit suite + dist contract tests
+npm test                 # Jest unit suite + dist contract tests
+npm run test:encryption  # Unit suite with TENANT_DATA_ENCRYPTION=true
+npm run check:privacy    # Verifies 56/56 privacy, data-exit & encryption coverage
 ```
 
 Link a built tree into a local Open Mercato app with:
@@ -309,7 +286,7 @@ github: pkarw/marketing-automation
 category: marketing-loyalty
 ```
 
-`.github/workflows/publish.yml` publishes with npm Trusted Publishing (OIDC). Publish by bumping `package.json` and pushing a matching tag (e.g. `v0.7.0`).
+`.github/workflows/publish.yml` publishes with npm Trusted Publishing (OIDC). Publish by bumping `package.json` and pushing a matching tag (e.g. `v0.8.0`).
 
 </details>
 
