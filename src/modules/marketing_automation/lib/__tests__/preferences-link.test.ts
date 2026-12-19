@@ -43,7 +43,7 @@ describe('every email path asks for the preference centre', () => {
   test('preview, test send and the real send pass the resolved URL into renderEmail', () => {
     const files = [
       'api/campaigns/[id]/render/route.ts',
-      'api/campaigns/[id]/test-send/route.ts',
+      'commands/operations.ts',
       'steps/send-email.ts',
     ]
     for (const file of files) {

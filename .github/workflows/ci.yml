@@ -50,6 +50,8 @@ jobs:
         run: npm run check:decryption
       - name: Concurrency isolation gate
         run: npm run check:concurrency
+      - name: CommandBus parity gate
+        run: npm run check:commands
       - name: Quality gates
         run: npm run check:quality
       - name: Privacy coverage gate

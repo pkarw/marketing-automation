@@ -1,14 +1,11 @@
 import { NextResponse } from 'next/server'
 import { organizationScopeRequiredResponse, resolveActiveOrganizationId } from '@open-mercato/shared/lib/auth/organizationScope'
 import { z } from 'zod'
-import type { EntityManager } from '@mikro-orm/postgresql'
 import { getAuthFromRequest } from '@open-mercato/shared/lib/auth/server'
 import { createRequestContainer } from '@open-mercato/shared/lib/di/container'
 import { createLogger } from '@open-mercato/shared/lib/logger'
-import { CustomerEntity } from '@open-mercato/core/modules/customers/data/entities'
-import { loadConsentState, recordConsent } from '../../../../lib/consent.js'
 import { mayReadSubjectPii, readPathUuid } from '../../../shared.js'
-import { findOneWithDecryption } from '@open-mercato/shared/lib/encryption/find'
+import { commandJsonResponse, executeMarketingCommand } from '../../../command-route.js'
 
 /**
  * Records a marketing consent decision a customer gave to a PERSON.
@@ -83,40 +80,22 @@ export async function PUT(req: Request) {
       { status: 403 },
     )
   }
-  const em = container.resolve<EntityManager>('em')
-  const scope = { tenantId: auth.tenantId, organizationId }
-
-  // Scoped through the customer, so an id from another organization answers 404 rather than writing a consent
-  // row for somebody this caller cannot see.
-  const customer = await findOneWithDecryption(em, CustomerEntity, { id: customerId, ...scope, deletedAt: null }, undefined, scope)
-  if (!customer) return NextResponse.json({ error: 'Not found' }, { status: 404 })
-
-  await recordConsent(em, {
-    scope,
-    subjectEntityId: customerId,
-    channel: parsed.data.channel,
-    state: parsed.data.state,
-    reason: parsed.data.reason,
-    source: 'operator',
-    campaignId: null,
-    now: new Date(),
+  const executed = await executeMarketingCommand<{ channel: string; state: string | null }>({
+    req, container, auth,
+    commandId: 'marketing_automation.consent.update',
+    input: { customerId, ...parsed.data },
+    resourceKind: 'marketing_automation.consent',
+    resourceId: customerId,
+    operation: 'update',
   })
-
-  /**
-   * Logged deliberately, and with `sub`.
-   *
-   * An unsubscribe recorded on somebody's behalf is the one marketing action a person may later have to account
-   * for — "who took this customer off the list, and when" is a question with a real answer only if it was
-   * written down. `sub` rather than `userId` because the latter is optional on a session context.
-   */
+  if ('response' in executed) return executed.response
   logger.info('marketing consent recorded by an operator', {
     subjectEntityId: customerId,
     channel: parsed.data.channel,
     state: parsed.data.state,
     actor: auth.sub,
   })
-
-  return NextResponse.json({ channel: parsed.data.channel, state: await loadConsentState(em, customerId, scope, 'email') })
+  return commandJsonResponse(executed.result, 200, executed.logEntry)
 }
 
 export const openApi = {

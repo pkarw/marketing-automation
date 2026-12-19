@@ -15,6 +15,11 @@ const REQUIRED_COMMAND_FILES = [
   'content-blocks.ts',
   'score-rules.ts',
   'settings.ts',
+  'approvals.ts',
+  'loyalty.ts',
+  'consent-gdpr.ts',
+  'ad-sync.ts',
+  'bandit.ts',
 ]
 
 function read(file: string): string {

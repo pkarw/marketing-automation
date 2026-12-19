@@ -9,6 +9,7 @@ import { marketingEmailHashCandidates } from "./email-lookup.js";
 import { createRequestContainer } from "@open-mercato/shared/lib/di/container";
 import { assertPublicHttpUrl, SsrfError } from "./ssrf-guard.js";
 import { fetchPublicHttp } from "./safe-fetch.js";
+import { markPrimarySticky, withMarketingXactLock } from "./concurrency.js";
 const PLATFORMS = ['meta', 'google', 'linkedin', 'webhook'];
 export async function listAdSyncConnections(em, scope) {
     const rows = await findWithDecryption(em, MarketingAdSyncConnection, scope, undefined, scope);
@@ -81,12 +82,15 @@ export async function saveAdSyncRuleDraft(em, scope, input) {
     return rule;
 }
 export async function activateAdSyncRule(em, scope, ruleId) {
-    const rule = await findOneWithDecryption(em, MarketingAdSyncRule, { ...scope, id: ruleId }, undefined, scope);
-    if (!rule)
-        return null;
-    rule.status = 'active';
-    await em.flush();
-    return rule;
+    return withMarketingXactLock(em, `ad-sync:${ruleId}`, async (tx) => {
+        const rule = await findOneWithDecryption(tx, MarketingAdSyncRule, { ...scope, id: ruleId }, undefined, scope);
+        if (!rule)
+            return null;
+        rule.status = 'active';
+        await tx.flush();
+        markPrimarySticky();
+        return rule;
+    });
 }
 async function eligibleHashes(em, scope, rule) {
     let memberIds = [];
@@ -166,6 +170,9 @@ async function deliverDelta(connection, payload) {
     return { ok: true, matchRate: 0.7 };
 }
 export async function runAdSyncDelta(em, scope, ruleId, now) {
+    return withMarketingXactLock(em, `ad-sync:${ruleId}`, (tx) => runAdSyncDeltaLocked(tx, scope, ruleId, now));
+}
+async function runAdSyncDeltaLocked(em, scope, ruleId, now) {
     const rule = await findOneWithDecryption(em, MarketingAdSyncRule, { ...scope, id: ruleId }, undefined, scope);
     if (!rule)
         return null;

@@ -3,6 +3,8 @@ import type { EntityManager } from '@mikro-orm/postgresql'
 import { MarketingConsent, MarketingConsentEvent } from '../data/entities.js'
 import type { SubjectScope } from './subject-document.js'
 import { findOneWithDecryption } from '@open-mercato/shared/lib/encryption/find'
+import { isUniqueViolation } from '@open-mercato/shared/lib/db/pg-errors'
+import { markPrimarySticky, withMarketingXactLock } from './concurrency.js'
 
 /**
  * Marketing consent: whether this customer wants messages on this channel.
@@ -78,6 +80,14 @@ export type ConsentChange = {
  * drops repeats cannot answer when a customer actually acted.
  */
 export async function recordConsent(em: EntityManager, change: ConsentChange): Promise<ConsentState> {
+  return withMarketingXactLock(
+    em,
+    `consent:${change.scope.tenantId}:${change.scope.organizationId}:${change.subjectEntityId}:${change.channel}`,
+    (tx) => recordConsentLocked(tx, change),
+  )
+}
+
+async function recordConsentLocked(em: EntityManager, change: ConsentChange): Promise<ConsentState> {
   const existing = await findOneWithDecryption(em, MarketingConsent, {
     tenantId: change.scope.tenantId,
     organizationId: change.scope.organizationId,
@@ -132,7 +142,7 @@ export async function recordConsent(em: EntityManager, change: ConsentChange): P
      * So the loser retries as an UPDATE, which cannot collide, and re-appends its event so the trail keeps both
      * decisions in the order they arrived. A second failure is a real one and propagates.
      */
-    if (!(error instanceof UniqueConstraintViolationException)) throw error
+    if (!(error instanceof UniqueConstraintViolationException) && !isUniqueViolation(error)) throw error
     em.clear()
 
     const winner = await findOneWithDecryption(em, MarketingConsent, {
@@ -160,5 +170,6 @@ export async function recordConsent(em: EntityManager, change: ConsentChange): P
     }))
     await em.flush()
   }
+  markPrimarySticky()
   return change.state
 }

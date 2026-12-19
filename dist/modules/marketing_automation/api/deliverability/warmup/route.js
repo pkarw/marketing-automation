@@ -3,7 +3,8 @@ import { z } from "zod";
 import { getAuthFromRequest } from "@open-mercato/shared/lib/auth/server";
 import { organizationScopeRequiredResponse, resolveActiveOrganizationId } from "@open-mercato/shared/lib/auth/organizationScope";
 import { createRequestContainer } from "@open-mercato/shared/lib/di/container";
-import { createWarmupDraft, warmupDashboard } from "../../../lib/warmup.js";
+import { warmupDashboard } from "../../../lib/warmup.js";
+import { commandJsonResponse, executeMarketingCommand } from "../../command-route.js";
 import { COMMUNICATION_CHANNELS } from "../../../lib/external/tables.js";
 export const metadata = {
     GET: { requireAuth: true, requireFeatures: ['marketing_automation.campaigns.view'] },
@@ -62,7 +63,8 @@ export async function POST(req) {
     if (!parsed.success) {
         return NextResponse.json({ error: 'Invalid payload', code: 'marketing_automation.validation.invalidPayload' }, { status: 400 });
     }
-    const em = (await createRequestContainer()).resolve('em');
+    const container = await createRequestContainer();
+    const em = container.resolve('em');
     const scope = { tenantId: auth.tenantId, organizationId };
     let channelLabel = parsed.data.communicationChannelId;
     try {
@@ -74,11 +76,16 @@ export async function POST(req) {
     catch {
         channelLabel = parsed.data.communicationChannelId;
     }
-    const plan = await createWarmupDraft(em, scope, {
-        ...parsed.data,
-        channelLabel,
+    const executed = await executeMarketingCommand({
+        req, container, auth,
+        commandId: 'marketing_automation.deliverability.create_warmup',
+        input: { ...parsed.data, channelLabel },
+        resourceKind: 'marketing_automation.warmup_plan',
+        operation: 'create',
     });
-    return NextResponse.json({ id: plan.id, status: plan.status });
+    if ('response' in executed)
+        return executed.response;
+    return commandJsonResponse(executed.result, 200, executed.logEntry);
 }
 function channelDisplayLabel(row) {
     const name = row.display_name?.trim();

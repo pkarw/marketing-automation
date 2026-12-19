@@ -3,7 +3,7 @@ import { z } from "zod";
 import { getAuthFromRequest } from "@open-mercato/shared/lib/auth/server";
 import { organizationScopeRequiredResponse, resolveActiveOrganizationId } from "@open-mercato/shared/lib/auth/organizationScope";
 import { createRequestContainer } from "@open-mercato/shared/lib/di/container";
-import { upsertAdSyncConnection } from "../../../lib/ad-sync.js";
+import { commandJsonResponse, executeMarketingCommand } from "../../command-route.js";
 export const metadata = {
     POST: { requireAuth: true, requireFeatures: ['marketing_automation.ads.manage'] },
 };
@@ -30,15 +30,15 @@ export async function POST(req) {
             return NextResponse.json({ error: 'Webhook URL must use https:// and a secret is required', code: 'marketing_automation.validation.invalidPayload' }, { status: 400 });
         }
     }
-    const em = (await createRequestContainer()).resolve('em');
-    const status = parsed.data.action === 'disconnect' ? 'disconnected' : 'connected';
-    const row = await upsertAdSyncConnection(em, { tenantId: auth.tenantId, organizationId }, {
-        platform: parsed.data.platform,
-        status,
-        accountLabel: parsed.data.accountLabel ?? (parsed.data.platform === 'webhook' ? 'Signed webhook' : `${parsed.data.platform} ads`),
-        webhookUrl: parsed.data.webhookUrl ?? null,
-        webhookSecret: parsed.data.webhookSecret ?? null,
-        lastError: null,
+    const container = await createRequestContainer();
+    const executed = await executeMarketingCommand({
+        req, container, auth,
+        commandId: 'marketing_automation.ad_sync.upsert_connection',
+        input: parsed.data,
+        resourceKind: 'marketing_automation.ad_sync_connection',
+        operation: 'update',
     });
-    return NextResponse.json({ platform: row.platform, status: row.status });
+    if ('response' in executed)
+        return executed.response;
+    return commandJsonResponse(executed.result, 200, executed.logEntry);
 }

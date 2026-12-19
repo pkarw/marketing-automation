@@ -6,8 +6,8 @@ import { generateReferralCode, isValidReferralCode, normalizeReferralCode, refer
 import { SALES_ORDERS } from "./external/tables.js";
 import { hasSales } from "./capabilities.js";
 import { findOneWithDecryption, findWithDecryption } from "@open-mercato/shared/lib/encryption/find";
-/** Postgres unique violation — losing a race against a concurrent claim, which the index is there to win. */
-const POSTGRES_UNIQUE_VIOLATION = '23505';
+import { isUniqueViolation } from "@open-mercato/shared/lib/db/pg-errors";
+import { markPrimarySticky, withMarketingXactLock } from "./concurrency.js";
 /** The config key for where a shared link should point, with `{code}` in it. */
 export const REFERRAL_URL_TEMPLATE_CONFIG = 'referralUrlTemplate';
 /**
@@ -85,6 +85,9 @@ async function isLiveReferrer(em, scope, id) {
     return (await liveReferrerIds(em, scope, [id])).has(id);
 }
 export async function claimReferral(em, scope, input) {
+    return withMarketingXactLock(em, `referrals:claim:${scope.tenantId}:${scope.organizationId}:${input.referredEntityId}`, (tx) => claimReferralLocked(tx, scope, input));
+}
+async function claimReferralLocked(em, scope, input) {
     const normalized = normalizeReferralCode(input.code);
     if (!isValidReferralCode(normalized))
         return { status: 'unknown_code' };
@@ -155,11 +158,11 @@ export async function claimReferral(em, scope, input) {
          * code had been used and the real error was never reported.
          */
         em.clear();
-        const code = error?.code;
-        if (code !== POSTGRES_UNIQUE_VIOLATION)
+        if (!isUniqueViolation(error))
             throw error;
         return { status: 'already_referred' };
     }
+    markPrimarySticky();
     return { status: 'claimed', referrerEntityId: code.referrerEntityId, code: normalized };
 }
 /**
@@ -170,6 +173,9 @@ export async function claimReferral(em, scope, input) {
  * conditional UPDATE: two orders arriving at once would otherwise both see `pending` and both emit a reward.
  */
 export async function convertPendingReferral(em, scope, input) {
+    return withMarketingXactLock(em, `referrals:convert:${scope.tenantId}:${scope.organizationId}:${input.referredEntityId}`, (tx) => convertPendingReferralLocked(tx, scope, input));
+}
+async function convertPendingReferralLocked(em, scope, input) {
     const pending = await findOneWithDecryption(em, MarketingReferralRedemption, {
         ...scope,
         referredEntityId: input.referredEntityId,

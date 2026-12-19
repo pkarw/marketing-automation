@@ -1,4 +1,5 @@
 import { findOneWithDecryption, findWithDecryption } from "@open-mercato/shared/lib/encryption/find";
+import { withMarketingXactLock } from "./concurrency.js";
 import { MarketingCampaignRun, MarketingConsent, MarketingDispatchDeadLetter, MarketingConsentEvent, MarketingContactPreference, MarketingCustomerScoreEntry, MarketingInboundRequest, MarketingSubjectErasure, MarketingMessageSend, MarketingMessageSendEvent, MarketingProductWatch, MarketingReferralCode, MarketingReferralRedemption, MarketingSurveyPrompt, MarketingEmailIndex, MarketingRunWait, MarketingStaticListMember, } from "../data/entities.js";
 /**
  * The subject's own data, in a shape a person can read.
@@ -197,7 +198,7 @@ export async function eraseSubjectData(em, subjectEntityId, scope, now) {
      *
      * One transaction makes the report true by construction: every number in it describes committed state.
      */
-    return em.transactional((tx) => eraseWithin(tx, subjectEntityId, scope, now));
+    return withMarketingXactLock(em, `gdpr:${scope.tenantId}:${scope.organizationId}:${subjectEntityId}`, (tx) => eraseWithin(tx, subjectEntityId, scope, now));
 }
 async function eraseWithin(em, subjectEntityId, scope, now) {
     const scoped = { tenantId: scope.tenantId, organizationId: scope.organizationId, subjectEntityId };

@@ -8,6 +8,7 @@ import { USER_TASKS } from "./external/tables.js";
 import { inspectCampaignContent, contrastRatio } from "./preflight-inspect.js";
 import type { SubjectScope } from "./scope.js";
 import { findOneWithDecryption } from "@open-mercato/shared/lib/encryption/find";
+import { markPrimarySticky, withMarketingXactLock } from "./concurrency.js";
 export const ENTERPRISE_REVIEW_CONFIG = 'enterpriseReview';
 export const REQUIRE_DIFFERENT_REVIEWER_CONFIG = 'requireDifferentReviewer';
 export const WORKFLOWS_BRIDGE_CONFIG = 'approvalsWorkflowBridge';
@@ -139,6 +140,15 @@ export async function submitForReview(em: EntityManager, scope: SubjectScope, in
     comment?: string;
     now: Date;
 }): Promise<MarketingCampaignApproval> {
+    return withMarketingXactLock(em, `approvals:${scope.tenantId}:${scope.organizationId}:${input.resourceType}:${input.resourceId}`, (tx) => submitForReviewLocked(tx, scope, input));
+}
+async function submitForReviewLocked(em: EntityManager, scope: SubjectScope, input: {
+    resourceType: 'campaign' | 'form';
+    resourceId: string;
+    submittedBy: string;
+    comment?: string;
+    now: Date;
+}): Promise<MarketingCampaignApproval> {
     const revisionId = input.resourceType === 'campaign'
         ? await currentRevisionId(em, scope, input.resourceId)
         : '0';
@@ -197,9 +207,20 @@ export async function submitForReview(em: EntityManager, scope: SubjectScope, in
         }));
     }
     await em.flush();
+    markPrimarySticky();
     return approval;
 }
 export async function reviewApproval(em: EntityManager, container: AwilixContainer, scope: SubjectScope, input: {
+    approvalId: string;
+    reviewerId: string;
+    decision: 'approve' | 'request_changes';
+    comment?: string;
+    acknowledgedWarnings?: boolean;
+    now: Date;
+}): Promise<MarketingCampaignApproval> {
+    return withMarketingXactLock(em, `approvals:${scope.tenantId}:${scope.organizationId}:${input.approvalId}`, (tx) => reviewApprovalLocked(tx, container, scope, input));
+}
+async function reviewApprovalLocked(em: EntityManager, container: AwilixContainer, scope: SubjectScope, input: {
     approvalId: string;
     reviewerId: string;
     decision: 'approve' | 'request_changes';
@@ -238,6 +259,7 @@ export async function reviewApproval(em: EntityManager, container: AwilixContain
         }));
     }
     await em.flush();
+    markPrimarySticky();
     return approval;
 }
 export async function writeApprovalAudit(container: AwilixContainer, scope: SubjectScope, input: {

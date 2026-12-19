@@ -3,7 +3,8 @@ import { z } from "zod";
 import { getAuthFromRequest } from "@open-mercato/shared/lib/auth/server";
 import { organizationScopeRequiredResponse, resolveActiveOrganizationId } from "@open-mercato/shared/lib/auth/organizationScope";
 import { createRequestContainer } from "@open-mercato/shared/lib/di/container";
-import { invoiceGuardStatus, saveInvoiceGuardPolicy } from "../../../lib/invoice-guard.js";
+import { invoiceGuardStatus } from "../../../lib/invoice-guard.js";
+import { commandJsonResponse, executeMarketingCommand } from "../../command-route.js";
 export const metadata = {
     GET: { requireAuth: true, requireFeatures: ['marketing_automation.campaigns.view'] },
     PUT: { requireAuth: true, requireFeatures: ['marketing_automation.settings.manage'] },
@@ -41,7 +42,15 @@ export async function PUT(req) {
     if (!parsed.success) {
         return NextResponse.json({ error: 'Invalid payload', code: 'marketing_automation.validation.invalidPayload' }, { status: 400 });
     }
-    const em = (await createRequestContainer()).resolve('em');
-    await saveInvoiceGuardPolicy(em, scoped.scope, parsed.data);
-    return NextResponse.json(await invoiceGuardStatus(em, scoped.scope));
+    const container = await createRequestContainer();
+    const executed = await executeMarketingCommand({
+        req, container, auth: scoped.auth,
+        commandId: 'marketing_automation.invoice_guard.upsert',
+        input: parsed.data,
+        resourceKind: 'marketing_automation.invoice_guard',
+        operation: 'update',
+    });
+    if ('response' in executed)
+        return executed.response;
+    return commandJsonResponse(executed.result, 200, executed.logEntry);
 }

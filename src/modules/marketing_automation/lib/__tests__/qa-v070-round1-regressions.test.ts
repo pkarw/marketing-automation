@@ -56,7 +56,8 @@ describe('v0.7 QA round 1 regressions', () => {
       submittedBy: '44444444-4444-4444-8444-444444444444',
       now: new Date(),
     })).rejects.toMatchObject({ status: 409, code: 'marketing_automation.approvals.alreadyInReview' })
-    expect(read('api/approvals/submit/route.ts')).toContain('status: 409')
+    expect(read('commands/approvals.ts')).toContain('409')
+    expect(read('api/approvals/submit/route.ts')).toContain('executeMarketingCommand')
   })
 
   test('P1-2 cohorts group by first placed order, not customer created_at', () => {

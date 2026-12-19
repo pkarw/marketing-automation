@@ -3,8 +3,9 @@ import { getAuthFromRequest } from "@open-mercato/shared/lib/auth/server";
 import { organizationScopeRequiredResponse, resolveActiveOrganizationId } from "@open-mercato/shared/lib/auth/organizationScope";
 import { createRequestContainer } from "@open-mercato/shared/lib/di/container";
 import { z } from "zod";
-import { listQuizSummaries, upsertQuizDraft } from "../../lib/quizzes.js";
+import { listQuizSummaries } from "../../lib/quizzes.js";
 import { readCapabilities } from "../../lib/capabilities.js";
+import { commandJsonResponse, executeMarketingCommand } from "../command-route.js";
 export const metadata = {
     GET: { requireAuth: true, requireFeatures: ['marketing_automation.campaigns.view'] },
     POST: { requireAuth: true, requireFeatures: ['marketing_automation.campaigns.manage'] },
@@ -42,7 +43,15 @@ export async function POST(req) {
     const parsed = bodySchema.safeParse(await req.json().catch(() => null));
     if (!parsed.success)
         return NextResponse.json({ error: 'Invalid payload', code: 'marketing_automation.validation.invalidPayload' }, { status: 400 });
-    const em = (await createRequestContainer()).resolve('em');
-    const row = await upsertQuizDraft(em, { tenantId: auth.tenantId, organizationId }, parsed.data);
-    return NextResponse.json({ id: row.id, status: row.status }, { status: 201 });
+    const container = await createRequestContainer();
+    const executed = await executeMarketingCommand({
+        req, container, auth,
+        commandId: 'marketing_automation.quizzes.create',
+        input: parsed.data,
+        resourceKind: 'marketing_automation.quiz',
+        operation: 'create',
+    });
+    if ('response' in executed)
+        return executed.response;
+    return commandJsonResponse(executed.result, 201, executed.logEntry);
 }

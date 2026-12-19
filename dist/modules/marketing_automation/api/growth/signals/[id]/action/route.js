@@ -3,7 +3,7 @@ import { z } from "zod";
 import { getAuthFromRequest } from "@open-mercato/shared/lib/auth/server";
 import { organizationScopeRequiredResponse, resolveActiveOrganizationId } from "@open-mercato/shared/lib/auth/organizationScope";
 import { createRequestContainer } from "@open-mercato/shared/lib/di/container";
-import { actOnSignal } from "../../../../../lib/growth.js";
+import { commandJsonResponse, executeMarketingCommand } from "../../../../command-route.js";
 export const metadata = { POST: { requireAuth: true, requireFeatures: ['marketing_automation.growth.manage'] } };
 const bodySchema = z.object({ action: z.enum(['snooze', 'dismiss', 'create_drafts']) });
 function readId(req) {
@@ -20,9 +20,16 @@ export async function POST(req) {
     const parsed = bodySchema.safeParse(await req.json().catch(() => null));
     if (!parsed.success)
         return NextResponse.json({ error: 'Invalid payload', code: 'marketing_automation.validation.invalidPayload' }, { status: 400 });
-    const em = (await createRequestContainer()).resolve('em');
-    const row = await actOnSignal(em, { tenantId: auth.tenantId, organizationId }, readId(req), parsed.data.action, new Date());
-    if (!row)
-        return NextResponse.json({ error: 'Not found' }, { status: 404 });
-    return NextResponse.json(row);
+    const container = await createRequestContainer();
+    const executed = await executeMarketingCommand({
+        req, container, auth,
+        commandId: 'marketing_automation.growth.apply_signal_action',
+        input: { id: readId(req), action: parsed.data.action },
+        resourceKind: 'marketing_automation.growth_signal',
+        resourceId: readId(req),
+        operation: 'custom',
+    });
+    if ('response' in executed)
+        return executed.response;
+    return commandJsonResponse(executed.result, 200, executed.logEntry);
 }

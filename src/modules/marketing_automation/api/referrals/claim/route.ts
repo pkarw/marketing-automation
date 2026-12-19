@@ -1,13 +1,10 @@
 import { NextResponse } from 'next/server'
 import { organizationScopeRequiredResponse, resolveActiveOrganizationId } from '@open-mercato/shared/lib/auth/organizationScope'
 import { z } from 'zod'
-import type { EntityManager } from '@mikro-orm/postgresql'
 import { getAuthFromRequest } from '@open-mercato/shared/lib/auth/server'
 import { createRequestContainer } from '@open-mercato/shared/lib/di/container'
-import { CustomerEntity } from '@open-mercato/core/modules/customers/data/entities'
-import { claimReferral } from '../../../lib/referrals.js'
 import { mayReadSubjectPii } from '../../shared.js'
-import { findOneWithDecryption } from '@open-mercato/shared/lib/encryption/find'
+import { commandJsonResponse, executeMarketingCommand } from '../../command-route.js'
 
 /**
  * Records that a customer arrived on somebody else's referral code.
@@ -61,29 +58,16 @@ export async function POST(req: Request) {
       { status: 403 },
     )
   }
-  const em = container.resolve<EntityManager>('em')
-  const scope = { tenantId: auth.tenantId, organizationId }
-
-  // The customer is checked in THIS tenant before anything is written against them.
-  const customer = await findOneWithDecryption(em, CustomerEntity, { id: parsed.data.customerId, ...scope, deletedAt: null }, undefined, scope)
-  if (!customer) return NextResponse.json({ error: 'Not found' }, { status: 404 })
-
-  const outcome = await claimReferral(em, scope, {
-    code: parsed.data.code,
-    referredEntityId: customer.id,
+  const executed = await executeMarketingCommand<{ claimed: true }>({
+    req, container, auth,
+    commandId: 'marketing_automation.referrals.claim',
+    input: parsed.data,
+    resourceKind: 'marketing_automation.referral_redemption',
+    resourceId: parsed.data.customerId,
+    operation: 'custom',
   })
-
-  if (outcome.status === 'claimed') {
-    // The REFERRER is deliberately not returned. The caller does not need to know whose code it was, and
-    // telling them turns a code somebody shared into a way to look up who shared it.
-    return NextResponse.json({ claimed: true })
-  }
-
-  const status = outcome.status === 'unknown_code' ? 404 : 409
-  return NextResponse.json(
-    { claimed: false, code: `marketing_automation.referral.${outcome.status}` },
-    { status },
-  )
+  if ('response' in executed) return executed.response
+  return commandJsonResponse(executed.result, 200, executed.logEntry)
 }
 
 export const openApi = {

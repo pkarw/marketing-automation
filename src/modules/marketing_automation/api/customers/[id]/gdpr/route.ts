@@ -6,9 +6,10 @@ import { getAuthFromRequest } from '@open-mercato/shared/lib/auth/server'
 import { createRequestContainer } from '@open-mercato/shared/lib/di/container'
 import { CustomerEntity } from '@open-mercato/core/modules/customers/data/entities'
 import { createLogger } from '@open-mercato/shared/lib/logger'
-import { eraseSubjectData, exportSubjectData } from '../../../../lib/gdpr.js'
+import { exportSubjectData } from '../../../../lib/gdpr.js'
 import { mayReadSubjectPii, readPathUuid } from '../../../shared.js'
 import { findOneWithDecryption } from '@open-mercato/shared/lib/encryption/find'
+import { commandJsonResponse, executeMarketingCommand } from '../../../command-route.js'
 
 /**
  * A customer's marketing data: hand it over, or stop holding it.
@@ -113,16 +114,16 @@ export async function POST(req: Request) {
       { status: 403 },
     )
   }
-  const em = container.resolve<EntityManager>('em')
-  const scope = { tenantId: auth.tenantId, organizationId }
-
-  // Same guard as the export, and it matters more here: erasing writes a row claiming it happened.
-  const customer = await findOneWithDecryption(em, CustomerEntity, { id: customerId, ...scope, deletedAt: null }, { fields: ['id'] }, scope)
-  if (!customer) return NextResponse.json({ error: 'Not found' }, { status: 404 })
-
-  const report = await eraseSubjectData(em, customerId, scope, new Date())
-  // Logged deliberately: an erasure is the one operation somebody will later need to prove happened, and
-  // the report contains counts rather than content.
+  const executed = await executeMarketingCommand<Record<string, unknown>>({
+    req, container, auth,
+    commandId: 'marketing_automation.gdpr.erase',
+    input: { customerId, confirm: parsed.data.confirm },
+    resourceKind: 'marketing_automation.gdpr_erasure',
+    resourceId: customerId,
+    operation: 'custom',
+  })
+  if ('response' in executed) return executed.response
+  const report = executed.result
   logger.info('marketing subject data erased', {
     subjectEntityId: customerId,
     runs: report.runs,
@@ -133,11 +134,9 @@ export async function POST(req: Request) {
     preferencesDeleted: report.preferencesDeleted,
     productWatchesDeleted: report.productWatchesDeleted,
     consentKept: report.consentKept,
-    // `sub` rather than `userId`: the latter is optional on the session context, so the one log line that
-    // has to name who did this was recording `null` for every erasure performed by a logged-in person.
     actor: auth.sub,
   })
-  return NextResponse.json(report)
+  return commandJsonResponse(report, 200, executed.logEntry)
 }
 
 export const openApi = {

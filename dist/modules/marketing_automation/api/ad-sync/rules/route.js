@@ -3,7 +3,7 @@ import { z } from "zod";
 import { getAuthFromRequest } from "@open-mercato/shared/lib/auth/server";
 import { organizationScopeRequiredResponse, resolveActiveOrganizationId } from "@open-mercato/shared/lib/auth/organizationScope";
 import { createRequestContainer } from "@open-mercato/shared/lib/di/container";
-import { previewAdSyncFunnel, saveAdSyncRuleDraft } from "../../../lib/ad-sync.js";
+import { commandJsonResponse, executeMarketingCommand } from "../../command-route.js";
 export const metadata = {
     POST: { requireAuth: true, requireFeatures: ['marketing_automation.ads.manage'] },
 };
@@ -29,9 +29,15 @@ export async function POST(req) {
     if (!parsed.success) {
         return NextResponse.json({ error: 'Invalid payload', code: 'marketing_automation.validation.invalidPayload' }, { status: 400 });
     }
-    const em = (await createRequestContainer()).resolve('em');
-    const scope = { tenantId: auth.tenantId, organizationId };
-    const rule = await saveAdSyncRuleDraft(em, scope, parsed.data);
-    const preview = await previewAdSyncFunnel(em, scope, rule.id);
-    return NextResponse.json({ id: rule.id, status: rule.status, funnel: preview?.funnel ?? null });
+    const container = await createRequestContainer();
+    const executed = await executeMarketingCommand({
+        req, container, auth,
+        commandId: 'marketing_automation.ad_sync.create_rule',
+        input: parsed.data,
+        resourceKind: 'marketing_automation.ad_sync_rule',
+        operation: 'create',
+    });
+    if ('response' in executed)
+        return executed.response;
+    return commandJsonResponse(executed.result, 200, executed.logEntry);
 }
