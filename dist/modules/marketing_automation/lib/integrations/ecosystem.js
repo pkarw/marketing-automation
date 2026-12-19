@@ -41,6 +41,7 @@ export async function listEcosystemConnectors(em, scope) {
                 webhookMask: maskUrl(row?.webhookUrl ?? null),
                 secretMask: row?.secretMask ?? maskSecret(row?.hmacSecret ?? row?.botToken ?? null),
                 inboundConfigured: Boolean(row?.inboundTokenHash),
+                inboundMask: row?.inboundToken ? maskSecret(row.inboundToken) : null,
                 events: Array.isArray(row?.channelMetaJson?.events) ? row?.channelMetaJson?.events : [],
                 lastError: row?.lastError ?? null,
             };
@@ -125,6 +126,14 @@ export async function generateInboundToken(em, scope, connectorType) {
     row.status = 'connected';
     await em.flush();
     return { token, mask: maskSecret(token) };
+}
+export async function revokeInboundToken(em, scope, connectorType) {
+    const row = await findOneWithDecryption(em, MarketingEcosystemConnectorConfig, { ...scope, connectorType }, undefined, scope);
+    if (!row)
+        return;
+    row.inboundToken = null;
+    row.inboundTokenHash = null;
+    await em.flush();
 }
 export async function findConnectorByInboundToken(em, token) {
     const candidates = lookupHashCandidates(token, 'marketing_automation.inbound');

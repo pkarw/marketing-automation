@@ -15,7 +15,7 @@ describe('v0.10 core helpers', () => {
   test('UTM builder skips unsubscribe, mailto and hash links', () => {
     expect(shouldSkipUtm('mailto:a@b.c')).toBe(true)
     expect(shouldSkipUtm('{{unsubscribeUrl}}')).toBe(true)
-    const tagged = previewTaggedUrl('https://sklep.pl/kolekcja', DEFAULT_UTM_TEMPLATE, { channel: 'email', campaignName: 'wiosna 2026', variant: 'wariant_b' })
+    const tagged = previewTaggedUrl('https://store.example.com/collection', DEFAULT_UTM_TEMPLATE, { channel: 'email', campaignName: 'spring 2026', variant: 'variant_b' })
     expect(tagged).toContain('utm_source=open_mercato')
     expect(tagged).not.toContain('{{')
     expect(buildTaggedUrl('https://shop.example/a?utm_campaign=keep', DEFAULT_UTM_TEMPLATE, { channel: 'email', campaignName: 'spring' }, true)).toContain('utm_campaign=keep')

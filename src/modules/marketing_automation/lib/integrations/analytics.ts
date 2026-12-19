@@ -25,7 +25,7 @@ export async function loadAnalyticsConfig(em: EntityManager, scope: Scope, sales
     preserveManualUtm: row?.preserveManualUtm !== false,
     channels: (row?.utmChannelsJson ?? { email: true, sms: true, portal: true }) as Record<string, boolean>,
     template,
-    previewUrl: previewTaggedUrl('https://sklep.pl/kolekcja', template, { channel: 'email', campaignName: 'wiosna 2026', variant: 'wariant_b' }, row?.preserveManualUtm !== false),
+    previewUrl: previewTaggedUrl('https://store.example.com/collection', template, { channel: 'email', campaignName: 'spring 2026', variant: 'variant_b' }, row?.preserveManualUtm !== false),
     ga4: {
       enabled: row?.ga4Enabled === true,
       measurementId: row?.ga4MeasurementId ?? null,

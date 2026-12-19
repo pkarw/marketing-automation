@@ -14,7 +14,7 @@ import { Skeleton } from "@open-mercato/ui/primitives/skeleton";
 import { apiCall, apiCallOrThrow } from "@open-mercato/ui/backend/utils/apiCall";
 import { useT } from "@open-mercato/shared/lib/i18n/context";
 import { MarketingSubNav, SETTINGS_TABS } from "../../../components/MarketingSubNav.js";
-import { BrandSwitcher, brandApiSuffix } from "../../../components/BrandSwitcher.js";
+import { BrandSwitcher, brandApiSuffix, readBrandContext } from "../../../components/BrandSwitcher.js";
 import { useMarketingMutation } from "../../../components/useMarketingMutation.js";
 import { previewTaggedUrl, DEFAULT_UTM_TEMPLATE, type UtmTemplate } from "../../../lib/integrations/utm.js";
 type Config = {
@@ -45,7 +45,7 @@ export default function AnalyticsIntegrationsPage() {
     const t = useT();
     const runMutation = useMarketingMutation('analytics-utm');
     const [config, setConfig] = React.useState<Config | null>(null);
-    const [sampleUrl, setSampleUrl] = React.useState('https://sklep.pl/kolekcja');
+    const [sampleUrl, setSampleUrl] = React.useState(() => t('marketing_automation.v10.utm.sampleUrl', 'https://store.example.com/collection'));
     const [ga4Secret, setGa4Secret] = React.useState('');
     const [posthogKey, setPosthogKey] = React.useState('');
     const [rotateGa4, setRotateGa4] = React.useState(false);
@@ -60,7 +60,11 @@ export default function AnalyticsIntegrationsPage() {
     React.useEffect(() => { load(); }, [load]);
     if (!config)
         return <Page><PageBody><MarketingSubNav items={SETTINGS_TABS}/><Skeleton className="h-40 w-full"/></PageBody></Page>;
-    const preview = previewTaggedUrl(sampleUrl, config.template ?? DEFAULT_UTM_TEMPLATE, { channel: 'email', campaignName: 'wiosna 2026', variant: 'wariant_b' }, config.preserveManualUtm);
+    const preview = previewTaggedUrl(sampleUrl, config.template ?? DEFAULT_UTM_TEMPLATE, {
+        channel: 'email',
+        campaignName: t('marketing_automation.v10.utm.sampleCampaign', 'spring 2026'),
+        variant: t('marketing_automation.v10.utm.sampleVariant', 'variant_b'),
+    }, config.preserveManualUtm);
     const [base, query] = preview.split('?');
     const save = (patch: Partial<Config> & Record<string, unknown>) => {
         void runMutation(() => apiCallOrThrow(`/api/marketing_automation/analytics-utm${brandApiSuffix()}`, {
@@ -74,7 +78,11 @@ export default function AnalyticsIntegrationsPage() {
           <h1 className="text-lg font-semibold">{t('marketing_automation.v10.analytics.title', 'Analytics and UTM')}</h1>
           <BrandSwitcher onChange={() => load()}/>
         </div>
-        {config.inherited ? <Badge className="mb-3">{t('marketing_automation.v10.inherited', 'Inherited from default brand settings')}</Badge> : <Badge className="mb-3">{t('marketing_automation.v10.overridden', 'Overridden for this brand')}</Badge>}
+        {!readBrandContext()
+            ? <Badge className="mb-3">{t('marketing_automation.v10.defaultAllBrands', 'Default for all brands')}</Badge>
+            : config.inherited
+                ? <Badge className="mb-3">{t('marketing_automation.v10.inherited', 'Inherited from default brand settings')}</Badge>
+                : <Badge className="mb-3">{t('marketing_automation.v10.overridden', 'Overridden for this brand')}</Badge>}
 
         <section className="mb-6 rounded-lg border border-border p-4">
           <div className="mb-3 flex items-center justify-between gap-2">
@@ -94,7 +102,7 @@ export default function AnalyticsIntegrationsPage() {
                 <div className="flex gap-2">
                   <Input value={config.template[field] ?? ''} onChange={(event) => setConfig({ ...config, template: { ...config.template, [field]: event.target.value } })}/>
                   <Button type="button" variant="outline" size="sm" onClick={() => setConfig({ ...config, template: { ...config.template, [field]: field === 'medium' ? '[channel]' : field === 'campaign' ? '[campaign]' : field === 'content' ? '[variant]' : '[segment]' } })}>
-                    <Badge>{t('marketing_automation.v10.utm.addVar', 'Variable')}</Badge>
+                    {t('marketing_automation.v10.utm.addVar', 'Variable')}
                   </Button>
                 </div>
               </div>))}

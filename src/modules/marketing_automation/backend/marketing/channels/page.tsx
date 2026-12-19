@@ -44,7 +44,7 @@ type Provider = {
 }
 
 type DnsRecord = { type: string; host: string; expected: string; observed: string | null; status: string; hintKey: string }
-type Connector = { id: string | null; connectorType: string; status: string; channelName: string | null; webhookMask: string | null; secretMask: string | null; inboundConfigured: boolean; events: unknown }
+type Connector = { id: string | null; connectorType: string; status: string; channelName: string | null; webhookMask: string | null; secretMask: string | null; inboundConfigured: boolean; inboundMask?: string | null; events: unknown }
 type Delivery = { id: string; eventLabel: string | null; targetHost: string | null; httpStatus: number | null; durationMs: number | null; attempts: number; createdAt: string }
 
 const EMAIL_KEYS = ['resend', 'ses', 'postmark', 'sendgrid', 'mailgun', 'smtp']
@@ -323,14 +323,49 @@ export default function ChannelsPage() {
             </div>
             <div className="mb-4 rounded-lg border border-border p-4">
               <h2 className="mb-2 font-medium">{t('marketing_automation.v10.inboundTitle', 'Signed inbound endpoint')}</h2>
-              {inboundUrl ? <p className="break-all text-sm">{inboundUrl.replace(/token=[^&]+/, `token=${inboundOnce ? '••••' + inboundOnce.slice(-4) : '••••'}`)}</p> : <EmptyState title={t('marketing_automation.v10.noInbound', 'Generate a signed inbound endpoint to trigger journeys from n8n, Make or Zapier.')} />}
+              {(() => {
+                const inboundConnector = connectors.find((item) => item.inboundConfigured)
+                const inboundActive = Boolean(inboundUrl) || inboundConnector?.inboundConfigured === true
+                const maskedUrl = inboundUrl
+                  ? inboundUrl.replace(/token=[^&]+/, `token=${inboundOnce ? '••••' + inboundOnce.slice(-4) : '••••'}`)
+                  : `${typeof window !== 'undefined' ? window.location.origin : ''}/api/marketing_automation/connectors/inbound?token=${inboundConnector?.inboundMask ?? '••••'}`
+                if (!inboundActive) {
+                  return <EmptyState title={t('marketing_automation.v10.noInbound', 'Generate a signed inbound endpoint to trigger journeys from n8n, Make or Zapier.')} />
+                }
+                return (
+                  <div className="space-y-2">
+                    <StatusBadge variant="success">{t('marketing_automation.v10.status.active', 'Active')}</StatusBadge>
+                    <p className="break-all text-sm">{maskedUrl}</p>
+                  </div>
+                )
+              })()}
               <div className="mt-3 flex flex-wrap gap-2">
-                <Button onClick={() => {
-                  void runMutation(() => apiCall<{ url?: string; tokenOnce?: string }>('/api/marketing_automation/connectors/inbound-token', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ connectorType: 'n8n' }) })).then((result) => {
-                    setInboundUrl(result.result?.url ?? null)
-                    setInboundOnce(result.result?.tokenOnce ?? null)
-                  })
-                }}>{inboundUrl ? t('marketing_automation.v10.rotateInbound', 'Revoke and generate a new endpoint') : t('marketing_automation.v10.generateInbound', 'Generate signed inbound endpoint')}</Button>
+                {connectors.some((item) => item.inboundConfigured) || inboundUrl ? (
+                  <>
+                    <Button onClick={() => {
+                      void runMutation(() => apiCall<{ url?: string; tokenOnce?: string }>('/api/marketing_automation/connectors/inbound-token', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ connectorType: 'n8n', action: 'generate' }) })).then((result) => {
+                        setInboundUrl(result.result?.url ?? null)
+                        setInboundOnce(result.result?.tokenOnce ?? null)
+                        load()
+                      })
+                    }}>{t('marketing_automation.v10.rotateSecret', 'Rotate secret')}</Button>
+                    <Button variant="outline" onClick={() => {
+                      void runMutation(() => apiCall('/api/marketing_automation/connectors/inbound-token', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ connectorType: 'n8n', action: 'revoke' }) })).then(() => {
+                        setInboundUrl(null)
+                        setInboundOnce(null)
+                        load()
+                      })
+                    }}>{t('marketing_automation.v10.revokeInbound', 'Revoke')}</Button>
+                  </>
+                ) : (
+                  <Button onClick={() => {
+                    void runMutation(() => apiCall<{ url?: string; tokenOnce?: string }>('/api/marketing_automation/connectors/inbound-token', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ connectorType: 'n8n', action: 'generate' }) })).then((result) => {
+                      setInboundUrl(result.result?.url ?? null)
+                      setInboundOnce(result.result?.tokenOnce ?? null)
+                      load()
+                    })
+                  }}>{t('marketing_automation.v10.generateInbound', 'Generate signed inbound endpoint')}</Button>
+                )}
                 {inboundUrl ? <Button variant="outline" onClick={() => { void copy(inboundUrl) }}>{t('marketing_automation.v10.copyUrl', 'Copy URL')}</Button> : null}
                 {inboundUrl ? <Button variant="outline" onClick={() => { void copy(`curl -X POST '${inboundUrl}' -H 'content-type: application/json' -d '{"email":"lead@example.com"}'`) }}>{t('marketing_automation.v10.copyCurl', 'Copy cURL example')}</Button> : null}
               </div>
@@ -353,7 +388,7 @@ export default function ChannelsPage() {
                 steps={[
                   { id: 'sender', label: t('marketing_automation.v10.wizard.step1', 'Provider and sender'), status: step === 0 ? 'current' : 'complete' },
                   { id: 'creds', label: t('marketing_automation.v10.wizard.step2', 'Secure credentials'), status: step === 1 ? 'current' : step > 1 ? 'complete' : 'pending' },
-                  { id: 'dns', label: t('marketing_automation.v10.wizard.step3', 'DNS check and test'), status: step === 2 ? 'current' : 'pending' },
+                  { id: 'dns', label: wizard?.channelType === 'sms' ? t('marketing_automation.v10.wizard.step3Sms', 'Test and activate') : t('marketing_automation.v10.wizard.step3', 'DNS check and test'), status: step === 2 ? 'current' : 'pending' },
                 ]}
                 onStepClick={(id) => setStep(id === 'sender' ? 0 : id === 'creds' ? 1 : 2)}
               />
