@@ -25,3 +25,12 @@ jobs:
         run: npm run build
       - name: Test
         run: npm test
+      - name: Privacy coverage gate
+        run: npm run check:privacy
+      - name: Encryption backfill gate
+        run: npm run check:encryption-backfill
+      - name: Test with tenant data encryption
+        run: npm run test:encryption
+        env:
+          TENANT_DATA_ENCRYPTION: 'true'
+          LOOKUP_HASH_PEPPER: ci-lookup-hash-pepper-not-for-production

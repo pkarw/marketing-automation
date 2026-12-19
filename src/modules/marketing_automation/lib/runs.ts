@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { raw, UniqueConstraintViolationException } from '@mikro-orm/core'
 import type { EntityManager } from '@mikro-orm/postgresql'
+import { findWithDecryption } from '@open-mercato/shared/lib/encryption/find'
 import { MarketingCampaignRun, MarketingMessageSend } from '../data/entities.js'
 import { splitRunContext } from './run-context.js'
 import type { RunTransition } from './engine/executor.js'
@@ -277,7 +278,8 @@ export async function findDueRunIds(
   now: Date,
   limit: number,
 ): Promise<string[]> {
-  const rows = await em.find(
+  const rows = await findWithDecryption(
+    em,
     MarketingCampaignRun,
     {
       tenantId: scope.tenantId,
@@ -290,6 +292,7 @@ export async function findDueRunIds(
       ],
     },
     { fields: ['id'], orderBy: { resumeAt: 'ASC', id: 'ASC' }, limit },
+    scope,
   )
   return rows.map((row) => row.id)
 }

@@ -1,10 +1,12 @@
 import { z } from "zod";
 import { registerCommand } from "@open-mercato/shared/lib/commands";
 import { CrudHttpError } from "@open-mercato/shared/lib/crud/errors";
+import { findOneWithDecryption } from "@open-mercato/shared/lib/encryption/find";
 import { MarketingConsent, MarketingStaticList, MarketingStaticListMember } from "../data/entities.js";
 import { recordConsent } from "../lib/consent.js";
 import { findSubjectByEmailWithIndex, upsertEmailIndex } from "../lib/email-index.js";
-import { emailHash, planCsvImport } from "../lib/lists/import-plan.js";
+import { emailHash, marketingEmailHash, marketingEmailHashCandidates } from "../lib/email-lookup.js";
+import { planCsvImport } from "../lib/lists/import-plan.js";
 function requireScope(ctx, raw) {
     let tenantId = ctx.auth?.tenantId ?? null;
     let organizationId = ctx.auth?.orgId ?? null;
@@ -113,7 +115,7 @@ const importCsv = {
                     skipped += 1;
                     continue;
                 }
-                const outcome = await upsertMember(em, scope, list.id, row.email, row.hash, input.consentMode, input.consentSource ?? null);
+                const outcome = await upsertMember(em, scope, list.id, row.email, marketingEmailHash(row.email), input.consentMode, input.consentSource ?? null);
                 if (outcome === 'imported')
                     imported += 1;
                 else if (outcome === 'updated')
@@ -139,7 +141,7 @@ async function upsertMember(em, scope, listId, email, hash, mode, consentSource)
     if (contactId) {
         const consent = await em.findOne(MarketingConsent, { ...scope, subjectEntityId: contactId, channel: 'email' });
         if (consent?.state === 'unsubscribed') {
-            const existing = await em.findOne(MarketingStaticListMember, { ...scope, listId, normalizedEmailHash: hash });
+            const existing = await findOneWithDecryption(em, MarketingStaticListMember, { ...scope, listId, normalizedEmailHash: { $in: marketingEmailHashCandidates(email) } }, undefined, scope);
             if (!existing) {
                 em.persist(em.create(MarketingStaticListMember, {
                     ...scope, listId, contactId, email, normalizedEmailHash: hash,
@@ -150,7 +152,7 @@ async function upsertMember(em, scope, listId, email, hash, mode, consentSource)
         }
     }
     const status = mode === 'subscribed' ? 'subscribed' : 'pending';
-    const existing = await em.findOne(MarketingStaticListMember, { ...scope, listId, normalizedEmailHash: hash });
+    const existing = await findOneWithDecryption(em, MarketingStaticListMember, { ...scope, listId, normalizedEmailHash: { $in: marketingEmailHashCandidates(email) } }, undefined, scope);
     if (existing) {
         if (existing.consentStatus === 'unsubscribed')
             return 'skipped';

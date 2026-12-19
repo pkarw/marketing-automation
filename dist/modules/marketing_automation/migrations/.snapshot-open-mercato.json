@@ -5616,6 +5616,174 @@
       "triggers": [],
       "foreignKeys": {},
       "comment": null
+    },
+    {
+      "name": "marketing_approval_comments",
+      "schema": "public",
+      "columns": {},
+      "indexes": [],
+      "checks": [],
+      "foreignKeys": []
+    },
+    {
+      "name": "marketing_brand_kits",
+      "schema": "public",
+      "columns": {},
+      "indexes": [],
+      "checks": [],
+      "foreignKeys": []
+    },
+    {
+      "name": "marketing_campaign_approvals",
+      "schema": "public",
+      "columns": {},
+      "indexes": [],
+      "checks": [],
+      "foreignKeys": []
+    },
+    {
+      "name": "marketing_doi_tokens",
+      "schema": "public",
+      "columns": {},
+      "indexes": [],
+      "checks": [],
+      "foreignKeys": []
+    },
+    {
+      "name": "marketing_email_index",
+      "schema": "public",
+      "columns": {},
+      "indexes": [],
+      "checks": [],
+      "foreignKeys": []
+    },
+    {
+      "name": "marketing_email_suppressions",
+      "schema": "public",
+      "columns": {},
+      "indexes": [],
+      "checks": [],
+      "foreignKeys": []
+    },
+    {
+      "name": "marketing_email_templates",
+      "schema": "public",
+      "columns": {},
+      "indexes": [],
+      "checks": [],
+      "foreignKeys": []
+    },
+    {
+      "name": "marketing_esp_events",
+      "schema": "public",
+      "columns": {},
+      "indexes": [],
+      "checks": [],
+      "foreignKeys": []
+    },
+    {
+      "name": "marketing_form_submissions",
+      "schema": "public",
+      "columns": {},
+      "indexes": [],
+      "checks": [],
+      "foreignKeys": []
+    },
+    {
+      "name": "marketing_forms",
+      "schema": "public",
+      "columns": {},
+      "indexes": [],
+      "checks": [],
+      "foreignKeys": []
+    },
+    {
+      "name": "marketing_holdout_assignments",
+      "schema": "public",
+      "columns": {},
+      "indexes": [],
+      "checks": [],
+      "foreignKeys": []
+    },
+    {
+      "name": "marketing_holdout_groups",
+      "schema": "public",
+      "columns": {},
+      "indexes": [],
+      "checks": [],
+      "foreignKeys": []
+    },
+    {
+      "name": "marketing_issued_coupons",
+      "schema": "public",
+      "columns": {},
+      "indexes": [],
+      "checks": [],
+      "foreignKeys": []
+    },
+    {
+      "name": "marketing_portal_messages",
+      "schema": "public",
+      "columns": {},
+      "indexes": [],
+      "checks": [],
+      "foreignKeys": []
+    },
+    {
+      "name": "marketing_predictive_daily_snapshots",
+      "schema": "public",
+      "columns": {},
+      "indexes": [],
+      "checks": [],
+      "foreignKeys": []
+    },
+    {
+      "name": "marketing_rfm_snapshots",
+      "schema": "public",
+      "columns": {},
+      "indexes": [],
+      "checks": [],
+      "foreignKeys": []
+    },
+    {
+      "name": "marketing_run_waits",
+      "schema": "public",
+      "columns": {},
+      "indexes": [],
+      "checks": [],
+      "foreignKeys": []
+    },
+    {
+      "name": "marketing_sales_reply_pauses",
+      "schema": "public",
+      "columns": {},
+      "indexes": [],
+      "checks": [],
+      "foreignKeys": []
+    },
+    {
+      "name": "marketing_staff_push_throttles",
+      "schema": "public",
+      "columns": {},
+      "indexes": [],
+      "checks": [],
+      "foreignKeys": []
+    },
+    {
+      "name": "marketing_static_list_members",
+      "schema": "public",
+      "columns": {},
+      "indexes": [],
+      "checks": [],
+      "foreignKeys": []
+    },
+    {
+      "name": "marketing_static_lists",
+      "schema": "public",
+      "columns": {},
+      "indexes": [],
+      "checks": [],
+      "foreignKeys": []
     }
   ],
   "views": [],

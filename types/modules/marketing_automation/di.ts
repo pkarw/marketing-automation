@@ -7,7 +7,8 @@ import { asScopedService, defineProcessDiRegistrar } from "@open-mercato/shared/
 import { createLogger } from "@open-mercato/shared/lib/logger";
 import { MarketingCampaign, MarketingCampaignRun, MarketingCampaignTrigger, MarketingDispatchDeadLetter, MarketingMessageSend, } from "./data/entities.js";
 import { registerMarketingSteps } from "./lib/engine/registry.js";
-import { createMarketingAutomationPrivacyHandler } from "./lib/privacy.js";
+import { createMarketingAutomationPostEraseHandler, createMarketingAutomationPrivacyHandler } from "./lib/privacy.js";
+import { createMarketingAutomationStaffPrivacyHandler } from "./lib/staff-privacy.js";
 import { builtInSteps } from "./steps/index.js";
 const logger = createLogger('marketing_automation');
 // Registered at module-DI load time rather than inside `register()` so the built-in step types
@@ -35,6 +36,8 @@ export function register(container: AwilixContainer): void {
         MarketingMessageSend: asValue(MarketingMessageSend),
         MarketingDispatchDeadLetter: asValue(MarketingDispatchDeadLetter),
         marketingAutomationPrivacyHandler: asScopedService((scope) => createMarketingAutomationPrivacyHandler(scope.resolve<EntityManager>('em'))),
+        marketingAutomationStaffPrivacyHandler: asScopedService((scope) => createMarketingAutomationStaffPrivacyHandler(scope.resolve<EntityManager>('em'))),
+        marketingAutomationPostEraseHandler: asScopedService((scope) => createMarketingAutomationPostEraseHandler(scope.resolve<EntityManager>('em'))),
     });
 }
 defineProcessDiRegistrar(register);

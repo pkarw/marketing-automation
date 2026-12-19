@@ -1,5 +1,6 @@
 import type { EntityManager } from "@mikro-orm/postgresql";
 import { redactEmails, redactPayload } from "./redact.js";
+import { findWithDecryption } from "@open-mercato/shared/lib/encryption/find";
 import { MarketingDispatchDeadLetter } from "../data/entities.js";
 /**
  * Records a dispatch that could not be processed at all.
@@ -117,9 +118,9 @@ export async function listDeadLetters(em: EntityManager, scope: {
 }, options: {
     limit?: number;
 } = {}): Promise<DeadLetterSummary[]> {
-    const rows = await em.find(MarketingDispatchDeadLetter, { ...scope }, 
+    const rows = await findWithDecryption(em, MarketingDispatchDeadLetter, { ...scope }, 
     // Newest first, and capped like every other list in this module: a page of failures is a page of failures.
-    { orderBy: { createdAt: 'DESC' }, limit: Math.min(Math.max(options.limit ?? 50, 1), 200) });
+    { orderBy: { createdAt: 'DESC' }, limit: Math.min(Math.max(options.limit ?? 50, 1), 200) }, scope);
     return rows.map((row) => ({
         id: row.id,
         source: row.source,

@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { raw, UniqueConstraintViolationException } from "@mikro-orm/core";
 import type { EntityManager } from "@mikro-orm/postgresql";
+import { findWithDecryption } from "@open-mercato/shared/lib/encryption/find";
 import { MarketingCampaignRun, MarketingMessageSend } from "../data/entities.js";
 import { splitRunContext } from "./run-context.js";
 import type { RunTransition } from "./engine/executor.js";
@@ -224,7 +225,7 @@ export async function failRun(em: EntityManager, runId: string, scope: RunScope,
     return { status: dead ? 'dead' : 'retrying', resumeAt: nextRetryAt };
 }
 export async function findDueRunIds(em: EntityManager, scope: RunScope, now: Date, limit: number): Promise<string[]> {
-    const rows = await em.find(MarketingCampaignRun, {
+    const rows = await findWithDecryption(em, MarketingCampaignRun, {
         tenantId: scope.tenantId,
         organizationId: scope.organizationId,
         $or: [
@@ -233,7 +234,7 @@ export async function findDueRunIds(em: EntityManager, scope: RunScope, now: Dat
             // delayed queue job died with it.
             { status: 'claimed', claimedAt: { $lt: computeClaimLeaseCutoff(now) } },
         ],
-    }, { fields: ['id'], orderBy: { resumeAt: 'ASC', id: 'ASC' }, limit });
+    }, { fields: ['id'], orderBy: { resumeAt: 'ASC', id: 'ASC' }, limit }, scope);
     return rows.map((row) => row.id);
 }
 /**

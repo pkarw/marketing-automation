@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getCustomerAuthFromRequest } from "@open-mercato/core/modules/customer_accounts/lib/customerAuth";
 import { createRequestContainer } from "@open-mercato/shared/lib/di/container";
+import { findOneWithDecryption } from "@open-mercato/shared/lib/encryption/find";
 import { MarketingPortalMessage } from "../../../../../data/entities.js";
 const routeMetadata = {
     POST: { requireAuth: false },
@@ -23,12 +24,12 @@ export async function POST(req, context) {
     const { id } = await context.params;
     const container = await createRequestContainer();
     const em = container.resolve('em');
-    const row = await em.findOne(MarketingPortalMessage, {
+    const scope = { tenantId: auth.tenantId, organizationId: auth.orgId };
+    const row = await findOneWithDecryption(em, MarketingPortalMessage, {
         id,
-        tenantId: auth.tenantId,
-        organizationId: auth.orgId,
+        ...scope,
         customerId: auth.personEntityId,
-    });
+    }, undefined, scope);
     if (!row)
         return NextResponse.json({ ok: false, error: 'Not found' }, { status: 404 });
     const now = new Date();

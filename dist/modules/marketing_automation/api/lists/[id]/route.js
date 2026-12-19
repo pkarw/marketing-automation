@@ -3,6 +3,7 @@ import { z } from "zod";
 import { getAuthFromRequest } from "@open-mercato/shared/lib/auth/server";
 import { organizationScopeRequiredResponse, resolveActiveOrganizationId } from "@open-mercato/shared/lib/auth/organizationScope";
 import { createRequestContainer } from "@open-mercato/shared/lib/di/container";
+import { findWithDecryption } from "@open-mercato/shared/lib/encryption/find";
 import { MarketingStaticList, MarketingStaticListMember } from "../../../data/entities.js";
 import { buildRequestCommandContext, commandErrorResponse, readPathUuid } from "../../shared.js";
 export const metadata = {
@@ -26,7 +27,7 @@ export async function GET(req) {
     const list = await em.findOne(MarketingStaticList, { id, ...scope, deletedAt: null });
     if (!list)
         return NextResponse.json({ error: 'Not found' }, { status: 404 });
-    const members = await em.find(MarketingStaticListMember, { ...scope, listId: id }, { limit: 100, orderBy: { addedAt: 'DESC' } });
+    const members = await findWithDecryption(em, MarketingStaticListMember, { ...scope, listId: id }, { limit: 100, orderBy: { addedAt: 'DESC' } }, scope);
     return NextResponse.json({
         id: list.id,
         name: list.name,

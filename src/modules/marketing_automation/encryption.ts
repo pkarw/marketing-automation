@@ -1,42 +1,99 @@
 import type { ModuleEncryptionMap } from '@open-mercato/shared/modules/encryption'
 
 /**
- * The two places this module holds free text it did not write.
+ * Tenant encryption maps for free-text and address columns.
  *
- * Everything else in its schema is ids, counts, timestamps and enum-shaped strings — which is why the module
- * shipped without a declaration at all. These two are different, and core already encrypts the equivalent of
- * the first:
+ * `marketing_campaign_runs.context` stays plaintext: erasure finds a person's runs with
+ * `context ->> 'subjectEntityId'`, which ciphertext cannot answer. Blind-index columns
+ * (`normalized_email_hash`, `email_hash`, `email_hmac`, `token_hash`, `ip_hash`) stay
+ * plaintext because they are used in WHERE / UNIQUE lookups.
  *
- *  - a survey comment is the customer's own words, the one field in this module they wrote themselves, and the
- *    one that can therefore contain anything including their own name;
- *  - a run's trigger payload is whatever a partner posted to an inbound hook — `readInboundPayload` copies
- *    every key through — so a first name, a phone number and an address all land in it;
- *  - the inbound-request log keeps the SAME partner body verbatim, for the same reason, just outside a run.
- *
- * The trigger payload needed a column of its own to be encryptable at all. It used to live inside the run's
- * `context` jsonb, and the erasure reads that jsonb with SQL (`context ->> 'subjectEntityId'`), which an
- * encrypted column cannot answer. Splitting the free-form half out leaves the queryable half queryable: see
- * `Migration20261002110000_marketing_trigger_context` and `lib/run-context.ts`.
+ * Non-PII tables are listed in `ENCRYPTION_NON_PII_TABLES` so coverage checks can prove
+ * every module table is either mapped or explicitly excluded.
  */
 export const defaultEncryptionMaps: ModuleEncryptionMap[] = [
   {
     entityId: 'marketing_automation:marketing_survey_prompt',
-    fields: [
-      { field: 'comment' },
-    ],
+    fields: [{ field: 'comment' }],
   },
   {
     entityId: 'marketing_automation:marketing_campaign_run',
-    fields: [
-      { field: 'trigger_context' },
-    ],
+    fields: [{ field: 'trigger_context' }],
   },
   {
     entityId: 'marketing_automation:marketing_inbound_request',
+    fields: [{ field: 'body' }],
+  },
+  {
+    entityId: 'marketing_automation:marketing_static_list_member',
+    fields: [{ field: 'email', hashField: 'normalized_email_hash', requireKeyedHash: true }],
+  },
+  {
+    entityId: 'marketing_automation:marketing_form_submission',
     fields: [
-      { field: 'body' },
+      { field: 'email', hashField: 'normalized_email_hash', requireKeyedHash: true },
+      { field: 'payload' },
+      { field: 'user_agent' },
     ],
   },
+  {
+    entityId: 'marketing_automation:marketing_doi_token',
+    fields: [{ field: 'email' }],
+  },
+  {
+    entityId: 'marketing_automation:marketing_dispatch_dead_letter',
+    fields: [{ field: 'payload' }, { field: 'error' }],
+  },
+  {
+    entityId: 'marketing_automation:marketing_portal_message',
+    fields: [{ field: 'title' }, { field: 'body' }, { field: 'cta_url' }],
+  },
+  {
+    entityId: 'marketing_automation:marketing_approval_comment',
+    fields: [{ field: 'body' }],
+  },
+  {
+    entityId: 'marketing_automation:marketing_sales_reply_pause',
+    fields: [{ field: 'message_url' }, { field: 'explain' }],
+  },
 ]
+
+export const ENCRYPTION_NON_PII_TABLES: Record<string, string> = {
+  marketing_campaigns: 'Authored campaign definitions; no customer free text.',
+  marketing_campaign_triggers: 'Trigger projections of ids, event names and schedules.',
+  marketing_message_sends: 'UUID, enum, status and timestamps only.',
+  marketing_message_send_events: 'Delivery events keyed to the send; no stored address.',
+  marketing_customer_score_entries: 'Score ledger of ids, points and enum sources.',
+  marketing_consents: 'Consent state keyed to a subject UUID.',
+  marketing_consent_events: 'Consent history keyed to a subject UUID.',
+  marketing_content_blocks: 'Author-created HTML blocks, not customer data.',
+  marketing_inbound_hooks: 'Hook configuration; the signing token is derived at request time.',
+  marketing_campaign_revisions: 'Staff audit snapshots of authored definitions.',
+  marketing_job_runs: 'Background job counters.',
+  marketing_referral_codes: 'Referral codes and subject UUIDs.',
+  marketing_referral_redemptions: 'Referral graph of UUIDs and order ids.',
+  marketing_segments: 'Audience expressions authored by staff.',
+  marketing_segment_snapshots: 'Daily aggregate segment sizes.',
+  marketing_product_watches: 'SKU watches keyed to a subject UUID.',
+  marketing_contact_preferences: 'Numeric caps, locale codes and topic ids.',
+  marketing_value_boundaries: 'Aggregate RFM cut points.',
+  marketing_score_rules: 'Scoring rule expressions.',
+  marketing_subject_erasures: 'Erasure tombstones keyed to a subject UUID.',
+  marketing_email_index: 'Keyed HMAC blind index; must stay queryable.',
+  marketing_brand_kits: 'Brand configuration.',
+  marketing_run_waits: 'Wait-state ids and timestamps.',
+  marketing_email_templates: 'Authored email documents.',
+  marketing_static_lists: 'List names and counters.',
+  marketing_forms: 'Authored form definitions.',
+  marketing_email_suppressions: 'Lookup hash, reason and source; hashForLookup writes the hash.',
+  marketing_esp_events: 'Provider event ids for idempotence.',
+  marketing_rfm_snapshots: 'RFM group labels keyed to a subject UUID.',
+  marketing_issued_coupons: 'Coupon codes and order ids.',
+  marketing_staff_push_throttles: 'Staff user id, contact id and counters.',
+  marketing_holdout_groups: 'Experiment configuration.',
+  marketing_holdout_assignments: 'Subject UUID and treated/holdout bucket.',
+  marketing_campaign_approvals: 'Approval workflow ids and staff actor ids.',
+  marketing_predictive_daily_snapshots: 'Organization-level daily aggregates.',
+}
 
 export default defaultEncryptionMaps

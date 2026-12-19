@@ -92,7 +92,7 @@ export async function GET(req: Request) {
   }
 
   const [runs, sends, consents, deals, openDeal, scores] = await Promise.all([
-    em.find(MarketingCampaignRun, { ...scope, subjectEntityId: { $in: people } }, { orderBy: { startedAt: 'DESC' }, limit: 20 }),
+    findWithDecryption(em, MarketingCampaignRun, { ...scope, subjectEntityId: { $in: people } }, { orderBy: { startedAt: 'DESC' }, limit: 20 }, scope),
     em.find(MarketingMessageSend, { ...scope, subjectEntityId: { $in: people } }, { orderBy: { sentAt: 'DESC' }, limit: 20 }),
     em.find(MarketingConsent, { ...scope, subjectEntityId: { $in: people } }),
     loadSubjectDealFacts(em, people[0], scope, new Date()),
@@ -123,7 +123,7 @@ export async function GET(req: Request) {
       )) as Array<{ id: string; displayName?: string | null }>
     : []
   const displayNames = new Map(namedPeople.map((person) => [person.id, person.displayName ?? null]))
-  const pauses = await em.find(MarketingSalesReplyPause, { ...scope, subjectEntityId: { $in: people } }, { orderBy: { pausedAt: 'DESC' }, limit: 20 })
+  const pauses = await findWithDecryption(em, MarketingSalesReplyPause, { ...scope, subjectEntityId: { $in: people } }, { orderBy: { pausedAt: 'DESC' }, limit: 20 }, scope)
   const pauseCampaignIds = [...new Set(pauses.map((row) => row.campaignId))]
   const pauseCampaigns = pauseCampaignIds.length
     ? await em.find(MarketingCampaign, { ...scope, id: { $in: pauseCampaignIds } })

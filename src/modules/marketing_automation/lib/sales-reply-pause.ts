@@ -1,4 +1,5 @@
 import type { EntityManager } from '@mikro-orm/postgresql'
+import { findOneWithDecryption, findWithDecryption } from '@open-mercato/shared/lib/encryption/find'
 import { MarketingCampaign, MarketingCampaignRun, MarketingSalesReplyPause } from '../data/entities.js'
 import { findSubjectByEmailWithIndex } from './email-index.js'
 import { MESSAGE_CHANNEL_LINKS, EXTERNAL_MESSAGES, CUSTOMER_PERSON_COMPANY_LINKS } from './external/tables.js'
@@ -100,11 +101,11 @@ export async function pauseRunsForInboundReply(
     }
   }
 
-  const runs = await em.find(MarketingCampaignRun, {
+  const runs = await findWithDecryption(em, MarketingCampaignRun, {
     ...scope,
     subjectEntityId: { $in: [...new Set(subjectIds)] },
     status: { $in: ['running', 'waiting', 'claimed'] },
-  })
+  }, undefined, scope)
   let paused = 0
   const now = new Date()
   for (const run of runs) {
@@ -148,11 +149,11 @@ export async function resumePausedRun(
   scope: { tenantId: string; organizationId: string },
   runId: string,
 ): Promise<boolean> {
-  const run = await em.findOne(MarketingCampaignRun, { id: runId, ...scope })
+  const run = await findOneWithDecryption(em, MarketingCampaignRun, { id: runId, ...scope }, undefined, scope)
   if (!run || run.status !== 'paused') return false
   run.status = 'waiting'
   run.resumeAt = new Date()
-  const pause = await em.findOne(MarketingSalesReplyPause, { ...scope, runId, resumedAt: null })
+  const pause = await findOneWithDecryption(em, MarketingSalesReplyPause, { ...scope, runId, resumedAt: null }, undefined, scope)
   if (pause) pause.resumedAt = new Date()
   await em.flush()
   return true

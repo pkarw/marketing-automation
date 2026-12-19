@@ -21,8 +21,8 @@ const PERSON_ID = '33333333-3333-4333-8333-333333333333'
 describe('marketing_automation privacy', () => {
   it('validates privacy declaration', () => {
     const validated = validatePrivacyDeclaration('marketing_automation', privacy)
-    expect(validated.dataClasses[0]?.id).toBe('marketing_automation.contacts')
-    expect(validated.dataClasses[0]?.identifierKinds).toEqual(['person_id', 'email'])
+    expect(validated.dataClasses.some((entry) => entry.id === 'marketing_automation.contacts')).toBe(true)
+    expect(validated.dataClasses.find((entry) => entry.id === 'marketing_automation.contacts')?.identifierKinds).toEqual(['person_id', 'email', 'phone'])
   })
 
   it('exports subject data, deletes preferences/scores/watches/referrals/surveys, scrubs sends, and retains consent proof as independent_evidence', async () => {
@@ -140,7 +140,12 @@ describe('marketing_automation privacy', () => {
         if (entity === MarketingMessageSendEvent) return [sendEvent]
         return []
       }),
+      findOne: jest.fn(async () => null),
       nativeDelete: jest.fn(async () => 1),
+      nativeUpdate: jest.fn(async () => 1),
+      persist: jest.fn(),
+      create: jest.fn((_entity: unknown, data: unknown) => data),
+      execute: jest.fn(async () => undefined),
       flush: jest.fn(async () => undefined),
     }
 

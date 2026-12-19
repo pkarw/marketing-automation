@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { UniqueConstraintViolationException } from "@mikro-orm/core";
+import { findWithDecryption } from "@open-mercato/shared/lib/encryption/find";
 import { MarketingCampaignRun, MarketingMessageSend } from "../data/entities.js";
 import { splitRunContext } from "./run-context.js";
 import { computeClaimLeaseCutoff, computeNextRetryAt, hasExhaustedAttempts, } from "./engine/scheduling.js";
@@ -181,7 +182,7 @@ export async function failRun(em, runId, scope, claimToken, input, now) {
     return { status: dead ? 'dead' : 'retrying', resumeAt: nextRetryAt };
 }
 export async function findDueRunIds(em, scope, now, limit) {
-    const rows = await em.find(MarketingCampaignRun, {
+    const rows = await findWithDecryption(em, MarketingCampaignRun, {
         tenantId: scope.tenantId,
         organizationId: scope.organizationId,
         $or: [
@@ -190,7 +191,7 @@ export async function findDueRunIds(em, scope, now, limit) {
             // delayed queue job died with it.
             { status: 'claimed', claimedAt: { $lt: computeClaimLeaseCutoff(now) } },
         ],
-    }, { fields: ['id'], orderBy: { resumeAt: 'ASC', id: 'ASC' }, limit });
+    }, { fields: ['id'], orderBy: { resumeAt: 'ASC', id: 'ASC' }, limit }, scope);
     return rows.map((row) => row.id);
 }
 /**

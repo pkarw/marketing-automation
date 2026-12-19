@@ -5,6 +5,7 @@ import { getAuthFromRequest } from "@open-mercato/shared/lib/auth/server";
 import { createRequestContainer } from "@open-mercato/shared/lib/di/container";
 import { createLogger } from "@open-mercato/shared/lib/logger";
 import { CustomerEntity } from "@open-mercato/core/modules/customers/data/entities";
+import { findOneWithDecryption } from "@open-mercato/shared/lib/encryption/find";
 import { MarketingCampaign, MarketingCampaignRun, MarketingSalesReplyPause } from "../../../../data/entities.js";
 import { readDefinition } from "../../../../lib/dispatcher.js";
 import { explainDelivery } from "../../../../lib/engine/explain.js";
@@ -120,13 +121,13 @@ export async function POST(req) {
             ? countSendsSince(em, customer.id, scope, frequencyWindowStart(now, ownCap))
             : Promise.resolve(0),
     ]);
-    const exitedRun = await em.findOne(MarketingCampaignRun, { campaignId, subjectEntityId: customer.id, ...scope, status: 'exited' }, { orderBy: { completedAt: 'DESC' } });
-    const salesReplyPause = await em.findOne(MarketingSalesReplyPause, {
+    const exitedRun = await findOneWithDecryption(em, MarketingCampaignRun, { campaignId, subjectEntityId: customer.id, ...scope, status: 'exited' }, { orderBy: { completedAt: 'DESC' } }, scope);
+    const salesReplyPause = await findOneWithDecryption(em, MarketingSalesReplyPause, {
         campaignId,
         subjectEntityId: customer.id,
         ...scope,
         resumedAt: null,
-    }, { orderBy: { pausedAt: 'DESC' } });
+    }, { orderBy: { pausedAt: 'DESC' } }, scope);
     const servicePolicy = resolveServiceGuard(null, {
         enabled: definition.sendPolicy?.serviceGuard,
         holdDays: definition.sendPolicy?.serviceGuardHoldDays,

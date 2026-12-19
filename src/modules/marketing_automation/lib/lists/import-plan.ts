@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto'
 import { parseCsv } from '../engine/csv.js'
 
 export type ImportConsentMode = 'pending' | 'subscribed'
@@ -32,10 +31,10 @@ const HEADER_ALIASES: Record<string, string> = {
   company: 'company',
 }
 
-export function emailHash(email: string): string {
-  return createHash('sha256').update(email.trim().toLowerCase()).digest('hex')
-}
-
+/**
+ * Client-safe CSV planner. Hashing belongs on the server so a `'use client'`
+ * lists page never pulls encryption helpers into the browser bundle.
+ */
 export function planCsvImport(raw: string, mapping?: Record<string, string>): {
   headers: string[]
   rows: ImportRowPlan[]
@@ -60,7 +59,7 @@ export function planCsvImport(raw: string, mapping?: Record<string, string>): {
     return {
       line: index + 2,
       email,
-      hash: valid ? emailHash(email) : '',
+      hash: '',
       firstName: record.firstName || null,
       lastName: record.lastName || null,
       company: record.company || null,

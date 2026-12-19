@@ -4,6 +4,7 @@ import { enforceMarketingRateLimit, optOutRateLimitConfig } from "../../lib/rate
 import { createLogger } from "@open-mercato/shared/lib/logger";
 import { resolveTranslations } from "@open-mercato/shared/lib/i18n/server";
 import { reportError } from "@open-mercato/telemetry";
+import { findOneWithDecryption } from "@open-mercato/shared/lib/encryption/find";
 import { MarketingCampaignRun } from "../../data/entities.js";
 import { escapeAttribute, escapeText } from "../../lib/html-escape.js";
 import { recordConsent } from "../../lib/consent.js";
@@ -93,7 +94,7 @@ async function handle(req) {
         const container = await createRequestContainer();
         const em = container.resolve('em');
         const scope = { tenantId: claims.tenantId, organizationId: claims.organizationId };
-        const run = await em.findOne(MarketingCampaignRun, { id: claims.runId, ...scope });
+        const run = await findOneWithDecryption(em, MarketingCampaignRun, { id: claims.runId, ...scope }, undefined, scope);
         if (!run?.subjectEntityId) {
             // The run is gone, so there is nobody to unsubscribe. Said plainly rather than pretending it worked:
             // a false confirmation is worse than an honest failure for a request like this one.

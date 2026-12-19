@@ -1,3 +1,4 @@
+import { findOneWithDecryption } from "@open-mercato/shared/lib/encryption/find";
 import { MarketingCampaign, MarketingCampaignRun, MarketingMessageSendEvent } from "../data/entities.js";
 import { campaignDefinitionSchema } from "../data/validators.js";
 import { matchesAudience } from "./engine/audience.js";
@@ -584,11 +585,11 @@ export async function resumeRun(runId, jobDeps) {
     const claimToken = await claimRun(deps.em, runId, deps.scope, deps.now);
     if (!claimToken)
         return 'skipped';
-    const run = await deps.em.findOne(MarketingCampaignRun, {
+    const run = await findOneWithDecryption(deps.em, MarketingCampaignRun, {
         id: runId,
         tenantId: deps.scope.tenantId,
         organizationId: deps.scope.organizationId,
-    });
+    }, undefined, deps.scope);
     if (!run)
         return 'skipped';
     const campaign = await deps.em.findOne(MarketingCampaign, {

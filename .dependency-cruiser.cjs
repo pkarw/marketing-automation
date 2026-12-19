@@ -30,6 +30,24 @@ module.exports = {
       from: engine,
       to: { path: '(^|/)awilix($|/)|@open-mercato/telemetry' },
     },
+    {
+      name: 'client-ui-no-encryption',
+      severity: 'error',
+      comment: 'Client UI must not import email-lookup or Open Mercato encryption helpers; those pull node:async_hooks into the Turbopack client bundle.',
+      from: {
+        path: '^src/modules/marketing_automation/(backend|components|widgets|frontend)/|\\.client\\.(ts|tsx)$',
+      },
+      to: {
+        path: 'lib/email-lookup|@open-mercato/shared/lib/encryption',
+      },
+    },
+    {
+      name: 'client-csv-plan-no-encryption',
+      severity: 'error',
+      comment: 'CSV import planning is imported by the lists client page and must stay free of encryption and node: builtins.',
+      from: { path: '^src/modules/marketing_automation/lib/lists/import-plan\\.ts$' },
+      to: { path: 'lib/email-lookup|@open-mercato/shared/lib/encryption|(^|/)node:' },
+    },
   ],
   options: {
     doNotFollow: { path: 'node_modules' },
