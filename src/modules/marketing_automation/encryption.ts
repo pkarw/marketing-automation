@@ -76,6 +76,22 @@ export const defaultEncryptionMaps: ModuleEncryptionMap[] = [
     entityId: 'marketing_automation:marketing_ad_sync_connection',
     fields: [{ field: 'webhook_secret' }, { field: 'last_error' }],
   },
+  {
+    entityId: 'marketing_automation:marketing_channel_provider_config',
+    fields: [{ field: 'api_key' }, { field: 'webhook_secret' }, { field: 'smtp_password' }, { field: 'last_error' }],
+  },
+  {
+    entityId: 'marketing_automation:marketing_ecosystem_connector_config',
+    fields: [{ field: 'webhook_url' }, { field: 'bot_token' }, { field: 'hmac_secret' }, { field: 'inbound_token' }, { field: 'last_error' }],
+  },
+  {
+    entityId: 'marketing_automation:marketing_analytics_utm_config',
+    fields: [{ field: 'ga4_api_secret' }, { field: 'posthog_api_key' }],
+  },
+  {
+    entityId: 'marketing_automation:marketing_ecosystem_delivery',
+    fields: [{ field: 'response_body' }, { field: 'error' }],
+  },
 ]
 
 export const ENCRYPTION_NON_PII_TABLES: Record<string, string> = {
@@ -134,6 +150,7 @@ export const ENCRYPTION_NON_PII_TABLES: Record<string, string> = {
   marketing_ad_sync_rules: 'Audience sync rule configuration.',
   marketing_ad_sync_memberships: 'SHA-256 identifier hashes used for delta sync.',
   marketing_ad_sync_runs: 'Delta-sync run counters.',
+  marketing_sdk_extension_overrides: 'Administrator enablement flags for SDK extensions.',
 }
 
 export default defaultEncryptionMaps

@@ -2,16 +2,16 @@
 
 # Marketing Automation for Open Mercato
 
-**v0.9.0 — B2B Quote-to-Cash, Multi-Armed Bandit Optimization, Enterprise Deliverability & Paid Ad Audience Sync**
+**v0.10.0 — One-Click Integrations, Popular Ecosystem Connectors & Public Extensibility SDK**
 
-**Automate B2B Quote-to-Cash with Overdue Invoice Guard, optimize campaigns automatically with Thompson Sampling Multi-Armed Bandits and 5 Live ERP Connected Content blocks in Email Studio 2.0, run Enterprise Deliverability Ops (Domain Warmup, Smart Sunset & 1-Click GDPR/PKE Audit Packs), and sync consent-gated Paid Ad Audiences to Meta, Google, LinkedIn & Signed Webhooks — all natively inside Open Mercato `v0.12+` with full `69/69` table privacy, data-exit, and AES-GCM tenant encryption compliance.**
+**Connect Resend, SES, SMTP, Postmark, SendGrid, Mailgun, Twilio, Vonage and SMSAPI with live SPF/DKIM/DMARC checks; wire Slack, Microsoft Teams, n8n, Make and Zapier; ship a public SDK for custom steps, blocks, channels and segments; and bridge GA4, PostHog and Global UTM auto-tagging — on top of the full v0.1–v0.9 platform: Email Studio, Journey Canvas 2.0, Broadcasts, Segmentation and Scoring, Forms, Consent/GDPR/PKE, Multi-Brand, Holdouts, Approvals, Loyalty, Quizzes, Referrals, AI Strategist, B2B Quote-to-Cash, Bandit, Deliverability, Paid Ad Sync, CommandBus undo/redo, AES-GCM encryption and atomic transactions. Native inside Open Mercato `v0.12+` with full `74/74` table privacy, data-exit, and AES-GCM tenant encryption compliance.**
 
 [![CI](https://github.com/pkarw/marketing-automation/actions/workflows/ci.yml/badge.svg)](https://github.com/pkarw/marketing-automation/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](./LICENSE)
 [![Open Mercato](https://img.shields.io/badge/Open%20Mercato-%3E%3D0.12.0%20(v0.12%2B%20only)-0f172a.svg)](#requirements-and-scope)
 [![Locales](https://img.shields.io/badge/locales-en%20%7C%20pl%20%7C%20de%20%7C%20es%20%7C%20ko-6366f1.svg)](#for-developers)
 
-[Live Landing Page](https://pkarw.github.io/marketing-automation/) · [Product Demo](#product-demo) · [Why Open Mercato Marketing Automation?](#why-open-mercato-marketing-automation-vs-klaviyo-hubspot-customerio-brevo--mautic) · [What's new in v0.9.0](#whats-new-in-v090) · [Screenshots](#screenshots) · [Requirements](#requirements-and-scope) · [Install](#installation) · [First campaign in 10 minutes](#your-first-campaign-in-10-minutes) · [Templates](#built-in-templates) · [Consent, GDPR & Deliverability](#consent-gdpr-and-deliverability) · [Troubleshooting](#troubleshooting) · [For developers](#for-developers)
+[Live Landing Page](https://pkarw.github.io/marketing-automation/) · [Product Demo](#product-demo) · [Why Open Mercato Marketing Automation?](#why-open-mercato-marketing-automation-vs-klaviyo-hubspot-customerio-brevo--mautic) · [What's new in v0.10.0](#whats-new-in-v0100) · [Full platform catalog](#full-platform-catalog-v010--v0100) · [Screenshots](#screenshots) · [Requirements](#requirements-and-scope) · [Install](#installation) · [First campaign in 10 minutes](#your-first-campaign-in-10-minutes) · [Templates](#built-in-templates) · [Consent, GDPR & Deliverability](#consent-gdpr-and-deliverability) · [Troubleshooting](#troubleshooting) · [For developers](#for-developers)
 
 </div>
 
@@ -19,11 +19,11 @@
 
 <div align="center">
 
-<a href="./docs/videos/marketing-automation-v0.9.0-demo.mp4"><img src="./docs/videos/v0.9.0-thumbnail.png" alt="Marketing Automation v0.9.0 — B2B Quote-to-Cash & Overdue Invoice Guard, Thompson Sampling Multi-Armed Bandit, 5 Live ERP Connected Content Blocks, Domain Warmup, Smart Sunset, 1-Click GDPR/PKE Audit Packs, and Paid Ad Audience Sync. Click to watch the demo." width="100%" /></a>
+<a href="./docs/videos/marketing-automation-v0.10.0-demo.mp4"><img src="./docs/videos/v0.10.0-thumbnail.png" alt="Marketing Automation v0.10.0 — One-Click Email and SMS wizards, live DNS verification, Slack and Teams connectors, n8n/Make/Zapier recipes, Public SDK inspector, GA4/PostHog bridges and Global UTM auto-tagging. Click to watch the demo." width="100%" /></a>
 
-**[▶ Watch the v0.9.0 product demo](./docs/videos/marketing-automation-v0.9.0-demo.mp4)** (MP4, 52.0 seconds, 3.9 MB)
+**[▶ Watch the v0.10.0 product demo](./docs/videos/marketing-automation-v0.10.0-demo.mp4)**
 
-Prefer a quick look? [Watch the 14.0s silent overview loop](./docs/videos/marketing-automation-v0.9.0-hero-loop.mp4) (MP4, 1.2 MB) · [Live landing page](https://pkarw.github.io/marketing-automation/) ([source](./docs/landing/index.html))
+Prefer a quick look? [Watch the silent overview loop](./docs/videos/marketing-automation-v0.10.0-hero-loop.mp4) · [Live landing page](https://pkarw.github.io/marketing-automation/) ([source](./docs/landing/index.html))
 
 </div>
 
@@ -33,7 +33,7 @@ Prefer a quick look? [Watch the 14.0s silent overview loop](./docs/videos/market
 
 External marketing clouds sit outside your ERP, accounting ledger, warehouse, CRM, and customer portal — forcing you to maintain brittle contact syncs, send upsells to B2B accounts with overdue invoices, paste stale product and quote data into emails, trust self-attributed gross revenue, and pay steep per-contact SaaS tiers as your audience grows. **Open Mercato Marketing Automation runs natively inside your Open Mercato `v0.12+` instance**, directly on your live **CRM, Sales (Orders, Quotes, Invoices, Payments, Shipments), Catalog, WMS, and Customer Portal** data.
 
-| Capability | Open Mercato Marketing Automation (`v0.9.0`) | Klaviyo / HubSpot / Customer.io / Brevo | Mautic (self-hosted) |
+| Capability | Open Mercato Marketing Automation (`v0.10.0`) | Klaviyo / HubSpot / Customer.io / Brevo | Mautic (self-hosted) |
 | :--- | :--- | :--- | :--- |
 | **Zero-ETL ERP, CRM, Sales, Catalog & WMS** | Native inside Open Mercato `v0.12+` — reads live People, Companies, Deals, Orders, **Quotes, Invoices, Shipments**, Catalog, WMS stock & Customer Portal with zero external sync | Brittle Zapier / webhook / ETL pipelines that duplicate contact, order, and invoice state | External CRM/ERP sync plugins required |
 | **Pricing & Audience Scaling** | **Zero per-contact SaaS tax** — MIT-licensed, self-hosted inside your Open Mercato instance | Escalating per-contact / active-profile tiers ($1,500+/mo at scale) | Self-hosted, but separate infrastructure and maintenance stack |
@@ -42,9 +42,45 @@ External marketing clouds sit outside your ERP, accounting ledger, warehouse, CR
 | **True Net Paid Revenue & Holdout Lift** | **Zero-ETL True Net Paid Revenue** (paid orders minus returns/cancellations + B2B won deals with FX) + **Global Holdout Groups** proving incremental lift | Self-attributed gross order value; holdout lift locked to top-tier enterprise add-ons | No native ERP revenue attribution or holdout lift |
 | **Enterprise Deliverability & GDPR/PKE Proof** | Native **Domain Warmup** ramp & bounce/spam brakes, **Smart Sunset** (with Apple MPP < 2s filter), **1-Click GDPR/PKE Audit Packs** (signed JSON ZIP / PDF), and `69/69` table privacy + AES-GCM encryption | Warmup & sunsetting require manual list engineering; DSAR proof requires manual exports across multiple tools | Manual list hygiene; no signed GDPR/PKE proof packs or tenant AES-GCM maps |
 | **Consent-Gated Paid Ad Audience Sync** | Native **Meta Ads, Google Ads, LinkedIn Ads & Signed Webhook** delta sync using SHA-256 hashed identifiers — automatically filtering unconsented, suppressed, holdout, and erased contacts | Available on higher tiers, rarely integrated with ERP holdouts or Overdue Invoice Guard | Third-party plugins only |
-| **Agent-Native AI & MCP (100% HITL)** | **71 MCP tools across 8 packs** + **10 rich AI Copilot cards** on `@open-mercato/ai-assistant` — AI drafts plans, segments, bandits, warmup & ad-sync rules; humans approve and publish | Closed proprietary copilots without open MCP tool packs or ERP-wide context | No native MCP or AI Copilot card architecture |
+| **One-Click Channels, Ecosystem Connectors & Public SDK** | Native Email/SMS provider wizards with live DNS, Slack Block Kit, Teams Adaptive Cards, n8n/Make/Zapier recipes, signed inbound endpoints, GA4/PostHog bridges, Global UTM, and a public `./sdk` for custom steps, blocks, channels and segments | Channel setup and iPaaS recipes usually live outside the ESP; custom journey steps need vendor professional services | Plugins exist, but DNS wizards, signed inbound tokens and a typed SDK are not first-class |
+| **Agent-Native AI & MCP (100% HITL)** | **82 MCP tools across 9 packs** + **13 rich AI Copilot cards** on `@open-mercato/ai-assistant` — AI drafts plans, segments, bandits, warmup, ad-sync and integration proposals; humans approve and publish | Closed proprietary copilots without open MCP tool packs or ERP-wide context | No native MCP or AI Copilot card architecture |
+| **Enterprise Security, CommandBus Undo/Redo & Atomic Writes** | Staff mutations go through CommandBus with ActionLog undo/redo, advisory locks, SSRF-safe outbound HTTP, timing-safe token compares, OpenAPI docs, and AES-GCM encryption maps | Audit trails and undo are typically add-on or export-only | Self-hosted logs without a first-class undo bus |
 
 ---
+
+## What's new in v0.10.0
+
+### 1. One-Click Email & SMS Provider Wizards + Live DNS Verification
+- **9 providers:** Resend, AWS SES, SMTP, Postmark, SendGrid, Mailgun, Twilio, Vonage and SMSAPI, each with a 3-step wizard, masked credentials, connection tests and Connect/Disconnect.
+- **Live SPF / DKIM / DMARC** checks in the email wizard, with SMS step 3 labelled **Test and activate**.
+
+### 2. Ecosystem Connectors
+- **Slack Block Kit** and **Microsoft Teams Adaptive Cards** as journey steps, plus n8n, Make and Zapier webhook recipes with downloadable JSON blueprints.
+- **Signed inbound endpoints** that survive reload, HMAC-SHA256 outbound signatures, delivery logs and 1-click retry.
+
+### 3. Public Extensibility SDK
+- Package exports `./sdk`, `./sdk/server` and `./sdk/client` with `registerMarketingStep`, `registerEmailBlock`, `registerChannelProvider` and `registerSegmentSource`.
+- Inspector at `/backend/marketing/extensions` with enablement toggles, health checks and graceful degradation when an extension is missing.
+
+### 4. Analytics & Attribution Bridges
+- **GA4 Measurement Protocol** and **PostHog** server-side bridges that respect marketing consent.
+- **Global UTM Auto-Tagging** with a live URL preview and RFC 8058 unsubscribe / DOI safety.
+
+### 5. Core-parity hardening on Open Mercato `v0.12+`
+- Staff writes go through **CommandBus** with undo/redo, decryption helpers, advisory locks, OpenAPI docs and UI mutation guards.
+- **74/74** tables covered in privacy, data-exit and encryption maps.
+
+## Full platform catalog (v0.1.0 → v0.10.0)
+
+- **v0.1–v0.3:** Visual Journey Canvas, Broadcasts, Dynamic Segments, Lead Scoring, Brand Kit, Email Studio, Strict Opt-In and RFC 8058 one-click unsubscribe.
+- **v0.4:** Deep CRM tabs, Forms Studio, Double Opt-In, Static Lists, ESP webhooks, HTTP/Webhook and SMS steps.
+- **v0.5:** True Net Paid Revenue Attribution, Back-in-Stock, Price-Drop, WMS stock guardrails, RFM, ABM buying groups.
+- **v0.6:** Native coupons, abandoned-cart recovery, Email Studio 2.0, Customer Portal banners, staff push.
+- **v0.7 / v0.7.1:** Holdout lift, cohorts, send-time optimization, approvals, multi-brand, privacy/GDPR, data-exit and encryption maps.
+- **v0.8:** Zero-party quizzes, Loyalty and Referral 2.0, AI Growth Strategist, Fatigue Cap 2.0.
+- **v0.9:** B2B Quote-to-Cash, Overdue Invoice Guard, Multi-Armed Bandit, Live ERP blocks, Domain Warmup, Smart Sunset, GDPR/PKE audit packs, Paid Ad Audience Sync.
+- **v0.10:** One-click Email/SMS wizards, live DNS, Slack/Teams/n8n/Make/Zapier, public SDK, GA4/PostHog and Global UTM.
+- **Always on:** CommandBus undo/redo, AES-GCM tenant encryption, atomic transactions, 5 locales, and Open Mercato `v0.12+` only.
 
 ## What's new in v0.9.0
 
@@ -92,6 +128,23 @@ External marketing clouds sit outside your ERP, accounting ledger, warehouse, CR
 
 ## Screenshots
 
+### v0.10.0 — One-Click Integrations, Ecosystem Connectors, SDK & Analytics
+![Configured email providers](./docs/screenshots/v0.10.0/01-channels-email-configured.png)
+![Email wizard with live DNS verification](./docs/screenshots/v0.10.0/02-wizard-dns-live.png)
+![SMS provider gallery](./docs/screenshots/v0.10.0/02d-channels-sms.png)
+![Slack and Teams ecosystem connectors](./docs/screenshots/v0.10.0/03-ecosystem-slack-teams.png)
+![Ecosystem delivery log with 1-click retry](./docs/screenshots/v0.10.0/04b-ecosystem-deliveries-retry.png)
+![Public SDK extensions inspector](./docs/screenshots/v0.10.0/05-extensions-inspector.png)
+![GA4 and PostHog analytics bridges](./docs/screenshots/v0.10.0/06b-analytics-ga4-posthog-configured.png)
+![Journey Slack notification inspector](./docs/screenshots/v0.10.0/07b-journey-notify-slack-config.png)
+
+### Marketplace screens (v0.3.0, preserved)
+![Email Studio WYSIWYG](./docs/screenshots/01-email-studio-wysiwyg.png)
+![Journey Canvas 2.0](./docs/screenshots/07-journey-canvas-2.0.png)
+![Broadcast wizard review](./docs/screenshots/04b-broadcast-wizard-review.png)
+![Journey stopped-early results](./docs/screenshots/08-journey-stopped-early-results.png)
+
+### v0.9.0 — B2B, Bandit, Deliverability & Ad Sync
 ### 1. Overdue Invoice Guard & Frequency Governance (`Settings → General`)
 ![Overdue Invoice Guard configuration in Settings](./docs/screenshots/v0.9.0/01-settings-invoice-guard.png)
 
@@ -117,11 +170,11 @@ External marketing clouds sit outside your ERP, accounting ledger, warehouse, CR
 
 ## Requirements and scope
 
-> **Minimum version requirement:** `v0.9.0` requires **Open Mercato `>= 0.12.0` (`v0.12+` only)** and **Node.js `>= 24`**. Apps still running Open Mercato `0.11.x` should stay on `v0.3.0`.
+> **Minimum version requirement:** `v0.10.0` requires **Open Mercato `>= 0.12.0` (`v0.12+` only)** and **Node.js `>= 24`**. Apps still running Open Mercato `0.11.x` should stay on `v0.3.0`.
 
 | Capability | `customers` | `sales` | `catalog` + `wms` | `cart` / `promotions` / `portal` |
 | :--- | :---: | :---: | :---: | :---: |
-| Broadcasts, Forms & DOI, Static Lists, Email Studio, Journey Canvas, **Bandit Optimization**, **Domain Warmup & Smart Sunset**, **1-Click GDPR/PKE Audit Packs**, **Paid Ad Audience Sync**, Holdout Lift, Approvals, AI Growth Briefings, Fatigue Cap 2.0 | ✅ | | | |
+| Broadcasts, Forms & DOI, Static Lists, Email Studio, Journey Canvas, **Bandit Optimization**, **Domain Warmup & Smart Sunset**, **1-Click GDPR/PKE Audit Packs**, **Paid Ad Audience Sync**, **One-Click Email/SMS**, **Slack/Teams/n8n/Make/Zapier**, **Public SDK**, **GA4/PostHog & Global UTM**, Holdout Lift, Approvals, AI Growth Briefings, Fatigue Cap 2.0 | ✅ | | | |
 | **Overdue Invoice Guard**, **B2B Quote-to-Cash Templates**, **4 Sales Live ERP Blocks** (Quote, Invoice, Shipment, Renewal), True Net Paid Revenue Attribution, ERP Retention Cohorts, Predictive LTV/Churn, Loyalty Order Earn & Clawback, Active-Deal Guard | ✅ | ✅ | | |
 | **Live SKU Price & Stock ERP Block**, Zero-Party Quizzes with Live WMS Stock Picker, Product cards, Price-Drop & Back-in-Stock, Live WMS Stock Guardrails, WMS Overstock Briefings | ✅ | | ✅ | |
 | 1:1 Promotion Coupons & Loyalty Reward Redemption, Abandoned Cart & Failed Checkout Recovery, Customer Portal Banners, Preferences, Snooze & Loyalty Card | ✅ | ✅ | | ✅ |
@@ -220,22 +273,22 @@ Marketing Automation ships with **21 ready-to-use journey templates**:
 ## For developers
 
 <details>
-<summary><strong>Module inventory (v0.9.0), local development &amp; marketplace metadata</strong></summary>
+<summary><strong>Module inventory (v0.10.0), local development &amp; marketplace metadata</strong></summary>
 
-### Module inventory (`v0.9.0`)
+### Module inventory (`v0.10.0`)
 
-| Area | Verified count / details (`v0.9.0`) |
+| Area | Verified count / details (`v0.10.0`) |
 | :--- | :--- |
-| **MikroORM entities** | **69** entities (+13 in `v0.9.0`: invoice guard policies/states, bandit states/weight logs, domain warmup plans/daily logs, sunset policies/states, GDPR audit exports, ad sync connections/rules/memberships/runs) |
-| **PostgreSQL migrations** | **20** migrations (including `Migration20261222120000_marketing_v090` and `Migration20261222130000_marketing_v090_encryption_backfill`) |
-| **API surface** | **146** route files / **193** HTTP handlers |
-| **UI screens & widgets** | **42** backoffice pages, **4** public/portal frontend pages, **1** dashboard widget, **5** injection widgets |
-| **Journey & Email Studio** | **21** built-in campaign templates (+3 B2B Quote-to-Cash), **15** Email Studio 2.0 block types (including **5 Live ERP Connected Content blocks** + ERP data simulator), **16** Pre-Flight Guardrails (9 blockers + 7 warnings) |
+| **MikroORM entities** | **74** entities (+5 in `v0.10.0`: channel provider configs, ecosystem connector configs, analytics/UTM configs, ecosystem deliveries, SDK extension overrides) |
+| **PostgreSQL migrations** | **22** migrations (including `Migration20261223120000_marketing_v010` and `Migration20261223130000_marketing_v010_encryption_backfill`) |
+| **API surface** | **159** route files |
+| **UI screens & widgets** | **44** backoffice pages, **4** public/portal frontend pages, **1** dashboard widget, **5** injection widgets |
+| **Journey & Email Studio** | **21** built-in campaign templates, Email Studio 2.0 including Live ERP blocks, plus `notify_slack` / `notify_teams` journey steps |
 | **Background processing** | **5** BullMQ workers (`dispatch`, `resume`, `score-rules`, `segment-action`, `sweep`), **61** event subscribers |
-| **AI / MCP & Copilot** | **71** MCP tools across **8** packs (+11 new in `v090-pack.ts`), **10** rich AI Copilot cards (+3 new: `BanditReportCard`, `DeliverabilityPlanCard`, `AdSyncProposalCard`) |
-| **RBAC ACL flags** | **20** granular `marketing_automation.*` permissions (+3 new: `privacy.audit`, `ads.view`, `ads.manage`) |
-| **Privacy & Encryption** | **69/69** tables in `privacy.ts` + `data-exit.ts`; **14** AES-GCM encrypted PII/secret entities + **55** documented non-PII tables in `encryption.ts` |
-| **Internationalization** | **5** locale bundles: `en`, `pl`, `de`, `es`, `ko` (**2,558** keys each) |
+| **AI / MCP & Copilot** | **82** MCP tools across **9** packs (+11 in `v100-pack.ts`), plus DNS, connector-health and SDK extension Copilot cards |
+| **RBAC ACL flags** | **23** `marketing_automation.*` permissions plus **6** portal permissions (+3 new: `integrations.view`, `integrations.manage`, `extensions.view`) |
+| **Privacy & Encryption** | **74/74** tables in `privacy.ts` + `data-exit.ts`; **18** AES-GCM encrypted PII/secret entities + documented non-PII tables in `encryption.ts` |
+| **Internationalization** | **5** locale bundles: `en`, `pl`, `de`, `es`, `ko` (**2,896** keys each) |
 | **Package contents** | npm `files` contains `src`, `dist`, `types`, `build.cjs`, `README.md`, and `LICENSE`; `docs/` is excluded from the npm tarball |
 
 ### Local development
@@ -246,7 +299,12 @@ npm run typecheck
 npm run build
 npm test                 # Jest unit suite + dist contract tests
 npm run test:encryption  # Unit suite with TENANT_DATA_ENCRYPTION=true
-npm run check:privacy    # Verifies 69/69 privacy, data-exit & encryption coverage
+npm run check:privacy    # Verifies 74/74 privacy, data-exit & encryption coverage
+npm run check:commands
+npm run check:openapi
+npm run check:ui-guards
+npm run check:decryption
+npm run check:concurrency
 ```
 
 Link a built tree into a local Open Mercato app with:
@@ -267,7 +325,7 @@ github: pkarw/marketing-automation
 category: marketing-loyalty
 ```
 
-`.github/workflows/publish.yml` publishes with npm Trusted Publishing (OIDC). Publish by bumping `package.json` and pushing a matching tag (e.g. `v0.9.0`).
+`.github/workflows/publish.yml` publishes with npm Trusted Publishing (OIDC). Publish by bumping `package.json` and pushing a matching tag (e.g. `v0.10.0`).
 
 </details>
 

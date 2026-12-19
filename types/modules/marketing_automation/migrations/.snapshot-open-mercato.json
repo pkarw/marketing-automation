@@ -37,6 +37,14 @@
       "foreignKeys": []
     },
     {
+      "name": "marketing_analytics_utm_configs",
+      "schema": "public",
+      "columns": {},
+      "indexes": [],
+      "checks": [],
+      "foreignKeys": []
+    },
+    {
       "name": "marketing_approval_comments",
       "schema": "public",
       "columns": {},
@@ -1333,6 +1341,14 @@
       "triggers": [],
       "foreignKeys": {},
       "comment": null
+    },
+    {
+      "name": "marketing_channel_provider_configs",
+      "schema": "public",
+      "columns": {},
+      "indexes": [],
+      "checks": [],
+      "foreignKeys": []
     },
     {
       "name": "marketing_consent_events",
@@ -2648,6 +2664,22 @@
     },
     {
       "name": "marketing_domain_warmup_plans",
+      "schema": "public",
+      "columns": {},
+      "indexes": [],
+      "checks": [],
+      "foreignKeys": []
+    },
+    {
+      "name": "marketing_ecosystem_connector_configs",
+      "schema": "public",
+      "columns": {},
+      "indexes": [],
+      "checks": [],
+      "foreignKeys": []
+    },
+    {
+      "name": "marketing_ecosystem_deliveries",
       "schema": "public",
       "columns": {},
       "indexes": [],
@@ -4971,6 +5003,14 @@
       "triggers": [],
       "foreignKeys": {},
       "comment": null
+    },
+    {
+      "name": "marketing_sdk_extension_overrides",
+      "schema": "public",
+      "columns": {},
+      "indexes": [],
+      "checks": [],
+      "foreignKeys": []
     },
     {
       "name": "marketing_segment_snapshots",

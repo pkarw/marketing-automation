@@ -200,11 +200,19 @@ export const emailBlockSchema = z.discriminatedUnion('type', [
         includePreferencesLink: z.boolean().optional(),
     }),
 ]);
-export type EmailBlock = z.infer<typeof emailBlockSchema>;
+export const customEmailBlockSchema = z.object({
+    ...blockBase,
+    type: z.custom<`custom:${string}`>((value) => typeof value === 'string' && /^custom:[a-z0-9_-]+:[a-z0-9_-]+$/.test(value)),
+    props: z.record(z.string(), z.unknown()).optional(),
+});
+export const anyEmailBlockSchema = z.union([emailBlockSchema, customEmailBlockSchema]);
+export type BuiltInEmailBlock = z.infer<typeof emailBlockSchema>;
+export type CustomEmailBlock = z.infer<typeof customEmailBlockSchema>;
+export type EmailBlock = BuiltInEmailBlock | CustomEmailBlock;
 export const emailColumnSchema = z.object({
     id: z.string().trim().min(1).max(80),
     widthPct: z.number().positive().max(100),
-    blocks: z.array(emailBlockSchema).max(40),
+    blocks: z.array(anyEmailBlockSchema).max(40),
 });
 export type EmailColumn = z.infer<typeof emailColumnSchema>;
 export const emailSectionSchema = z.object({

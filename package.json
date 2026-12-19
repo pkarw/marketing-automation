@@ -1,6 +1,6 @@
 {
   "name": "@piotrkarwatka/marketing-automation",
-  "version": "0.9.0",
+  "version": "0.10.0",
   "description": "Visual marketing automation campaigns for Open Mercato: triggers, audience conditions, and delayed action chains.",
   "keywords": [
     "open-mercato",
@@ -24,6 +24,18 @@
     ".": {
       "types": "./types/index.ts",
       "default": "./dist/index.js"
+    },
+    "./sdk": {
+      "types": "./types/sdk.ts",
+      "default": "./dist/sdk.js"
+    },
+    "./sdk/server": {
+      "types": "./types/sdk/server.ts",
+      "default": "./dist/sdk/server.js"
+    },
+    "./sdk/client": {
+      "types": "./types/sdk/client.ts",
+      "default": "./dist/sdk/client.js"
     },
     "./package.json": "./package.json",
     "./*.json": "./dist/*.json",

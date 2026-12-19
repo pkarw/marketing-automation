@@ -3,6 +3,10 @@
   "entry": [
     "src/index.ts",
     "src/modules/marketing_automation/index.ts",
+    "src/sdk.ts",
+    "src/sdk/server.ts",
+    "src/sdk/client.ts",
+    "src/modules/marketing_automation/sdk.ts",
     "src/modules/marketing_automation/ce.ts",
     "src/modules/marketing_automation/di.ts",
     "src/modules/marketing_automation/acl.ts",

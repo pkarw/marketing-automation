@@ -158,6 +158,36 @@ export function GrowthPlanCard({ payload }: AiUiPartProps) {
   )
 }
 
+export function DnsDiagnosticsCard({ payload }: AiUiPartProps) {
+  const t = useT()
+  const data = (payload ?? {}) as { domain?: string; records?: Array<{ type: string; status: string }>; reviewUrl?: string }
+  return (
+    <CardShell title={t('marketing_automation.v10.dns.title', 'DNS verification')} badge={data.domain ?? t('marketing_automation.v10.channels.title', 'Channels and integrations')} href={data.reviewUrl ?? '/backend/marketing/channels'} cta={t('marketing_automation.v10.openWizard', 'Open DNS wizard')}>
+      {(data.records ?? []).map((record) => <div key={record.type}>{record.type}: {record.status === 'verified' ? t('marketing_automation.v10.dns.verified', 'Verified') : t('marketing_automation.v10.dns.warning', 'Warning')}</div>)}
+    </CardShell>
+  )
+}
+
+export function ConnectorHealthCard({ payload }: AiUiPartProps) {
+  const t = useT()
+  const data = (payload ?? {}) as { reviewUrl?: string; hitl?: boolean }
+  return (
+    <CardShell title={t('marketing_automation.v10.channels.title', 'Channels and integrations')} badge={data.hitl ? t('marketing_automation.v09.hitl', 'Needs a person') : t('marketing_automation.v10.status.connected', 'Active')} href={data.reviewUrl ?? '/backend/marketing/channels'} cta={t('marketing_automation.v10.openChannels', 'Open channels and integrations')}>
+      {data.hitl ? <p>{t('marketing_automation.v10.hitlConfirm', 'A person must approve this change.')}</p> : null}
+    </CardShell>
+  )
+}
+
+export function SdkExtensionsSummaryCard({ payload }: AiUiPartProps) {
+  const t = useT()
+  const data = (payload ?? {}) as { steps?: string[]; blocks?: string[]; reviewUrl?: string }
+  return (
+    <CardShell title={t('marketing_automation.v10.extensions.title', 'SDK extensions')} badge={`${(data.steps?.length ?? 0) + (data.blocks?.length ?? 0)}`} href={data.reviewUrl ?? '/backend/marketing/extensions'} cta={t('marketing_automation.v10.openExtensions', 'Open SDK extensions')}>
+      <p>{t('marketing_automation.v10.extensions.summary', 'Registered steps and blocks')}</p>
+    </CardShell>
+  )
+}
+
 export function ApprovalReviewCard({ payload }: AiUiPartProps) {
   const t = useT()
   const data = (payload ?? {}) as { id?: string; reviewUrl?: string; status?: string }

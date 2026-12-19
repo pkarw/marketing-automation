@@ -67,6 +67,9 @@ export default function BrandKitPage() {
       <PageBody>
         <BrandSwitcher />
         <MarketingSubNav items={CONTENT_TABS}/>
+        <p className="mb-3 text-sm">
+          <a className="text-primary underline" href="/backend/marketing/analytics-integrations">{t('marketing_automation.v10.brandKit.utmLink', 'Global UTM auto-tagging lives in Analytics and UTM')}</a>
+        </p>
         {loading ? <Spinner /> : (<div className="grid gap-4 lg:grid-cols-[55%_45%]">
             <div className="space-y-3">
               <Card title={t('marketing_automation.studio.brand.logo', 'Logo and name')}>

@@ -32,6 +32,7 @@ import { RecordRow } from '../../../../components/RecordRow'
 import { EventSelect } from '@open-mercato/ui/backend/inputs/EventSelect'
 import { DurationInput } from '@open-mercato/ui/backend/inputs/DurationInput'
 import { IssuePromotionCodeInspector, NotifyStaffPushInspector, SendPortalMessageInspector } from '../../../../components/V060StepInspectors'
+import { NotifyChannelInspector } from '../../../../components/V100StepInspectors'
 import { ParamFields } from '../../../../components/ParamFields'
 import { HttpWebhookInspector, SmsInspector } from '../../../../components/StepSpecialInspectors'
 import type { UiFieldSpec } from '../../../../components/ParamFields'
@@ -1489,6 +1490,12 @@ export default function CampaignEditorPage({ params }: { params?: { id?: string 
                       <SendPortalMessageInspector values={selectedStep.params} onChange={(params) => updateStep(selectedStep.id, params)} />
                     ) : selectedStep.type === 'notify_staff_push' ? (
                       <NotifyStaffPushInspector values={selectedStep.params} onChange={(params) => updateStep(selectedStep.id, params)} />
+                    ) : selectedStep.type === 'notify_slack' ? (
+                      <NotifyChannelInspector kind="slack" values={selectedStep.params} onChange={(params) => updateStep(selectedStep.id, params)} />
+                    ) : selectedStep.type === 'notify_teams' ? (
+                      <NotifyChannelInspector kind="teams" values={selectedStep.params} onChange={(params) => updateStep(selectedStep.id, params)} />
+                    ) : selectedStep.type.startsWith('custom:') ? (
+                      <NotifyChannelInspector kind="slack" values={{ ...selectedStep.params, missingExtension: true }} onChange={(params) => updateStep(selectedStep.id, params)} />
                     ) : (
                     <ParamFields
                       fields={selectedStepMeta?.uiFields ?? []}

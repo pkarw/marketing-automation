@@ -66,6 +66,21 @@ export function GrowthPlanCard({ payload }) {
     const data = (payload ?? {});
     return (_jsxs(CardShell, { title: data.title ?? t('marketing_automation.v08.growth.plan', 'AI Growth Plan'), badge: t('marketing_automation.aiCards.draft', 'Draft — a person must enable'), href: data.reviewUrl ?? '/backend/marketing/growth-briefings', cta: t('marketing_automation.v08.growth.createDrafts', 'Save as draft'), children: [_jsx("p", { children: data.diagnosis }), _jsx("p", { className: "mt-2 text-xs text-muted-foreground", children: t('marketing_automation.v08.growth.hitlNotice', 'Plans create drafts only. A person must approve the next step.') })] }));
 }
+export function DnsDiagnosticsCard({ payload }) {
+    const t = useT();
+    const data = (payload ?? {});
+    return (_jsx(CardShell, { title: t('marketing_automation.v10.dns.title', 'DNS verification'), badge: data.domain ?? t('marketing_automation.v10.channels.title', 'Channels and integrations'), href: data.reviewUrl ?? '/backend/marketing/channels', cta: t('marketing_automation.v10.openWizard', 'Open DNS wizard'), children: (data.records ?? []).map((record) => _jsxs("div", { children: [record.type, ": ", record.status === 'verified' ? t('marketing_automation.v10.dns.verified', 'Verified') : t('marketing_automation.v10.dns.warning', 'Warning')] }, record.type)) }));
+}
+export function ConnectorHealthCard({ payload }) {
+    const t = useT();
+    const data = (payload ?? {});
+    return (_jsx(CardShell, { title: t('marketing_automation.v10.channels.title', 'Channels and integrations'), badge: data.hitl ? t('marketing_automation.v09.hitl', 'Needs a person') : t('marketing_automation.v10.status.connected', 'Active'), href: data.reviewUrl ?? '/backend/marketing/channels', cta: t('marketing_automation.v10.openChannels', 'Open channels and integrations'), children: data.hitl ? _jsx("p", { children: t('marketing_automation.v10.hitlConfirm', 'A person must approve this change.') }) : null }));
+}
+export function SdkExtensionsSummaryCard({ payload }) {
+    const t = useT();
+    const data = (payload ?? {});
+    return (_jsx(CardShell, { title: t('marketing_automation.v10.extensions.title', 'SDK extensions'), badge: `${(data.steps?.length ?? 0) + (data.blocks?.length ?? 0)}`, href: data.reviewUrl ?? '/backend/marketing/extensions', cta: t('marketing_automation.v10.openExtensions', 'Open SDK extensions'), children: _jsx("p", { children: t('marketing_automation.v10.extensions.summary', 'Registered steps and blocks') }) }));
+}
 export function ApprovalReviewCard({ payload }) {
     const t = useT();
     const data = (payload ?? {});

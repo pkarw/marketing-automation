@@ -76,6 +76,11 @@ const EXPECTED_ENTITIES = [
   'MarketingAdSyncRule',
   'MarketingAdSyncMembership',
   'MarketingAdSyncRun',
+  'MarketingChannelProviderConfig',
+  'MarketingEcosystemConnectorConfig',
+  'MarketingAnalyticsUtmConfig',
+  'MarketingEcosystemDelivery',
+  'MarketingSdkExtensionOverride',
 ]
 
 test('package.json satisfies create-mercato-module and marketplace metadata contract', () => {

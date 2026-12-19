@@ -195,10 +195,16 @@ export const emailBlockSchema = z.discriminatedUnion('type', [
         includePreferencesLink: z.boolean().optional(),
     }),
 ]);
+export const customEmailBlockSchema = z.object({
+    ...blockBase,
+    type: z.custom((value) => typeof value === 'string' && /^custom:[a-z0-9_-]+:[a-z0-9_-]+$/.test(value)),
+    props: z.record(z.string(), z.unknown()).optional(),
+});
+export const anyEmailBlockSchema = z.union([emailBlockSchema, customEmailBlockSchema]);
 export const emailColumnSchema = z.object({
     id: z.string().trim().min(1).max(80),
     widthPct: z.number().positive().max(100),
-    blocks: z.array(emailBlockSchema).max(40),
+    blocks: z.array(anyEmailBlockSchema).max(40),
 });
 export const emailSectionSchema = z.object({
     id: z.string().trim().min(1).max(80),

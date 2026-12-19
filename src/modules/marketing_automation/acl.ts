@@ -129,6 +129,24 @@ export const features = [
     module: 'marketing_automation',
     dependsOn: ['marketing_automation.ads.view'],
   },
+  {
+    id: 'marketing_automation.integrations.view',
+    title: 'View channel providers, ecosystem connectors, analytics bridges and UTM settings',
+    module: 'marketing_automation',
+    dependsOn: ['marketing_automation.campaigns.view'],
+  },
+  {
+    id: 'marketing_automation.integrations.manage',
+    title: 'Configure channel providers, connectors, UTM rules and analytics bridges',
+    module: 'marketing_automation',
+    dependsOn: ['marketing_automation.integrations.view'],
+  },
+  {
+    id: 'marketing_automation.extensions.view',
+    title: 'View registered SDK extensions and missing-extension diagnostics',
+    module: 'marketing_automation',
+    dependsOn: ['marketing_automation.campaigns.view'],
+  },
   { id: 'portal.marketing.preferences.view', title: 'View marketing preferences in the portal', module: 'marketing_automation' },
   {
     id: 'portal.marketing.preferences.manage',

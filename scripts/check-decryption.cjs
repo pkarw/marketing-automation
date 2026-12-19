@@ -30,6 +30,10 @@ const MODULE_ENCRYPTED = new Set([
   'MarketingLoyaltyLedger',
   'MarketingGdprAuditExport',
   'MarketingAdSyncConnection',
+  'MarketingChannelProviderConfig',
+  'MarketingEcosystemConnectorConfig',
+  'MarketingAnalyticsUtmConfig',
+  'MarketingEcosystemDelivery',
 ])
 
 const HOST_ENCRYPTED = new Set([

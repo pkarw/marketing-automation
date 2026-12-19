@@ -12,6 +12,9 @@ import {
   BanditReportCard,
   DeliverabilityPlanCard,
   AdSyncProposalCard,
+  DnsDiagnosticsCard,
+  ConnectorHealthCard,
+  SdkExtensionsSummaryCard,
 } from '../../components/ai/preview-cards.client'
 
 let registered = false
@@ -30,4 +33,7 @@ export function ensureMarketingAiUiPartsRegistered(): void {
   registerAiUiPart('marketing_automation:bandit_report', BanditReportCard)
   registerAiUiPart('marketing_automation:deliverability_plan', DeliverabilityPlanCard)
   registerAiUiPart('marketing_automation:ad_sync_proposal', AdSyncProposalCard)
+  registerAiUiPart('marketing_automation:dns_diagnostics_card', DnsDiagnosticsCard)
+  registerAiUiPart('marketing_automation:connector_health_card', ConnectorHealthCard)
+  registerAiUiPart('marketing_automation:sdk_extensions_summary', SdkExtensionsSummaryCard)
 }

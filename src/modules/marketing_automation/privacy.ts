@@ -290,6 +290,11 @@ export const privacy: PrivacyModuleDeclaration = {
     marketing_ad_sync_connections: { reason: 'Ad platform connection metadata; OAuth tokens stay in the integrations grant store.' },
     marketing_ad_sync_rules: { reason: 'Paid audience sync rule configuration; membership hashes live on marketing_ad_sync_memberships.' },
     marketing_ad_sync_runs: { reason: 'Delta-sync run counters; no subject identifiers.' },
+    marketing_channel_provider_configs: { reason: 'Per-brand email and SMS provider configuration; secrets are encrypted and never exported in plaintext.' },
+    marketing_ecosystem_connector_configs: { reason: 'Slack, Teams and automation connector configuration; secrets are encrypted.' },
+    marketing_analytics_utm_configs: { reason: 'Global UTM and analytics bridge configuration; API secrets are encrypted.' },
+    marketing_ecosystem_deliveries: { reason: 'Outbound connector delivery counters and truncated responses; no customer identifiers.' },
+    marketing_sdk_extension_overrides: { reason: 'Administrator enablement flags for registered SDK extensions; no personal data.' },
   },
 }
 

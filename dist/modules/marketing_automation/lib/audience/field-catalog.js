@@ -127,7 +127,23 @@ export function fieldsForAudience(fields = AUDIENCE_FIELDS) {
 /** The three email-consent states an audience can name. Labels come from i18n, not from here. */
 export const CONSENT_EMAIL_STATES = ['subscribed', 'unsubscribed', 'unrecorded'];
 export function findAudienceField(path) {
-    return AUDIENCE_FIELDS.find((field) => field.path === path);
+    const extra = listRegisteredSegmentFieldsSafe();
+    return [...AUDIENCE_FIELDS, ...extra].find((field) => field.path === path);
+}
+function listRegisteredSegmentFieldsSafe() {
+    try {
+        const registry = globalThis;
+        const state = registry[Symbol.for('@piotrkarwatka/marketing-automation/sdk/registry')];
+        if (!state?.segments)
+            return [];
+        return [...state.segments.values()].flatMap((source) => source.fields);
+    }
+    catch {
+        return [];
+    }
+}
+export function allAudienceFields() {
+    return [...AUDIENCE_FIELDS, ...listRegisteredSegmentFieldsSafe()];
 }
 /**
  * Whether a rule can be shown in the guided editor at all.

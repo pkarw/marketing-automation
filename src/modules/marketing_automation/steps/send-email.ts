@@ -614,6 +614,25 @@ async function prepareSendCopy(
     }
   }
 
+  try {
+    const { loadGlobalUtmForSend } = await import('../lib/integrations/analytics.js')
+    const { resolveUtmValue } = await import('../lib/integrations/utm.js')
+    const globalUtm = await loadGlobalUtmForSend(deps.em, deps.scope, null)
+    if (globalUtm?.utmEnabled) {
+      const utmCtx = { channel: 'email' as const, campaignName: subject, variant: typeof ctx.broadcastVariantId === 'string' ? ctx.broadcastVariantId : null }
+      bodyHtml = applyAutoUtm(bodyHtml, {
+        source: resolveUtmValue(globalUtm.template.source, utmCtx),
+        medium: resolveUtmValue(globalUtm.template.medium, utmCtx),
+        campaign: resolveUtmValue(globalUtm.template.campaign, utmCtx),
+        content: resolveUtmValue(globalUtm.template.content ?? '', utmCtx) || undefined,
+        term: resolveUtmValue(globalUtm.template.term ?? '', utmCtx) || undefined,
+        preserveManual: globalUtm.preserveManualUtm,
+      })
+    }
+  } catch {
+    // Global UTM is optional; a missing table must not block a send.
+  }
+
   if (preheader && !bodyHtml.includes(preheader)) {
     bodyHtml = `<div style="display:none;max-height:0;overflow:hidden;">${preheader}</div>${bodyHtml}`
   }

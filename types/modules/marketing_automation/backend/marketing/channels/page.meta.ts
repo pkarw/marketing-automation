@@ -1,11 +1,11 @@
 export const metadata = {
     requireAuth: true,
-    requireFeatures: ['marketing_automation.campaigns.view'],
+    requireFeatures: ['marketing_automation.integrations.view'],
     navHidden: true,
-    pageTitle: 'Channels',
-    pageTitleKey: 'marketing_automation.channels.title',
+    pageTitle: 'Channels and integrations',
+    pageTitleKey: 'marketing_automation.v10.channels.title',
     breadcrumb: [
         { label: 'Settings', labelKey: 'marketing_automation.nav.settings' },
-        { label: 'Channels (SMS)', labelKey: 'marketing_automation.nav.tab.channels' },
+        { label: 'Channels and integrations', labelKey: 'marketing_automation.v10.channels.nav' },
     ],
 };

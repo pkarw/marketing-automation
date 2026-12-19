@@ -374,6 +374,20 @@ function build(packageDirectory) {
     }
     fs.writeFileSync(path.join(packageDirectory, 'dist/index.js'), `export { metadata } from './modules/${id}/index.js'\n`);
     fs.writeFileSync(path.join(packageDirectory, 'types/index.ts'), `export { metadata } from './modules/${id}/index.js'\n`);
+    const sdkFiles = ['sdk.ts', 'sdk/server.ts', 'sdk/client.ts'];
+    for (const relative of sdkFiles) {
+        const file = path.join(packageDirectory, 'src', relative);
+        if (!fs.existsSync(file))
+            continue;
+        const sourceRoot = path.join(packageDirectory, 'src');
+        const rewritten = rewriteSource(fs.readFileSync(file, 'utf8'), file, sourceRoot, id);
+        const jsOut = path.join(packageDirectory, 'dist', relative.replace(/\.ts$/, '.js'));
+        const typeOut = path.join(packageDirectory, 'types', relative);
+        fs.mkdirSync(path.dirname(jsOut), { recursive: true });
+        fs.mkdirSync(path.dirname(typeOut), { recursive: true });
+        fs.writeFileSync(jsOut, compile(rewritten, file));
+        fs.writeFileSync(typeOut, rewritten);
+    }
 }
 if (require.main === module)
     build(process.cwd());

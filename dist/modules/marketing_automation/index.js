@@ -9,7 +9,7 @@ export const metadata = {
     name: 'marketing_automation',
     title: 'Marketing Automation',
     description: 'Visual marketing automation campaigns for Open Mercato: triggers, audience conditions, and delayed action chains.',
-    version: '0.9.0',
+    version: '0.10.0',
     /**
      * HARD: without these the module cannot function at all.
      *

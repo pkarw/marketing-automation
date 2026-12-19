@@ -32,3 +32,4 @@ import "./channels.js";
 import "./demand.js";
 import "./growth.js";
 import "./operations.js";
+import "./integrations.js";
