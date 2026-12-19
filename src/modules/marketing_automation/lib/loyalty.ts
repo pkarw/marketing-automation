@@ -1,5 +1,7 @@
 import { randomUUID } from 'node:crypto'
+import { LockMode } from '@mikro-orm/core'
 import type { EntityManager } from '@mikro-orm/postgresql'
+import { deferAfterTransactionCommit } from '@open-mercato/shared/lib/db/afterCommit'
 import {
   MarketingLoyaltyAccount,
   MarketingLoyaltyConfig,
@@ -24,6 +26,7 @@ import {
 } from './engine/loyalty'
 import { issuePromotionCoupon } from './coupons'
 import { ensureReferralCode } from './referrals'
+import { markPrimarySticky, withMarketingXactLock, withPrimaryRead } from './concurrency.js'
 
 export type LoyaltyScope = { tenantId: string; organizationId: string }
 
@@ -74,14 +77,19 @@ export async function loadLoyaltyBundle(em: EntityManager, scope: LoyaltyScope) 
   return { config, tiers, rewards }
 }
 
-async function ensureAccount(em: EntityManager, scope: LoyaltyScope, subjectEntityId: string) {
-  let account = await em.findOne(MarketingLoyaltyAccount, { ...scope, subjectEntityId })
+async function ensureAccount(em: EntityManager, scope: LoyaltyScope, subjectEntityId: string, lock = false) {
+  const options = lock ? { lockMode: LockMode.PESSIMISTIC_WRITE } : undefined
+  let account = await em.findOne(MarketingLoyaltyAccount, { ...scope, subjectEntityId }, options)
   if (!account) {
     account = em.create(MarketingLoyaltyAccount, { ...scope, subjectEntityId })
     em.persist(account)
     await em.flush()
   }
   return account
+}
+
+function loyaltyLockKey(scope: LoyaltyScope, subjectEntityId: string): string {
+  return `loyalty:${scope.tenantId}:${scope.organizationId}:${subjectEntityId}`
 }
 
 async function appendLedger(
@@ -129,27 +137,32 @@ export async function accrueOrderPoints(
   scope: LoyaltyScope,
   input: { subjectEntityId: string; orderId: string; paidAmount: number; now: Date },
 ) {
-  const { config, tiers } = await loadLoyaltyBundle(em, scope)
-  if (config.status !== 'active') return null
-  const account = await ensureAccount(em, scope, input.subjectEntityId)
-  const rule = ((config.earnRules ?? []) as EarnRule[]).find((item) => item.kind === 'order') ?? DEFAULT_RULES[0]
-  const tier = tiers.find((row) => row.key === account.tierKey)
-  const multiplier = Number(tier?.pointsMultiplier ?? 1)
-  const points = pointsForOrder(input.paidAmount, rule, multiplier)
-  if (points <= 0) return null
-  const pendingDays = rule.pendingDays ?? 0
-  await appendLedger(em, scope, account, {
-    delta: points,
-    kind: 'order_earn',
-    status: pendingDays > 0 ? 'pending' : 'available',
-    orderId: input.orderId,
-    availableAt: pendingDays > 0 ? new Date(input.now.getTime() + pendingDays * 86_400_000) : input.now,
-    reason: 'order',
-  })
-  account.qualifyingSpend = String(Number(account.qualifyingSpend) + input.paidAmount)
-  await refreshTier(em, scope, account, config, tiers, input.now)
-  await em.flush()
-  return account
+  return withPrimaryRead(() => withMarketingXactLock(em, loyaltyLockKey(scope, input.subjectEntityId), async (tx) => {
+    const { config, tiers } = await loadLoyaltyBundle(tx, scope)
+    if (config.status !== 'active') return null
+    const account = await ensureAccount(tx, scope, input.subjectEntityId, true)
+    const rule = ((config.earnRules ?? []) as EarnRule[]).find((item) => item.kind === 'order') ?? DEFAULT_RULES[0]
+    const tier = tiers.find((row) => row.key === account.tierKey)
+    const multiplier = Number(tier?.pointsMultiplier ?? 1)
+    const points = pointsForOrder(input.paidAmount, rule, multiplier)
+    if (points <= 0) return null
+    const pendingDays = rule.pendingDays ?? 0
+    await appendLedger(tx, scope, account, {
+      delta: points,
+      kind: 'order_earn',
+      status: pendingDays > 0 ? 'pending' : 'available',
+      orderId: input.orderId,
+      availableAt: pendingDays > 0 ? new Date(input.now.getTime() + pendingDays * 86_400_000) : input.now,
+      reason: 'order',
+    })
+    account.qualifyingSpend = String(Number(account.qualifyingSpend) + input.paidAmount)
+    await refreshTier(tx, scope, account, config, tiers, input.now)
+    await tx.flush()
+    await deferAfterTransactionCommit(tx, async () => {
+      markPrimarySticky()
+    })
+    return account
+  }))
 }
 
 export async function clawbackOrderPoints(
@@ -157,22 +170,27 @@ export async function clawbackOrderPoints(
   scope: LoyaltyScope,
   input: { subjectEntityId: string; orderId: string; originalPaid: number; remainingPaid: number; now: Date },
 ) {
-  const earned = await findOneWithDecryption(em, MarketingLoyaltyLedger, { ...scope, orderId: input.orderId, kind: 'order_earn' }, undefined, scope)
-  if (!earned) return null
-  const account = await ensureAccount(em, scope, input.subjectEntityId)
-  const claw = clawbackPoints(Math.max(0, earned.delta), input.originalPaid, input.remainingPaid)
-  if (claw <= 0) return account
-  await appendLedger(em, scope, account, {
-    delta: -claw,
-    kind: input.remainingPaid <= 0 ? 'order_return' : 'order_partial_return',
-    orderId: input.orderId,
-    reason: 'return',
-  })
-  account.qualifyingSpend = String(Math.max(0, Number(account.qualifyingSpend) - (input.originalPaid - input.remainingPaid)))
-  const { config, tiers } = await loadLoyaltyBundle(em, scope)
-  await refreshTier(em, scope, account, config, tiers, input.now)
-  await em.flush()
-  return account
+  return withPrimaryRead(() => withMarketingXactLock(em, loyaltyLockKey(scope, input.subjectEntityId), async (tx) => {
+    const earned = await findOneWithDecryption(tx, MarketingLoyaltyLedger, { ...scope, orderId: input.orderId, kind: 'order_earn' }, undefined, scope)
+    if (!earned) return null
+    const account = await ensureAccount(tx, scope, input.subjectEntityId, true)
+    const claw = clawbackPoints(Math.max(0, earned.delta), input.originalPaid, input.remainingPaid)
+    if (claw <= 0) return account
+    await appendLedger(tx, scope, account, {
+      delta: -claw,
+      kind: input.remainingPaid <= 0 ? 'order_return' : 'order_partial_return',
+      orderId: input.orderId,
+      reason: 'return',
+    })
+    account.qualifyingSpend = String(Math.max(0, Number(account.qualifyingSpend) - (input.originalPaid - input.remainingPaid)))
+    const { config, tiers } = await loadLoyaltyBundle(tx, scope)
+    await refreshTier(tx, scope, account, config, tiers, input.now)
+    await tx.flush()
+    await deferAfterTransactionCommit(tx, async () => {
+      markPrimarySticky()
+    })
+    return account
+  }))
 }
 
 async function refreshTier(
@@ -219,13 +237,25 @@ async function syncCustomerGroup(
   if (!capabilities.customer_groups) return
   try {
     const { CustomerGroup, CustomerGroupMembership, bindAuthorizedMembershipUpdate } = await import('@open-mercato/core/modules/customer_groups/data/entities')
-    const group = await em.findOne(CustomerGroup, { id: groupId, tenantId: scope.tenantId })
+    const group = await findOneWithDecryption(
+      em,
+      CustomerGroup,
+      { id: groupId, tenantId: scope.tenantId, organizationId: scope.organizationId },
+      undefined,
+      scope,
+    )
     if (!group) return
-    let membership = await em.findOne(CustomerGroupMembership, { tenantId: scope.tenantId, customerId, deletedAt: null })
+    let membership = await findOneWithDecryption(
+      em,
+      CustomerGroupMembership,
+      { tenantId: scope.tenantId, organizationId: scope.organizationId, customerId, deletedAt: null },
+      undefined,
+      scope,
+    )
     if (!membership) {
       membership = em.create(CustomerGroupMembership, {
         tenantId: scope.tenantId,
-        organizationId: group.organizationId ?? null,
+        organizationId: scope.organizationId,
         groupId,
         customerId,
         source: 'rule',
@@ -250,41 +280,46 @@ export async function redeemReward(
   scope: LoyaltyScope,
   input: { subjectEntityId: string; rewardId: string; now: Date },
 ) {
-  const reward = await em.findOne(MarketingLoyaltyReward, { id: input.rewardId, ...scope, status: 'active' })
-  if (!reward) return { error: 'reward_missing' as const }
-  const account = await ensureAccount(em, scope, input.subjectEntityId)
-  if (account.availablePoints < reward.pointsCost) return { error: 'insufficient_points' as const }
-  await appendLedger(em, scope, account, {
-    delta: -reward.pointsCost,
-    kind: 'redeem',
-    reason: reward.name,
-  })
-  const issued = await issuePromotionCoupon(em, scope, {
-    promotionId: reward.promotionId ?? null,
-    prefix: 'LOY',
-    randomLength: 8,
-    expiresInMinutes: reward.validityDays * 24 * 60,
-    maxUsesPerCustomer: 1,
-    dedupe: false,
-    campaignId: reward.id,
-    runId: null,
-    contactId: input.subjectEntityId,
-    now: input.now,
-  }, null)
-  const code = 'code' in issued ? issued.code : null
-  const redemption = em.create(MarketingLoyaltyRedemption, {
-    ...scope,
-    accountId: account.id,
-    subjectEntityId: input.subjectEntityId,
-    rewardId: reward.id,
-    pointsSpent: reward.pointsCost,
-    couponCode: code,
-    expiresAt: 'expiresAt' in issued ? issued.expiresAt : null,
-    status: 'issued',
-  })
-  em.persist(redemption)
-  await em.flush()
-  return { redemption, account, code }
+  return withPrimaryRead(() => withMarketingXactLock(em, loyaltyLockKey(scope, input.subjectEntityId), async (tx) => {
+    const reward = await tx.findOne(MarketingLoyaltyReward, { id: input.rewardId, ...scope, status: 'active' })
+    if (!reward) return { error: 'reward_missing' as const }
+    const account = await ensureAccount(tx, scope, input.subjectEntityId, true)
+    if (account.availablePoints < reward.pointsCost) return { error: 'insufficient_points' as const }
+    await appendLedger(tx, scope, account, {
+      delta: -reward.pointsCost,
+      kind: 'redeem',
+      reason: reward.name,
+    })
+    const issued = await issuePromotionCoupon(tx, scope, {
+      promotionId: reward.promotionId ?? null,
+      prefix: 'LOY',
+      randomLength: 8,
+      expiresInMinutes: reward.validityDays * 24 * 60,
+      maxUsesPerCustomer: 1,
+      dedupe: false,
+      campaignId: reward.id,
+      runId: null,
+      contactId: input.subjectEntityId,
+      now: input.now,
+    }, null)
+    const code = 'code' in issued ? issued.code : null
+    const redemption = tx.create(MarketingLoyaltyRedemption, {
+      ...scope,
+      accountId: account.id,
+      subjectEntityId: input.subjectEntityId,
+      rewardId: reward.id,
+      pointsSpent: reward.pointsCost,
+      couponCode: code,
+      expiresAt: 'expiresAt' in issued ? issued.expiresAt : null,
+      status: 'issued',
+    })
+    tx.persist(redemption)
+    await tx.flush()
+    await deferAfterTransactionCommit(tx, async () => {
+      markPrimarySticky()
+    })
+    return { redemption, account, code }
+  }))
 }
 
 export async function adjustPoints(

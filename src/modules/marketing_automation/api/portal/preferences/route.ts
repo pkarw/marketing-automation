@@ -4,12 +4,15 @@ import type { EntityManager } from '@mikro-orm/postgresql'
 import { createRequestContainer } from '@open-mercato/shared/lib/di/container'
 import { createLogger } from '@open-mercato/shared/lib/logger'
 import { reportError } from '@open-mercato/telemetry'
-import { getCustomerAuthFromRequest } from '@open-mercato/core/modules/customer_accounts/lib/customerAuth'
 import { loadConsentState, recordConsent } from '../../../lib/consent.js'
+import { resolvePortalCustomer } from '../../../lib/portal-auth.js'
 import { loadPreferenceSummary, normalizeLocale, saveContactPreference, MAX_PER_WEEK } from '../../../lib/preferences.js'
 import { MarketingContactPreference } from '../../../data/entities.js'
 import { recordSnoozeAudit } from '../../../lib/snooze.js'
 import { MAX_PAUSE_DAYS } from '../../../lib/engine/gates.js'
+import { enforceMarketingRateLimit, portalRateLimitConfig } from '../../../lib/rate-limit.js'
+import { readBoundedJson } from '../../../lib/bounded-json.js'
+import { markPrimarySticky } from '../../../lib/concurrency.js'
 
 /**
  * The preference centre, for the recipient themselves.
@@ -22,9 +25,21 @@ import { MAX_PAUSE_DAYS } from '../../../lib/engine/gates.js'
  * it reduces unsubscribes — somebody who only wanted fewer emails has otherwise had to choose "none".
  */
 const routeMetadata = {
-  GET: { requireAuth: false },
-  PUT: { requireAuth: false },
-  PATCH: { requireAuth: false },
+  GET: {
+    requireAuth: false,
+    requireCustomerAuth: true,
+    requireCustomerFeatures: ['portal.marketing.preferences.view'],
+  },
+  PUT: {
+    requireAuth: false,
+    requireCustomerAuth: true,
+    requireCustomerFeatures: ['portal.marketing.preferences.manage'],
+  },
+  PATCH: {
+    requireAuth: false,
+    requireCustomerAuth: true,
+    requireCustomerFeatures: ['portal.marketing.preferences.manage'],
+  },
 }
 
 export const metadata = routeMetadata
@@ -60,34 +75,33 @@ const bodySchema = z.object({
  * An account with no linked person therefore gets 403 rather than a company-wide row: the question
  * "may we mail you" has no answer we are entitled to store for anybody else.
  */
-async function resolveSubject(req: Request) {
-  const auth = await getCustomerAuthFromRequest(req)
-  if (!auth) return { error: NextResponse.json({ ok: false, error: 'Unauthorized' }, { status: 401 }) }
-  /**
-   * A 401 here is right, unlike on every staff route in this module.
-   *
-   * Those answer 400 through `organizationScopeRequiredResponse()`, because a staff caller can have "All
-   * organizations" selected and a 401 sends `apiFetch` into a session-refresh loop. A portal session is not
-   * that: `orgId` comes from the customer's own session, there is no scope to select, and an absent one means
-   * the session is genuinely unusable.
-   */
-  if (!auth.personEntityId || !auth.tenantId || !auth.orgId) {
+async function resolveSubject(req: Request, features: readonly string[]) {
+  const resolved = await resolvePortalCustomer(req, features)
+  if ('error' in resolved) {
+    const status = resolved.error.status
     return {
       error: NextResponse.json(
-        { ok: false, error: 'This account is not linked to a person record', code: 'marketing_automation.errors.portalNotLinked' },
-        { status: 403 },
+        {
+          ok: false,
+          error: status === 401
+            ? 'Unauthorized'
+            : status === 403
+              ? 'This account is not linked to a person record'
+              : 'Forbidden',
+          code: status === 403 ? 'marketing_automation.errors.portalNotLinked' : undefined,
+        },
+        { status },
       ),
     }
   }
   return {
-    subjectEntityId: auth.personEntityId,
-    // The portal session calls it `orgId`; every read and write in this module wants `organizationId`.
-    scope: { tenantId: auth.tenantId, organizationId: auth.orgId },
+    subjectEntityId: resolved.subjectEntityId,
+    scope: resolved.scope,
   }
 }
 
 export async function GET(req: Request) {
-  const resolved = await resolveSubject(req)
+  const resolved = await resolveSubject(req, ['portal.marketing.preferences.view'])
   if ('error' in resolved) return resolved.error
   const { subjectEntityId, scope } = resolved
 
@@ -133,14 +147,26 @@ const patchSchema = z.object({
 })
 
 export async function PATCH(req: Request) {
-  const resolved = await resolveSubject(req)
+  const resolved = await resolveSubject(req, ['portal.marketing.preferences.manage'])
   if ('error' in resolved) return resolved.error
   const { subjectEntityId, scope } = resolved
-  const parsed = patchSchema.safeParse(await req.json().catch(() => null))
+  const container = await createRequestContainer()
+  const limited = await enforceMarketingRateLimit({
+    req,
+    container,
+    config: portalRateLimitConfig,
+    namespace: 'portal-preferences',
+    credential: subjectEntityId,
+    errorMessage: 'Too many preference updates',
+    posture: 'fail-closed',
+  })
+  if (limited) return limited
+  const bounded = await readBoundedJson(req)
+  if (!bounded.ok) return bounded.response
+  const parsed = patchSchema.safeParse(bounded.value)
   if (!parsed.success) {
     return NextResponse.json({ ok: false, error: 'Invalid payload', code: 'marketing_automation.validation.invalidPayload' }, { status: 400 })
   }
-  const container = await createRequestContainer()
   const em = container.resolve<EntityManager>('em')
   const now = new Date()
   if (parsed.data.unsubscribeAllBrands) {
@@ -211,6 +237,7 @@ export async function PATCH(req: Request) {
   row.source = 'portal'
   row.updatedAt = now
   await em.flush()
+  markPrimarySticky()
   return NextResponse.json({
     ok: true,
     portal: {
@@ -223,11 +250,24 @@ export async function PATCH(req: Request) {
 }
 
 export async function PUT(req: Request) {
-  const resolved = await resolveSubject(req)
+  const resolved = await resolveSubject(req, ['portal.marketing.preferences.manage'])
   if ('error' in resolved) return resolved.error
   const { subjectEntityId, scope } = resolved
 
-  const parsed = bodySchema.safeParse(await req.json().catch(() => null))
+  const container = await createRequestContainer()
+  const limited = await enforceMarketingRateLimit({
+    req,
+    container,
+    config: portalRateLimitConfig,
+    namespace: 'portal-preferences',
+    credential: subjectEntityId,
+    errorMessage: 'Too many preference updates',
+    posture: 'fail-closed',
+  })
+  if (limited) return limited
+  const bounded = await readBoundedJson(req)
+  if (!bounded.ok) return bounded.response
+  const parsed = bodySchema.safeParse(bounded.value)
   if (!parsed.success) {
     const issue = parsed.error.issues[0]
     return NextResponse.json(
@@ -240,7 +280,6 @@ export async function PUT(req: Request) {
     )
   }
 
-  const container = await createRequestContainer()
   const em = container.resolve<EntityManager>('em')
   const now = new Date()
 
@@ -281,6 +320,7 @@ export async function PUT(req: Request) {
       )
     }
 
+    markPrimarySticky()
     return NextResponse.json({
       ok: true,
       consent: await loadConsentState(em, subjectEntityId, scope, 'email'),

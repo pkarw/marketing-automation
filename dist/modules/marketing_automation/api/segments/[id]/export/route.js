@@ -7,6 +7,7 @@ import { CustomerEntity } from "@open-mercato/core/modules/customers/data/entiti
 import { MarketingSegment } from "../../../../data/entities.js";
 import { REQUEST_MAX_CHECKED, resolveSegmentMembers } from "../../../../lib/segment-members.js";
 import { readPathUuid } from "../../../shared.js";
+import { csvCell } from "../../../../lib/csv-cell.js";
 /**
  * A segment's members as CSV.
  *
@@ -41,14 +42,6 @@ const MAX_ROWS = 10000;
  * emitter and lost the guard with it. Prefixing an apostrophe is that file's answer and it is the standard one:
  * the cell displays unchanged and is never evaluated.
  */
-const FORMULA_LEAD = /^[=+\-@\t\r\n]/;
-function csvCell(value) {
-    const raw = value ?? '';
-    const text = FORMULA_LEAD.test(raw) ? `'${raw}` : raw;
-    if (!/[",\r\n]/.test(text))
-        return text;
-    return `"${text.replace(/"/g, '""')}"`;
-}
 export async function GET(req) {
     const auth = await getAuthFromRequest(req);
     if (!auth?.tenantId)

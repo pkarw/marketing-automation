@@ -101,7 +101,11 @@ export async function recordSurveyAsked(em: EntityManager, input: AskInput): Pro
 }
 /** Marks the prompt as sent, once the transport has accepted it. */
 export async function markSurveySent(em: EntityManager, scope: SubjectScope, promptId: string, now: Date): Promise<void> {
-    await em.nativeUpdate(MarketingSurveyPrompt, { id: promptId, ...scope }, { sentAt: now });
+    const prompt = await findOneWithDecryption(em, MarketingSurveyPrompt, { id: promptId, ...scope }, undefined, scope);
+    if (!prompt)
+        return;
+    prompt.sentAt = now;
+    await em.flush();
 }
 export type AnswerOutcome = 'recorded' | 'changed' | 'unknown_prompt';
 /**

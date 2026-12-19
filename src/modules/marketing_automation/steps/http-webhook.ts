@@ -1,6 +1,8 @@
 import { z } from 'zod'
 import { assertPublicHttpUrl, SsrfError } from '../lib/ssrf-guard.js'
 import { interpolate } from '../lib/interpolate.js'
+import { resolveWebhookSecret } from '../lib/webhook-secrets.js'
+import { fetchPublicHttp } from '../lib/safe-fetch.js'
 import type { StepHandler } from '../lib/engine/registry.js'
 import type { StepDeps } from './deps.js'
 
@@ -28,7 +30,7 @@ function asRecord(value: Record<string, string> | Array<{ key: string; value: st
 
 function applyAuth(headers: Record<string, string>, params: z.infer<typeof paramsSchema>) {
   if (params.authType === 'none' || !params.authSecretName) return headers
-  const secret = process.env[`OM_MARKETING_WEBHOOK_SECRET_${params.authSecretName}`] ?? process.env[params.authSecretName] ?? ''
+  const secret = resolveWebhookSecret(params.authSecretName)
   if (!secret) return headers
   if (params.authType === 'bearer') headers.authorization = `Bearer ${secret}`
   if (params.authType === 'basic') headers.authorization = `Basic ${Buffer.from(secret).toString('base64')}`
@@ -73,22 +75,17 @@ export const httpWebhookStep: StepHandler<StepDeps> = {
     let attempt = 0
     let last = 'no response'
     while (attempt <= params.maxRetries) {
-      const controller = new AbortController()
-      const timer = setTimeout(() => controller.abort(), params.timeoutMs)
       try {
-        const response = await fetch(url, {
+        const response = await fetchPublicHttp(url, {
           method: params.method,
           headers,
           body: params.method === 'GET' ? undefined : bodyOf(params, ctx),
-          redirect: 'manual',
-          signal: controller.signal,
+          timeoutMs: params.timeoutMs,
         })
-        clearTimeout(timer)
-        if (response.status >= 300 && response.status < 400) return { status: 'skipped', detail: 'webhook redirect blocked' }
         if (response.ok) return { status: 'done', detail: `webhook ${response.status}` }
         last = `webhook ${response.status}`
-      } catch {
-        clearTimeout(timer)
+      } catch (error) {
+        if (error instanceof SsrfError) return { status: 'skipped', detail: 'webhook redirect blocked' }
         last = 'webhook failed'
       }
       attempt += 1

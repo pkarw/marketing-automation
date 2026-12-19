@@ -453,9 +453,23 @@ export function renderPublicQuizHtml(input) {
           const products = (payload.recommendations && payload.recommendations.products) || [];
           form.hidden = true;
           results.hidden = false;
-          results.innerHTML = products.length
-            ? '<p>Recommended products</p><ul>' + products.map((product) => '<li>' + (product.title || product.sku) + '</li>').join('') + '</ul>'
-            : '<p>No in-stock recommendation matched these answers.</p>';
+          while (results.firstChild) results.removeChild(results.firstChild);
+          if (products.length) {
+            const heading = document.createElement('p');
+            heading.textContent = 'Recommended products';
+            const list = document.createElement('ul');
+            for (const product of products) {
+              const item = document.createElement('li');
+              item.textContent = String(product.title || product.sku || '');
+              list.appendChild(item);
+            }
+            results.appendChild(heading);
+            results.appendChild(list);
+          } else {
+            const empty = document.createElement('p');
+            empty.textContent = 'No in-stock recommendation matched these answers.';
+            results.appendChild(empty);
+          }
         };
         form.addEventListener('submit', (event) => { event.preventDefault(); void submit(false); });
         const skipButton = document.getElementById('skip');

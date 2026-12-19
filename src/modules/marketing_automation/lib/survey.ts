@@ -105,7 +105,10 @@ export async function markSurveySent(
   promptId: string,
   now: Date,
 ): Promise<void> {
-  await em.nativeUpdate(MarketingSurveyPrompt, { id: promptId, ...scope }, { sentAt: now })
+  const prompt = await findOneWithDecryption(em, MarketingSurveyPrompt, { id: promptId, ...scope }, undefined, scope)
+  if (!prompt) return
+  prompt.sentAt = now
+  await em.flush()
 }
 
 export type AnswerOutcome = 'recorded' | 'changed' | 'unknown_prompt'

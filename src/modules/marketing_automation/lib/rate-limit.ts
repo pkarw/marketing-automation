@@ -153,3 +153,15 @@ export const inboundRateLimitConfig = readEndpointRateLimitConfig('MARKETING_INB
   blockDuration: 120,
   keyPrefix: 'marketing-inbound',
 })
+
+/**
+ * Portal writes: FAIL-CLOSED. A signed-in customer redeeming points or changing
+ * preferences is a mutation, and a degraded limiter must not become an open door
+ * for double-spend or preference flooding.
+ */
+export const portalRateLimitConfig = readEndpointRateLimitConfig('MARKETING_PORTAL', {
+  points: 20,
+  duration: 60,
+  blockDuration: 120,
+  keyPrefix: 'marketing-portal',
+})
