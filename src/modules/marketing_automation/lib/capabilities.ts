@@ -35,6 +35,8 @@ export type MarketingCapabilities = {
   currencies: boolean
   audit_logs: boolean
   notifications: boolean
+  forms: boolean
+  wms: boolean
 }
 
 const PROBES: Record<keyof MarketingCapabilities, string> = {
@@ -55,6 +57,8 @@ const PROBES: Record<keyof MarketingCapabilities, string> = {
   currencies: 'exchange_rates',
   audit_logs: 'action_logs',
   notifications: 'notifications',
+  forms: 'forms_form',
+  wms: 'wms_inventory_balances',
 }
 
 let cached: MarketingCapabilities | null = null
@@ -84,6 +88,8 @@ function emptyCapabilities(): MarketingCapabilities {
     currencies: false,
     audit_logs: false,
     notifications: false,
+    forms: false,
+    wms: false,
   }
 }
 

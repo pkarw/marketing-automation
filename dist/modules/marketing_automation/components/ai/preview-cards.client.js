@@ -41,6 +41,11 @@ export function HoldoutLiftCard({ payload }) {
     const data = (payload ?? {});
     return (_jsxs(CardShell, { title: t('marketing_automation.aiCards.holdoutLift', 'Holdout lift'), badge: data.test?.significant ? t('marketing_automation.experiments.lift.significant', 'Statistically significant (95%)') : t('marketing_automation.experiments.lift.collecting', 'Collecting data'), href: data.reviewUrl ?? '/backend/marketing/experiments', cta: t('marketing_automation.aiCards.openHoldout', 'Open holdout dashboard'), children: [_jsxs("p", { children: [t('marketing_automation.experiments.treated', 'Treated'), ": ", data.treatedPerContact ?? '—'] }), _jsxs("p", { children: [t('marketing_automation.experiments.holdout', 'Holdout'), ": ", data.holdoutPerContact ?? '—'] }), _jsxs("p", { children: [t('marketing_automation.experiments.unassigned_bucket.title', 'Default / Unassigned'), ": ", Math.round((data.unassigned?.guestShare ?? 0) * 100), "%"] })] }));
 }
+export function GrowthPlanCard({ payload }) {
+    const t = useT();
+    const data = (payload ?? {});
+    return (_jsxs(CardShell, { title: data.title ?? t('marketing_automation.v08.growth.plan', 'AI Growth Plan'), badge: t('marketing_automation.aiCards.draft', 'Draft — a person must enable'), href: data.reviewUrl ?? '/backend/marketing/growth-briefings', cta: t('marketing_automation.v08.growth.createDrafts', 'Save as draft'), children: [_jsx("p", { children: data.diagnosis }), _jsx("p", { className: "mt-2 text-xs text-muted-foreground", children: t('marketing_automation.v08.growth.hitlNotice', 'Plans create drafts only. A person must approve the next step.') })] }));
+}
 export function ApprovalReviewCard({ payload }) {
     const t = useT();
     const data = (payload ?? {});

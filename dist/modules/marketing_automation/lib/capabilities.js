@@ -17,6 +17,8 @@ const PROBES = {
     currencies: 'exchange_rates',
     audit_logs: 'action_logs',
     notifications: 'notifications',
+    forms: 'forms_form',
+    wms: 'wms_inventory_balances',
 };
 let cached = null;
 let inFlight = null;
@@ -43,6 +45,8 @@ function emptyCapabilities() {
         currencies: false,
         audit_logs: false,
         notifications: false,
+        forms: false,
+        wms: false,
     };
 }
 async function probe(em) {

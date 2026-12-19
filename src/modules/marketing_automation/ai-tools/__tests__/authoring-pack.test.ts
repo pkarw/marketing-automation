@@ -3,6 +3,7 @@ import { marketingGrowthAiTools } from '../growth-pack'
 import { marketingAnalyticsAiTools } from '../analytics-pack'
 import { marketingCommerceAiTools } from '../commerce-pack'
 import { marketingEnterpriseAiTools } from '../enterprise-pack'
+import { marketingStrategistAiTools } from '../strategist-pack'
 import { requireToolScope } from '../types'
 import aiTools from '../../ai-tools'
 
@@ -25,6 +26,7 @@ describe('the marketing AI tool pack', () => {
       ...marketingAnalyticsAiTools.map((tool) => tool.name),
       ...marketingCommerceAiTools.map((tool) => tool.name),
       ...marketingEnterpriseAiTools.map((tool) => tool.name),
+      ...marketingStrategistAiTools.map((tool) => tool.name),
     ])
     expect(tools.length).toBeGreaterThan(0)
   })

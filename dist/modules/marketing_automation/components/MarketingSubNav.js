@@ -29,6 +29,7 @@ export const OVERVIEW_TABS = [
     { href: '/backend/marketing/revenue', labelKey: 'marketing_automation.nav.tab.revenue', fallback: 'Revenue and ROI' },
     { href: '/backend/marketing/experiments', labelKey: 'marketing_automation.nav.tab.experiments', fallback: 'Experiments and holdout' },
     { href: '/backend/marketing/analytics/predictive', labelKey: 'marketing_automation.nav.tab.predictive', fallback: 'Cohorts and prediction' },
+    { href: '/backend/marketing/growth-briefings', labelKey: 'marketing_automation.v08.growth.title', fallback: 'AI Growth Briefings' },
 ];
 export const CAMPAIGNS_TABS = [
     { href: '/backend/marketing/campaigns', labelKey: 'marketing_automation.nav.tab.campaigns', fallback: 'All campaigns' },
@@ -41,10 +42,11 @@ export const AUDIENCE_TABS = [
     { href: '/backend/marketing/consents', labelKey: 'marketing_automation.nav.tab.consents', fallback: 'Consent and suppression' },
 ];
 export const ACQUISITION_TABS = [
-    { href: '/backend/marketing/forms', labelKey: 'marketing_automation.nav.tab.forms', fallback: 'Forms', match: ['/backend/marketing/forms'] },
+    { href: '/backend/marketing/forms', labelKey: 'marketing_automation.nav.tab.forms', fallback: 'Forms and quizzes', match: ['/backend/marketing/forms', '/backend/marketing/quizzes'] },
+    { href: '/backend/marketing/quizzes', labelKey: 'marketing_automation.v08.quiz.nav', fallback: 'Quizzes', match: ['/backend/marketing/quizzes'] },
     { href: '/backend/marketing/signup-form', labelKey: 'marketing_automation.nav.tab.signup', fallback: 'Signup form' },
     { href: '/backend/marketing/inbound-hooks', labelKey: 'marketing_automation.nav.tab.inbound', fallback: 'Inbound hooks and requests', match: ['/backend/marketing/inbound-requests'] },
-    { href: '/backend/marketing/referrals', labelKey: 'marketing_automation.nav.tab.referrals', fallback: 'Referrals' },
+    { href: '/backend/marketing/loyalty', labelKey: 'marketing_automation.v08.loyalty.nav', fallback: 'Loyalty and referrals', match: ['/backend/marketing/loyalty', '/backend/marketing/referrals'] },
     { href: '/backend/marketing/demand', labelKey: 'marketing_automation.nav.tab.watches', fallback: 'Price watches' },
     { href: '/backend/marketing/lead-routing', labelKey: 'marketing_automation.nav.tab.routing', fallback: 'Lead routing' },
 ];

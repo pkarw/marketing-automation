@@ -24,6 +24,8 @@ const CUSTOMER_SESSION_ROUTES = [
   join('portal', 'preferences', 'route.ts'),
   join('portal', 'messages', 'route.ts'),
   join('portal', 'messages', '[id]', 'event', 'route.ts'),
+  join('portal', 'loyalty', 'route.ts'),
+  join('portal', 'loyalty', 'redeem', 'route.ts'),
 ]
 
 function routeFiles(dir: string): string[] {

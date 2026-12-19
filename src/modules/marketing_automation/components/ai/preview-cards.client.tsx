@@ -108,6 +108,17 @@ export function HoldoutLiftCard({ payload }: AiUiPartProps) {
   )
 }
 
+export function GrowthPlanCard({ payload }: AiUiPartProps) {
+  const t = useT()
+  const data = (payload ?? {}) as { title?: string; diagnosis?: string; markdown?: string; reviewUrl?: string }
+  return (
+    <CardShell title={data.title ?? t('marketing_automation.v08.growth.plan', 'AI Growth Plan')} badge={t('marketing_automation.aiCards.draft', 'Draft — a person must enable')} href={data.reviewUrl ?? '/backend/marketing/growth-briefings'} cta={t('marketing_automation.v08.growth.createDrafts', 'Save as draft')}>
+      <p>{data.diagnosis}</p>
+      <p className="mt-2 text-xs text-muted-foreground">{t('marketing_automation.v08.growth.hitlNotice', 'Plans create drafts only. A person must approve the next step.')}</p>
+    </CardShell>
+  )
+}
+
 export function ApprovalReviewCard({ payload }: AiUiPartProps) {
   const t = useT()
   const data = (payload ?? {}) as { id?: string; reviewUrl?: string; status?: string }

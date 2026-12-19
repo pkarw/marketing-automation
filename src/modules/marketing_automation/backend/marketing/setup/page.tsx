@@ -67,6 +67,11 @@ export default function MarketingSetupPage() {
     <Page>
       <PageBody>
         <MarketingSubNav items={OVERVIEW_TABS} />
+        <div className="mb-4 rounded-lg border p-4">
+          <div className="font-medium">{t('marketing_automation.v08.growth.setupCard', 'AI Growth Briefings')}</div>
+          <p className="text-sm text-muted-foreground">{t('marketing_automation.v08.growth.setupCardBody', 'Open detected revenue, deliverability, RFM and stock signals.')}</p>
+          <a className="text-sm underline" href="/backend/marketing/growth-briefings">{t('marketing_automation.v08.growth.openInbox', 'Open inbox')}</a>
+        </div>
         {loadFailed ? (
           <div className="mb-3">
             <ErrorMessage

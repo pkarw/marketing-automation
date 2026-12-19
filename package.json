@@ -101,6 +101,7 @@
     "@mikro-orm/postgresql": "^7.1.14",
     "@open-mercato/ai-assistant": "file:vendor/open-mercato/open-mercato-ai-assistant-0.12.0.tgz",
     "@open-mercato/core": "file:vendor/open-mercato/open-mercato-core-0.12.0.tgz",
+    "@open-mercato/customer-groups": "file:vendor/open-mercato/open-mercato-customer-groups-0.12.0.tgz",
     "@open-mercato/events": "file:vendor/open-mercato/open-mercato-events-0.12.0.tgz",
     "@open-mercato/queue": "file:vendor/open-mercato/open-mercato-queue-0.12.0.tgz",
     "@open-mercato/search": "file:vendor/open-mercato/open-mercato-search-0.12.0.tgz",

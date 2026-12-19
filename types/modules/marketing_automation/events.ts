@@ -15,6 +15,10 @@ const events = [
     { id: 'marketing_automation.company.buying_group_active', label: 'Company Buying Group Active', entity: 'company', category: 'lifecycle' },
     // Somebody arrived on a customer's referral code and then bought something
     { id: 'marketing_automation.referral.converted', label: 'Referral Converted', entity: 'referral', category: 'lifecycle' },
+    { id: 'marketing_automation.quiz.completed', label: 'Quiz Completed', entity: 'quiz', category: 'lifecycle' },
+    { id: 'marketing_automation.loyalty.tier_upgraded', label: 'Loyalty Tier Upgraded', entity: 'loyalty', category: 'lifecycle' },
+    { id: 'marketing_automation.loyalty.approaching_next_tier', label: 'Approaching Next Loyalty Tier', entity: 'loyalty', category: 'lifecycle' },
+    { id: 'marketing_automation.referral.rewarded', label: 'Referral Rewarded', entity: 'referral', category: 'lifecycle' },
     // Something outside the platform asking a campaign to run
     { id: 'marketing_automation.inbound.received', label: 'Inbound Hook Received', entity: 'inbound_hook', category: 'lifecycle' },
     { id: 'marketing_automation.form.submitted', label: 'Form Submitted', entity: 'form', category: 'lifecycle' },

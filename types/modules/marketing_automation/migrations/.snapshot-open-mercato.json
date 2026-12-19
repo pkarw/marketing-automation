@@ -5,6 +5,30 @@
   ],
   "tables": [
     {
+      "name": "marketing_approval_comments",
+      "schema": "public",
+      "columns": {},
+      "indexes": [],
+      "checks": [],
+      "foreignKeys": []
+    },
+    {
+      "name": "marketing_brand_kits",
+      "schema": "public",
+      "columns": {},
+      "indexes": [],
+      "checks": [],
+      "foreignKeys": []
+    },
+    {
+      "name": "marketing_campaign_approvals",
+      "schema": "public",
+      "columns": {},
+      "indexes": [],
+      "checks": [],
+      "foreignKeys": []
+    },
+    {
       "name": "marketing_campaign_revisions",
       "schema": "public",
       "columns": {
@@ -2559,6 +2583,102 @@
       "comment": null
     },
     {
+      "name": "marketing_doi_tokens",
+      "schema": "public",
+      "columns": {},
+      "indexes": [],
+      "checks": [],
+      "foreignKeys": []
+    },
+    {
+      "name": "marketing_email_index",
+      "schema": "public",
+      "columns": {},
+      "indexes": [],
+      "checks": [],
+      "foreignKeys": []
+    },
+    {
+      "name": "marketing_email_suppressions",
+      "schema": "public",
+      "columns": {},
+      "indexes": [],
+      "checks": [],
+      "foreignKeys": []
+    },
+    {
+      "name": "marketing_email_templates",
+      "schema": "public",
+      "columns": {},
+      "indexes": [],
+      "checks": [],
+      "foreignKeys": []
+    },
+    {
+      "name": "marketing_esp_events",
+      "schema": "public",
+      "columns": {},
+      "indexes": [],
+      "checks": [],
+      "foreignKeys": []
+    },
+    {
+      "name": "marketing_fatigue_decisions",
+      "schema": "public",
+      "columns": {},
+      "indexes": [],
+      "checks": [],
+      "foreignKeys": []
+    },
+    {
+      "name": "marketing_fatigue_policies",
+      "schema": "public",
+      "columns": {},
+      "indexes": [],
+      "checks": [],
+      "foreignKeys": []
+    },
+    {
+      "name": "marketing_form_submissions",
+      "schema": "public",
+      "columns": {},
+      "indexes": [],
+      "checks": [],
+      "foreignKeys": []
+    },
+    {
+      "name": "marketing_forms",
+      "schema": "public",
+      "columns": {},
+      "indexes": [],
+      "checks": [],
+      "foreignKeys": []
+    },
+    {
+      "name": "marketing_growth_recommendations",
+      "schema": "public",
+      "columns": {},
+      "indexes": [],
+      "checks": [],
+      "foreignKeys": []
+    },
+    {
+      "name": "marketing_holdout_assignments",
+      "schema": "public",
+      "columns": {},
+      "indexes": [],
+      "checks": [],
+      "foreignKeys": []
+    },
+    {
+      "name": "marketing_holdout_groups",
+      "schema": "public",
+      "columns": {},
+      "indexes": [],
+      "checks": [],
+      "foreignKeys": []
+    },
+    {
       "name": "marketing_inbound_hooks",
       "schema": "public",
       "columns": {
@@ -3009,6 +3129,14 @@
       "comment": null
     },
     {
+      "name": "marketing_issued_coupons",
+      "schema": "public",
+      "columns": {},
+      "indexes": [],
+      "checks": [],
+      "foreignKeys": []
+    },
+    {
       "name": "marketing_job_runs",
       "schema": "public",
       "columns": {
@@ -3212,6 +3340,54 @@
       "triggers": [],
       "foreignKeys": {},
       "comment": null
+    },
+    {
+      "name": "marketing_loyalty_accounts",
+      "schema": "public",
+      "columns": {},
+      "indexes": [],
+      "checks": [],
+      "foreignKeys": []
+    },
+    {
+      "name": "marketing_loyalty_configs",
+      "schema": "public",
+      "columns": {},
+      "indexes": [],
+      "checks": [],
+      "foreignKeys": []
+    },
+    {
+      "name": "marketing_loyalty_ledger",
+      "schema": "public",
+      "columns": {},
+      "indexes": [],
+      "checks": [],
+      "foreignKeys": []
+    },
+    {
+      "name": "marketing_loyalty_redemptions",
+      "schema": "public",
+      "columns": {},
+      "indexes": [],
+      "checks": [],
+      "foreignKeys": []
+    },
+    {
+      "name": "marketing_loyalty_rewards",
+      "schema": "public",
+      "columns": {},
+      "indexes": [],
+      "checks": [],
+      "foreignKeys": []
+    },
+    {
+      "name": "marketing_loyalty_tiers",
+      "schema": "public",
+      "columns": {},
+      "indexes": [],
+      "checks": [],
+      "foreignKeys": []
     },
     {
       "name": "marketing_message_send_events",
@@ -3738,6 +3914,22 @@
       "comment": null
     },
     {
+      "name": "marketing_portal_messages",
+      "schema": "public",
+      "columns": {},
+      "indexes": [],
+      "checks": [],
+      "foreignKeys": []
+    },
+    {
+      "name": "marketing_predictive_daily_snapshots",
+      "schema": "public",
+      "columns": {},
+      "indexes": [],
+      "checks": [],
+      "foreignKeys": []
+    },
+    {
       "name": "marketing_product_watches",
       "schema": "public",
       "columns": {
@@ -4012,6 +4204,22 @@
       "triggers": [],
       "foreignKeys": {},
       "comment": null
+    },
+    {
+      "name": "marketing_quiz_configs",
+      "schema": "public",
+      "columns": {},
+      "indexes": [],
+      "checks": [],
+      "foreignKeys": []
+    },
+    {
+      "name": "marketing_quiz_sessions",
+      "schema": "public",
+      "columns": {},
+      "indexes": [],
+      "checks": [],
+      "foreignKeys": []
     },
     {
       "name": "marketing_referral_codes",
@@ -4430,6 +4638,30 @@
       "triggers": [],
       "foreignKeys": {},
       "comment": null
+    },
+    {
+      "name": "marketing_rfm_snapshots",
+      "schema": "public",
+      "columns": {},
+      "indexes": [],
+      "checks": [],
+      "foreignKeys": []
+    },
+    {
+      "name": "marketing_run_waits",
+      "schema": "public",
+      "columns": {},
+      "indexes": [],
+      "checks": [],
+      "foreignKeys": []
+    },
+    {
+      "name": "marketing_sales_reply_pauses",
+      "schema": "public",
+      "columns": {},
+      "indexes": [],
+      "checks": [],
+      "foreignKeys": []
     },
     {
       "name": "marketing_score_rules",
@@ -5050,6 +5282,30 @@
       "comment": null
     },
     {
+      "name": "marketing_staff_push_throttles",
+      "schema": "public",
+      "columns": {},
+      "indexes": [],
+      "checks": [],
+      "foreignKeys": []
+    },
+    {
+      "name": "marketing_static_list_members",
+      "schema": "public",
+      "columns": {},
+      "indexes": [],
+      "checks": [],
+      "foreignKeys": []
+    },
+    {
+      "name": "marketing_static_lists",
+      "schema": "public",
+      "columns": {},
+      "indexes": [],
+      "checks": [],
+      "foreignKeys": []
+    },
+    {
       "name": "marketing_subject_erasures",
       "schema": "public",
       "columns": {
@@ -5616,174 +5872,6 @@
       "triggers": [],
       "foreignKeys": {},
       "comment": null
-    },
-    {
-      "name": "marketing_approval_comments",
-      "schema": "public",
-      "columns": {},
-      "indexes": [],
-      "checks": [],
-      "foreignKeys": []
-    },
-    {
-      "name": "marketing_brand_kits",
-      "schema": "public",
-      "columns": {},
-      "indexes": [],
-      "checks": [],
-      "foreignKeys": []
-    },
-    {
-      "name": "marketing_campaign_approvals",
-      "schema": "public",
-      "columns": {},
-      "indexes": [],
-      "checks": [],
-      "foreignKeys": []
-    },
-    {
-      "name": "marketing_doi_tokens",
-      "schema": "public",
-      "columns": {},
-      "indexes": [],
-      "checks": [],
-      "foreignKeys": []
-    },
-    {
-      "name": "marketing_email_index",
-      "schema": "public",
-      "columns": {},
-      "indexes": [],
-      "checks": [],
-      "foreignKeys": []
-    },
-    {
-      "name": "marketing_email_suppressions",
-      "schema": "public",
-      "columns": {},
-      "indexes": [],
-      "checks": [],
-      "foreignKeys": []
-    },
-    {
-      "name": "marketing_email_templates",
-      "schema": "public",
-      "columns": {},
-      "indexes": [],
-      "checks": [],
-      "foreignKeys": []
-    },
-    {
-      "name": "marketing_esp_events",
-      "schema": "public",
-      "columns": {},
-      "indexes": [],
-      "checks": [],
-      "foreignKeys": []
-    },
-    {
-      "name": "marketing_form_submissions",
-      "schema": "public",
-      "columns": {},
-      "indexes": [],
-      "checks": [],
-      "foreignKeys": []
-    },
-    {
-      "name": "marketing_forms",
-      "schema": "public",
-      "columns": {},
-      "indexes": [],
-      "checks": [],
-      "foreignKeys": []
-    },
-    {
-      "name": "marketing_holdout_assignments",
-      "schema": "public",
-      "columns": {},
-      "indexes": [],
-      "checks": [],
-      "foreignKeys": []
-    },
-    {
-      "name": "marketing_holdout_groups",
-      "schema": "public",
-      "columns": {},
-      "indexes": [],
-      "checks": [],
-      "foreignKeys": []
-    },
-    {
-      "name": "marketing_issued_coupons",
-      "schema": "public",
-      "columns": {},
-      "indexes": [],
-      "checks": [],
-      "foreignKeys": []
-    },
-    {
-      "name": "marketing_portal_messages",
-      "schema": "public",
-      "columns": {},
-      "indexes": [],
-      "checks": [],
-      "foreignKeys": []
-    },
-    {
-      "name": "marketing_predictive_daily_snapshots",
-      "schema": "public",
-      "columns": {},
-      "indexes": [],
-      "checks": [],
-      "foreignKeys": []
-    },
-    {
-      "name": "marketing_rfm_snapshots",
-      "schema": "public",
-      "columns": {},
-      "indexes": [],
-      "checks": [],
-      "foreignKeys": []
-    },
-    {
-      "name": "marketing_run_waits",
-      "schema": "public",
-      "columns": {},
-      "indexes": [],
-      "checks": [],
-      "foreignKeys": []
-    },
-    {
-      "name": "marketing_sales_reply_pauses",
-      "schema": "public",
-      "columns": {},
-      "indexes": [],
-      "checks": [],
-      "foreignKeys": []
-    },
-    {
-      "name": "marketing_staff_push_throttles",
-      "schema": "public",
-      "columns": {},
-      "indexes": [],
-      "checks": [],
-      "foreignKeys": []
-    },
-    {
-      "name": "marketing_static_list_members",
-      "schema": "public",
-      "columns": {},
-      "indexes": [],
-      "checks": [],
-      "foreignKeys": []
-    },
-    {
-      "name": "marketing_static_lists",
-      "schema": "public",
-      "columns": {},
-      "indexes": [],
-      "checks": [],
-      "foreignKeys": []
     }
   ],
   "views": [],

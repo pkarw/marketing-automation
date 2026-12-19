@@ -1,0 +1,71 @@
+import { NextResponse } from "next/server";
+import type { EntityManager } from "@mikro-orm/postgresql";
+import { getAuthFromRequest } from "@open-mercato/shared/lib/auth/server";
+import { organizationScopeRequiredResponse, resolveActiveOrganizationId } from "@open-mercato/shared/lib/auth/organizationScope";
+import { createRequestContainer } from "@open-mercato/shared/lib/di/container";
+import { z } from "zod";
+import { MarketingQuizConfig } from "../../../data/entities.js";
+import { upsertQuizDraft, embedSnippet } from "../../../lib/quizzes.js";
+export const metadata = {
+    GET: { requireAuth: true, requireFeatures: ['marketing_automation.campaigns.view'] },
+    PATCH: { requireAuth: true, requireFeatures: ['marketing_automation.campaigns.manage'] },
+};
+function readId(req: Request) {
+    const parts = new URL(req.url).pathname.split('/').filter(Boolean);
+    return parts[parts.indexOf('quizzes') + 1] ?? '';
+}
+export async function GET(req: Request) {
+    const auth = await getAuthFromRequest(req);
+    if (!auth?.tenantId)
+        return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    const organizationId = resolveActiveOrganizationId(auth);
+    if (!organizationId)
+        return organizationScopeRequiredResponse();
+    const em = (await createRequestContainer()).resolve<EntityManager>('em');
+    const row = await em.findOne(MarketingQuizConfig, { id: readId(req), tenantId: auth.tenantId, organizationId });
+    if (!row)
+        return NextResponse.json({ error: 'Not found' }, { status: 404 });
+    return NextResponse.json({
+        id: row.id, title: row.title, slug: row.slug, status: row.status, presentation: row.presentation,
+        captureMode: row.captureMode, crmEntity: row.crmEntity, overwritePolicy: row.overwritePolicy,
+        fieldMappings: row.fieldMappings, recommendationRules: row.recommendationRules,
+        displayConfig: row.displayConfig, couponConfig: row.couponConfig, formId: row.formId ?? null,
+        embedSnippet: embedSnippet(row.slug),
+    });
+}
+const patchSchema = z.object({
+    title: z.string().trim().min(1).max(160).optional(),
+    slug: z.string().trim().min(1).max(80).optional(),
+    presentation: z.enum(['inline', 'lp', 'popup', 'slide_in']).optional(),
+    captureMode: z.enum(['required', 'optional']).optional(),
+    crmEntity: z.enum(['customers:person', 'customers:company']).optional(),
+    overwritePolicy: z.enum(['fill_empty', 'always']).optional(),
+    fieldMappings: z.array(z.record(z.string(), z.unknown())).optional(),
+    recommendationRules: z.array(z.record(z.string(), z.unknown())).optional(),
+    displayConfig: z.record(z.string(), z.unknown()).optional(),
+    couponConfig: z.record(z.string(), z.unknown()).optional(),
+    status: z.enum(['draft', 'in_review', 'published', 'archived']).optional(),
+    formId: z.string().uuid().nullable().optional(),
+});
+export async function PATCH(req: Request) {
+    const auth = await getAuthFromRequest(req);
+    if (!auth?.tenantId)
+        return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    const organizationId = resolveActiveOrganizationId(auth);
+    if (!organizationId)
+        return organizationScopeRequiredResponse();
+    const parsed = patchSchema.safeParse(await req.json().catch(() => null));
+    if (!parsed.success)
+        return NextResponse.json({ error: 'Invalid payload', code: 'marketing_automation.validation.invalidPayload' }, { status: 400 });
+    const em = (await createRequestContainer()).resolve<EntityManager>('em');
+    const existing = await em.findOne(MarketingQuizConfig, { id: readId(req), tenantId: auth.tenantId, organizationId });
+    if (!existing)
+        return NextResponse.json({ error: 'Not found' }, { status: 404 });
+    const row = await upsertQuizDraft(em, { tenantId: auth.tenantId, organizationId }, {
+        id: existing.id,
+        title: parsed.data.title ?? existing.title,
+        slug: parsed.data.slug ?? existing.slug,
+        ...parsed.data,
+    } as never);
+    return NextResponse.json({ id: row.id, status: row.status });
+}

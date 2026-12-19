@@ -22,6 +22,7 @@ import { occurrenceKeyFor } from "./occurrence.js";
 import { loadTierThresholds } from "./tiers.js";
 import { recordDeadLetter } from "./dead-letter.js";
 import { releaseSendSlot, reserveSendSlot, settleSendSlot } from "./send-slots.js";
+import { campaignPriority, evaluateSubjectFatigue } from "./fatigue.js";
 import { mergeRunContext } from "./run-context.js";
 import { applyTransition, claimRun, countRunsStartedSince, countSendsSince, createRun, failRun, hasActiveRun, hasRecentRun, recordSend, } from "./runs.js";
 import { buildSubjectDocument, loadSinceAggregate, loadSubjectTimeZone } from "./subject-document.js";
@@ -120,6 +121,19 @@ export function buildEffects(deps, run) {
         loadContactPreference: async (subjectEntityId) => (subjectEntityId
             ? loadContactPreference(deps.em, deps.scope, subjectEntityId)
             : null),
+        evaluateFatigue: async (input) => {
+            const campaign = await deps.em.findOne(MarketingCampaign, { id: run.campaignId, ...deps.scope });
+            const channel = input.channel === 'sms' ? 'sms' : input.channel === 'push' ? 'portal' : 'email';
+            return evaluateSubjectFatigue(deps.em, deps.scope, {
+                subjectEntityId: input.subjectEntityId,
+                channel,
+                priority: campaignPriority(campaign?.definition ?? null),
+                salesChannelId: campaign?.salesChannelId ?? null,
+                now: new Date(),
+                campaignId: run.campaignId,
+                runId: run.id,
+            });
+        },
         isHoldoutHeld: async (subjectEntityId, purpose) => {
             if (!subjectEntityId)
                 return false;
