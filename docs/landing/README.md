@@ -1,6 +1,6 @@
 # Open Mercato Marketing Automation — Product Landing Page
 
-100% static, self-contained HTML/CSS/JS product landing page for `@piotrkarwatka/marketing-automation` `v0.9.0` (Open Mercato `v0.12+`).
+100% static, self-contained HTML/CSS/JS product landing page for `@piotrkarwatka/marketing-automation` `v0.10.0` (Open Mercato `v0.12+`).
 
 ## Quick Local Preview
 
@@ -20,10 +20,10 @@ python3 -m http.server 8080
 
 ## Assets
 
-- Hero loop: `../videos/marketing-automation-v0.9.0-hero-loop.mp4`
-- Full demo: `../videos/marketing-automation-v0.9.0-demo.mp4`
-- Poster: `../videos/v0.9.0-thumbnail.png`
-- Screenshots: `../screenshots/v0.9.0/`
+- Hero loop: `../videos/marketing-automation-v0.10.0-hero-loop.mp4`
+- Full demo: `../videos/marketing-automation-v0.10.0-demo.mp4`
+- Poster: `../videos/v0.10.0-thumbnail.png`
+- Screenshots: `../screenshots/v0.10.0/`
 
 GitHub Pages publishes this folder through `.github/workflows/pages.yml`, which copies `docs/landing/`, `docs/videos/`, and `docs/screenshots/` into `_site/` and rewrites `../videos/` / `../screenshots/` to `./videos/` / `./screenshots/`.
 
@@ -31,7 +31,7 @@ GitHub Pages publishes this folder through `.github/workflows/pages.yml`, which 
 
 - **Dual Theme:** Crisp Dark Mode default (`#09090B`) + high-contrast Light Mode toggle persisted in `localStorage`.
 - **Bilingual `EN / PL`:** Default `EN` with instant client-side switch to `PL`.
-- **Interactive Bento Showcase:** Category filters + full-resolution Lightbox for real `v0.9.0` product screenshots.
+- **Interactive Bento Showcase:** Category filters + full-resolution Lightbox for real `v0.10.0` product screenshots.
 - **Zero-ETL Architecture Diagram & Honest Comparison Table:** Side-by-side vs Klaviyo, HubSpot, Customer.io, Brevo, and Mautic.
 - **Agent-Native MCP Playground & 3-Step Setup:** Real `marketing_automation.*` tool calls and copy-paste Yarn/CLI installation.
-- **v0.9.0 pillars:** B2B Quote-to-Cash & Overdue Invoice Guard, Multi-Armed Bandit & Live ERP Connected Content, Enterprise Deliverability Ops & 1-Click GDPR/PKE Audit Packs, Native Paid Ad Audience Sync.
+- **v0.10.0 pillars:** B2B Quote-to-Cash & Overdue Invoice Guard, Multi-Armed Bandit & Live ERP Connected Content, Enterprise Deliverability Ops & 1-Click GDPR/PKE Audit Packs, Native Paid Ad Audience Sync.

@@ -1,8 +1,9 @@
 import { z } from "zod";
 import { requireToolScope } from "./types.js";
-import { listChannelProviders, testChannelProvider, runDnsCheckForProvider } from "../lib/integrations/providers.js";
-import { listEcosystemConnectors, sendEcosystemTest, buildBlueprint } from "../lib/integrations/ecosystem.js";
-import { loadAnalyticsConfig, testAnalyticsBridge } from "../lib/integrations/analytics.js";
+import { listChannelProviders } from "../lib/integrations/providers.js";
+import { listEcosystemConnectors, buildBlueprint } from "../lib/integrations/ecosystem.js";
+import { loadAnalyticsConfig } from "../lib/integrations/analytics.js";
+import { executeAiToolCommand } from "./command.js";
 import { isEmailProvider } from "../lib/integrations/catalog.js";
 import { getRegistryErrors, listRegisteredChannelProviders, listRegisteredEmailBlocks, listRegisteredSegmentSources, listRegisteredSteps, } from "../lib/sdk/registry.js";
 export const marketingV100AiTools = [
@@ -22,16 +23,14 @@ export const marketingV100AiTools = [
     },
     {
         name: 'marketing_automation.check_domain_dns',
-        description: 'Checks SPF, DKIM and DMARC for a sending domain. Read-only.',
+        description: 'Checks SPF, DKIM and DMARC for a sending domain and records the latest DNS result.',
         inputSchema: z.object({ domain: z.string().min(3), provider: z.string() }),
         requiredFeatures: ['marketing_automation.integrations.view'],
         async handler(input, context) {
-            const scope = requireToolScope(context);
-            const em = context.container.resolve('em');
             const typed = input;
             if (!isEmailProvider(typed.provider))
                 return { error: 'email_provider_required' };
-            const result = await runDnsCheckForProvider(em, scope, typed.provider, typed.domain);
+            const result = await executeAiToolCommand(context, 'marketing_automation.integrations.check_dns', typed);
             context.uiParts?.enqueue({ componentId: 'marketing_automation:dns_diagnostics_card', payload: { ...result, reviewUrl: '/backend/marketing/channels' } });
             return result;
         },
@@ -42,9 +41,10 @@ export const marketingV100AiTools = [
         inputSchema: z.object({ providerKey: z.string() }),
         requiredFeatures: ['marketing_automation.integrations.manage'],
         async handler(input, context) {
-            const scope = requireToolScope(context);
-            const em = context.container.resolve('em');
-            return testChannelProvider(em, scope, input.providerKey);
+            return executeAiToolCommand(context, 'marketing_automation.integrations.test_provider', {
+                providerKey: input.providerKey,
+                mode: 'health',
+            });
         },
     },
     {
@@ -90,9 +90,9 @@ export const marketingV100AiTools = [
         inputSchema: z.object({ connectorId: z.string().uuid() }),
         requiredFeatures: ['marketing_automation.integrations.manage'],
         async handler(input, context) {
-            const scope = requireToolScope(context);
-            const em = context.container.resolve('em');
-            return sendEcosystemTest(em, scope, input.connectorId);
+            return executeAiToolCommand(context, 'marketing_automation.integrations.test_connector', {
+                id: input.connectorId,
+            });
         },
     },
     {
@@ -149,9 +149,9 @@ export const marketingV100AiTools = [
         inputSchema: z.object({ bridge: z.enum(['ga4', 'posthog']) }),
         requiredFeatures: ['marketing_automation.integrations.manage'],
         async handler(input, context) {
-            const scope = requireToolScope(context);
-            const em = context.container.resolve('em');
-            return testAnalyticsBridge(em, scope, input.bridge);
+            return executeAiToolCommand(context, 'marketing_automation.integrations.test_analytics', {
+                bridge: input.bridge,
+            });
         },
     },
 ];

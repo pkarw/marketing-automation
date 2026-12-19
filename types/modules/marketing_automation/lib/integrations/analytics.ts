@@ -162,7 +162,7 @@ export async function testAnalyticsBridge(em: EntityManager, scope: Scope, bridg
     }
 }
 export async function contactHasAnalyticsConsent(em: EntityManager, scope: Scope, subjectEntityId: string): Promise<boolean> {
-    const row = await em.findOne(MarketingConsent, { ...scope, subjectEntityId, channel: 'email' });
+    const row = await findOneWithDecryption(em, MarketingConsent, { ...scope, subjectEntityId, channel: 'email' }, undefined, scope);
     if (!row)
         return false;
     return row.state === 'subscribed';

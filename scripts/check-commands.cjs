@@ -49,6 +49,7 @@ const PUBLIC_INGEST_ALLOWLIST = new Set([
   'public/quizzes/[slug]/complete/route.ts',
   'public/forms/[slug]/submit/route.ts',
   'inbound/route.ts',
+  'connectors/inbound/route.ts',
   'survey/route.ts',
   'webhooks/esp/[provider]/route.ts',
 ])

@@ -327,8 +327,8 @@ export default function ChannelsPage() {
                 const inboundConnector = connectors.find((item) => item.inboundConfigured)
                 const inboundActive = Boolean(inboundUrl) || inboundConnector?.inboundConfigured === true
                 const maskedUrl = inboundUrl
-                  ? inboundUrl.replace(/token=[^&]+/, `token=${inboundOnce ? '••••' + inboundOnce.slice(-4) : '••••'}`)
-                  : `${typeof window !== 'undefined' ? window.location.origin : ''}/api/marketing_automation/connectors/inbound?token=${inboundConnector?.inboundMask ?? '••••'}`
+                  ? inboundUrl
+                  : `${typeof window !== 'undefined' ? window.location.origin : ''}/api/marketing_automation/connectors/inbound`
                 if (!inboundActive) {
                   return <EmptyState title={t('marketing_automation.v10.noInbound', 'Generate a signed inbound endpoint to trigger journeys from n8n, Make or Zapier.')} />
                 }
@@ -367,7 +367,7 @@ export default function ChannelsPage() {
                   }}>{t('marketing_automation.v10.generateInbound', 'Generate signed inbound endpoint')}</Button>
                 )}
                 {inboundUrl ? <Button variant="outline" onClick={() => { void copy(inboundUrl) }}>{t('marketing_automation.v10.copyUrl', 'Copy URL')}</Button> : null}
-                {inboundUrl ? <Button variant="outline" onClick={() => { void copy(`curl -X POST '${inboundUrl}' -H 'content-type: application/json' -d '{"email":"lead@example.com"}'`) }}>{t('marketing_automation.v10.copyCurl', 'Copy cURL example')}</Button> : null}
+                {inboundUrl ? <Button variant="outline" onClick={() => { void copy(`curl -X POST '${inboundUrl}' -H 'content-type: application/json' -H 'X-Inbound-Token: ${inboundOnce ?? 'YOUR_TOKEN'}' -d '{"email":"lead@example.com"}'`) }}>{t('marketing_automation.v10.copyCurl', 'Copy cURL example')}</Button> : null}
               </div>
             </div>
             {deliveries.length === 0 ? (

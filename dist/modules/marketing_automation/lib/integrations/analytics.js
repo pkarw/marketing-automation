@@ -143,7 +143,7 @@ export async function testAnalyticsBridge(em, scope, bridge, salesChannelId) {
     }
 }
 export async function contactHasAnalyticsConsent(em, scope, subjectEntityId) {
-    const row = await em.findOne(MarketingConsent, { ...scope, subjectEntityId, channel: 'email' });
+    const row = await findOneWithDecryption(em, MarketingConsent, { ...scope, subjectEntityId, channel: 'email' }, undefined, scope);
     if (!row)
         return false;
     return row.state === 'subscribed';

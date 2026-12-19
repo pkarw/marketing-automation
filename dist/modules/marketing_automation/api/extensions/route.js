@@ -1,6 +1,11 @@
+import { marketingErrorSchema, marketingJsonResponseSchema } from "../openapi.js";
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { getAuthFromRequest } from "@open-mercato/shared/lib/auth/server";
+import { organizationScopeRequiredResponse, resolveActiveOrganizationId } from "@open-mercato/shared/lib/auth/organizationScope";
 import { createRequestContainer } from "@open-mercato/shared/lib/di/container";
+import { findWithDecryption } from "@open-mercato/shared/lib/encryption/find";
+import { commandJsonResponse, executeMarketingCommand } from "../command-route.js";
 import { requireMarketingScope } from "../../lib/integrations/scope.js";
 import { MarketingCampaign, MarketingEmailTemplate, MarketingSdkExtensionOverride } from "../../data/entities.js";
 import { getRegistryErrors, listRegisteredChannelProviders, listRegisteredEmailBlocks, listRegisteredSegmentSources, listRegisteredSteps, } from "../../lib/sdk/registry.js";
@@ -13,11 +18,11 @@ export async function GET(req) {
     if ('error' in ctx)
         return ctx.error;
     const em = (await createRequestContainer()).resolve('em');
-    const overrides = await em.find(MarketingSdkExtensionOverride, ctx.scope);
+    const overrides = await findWithDecryption(em, MarketingSdkExtensionOverride, ctx.scope, undefined, ctx.scope);
     const enabled = new Map(overrides.map((row) => [row.extensionId, row.enabled]));
     const errors = getRegistryErrors();
-    const campaigns = await em.find(MarketingCampaign, { ...ctx.scope, deletedAt: null });
-    const templates = await em.find(MarketingEmailTemplate, { ...ctx.scope, deletedAt: null });
+    const campaigns = await findWithDecryption(em, MarketingCampaign, { ...ctx.scope, deletedAt: null }, undefined, ctx.scope);
+    const templates = await findWithDecryption(em, MarketingEmailTemplate, { ...ctx.scope, deletedAt: null }, undefined, ctx.scope);
     const used = new Map();
     for (const campaign of campaigns) {
         const blob = JSON.stringify(campaign.definition ?? {});
@@ -99,21 +104,52 @@ const patchSchema = z.object({
     enabled: z.boolean(),
 });
 export async function PATCH(req) {
-    const ctx = await requireMarketingScope(req);
-    if ('error' in ctx)
-        return ctx.error;
+    const auth = await getAuthFromRequest(req);
+    if (!auth?.tenantId)
+        return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    const organizationId = resolveActiveOrganizationId(auth);
+    if (!organizationId)
+        return organizationScopeRequiredResponse();
     const parsed = patchSchema.safeParse(await req.json().catch(() => null));
     if (!parsed.success)
         return NextResponse.json({ error: 'Invalid payload' }, { status: 400 });
-    const em = (await createRequestContainer()).resolve('em');
-    let row = await em.findOne(MarketingSdkExtensionOverride, { ...ctx.scope, extensionId: parsed.data.extensionId });
-    if (!row) {
-        row = em.create(MarketingSdkExtensionOverride, { ...ctx.scope, extensionId: parsed.data.extensionId, enabled: parsed.data.enabled });
-        em.persist(row);
-    }
-    else {
-        row.enabled = parsed.data.enabled;
-    }
-    await em.flush();
-    return NextResponse.json({ ok: true });
+    const container = await createRequestContainer();
+    const executed = await executeMarketingCommand({
+        req, container, auth,
+        commandId: 'marketing_automation.integrations.patch_extension',
+        input: parsed.data,
+        resourceKind: 'marketing_automation.sdk_extension',
+        resourceId: parsed.data.extensionId,
+        operation: 'update',
+    });
+    if ('response' in executed)
+        return executed.response;
+    return commandJsonResponse(executed.result, 200, executed.logEntry);
 }
+export const openApi = {
+    tag: 'Marketing Automation',
+    summary: 'Inspect or toggle registered SDK extensions',
+    methods: {
+        GET: {
+            summary: 'List registered SDK extensions',
+            tags: ['Marketing Automation'],
+            responses: [{ status: 200, description: 'Success', schema: marketingJsonResponseSchema }],
+            errors: [
+                { status: 401, description: 'Error', schema: marketingErrorSchema },
+                { status: 403, description: 'Error', schema: marketingErrorSchema },
+            ],
+        },
+        PATCH: {
+            summary: 'Enable or disable a registered extension',
+            tags: ['Marketing Automation'],
+            requestBody: { contentType: 'application/json', schema: patchSchema },
+            responses: [{ status: 200, description: 'Success', schema: marketingJsonResponseSchema }],
+            errors: [
+                { status: 400, description: 'Error', schema: marketingErrorSchema },
+                { status: 401, description: 'Error', schema: marketingErrorSchema },
+                { status: 403, description: 'Error', schema: marketingErrorSchema },
+                { status: 409, description: 'Error', schema: marketingErrorSchema },
+            ],
+        },
+    },
+};

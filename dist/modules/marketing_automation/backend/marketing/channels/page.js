@@ -198,8 +198,8 @@ export default function ChannelsPage() {
                                             const inboundConnector = connectors.find((item) => item.inboundConfigured);
                                             const inboundActive = Boolean(inboundUrl) || inboundConnector?.inboundConfigured === true;
                                             const maskedUrl = inboundUrl
-                                                ? inboundUrl.replace(/token=[^&]+/, `token=${inboundOnce ? '••••' + inboundOnce.slice(-4) : '••••'}`)
-                                                : `${typeof window !== 'undefined' ? window.location.origin : ''}/api/marketing_automation/connectors/inbound?token=${inboundConnector?.inboundMask ?? '••••'}`;
+                                                ? inboundUrl
+                                                : `${typeof window !== 'undefined' ? window.location.origin : ''}/api/marketing_automation/connectors/inbound`;
                                             if (!inboundActive) {
                                                 return _jsx(EmptyState, { title: t('marketing_automation.v10.noInbound', 'Generate a signed inbound endpoint to trigger journeys from n8n, Make or Zapier.') });
                                             }
@@ -222,7 +222,7 @@ export default function ChannelsPage() {
                                                             setInboundOnce(result.result?.tokenOnce ?? null);
                                                             load();
                                                         });
-                                                    }, children: t('marketing_automation.v10.generateInbound', 'Generate signed inbound endpoint') })), inboundUrl ? _jsx(Button, { variant: "outline", onClick: () => { void copy(inboundUrl); }, children: t('marketing_automation.v10.copyUrl', 'Copy URL') }) : null, inboundUrl ? _jsx(Button, { variant: "outline", onClick: () => { void copy(`curl -X POST '${inboundUrl}' -H 'content-type: application/json' -d '{"email":"lead@example.com"}'`); }, children: t('marketing_automation.v10.copyCurl', 'Copy cURL example') }) : null] })] }), deliveries.length === 0 ? (_jsx(EmptyState, { title: t('marketing_automation.v10.noDeliveries', 'No deliveries in the last day. Send a test webhook to see the history.') })) : (_jsx(DataTable, { columns: deliveryColumns, data: deliveries }))] })] }), _jsx(Drawer, { open: Boolean(wizard), onOpenChange: (open) => {
+                                                    }, children: t('marketing_automation.v10.generateInbound', 'Generate signed inbound endpoint') })), inboundUrl ? _jsx(Button, { variant: "outline", onClick: () => { void copy(inboundUrl); }, children: t('marketing_automation.v10.copyUrl', 'Copy URL') }) : null, inboundUrl ? _jsx(Button, { variant: "outline", onClick: () => { void copy(`curl -X POST '${inboundUrl}' -H 'content-type: application/json' -H 'X-Inbound-Token: ${inboundOnce ?? 'YOUR_TOKEN'}' -d '{"email":"lead@example.com"}'`); }, children: t('marketing_automation.v10.copyCurl', 'Copy cURL example') }) : null] })] }), deliveries.length === 0 ? (_jsx(EmptyState, { title: t('marketing_automation.v10.noDeliveries', 'No deliveries in the last day. Send a test webhook to see the history.') })) : (_jsx(DataTable, { columns: deliveryColumns, data: deliveries }))] })] }), _jsx(Drawer, { open: Boolean(wizard), onOpenChange: (open) => {
                         if (!open)
                             setWizard(null);
                     }, children: _jsxs(DrawerContent, { className: "w-full max-w-[680px]", children: [_jsx(DrawerHeader, { children: _jsx(DrawerTitle, { children: wizard ? providerLabel(t, wizard.providerKey) : '' }) }), _jsxs(DrawerBody, { className: "space-y-4", children: [_jsx(StepIndicator, { steps: [

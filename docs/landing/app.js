@@ -15,9 +15,9 @@
       'common.copied': 'Copied ✓',
       'common.inspect': 'Inspect ↗',
       'hero.badgeMid': 'Native Zero-ETL Module',
-      'hero.badgeRight': 'v0.9.0 Live',
+      'hero.badgeRight': 'v0.10.0 Live',
       'hero.title': 'Zero-ETL Native <span class="accent-word">Marketing Automation</span> for Open Mercato',
-      'hero.sub': 'Stop paying the Klaviyo & HubSpot contact tax. Run B2B Quote-to-Cash, Multi-Armed Bandit optimization, Live ERP Connected Content, Domain Warmup, Smart Sunset, GDPR/PKE audit packs, Paid Ad Audience Sync, and 71 agent-native MCP tools directly inside your self-hosted Open Mercato app — with 69/69 privacy, data-exit, and AES-GCM encryption.',
+      'hero.sub': 'Stop paying the Klaviyo & HubSpot contact tax. Run B2B Quote-to-Cash, Multi-Armed Bandit optimization, Live ERP Connected Content, Domain Warmup, Smart Sunset, GDPR/PKE audit packs, Paid Ad Audience Sync, and 82 agent-native MCP tools directly inside your self-hosted Open Mercato app — with 74/74 privacy, data-exit, and AES-GCM encryption.',
       'hero.watchDemo': 'Watch Demo',
       'hero.viewGithub': 'View on GitHub',
       'hero.pause': 'Pause',
@@ -27,7 +27,7 @@
       'metrics.mcp': 'Agent-native MCP & AI tools',
       'metrics.blocks': 'Email Studio blocks',
       'metrics.templates': 'Journey templates',
-      'bento.eyebrow': 'Real Product Screens · v0.9.0',
+      'bento.eyebrow': 'Real Product Screens · v0.10.0',
       'bento.title': 'Everything your growth team needs, wired directly to ERP & CRM',
       'bento.desc': 'Every screenshot below is captured straight from Open Mercato v0.12+. Click any screen to inspect it at full resolution.',
       'bento.tabAll': 'All',
@@ -51,9 +51,9 @@
       'bento.c7Desc': 'Sync consent-gated hashed audiences to Meta, Google, LinkedIn, or a signed webhook, with Activate and Run now under human control.',
       'bento.c7Guard': 'AI cannot publish · Human approval required',
       'bento.c7Cta': 'Open in Studio →',
-      'bento.nextBadge': 'Now in v0.9.0',
+      'bento.nextBadge': 'Now in v0.10.0',
       'bento.nextTitle': 'B2B Quote-to-Cash, Bandit Optimization, Deliverability Ops & Paid Ad Sync',
-      'bento.nextDesc': 'Four v0.9.0 pillars: B2B Quote-to-Cash & Overdue Invoice Guard, Multi-Armed Bandit & Live ERP Connected Content, Enterprise Deliverability Ops & 1-Click GDPR/PKE Audit Packs, and Native Paid Ad Audience Sync. Full 69/69 privacy, data-exit, and AES-GCM encryption.',
+      'bento.nextDesc': 'Four v0.10.0 pillars: B2B Quote-to-Cash & Overdue Invoice Guard, Multi-Armed Bandit & Live ERP Connected Content, Enterprise Deliverability Ops & 1-Click GDPR/PKE Audit Packs, and Native Paid Ad Audience Sync. Full 74/74 privacy, data-exit, and AES-GCM encryption.',
       'bento.n1Title': 'B2B Quote-to-Cash',
       'bento.n1Desc': 'Overdue Invoice Guard, quote follow-up, soft dunning, and recurring-order renewals.',
       'bento.n2Title': 'Bandit & Live ERP',
@@ -101,7 +101,7 @@
       'cmp.r6': 'Self-Hosted & Full GDPR / PII Ownership',
       'cmp.r6Om': 'Keyed blind index, PII encryption, RFC 8058, DOI',
       'dx.eyebrow': 'Developer Experience & MCP',
-      'dx.title': 'Install in 3 steps. Operate via UI or 71 MCP tools.',
+      'dx.title': 'Install in 3 steps. Operate via UI or 82 MCP tools.',
       'dx.desc': 'Every workflow available in the UI has an agent-safe MCP counterpart with strict tenant scoping and human-in-the-loop approval before anything publishes.',
       'dx.installTitle': 'Open Mercato v0.12+ Setup',
       'dx.s1': 'Install & enable the module',
@@ -114,7 +114,7 @@
       'dx.scRoi': 'Audit Revenue ROI',
       'dx.scStock': 'Draft Stock-Aware Broadcast',
       'demo.eyebrow': 'Full Product Walkthrough',
-      'demo.title': 'See v0.9.0 running end-to-end in Open Mercato',
+      'demo.title': 'See v0.10.0 running end-to-end in Open Mercato',
       'demo.desc': 'B2B Quote-to-Cash, Multi-Armed Bandit, Live ERP blocks, Domain Warmup, Smart Sunset, GDPR/PKE packs, and Paid Ad Audience Sync — captured directly from the live module.',
       'cta.title': 'Own your marketing stack. Keep your PII.',
       'cta.desc': 'MIT-licensed, built for Open Mercato v0.12+, and engineered for teams that refuse to pay a SaaS tax on their own customers.',
@@ -130,9 +130,9 @@
       'common.copied': 'Skopiowano ✓',
       'common.inspect': 'Powiększ ↗',
       'hero.badgeMid': 'Natywny moduł Zero-ETL',
-      'hero.badgeRight': 'v0.9.0 Live',
+      'hero.badgeRight': 'v0.10.0 Live',
       'hero.title': 'Natywny <span class="accent-word">Marketing Automation</span> Zero-ETL dla Open Mercato',
-      'hero.sub': 'Koniec z podatkiem od liczby kontaktów jak w Klaviyo i HubSpot. B2B Quote-to-Cash, optymalizacja Multi-Armed Bandit, Live ERP Connected Content, Domain Warmup, Smart Sunset, paczki audytowe RODO/PKE, synchronizacja odbiorców reklamowych oraz 71 narzędzi MCP bezpośrednio w Twoim self-hosted Open Mercato — z pokryciem prywatności 69/69, data-exit i szyfrowaniem AES-GCM.',
+      'hero.sub': 'Koniec z podatkiem od liczby kontaktów jak w Klaviyo i HubSpot. B2B Quote-to-Cash, optymalizacja Multi-Armed Bandit, Live ERP Connected Content, Domain Warmup, Smart Sunset, paczki audytowe RODO/PKE, synchronizacja odbiorców reklamowych oraz 82 narzędzi MCP bezpośrednio w Twoim self-hosted Open Mercato — z pokryciem prywatności 74/74, data-exit i szyfrowaniem AES-GCM.',
       'hero.watchDemo': 'Zobacz Demo',
       'hero.viewGithub': 'Kod na GitHub',
       'hero.pause': 'Pauza',
@@ -142,7 +142,7 @@
       'metrics.mcp': 'Agentowych narzędzi MCP i AI',
       'metrics.blocks': 'Bloków Email Studio',
       'metrics.templates': 'Szablonów Journey',
-      'bento.eyebrow': 'Realne ekrany produktu · v0.9.0',
+      'bento.eyebrow': 'Realne ekrany produktu · v0.10.0',
       'bento.title': 'Wszystko, czego potrzebuje growth, wpięte wprost w ERP i CRM',
       'bento.desc': 'Każdy zrzut ekranu pochodzi bezpośrednio z działającej instancji Open Mercato v0.12+. Kliknij dowolny ekran, aby obejrzeć go w pełnej rozdzielczości.',
       'bento.tabAll': 'Wszystkie',
@@ -166,9 +166,9 @@
       'bento.c7Desc': 'Synchronizuj zahashowane odbiorców ze zgodą ads do Meta, Google, LinkedIn lub podpisanego webhooka; Activate i Run now zawsze zatwierdza człowiek.',
       'bento.c7Guard': 'AI nie publikuje samo · Wymagana zgoda człowieka',
       'bento.c7Cta': 'Otwórz w Studio →',
-      'bento.nextBadge': 'Już w v0.9.0',
+      'bento.nextBadge': 'Już w v0.10.0',
       'bento.nextTitle': 'B2B Quote-to-Cash, Bandit, Deliverability i Paid Ad Sync',
-      'bento.nextDesc': 'Cztery filary v0.9.0: B2B Quote-to-Cash i Overdue Invoice Guard, Multi-Armed Bandit i Live ERP Connected Content, Enterprise Deliverability Ops i paczki audytowe RODO/PKE oraz natywna synchronizacja odbiorców reklamowych. Pełne pokrycie prywatności 69/69, data-exit i szyfrowanie AES-GCM.',
+      'bento.nextDesc': 'Cztery filary v0.10.0: B2B Quote-to-Cash i Overdue Invoice Guard, Multi-Armed Bandit i Live ERP Connected Content, Enterprise Deliverability Ops i paczki audytowe RODO/PKE oraz natywna synchronizacja odbiorców reklamowych. Pełne pokrycie prywatności 74/74, data-exit i szyfrowanie AES-GCM.',
       'bento.n1Title': 'B2B Quote-to-Cash',
       'bento.n1Desc': 'Overdue Invoice Guard, follow-up wycen, miękki dunning i odnowienia zamówień cyklicznych.',
       'bento.n2Title': 'Bandit i Live ERP',
@@ -216,7 +216,7 @@
       'cmp.r6': 'Self-Hosted i pełna własność RODO / PII',
       'cmp.r6Om': 'Blind index, szyfrowanie PII, RFC 8058, Double Opt-In',
       'dx.eyebrow': 'Developer Experience i MCP',
-      'dx.title': 'Instalacja w 3 krokach. Obsługa przez UI lub 71 narzędzi MCP.',
+      'dx.title': 'Instalacja w 3 krokach. Obsługa przez UI lub 82 narzędzi MCP.',
       'dx.desc': 'Każdy przepływ dostępny w interfejsie ma swój bezpieczny odpowiednik MCP ze ścisłą izolacją tenanta i zatwierdzaniem Human-in-the-Loop przed publikacją.',
       'dx.installTitle': 'Instalacja w Open Mercato v0.12+',
       'dx.s1': 'Zainstaluj i włącz moduł',
@@ -229,7 +229,7 @@
       'dx.scRoi': 'Audytuj przychód ROI',
       'dx.scStock': 'Szkicuj broadcast z WMS',
       'demo.eyebrow': 'Pełne demo produktu',
-      'demo.title': 'Zobacz v0.9.0 działające end-to-end w Open Mercato',
+      'demo.title': 'Zobacz v0.10.0 działające end-to-end w Open Mercato',
       'demo.desc': 'B2B Quote-to-Cash, Multi-Armed Bandit, bloki Live ERP, Domain Warmup, Smart Sunset, paczki RODO/PKE i synchronizacja odbiorców reklamowych — nagrane prosto z żywego modułu.',
       'cta.title': 'Posiadaj swój stack marketingowy. Zachowaj pełne PII.',
       'cta.desc': 'Licencja MIT, natywnie pod Open Mercato v0.12+, zbudowane dla zespołów, które nie chcą płacić podatku SaaS od własnych klientów.',
@@ -238,7 +238,7 @@
   };
 
   /* ========================================================================
-     2. Gallery Data (7 Real Verified v0.9.0 Screenshots)
+     2. Gallery Data (7 Real Verified v0.10.0 Screenshots)
      ======================================================================== */
   const GALLERY = [
     {
@@ -275,6 +275,26 @@
       src: '../screenshots/v0.9.0/08-ad-sync.png',
       title: { en: 'Paid Ad Audience Sync', pl: 'Synchronizacja odbiorców reklamowych' },
       caption: { en: 'Consent-gated hashed audiences for Meta, Google, LinkedIn, and signed webhooks.', pl: 'Zahashowane odbiorcy ze zgodą ads dla Meta, Google, LinkedIn i podpisanych webhooków.' }
+    },
+    {
+      src: '../screenshots/v0.10.0/01-channels-email-configured.png',
+      title: { en: 'One-Click Email Providers', pl: 'Dostawcy e-mail jednym kliknięciem' },
+      caption: { en: 'Masked credentials, connection tests, and live DNS checks.', pl: 'Zamaskowane dane logowania, testy połączenia i żywe sprawdzenia DNS.' }
+    },
+    {
+      src: '../screenshots/v0.10.0/03-ecosystem-slack-teams.png',
+      title: { en: 'Slack and Teams Connectors', pl: 'Konektory Slack i Teams' },
+      caption: { en: 'Block Kit and Adaptive Card journey notifications.', pl: 'Powiadomienia podróży Block Kit i Adaptive Card.' }
+    },
+    {
+      src: '../screenshots/v0.10.0/05-extensions-inspector.png',
+      title: { en: 'Public SDK Inspector', pl: 'Inspektor publicznego SDK' },
+      caption: { en: 'Registered custom steps, blocks, channels, and segment sources.', pl: 'Zarejestrowane niestandardowe kroki, bloki, kanały i źródła segmentów.' }
+    },
+    {
+      src: '../screenshots/v0.10.0/06b-analytics-ga4-posthog-configured.png',
+      title: { en: 'GA4, PostHog and Global UTM', pl: 'GA4, PostHog i globalne UTM' },
+      caption: { en: 'Consent-aware analytics bridges and a live UTM preview.', pl: 'Mostki analityczne respektujące zgody i żywy podgląd UTM.' }
     }
   ];
 

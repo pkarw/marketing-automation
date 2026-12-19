@@ -2883,5 +2883,16 @@
   "marketing_automation.search.list": "Static list",
   "marketing_automation.search.inboundHook": "Inbound hook",
   "marketing_automation.search.holdout": "Holdout",
-  "marketing_automation.search.growth": "Growth briefing"
+  "marketing_automation.search.growth": "Growth briefing",
+  "marketing_automation.audit.integrations.save_provider": "Update channel provider",
+  "marketing_automation.audit.integrations.test_provider": "Test channel provider",
+  "marketing_automation.audit.integrations.check_dns": "Check sending domain DNS",
+  "marketing_automation.audit.integrations.upsert_connector": "Update ecosystem connector",
+  "marketing_automation.audit.integrations.test_connector": "Send ecosystem connector test",
+  "marketing_automation.audit.integrations.retry_delivery": "Retry ecosystem delivery",
+  "marketing_automation.audit.integrations.inbound_token": "Rotate signed inbound token",
+  "marketing_automation.audit.integrations.save_analytics": "Update analytics and UTM settings",
+  "marketing_automation.audit.integrations.test_analytics": "Test analytics bridge",
+  "marketing_automation.audit.integrations.patch_extension": "Toggle SDK extension",
+  "marketing_automation.audit.integrations.health_extension": "Run SDK extension health check"
 }

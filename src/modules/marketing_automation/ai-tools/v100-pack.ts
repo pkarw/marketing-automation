@@ -2,9 +2,10 @@ import { z } from 'zod'
 import type { EntityManager } from '@mikro-orm/postgresql'
 import { requireToolScope } from './types.js'
 import type { MarketingAiToolDefinition } from './types.js'
-import { listChannelProviders, testChannelProvider, runDnsCheckForProvider } from '../lib/integrations/providers.js'
-import { listEcosystemConnectors, sendEcosystemTest, buildBlueprint } from '../lib/integrations/ecosystem.js'
-import { loadAnalyticsConfig, testAnalyticsBridge } from '../lib/integrations/analytics.js'
+import { listChannelProviders } from '../lib/integrations/providers.js'
+import { listEcosystemConnectors, buildBlueprint } from '../lib/integrations/ecosystem.js'
+import { loadAnalyticsConfig } from '../lib/integrations/analytics.js'
+import { executeAiToolCommand } from './command.js'
 import { isEmailProvider } from '../lib/integrations/catalog.js'
 import {
   getRegistryErrors,
@@ -31,15 +32,13 @@ export const marketingV100AiTools: MarketingAiToolDefinition[] = [
   },
   {
     name: 'marketing_automation.check_domain_dns',
-    description: 'Checks SPF, DKIM and DMARC for a sending domain. Read-only.',
+    description: 'Checks SPF, DKIM and DMARC for a sending domain and records the latest DNS result.',
     inputSchema: z.object({ domain: z.string().min(3), provider: z.string() }),
     requiredFeatures: ['marketing_automation.integrations.view'],
     async handler(input, context) {
-      const scope = requireToolScope(context)
-      const em = context.container.resolve<EntityManager>('em')
       const typed = input as { domain: string; provider: string }
       if (!isEmailProvider(typed.provider)) return { error: 'email_provider_required' }
-      const result = await runDnsCheckForProvider(em, scope, typed.provider, typed.domain)
+      const result = await executeAiToolCommand<Record<string, unknown>>(context, 'marketing_automation.integrations.check_dns', typed)
       context.uiParts?.enqueue({ componentId: 'marketing_automation:dns_diagnostics_card', payload: { ...result, reviewUrl: '/backend/marketing/channels' } })
       return result
     },
@@ -50,9 +49,10 @@ export const marketingV100AiTools: MarketingAiToolDefinition[] = [
     inputSchema: z.object({ providerKey: z.string() }),
     requiredFeatures: ['marketing_automation.integrations.manage'],
     async handler(input, context) {
-      const scope = requireToolScope(context)
-      const em = context.container.resolve<EntityManager>('em')
-      return testChannelProvider(em, scope, (input as { providerKey: string }).providerKey)
+      return executeAiToolCommand(context, 'marketing_automation.integrations.test_provider', {
+        providerKey: (input as { providerKey: string }).providerKey,
+        mode: 'health',
+      })
     },
   },
   {
@@ -98,9 +98,9 @@ export const marketingV100AiTools: MarketingAiToolDefinition[] = [
     inputSchema: z.object({ connectorId: z.string().uuid() }),
     requiredFeatures: ['marketing_automation.integrations.manage'],
     async handler(input, context) {
-      const scope = requireToolScope(context)
-      const em = context.container.resolve<EntityManager>('em')
-      return sendEcosystemTest(em, scope, (input as { connectorId: string }).connectorId)
+      return executeAiToolCommand(context, 'marketing_automation.integrations.test_connector', {
+        id: (input as { connectorId: string }).connectorId,
+      })
     },
   },
   {
@@ -157,9 +157,9 @@ export const marketingV100AiTools: MarketingAiToolDefinition[] = [
     inputSchema: z.object({ bridge: z.enum(['ga4', 'posthog']) }),
     requiredFeatures: ['marketing_automation.integrations.manage'],
     async handler(input, context) {
-      const scope = requireToolScope(context)
-      const em = context.container.resolve<EntityManager>('em')
-      return testAnalyticsBridge(em, scope, (input as { bridge: 'ga4' | 'posthog' }).bridge)
+      return executeAiToolCommand(context, 'marketing_automation.integrations.test_analytics', {
+        bridge: (input as { bridge: 'ga4' | 'posthog' }).bridge,
+      })
     },
   },
 ]

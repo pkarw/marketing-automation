@@ -2883,5 +2883,16 @@
   "marketing_automation.search.list": "Lista statyczna",
   "marketing_automation.search.inboundHook": "Hak przychodzący",
   "marketing_automation.search.holdout": "Grupa kontrolna",
-  "marketing_automation.search.growth": "Briefing wzrostu"
+  "marketing_automation.search.growth": "Briefing wzrostu",
+  "marketing_automation.audit.integrations.save_provider": "Zaktualizuj dostawcę kanału",
+  "marketing_automation.audit.integrations.test_provider": "Przetestuj dostawcę kanału",
+  "marketing_automation.audit.integrations.check_dns": "Sprawdź DNS domeny wysyłkowej",
+  "marketing_automation.audit.integrations.upsert_connector": "Zaktualizuj konektor ekosystemu",
+  "marketing_automation.audit.integrations.test_connector": "Wyślij test konektora ekosystemu",
+  "marketing_automation.audit.integrations.retry_delivery": "Ponów dostarczenie ekosystemu",
+  "marketing_automation.audit.integrations.inbound_token": "Obróć podpisany token przychodzący",
+  "marketing_automation.audit.integrations.save_analytics": "Zaktualizuj analitykę i ustawienia UTM",
+  "marketing_automation.audit.integrations.test_analytics": "Przetestuj mostek analityczny",
+  "marketing_automation.audit.integrations.patch_extension": "Przełącz rozszerzenie SDK",
+  "marketing_automation.audit.integrations.health_extension": "Uruchom kontrolę zdrowia rozszerzenia SDK"
 }

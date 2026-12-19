@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Open Mercato Marketing Automation — Zero-ETL Native Module</title>
-  <meta name="description" content="Zero-ETL native marketing automation for Open Mercato v0.12+. B2B Quote-to-Cash, Multi-Armed Bandit, Live ERP Connected Content, Domain Warmup, Smart Sunset, GDPR/PKE audit packs, Paid Ad Audience Sync, 69/69 privacy and AES-GCM encryption, and 71 agent-native MCP tools." />
+  <meta name="description" content="Zero-ETL native marketing automation for Open Mercato v0.12+. B2B Quote-to-Cash, Multi-Armed Bandit, Live ERP Connected Content, Domain Warmup, Smart Sunset, GDPR/PKE audit packs, Paid Ad Audience Sync, One-Click Email/SMS, Slack/Teams/n8n/Make/Zapier, Public SDK, GA4/PostHog, Global UTM, 74/74 privacy and AES-GCM encryption, and 82 agent-native MCP tools." />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
@@ -102,7 +102,7 @@
           <span class="badge-sep">·</span>
           <span data-i18n="hero.badgeMid">Native Zero-ETL Module</span>
           <span class="badge-sep">·</span>
-          <span data-i18n="hero.badgeRight">v0.9.0 Live</span>
+          <span data-i18n="hero.badgeRight">v0.10.0 Live</span>
         </div>
 
         <h1 class="hero-title" data-i18n-html="hero.title">
@@ -110,7 +110,7 @@
         </h1>
 
         <p class="hero-sub" data-i18n="hero.sub">
-          Stop paying the Klaviyo &amp; HubSpot contact tax. Run B2B Quote-to-Cash, Multi-Armed Bandit optimization, Live ERP Connected Content, Domain Warmup, Smart Sunset, GDPR/PKE audit packs, Paid Ad Audience Sync, and 71 agent-native MCP tools directly inside your self-hosted Open Mercato app — with 69/69 privacy, data-exit, and AES-GCM encryption.
+          Stop paying the Klaviyo &amp; HubSpot contact tax. Run B2B Quote-to-Cash, Multi-Armed Bandit optimization, Live ERP Connected Content, Domain Warmup, Smart Sunset, GDPR/PKE audit packs, Paid Ad Audience Sync, One-Click Email and SMS wizards, Slack/Teams/n8n/Make/Zapier, Public SDK, GA4/PostHog, Global UTM, CommandBus undo/redo, and 82 agent-native MCP tools directly inside your self-hosted Open Mercato app — with 74/74 privacy, data-exit, and AES-GCM encryption.
         </p>
 
         <div class="hero-actions">
@@ -131,12 +131,12 @@
               <span></span><span></span><span></span>
             </div>
             <div class="frame-url">app.openmercato.local/backend/marketing/campaigns</div>
-            <div class="frame-status">v0.9.0 · Zero-ETL</div>
+            <div class="frame-status">v0.10.0 · Zero-ETL</div>
           </div>
           <div class="hero-video-wrap">
-            <!-- SWAP_HERO_VIDEO: v0.9.0 hero loop -->
-            <video id="heroVideo" autoplay muted loop playsinline poster="../videos/v0.9.0-thumbnail.png">
-              <source src="../videos/marketing-automation-v0.9.0-hero-loop.mp4" type="video/mp4" />
+            <!-- SWAP_HERO_VIDEO: v0.10.0 hero loop -->
+            <video id="heroVideo" autoplay muted loop playsinline poster="../videos/v0.10.0-thumbnail.png">
+              <source src="../videos/marketing-automation-v0.10.0-hero-loop.mp4" type="video/mp4" />
             </video>
             <button type="button" class="video-control-pill" id="heroVideoToggle" aria-label="Pause or play preview video">
               <span id="heroVideoLabel" data-i18n="hero.pause">Pause</span>
@@ -176,7 +176,7 @@
     <section class="section" id="features">
       <div class="container">
         <div class="section-header">
-          <div class="section-eyebrow" data-i18n="bento.eyebrow">Real Product Screens · v0.9.0</div>
+          <div class="section-eyebrow" data-i18n="bento.eyebrow">Real Product Screens · v0.10.0</div>
           <h2 class="section-title" data-i18n="bento.title">Everything your growth team needs, wired directly to ERP &amp; CRM</h2>
           <p class="section-desc" data-i18n="bento.desc">
             Every screenshot below is captured straight from Open Mercato v0.12+. Click any screen to inspect it at full resolution.
@@ -318,15 +318,82 @@
             </div>
           </article>
 
-          <!-- Card 8: v0.9.0 pillars -->
+          <article class="bento-card span-6" data-cat="studio">
+            <div class="bento-body">
+              <div class="bento-meta"><span class="tag tag-accent">v0.10.0</span><span class="tag">Channels</span></div>
+              <h3 class="bento-title">One-Click Email Providers</h3>
+              <p class="bento-desc">Connect Resend, SES, SMTP, Postmark, SendGrid and Mailgun with masked credentials and live SPF/DKIM/DMARC checks.</p>
+            </div>
+            <div class="bento-media" data-lightbox-index="7" role="button" tabindex="0" aria-label="Open email providers screenshot">
+              <img src="../screenshots/v0.10.0/01-channels-email-configured.png" alt="Configured email providers" loading="lazy" />
+              <span class="zoom-chip">Inspect ↗</span>
+            </div>
+          </article>
+          <article class="bento-card span-6" data-cat="studio">
+            <div class="bento-body">
+              <div class="bento-meta"><span class="tag tag-accent">v0.10.0</span><span class="tag">DNS</span></div>
+              <h3 class="bento-title">Live DNS Verification</h3>
+              <p class="bento-desc">Wizard step 3 checks SPF, DKIM and DMARC before a sending domain is activated.</p>
+            </div>
+            <div class="bento-media" data-lightbox-index="8" role="button" tabindex="0" aria-label="Open DNS wizard screenshot">
+              <img src="../screenshots/v0.10.0/02-wizard-dns-live.png" alt="Email wizard with live DNS verification" loading="lazy" />
+              <span class="zoom-chip">Inspect ↗</span>
+            </div>
+          </article>
+          <article class="bento-card span-6" data-cat="studio">
+            <div class="bento-body">
+              <div class="bento-meta"><span class="tag tag-accent">v0.10.0</span><span class="tag">SMS</span></div>
+              <h3 class="bento-title">SMS Provider Gallery</h3>
+              <p class="bento-desc">Twilio, Vonage and SMSAPI wizards finish on Test and activate.</p>
+            </div>
+            <div class="bento-media" data-lightbox-index="9" role="button" tabindex="0" aria-label="Open SMS gallery screenshot">
+              <img src="../screenshots/v0.10.0/02d-channels-sms.png" alt="SMS provider gallery" loading="lazy" />
+              <span class="zoom-chip">Inspect ↗</span>
+            </div>
+          </article>
+          <article class="bento-card span-6" data-cat="ai">
+            <div class="bento-body">
+              <div class="bento-meta"><span class="tag tag-accent">v0.10.0</span><span class="tag">Connectors</span></div>
+              <h3 class="bento-title">Slack and Microsoft Teams</h3>
+              <p class="bento-desc">Journey steps post Block Kit and Adaptive Cards, with test sends and delivery logs.</p>
+            </div>
+            <div class="bento-media" data-lightbox-index="10" role="button" tabindex="0" aria-label="Open Slack Teams screenshot">
+              <img src="../screenshots/v0.10.0/03-ecosystem-slack-teams.png" alt="Slack and Teams ecosystem connectors" loading="lazy" />
+              <span class="zoom-chip">Inspect ↗</span>
+            </div>
+          </article>
+          <article class="bento-card span-6" data-cat="ai">
+            <div class="bento-body">
+              <div class="bento-meta"><span class="tag tag-accent">v0.10.0</span><span class="tag">SDK</span></div>
+              <h3 class="bento-title">Public SDK Inspector</h3>
+              <p class="bento-desc">Inspect registered custom steps, blocks, channels and segment sources, then toggle or health-check them.</p>
+            </div>
+            <div class="bento-media" data-lightbox-index="11" role="button" tabindex="0" aria-label="Open SDK inspector screenshot">
+              <img src="../screenshots/v0.10.0/05-extensions-inspector.png" alt="Public SDK extensions inspector" loading="lazy" />
+              <span class="zoom-chip">Inspect ↗</span>
+            </div>
+          </article>
+          <article class="bento-card span-6" data-cat="revenue">
+            <div class="bento-body">
+              <div class="bento-meta"><span class="tag tag-accent">v0.10.0</span><span class="tag">Analytics</span></div>
+              <h3 class="bento-title">GA4, PostHog and Global UTM</h3>
+              <p class="bento-desc">Consent-aware analytics bridges and a live UTM preview that never rewrites unsubscribe or DOI links.</p>
+            </div>
+            <div class="bento-media" data-lightbox-index="12" role="button" tabindex="0" aria-label="Open analytics screenshot">
+              <img src="../screenshots/v0.10.0/06b-analytics-ga4-posthog-configured.png" alt="GA4 and PostHog analytics bridges" loading="lazy" />
+              <span class="zoom-chip">Inspect ↗</span>
+            </div>
+          </article>
+
+          <!-- Card 8: v0.10.0 pillars -->
           <article class="bento-card span-12 next-strip" data-cat="ai revenue studio">
             <div>
               <div class="bento-meta" style="margin-bottom:10px">
-                <span class="tag tag-accent" data-i18n="bento.nextBadge">Now in v0.9.0</span>
+                <span class="tag tag-accent" data-i18n="bento.nextBadge">Now in v0.10.0</span>
               </div>
-              <h3 class="bento-title" style="font-size:21px" data-i18n="bento.nextTitle">B2B Quote-to-Cash, Bandit Optimization, Deliverability Ops &amp; Paid Ad Sync</h3>
+              <h3 class="bento-title" style="font-size:21px" data-i18n="bento.nextTitle">One-Click Integrations, Ecosystem Connectors, Public SDK &amp; Analytics Bridges</h3>
               <p class="bento-desc" data-i18n="bento.nextDesc">
-                Four v0.9.0 pillars: B2B Quote-to-Cash &amp; Overdue Invoice Guard, Multi-Armed Bandit &amp; Live ERP Connected Content, Enterprise Deliverability Ops &amp; 1-Click GDPR/PKE Audit Packs, and Native Paid Ad Audience Sync. Full 69/69 Open Mercato v0.12+ privacy, GDPR, data-exit, and AES-GCM encryption compliance.
+                v0.10.0 adds One-Click Email and SMS wizards with live DNS, Slack/Teams/n8n/Make/Zapier connectors, a Public Extensibility SDK, and GA4/PostHog plus Global UTM. The full v0.1–v0.9 catalog remains: Email Studio, Journey Canvas, Broadcasts, Segmentation, Forms, Consent/GDPR/PKE, Holdouts, Loyalty, Quizzes, B2B Quote-to-Cash, Bandit, Deliverability and Paid Ad Sync, with CommandBus undo/redo and 74/74 encryption compliance.
               </p>
             </div>
             <div class="next-pills">
@@ -563,7 +630,7 @@
       <div class="container">
         <div class="section-header">
           <div class="section-eyebrow" data-i18n="dx.eyebrow">Developer Experience &amp; MCP</div>
-          <h2 class="section-title" data-i18n="dx.title">Install in 3 steps. Operate via UI or 71 MCP tools.</h2>
+          <h2 class="section-title" data-i18n="dx.title">Install in 3 steps. Operate via UI or 82 MCP tools.</h2>
           <p class="section-desc" data-i18n="dx.desc">
             Every workflow available in the UI has an agent-safe MCP counterpart with strict tenant scoping and human-in-the-loop approval before anything publishes.
           </p>
@@ -615,7 +682,7 @@ OM_MARKETING_TRACKING_SECRET=replace-with-a-long-random-secret</pre>
       <div class="container">
         <div class="section-header">
           <div class="section-eyebrow" data-i18n="demo.eyebrow">Full Product Walkthrough</div>
-          <h2 class="section-title" data-i18n="demo.title">See v0.9.0 running end-to-end in Open Mercato</h2>
+          <h2 class="section-title" data-i18n="demo.title">See v0.10.0 running end-to-end in Open Mercato</h2>
           <p class="section-desc" data-i18n="demo.desc">
             B2B Quote-to-Cash, Multi-Armed Bandit, Live ERP blocks, Domain Warmup, Smart Sunset, GDPR/PKE packs, and Paid Ad Audience Sync — captured directly from the live module.
           </p>
@@ -625,12 +692,12 @@ OM_MARKETING_TRACKING_SECRET=replace-with-a-long-random-secret</pre>
             <div class="frame-chrome">
               <div class="frame-dots" aria-hidden="true"><span></span><span></span><span></span></div>
               <div class="frame-url">app.openmercato.local/backend/marketing</div>
-              <div class="frame-status">v0.9.0 · Demo</div>
+              <div class="frame-status">v0.10.0 · Demo</div>
             </div>
             <div class="demo-video-box">
-              <!-- SWAP_DEMO_VIDEO: v0.9.0 full demo -->
-              <video controls playsinline poster="../videos/v0.9.0-thumbnail.png">
-                <source src="../videos/marketing-automation-v0.9.0-demo.mp4" type="video/mp4" />
+              <!-- SWAP_DEMO_VIDEO: v0.10.0 full demo -->
+              <video controls playsinline poster="../videos/v0.10.0-thumbnail.png">
+                <source src="../videos/marketing-automation-v0.10.0-demo.mp4" type="video/mp4" />
               </video>
             </div>
           </div>

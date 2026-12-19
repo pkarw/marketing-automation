@@ -2883,5 +2883,16 @@
   "marketing_automation.search.list": "정적 목록",
   "marketing_automation.search.inboundHook": "인바운드 훅",
   "marketing_automation.search.holdout": "홀드아웃",
-  "marketing_automation.search.growth": "성장 브리핑"
+  "marketing_automation.search.growth": "성장 브리핑",
+  "marketing_automation.audit.integrations.save_provider": "채널 제공자 업데이트",
+  "marketing_automation.audit.integrations.test_provider": "채널 제공자 테스트",
+  "marketing_automation.audit.integrations.check_dns": "발신 도메인 DNS 확인",
+  "marketing_automation.audit.integrations.upsert_connector": "에코시스템 커넥터 업데이트",
+  "marketing_automation.audit.integrations.test_connector": "에코시스템 커넥터 테스트 전송",
+  "marketing_automation.audit.integrations.retry_delivery": "에코시스템 전송 재시도",
+  "marketing_automation.audit.integrations.inbound_token": "서명된 인바운드 토큰 교체",
+  "marketing_automation.audit.integrations.save_analytics": "분석 및 UTM 설정 업데이트",
+  "marketing_automation.audit.integrations.test_analytics": "분석 브리지 테스트",
+  "marketing_automation.audit.integrations.patch_extension": "SDK 확장 전환",
+  "marketing_automation.audit.integrations.health_extension": "SDK 확장 상태 점검 실행"
 }

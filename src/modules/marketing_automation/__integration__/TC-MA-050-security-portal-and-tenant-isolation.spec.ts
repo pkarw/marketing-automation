@@ -41,6 +41,7 @@ test.describe('TC-MA-050 security, portal auth & cross-organization isolation', 
     let quizId: string | null = null
     let adRuleId: string | null = null
     let exportId: string | null = null
+    let connectorId: string | null = null
 
     try {
       foreignOrgId = await createOrganizationFixture(request, token, {
@@ -175,11 +176,52 @@ test.describe('TC-MA-050 security, portal auth & cross-organization isolation', 
         expect([403, 404]).toContain(foreignExport.status())
       }
 
+      // 6. Channel providers, Ecosystem connectors & Analytics/UTM (v0.10) — scoped & no secret/ciphertext leaks
+      const connCreate = await apiRequestWithSelectedOrg(request, 'POST', '/api/marketing_automation/connectors/ecosystem', {
+        token,
+        selectedOrgId: ownOrgId,
+        data: {
+          action: 'connect',
+          connectorType: 'n8n',
+          channelName: `TC-MA-050 Connector ${stamp}`,
+          webhookUrl: `https://hooks.example.test/tc-ma-050-${stamp}`,
+          hmacSecret: `sec-tc-ma-050-${stamp}`,
+        },
+      })
+      if (connCreate.ok()) {
+        connectorId = (await readJsonSafe<{ id?: string }>(connCreate))?.id ?? null
+      }
+
+      for (const path of [
+        '/api/marketing_automation/channels/providers',
+        '/api/marketing_automation/connectors/ecosystem',
+        '/api/marketing_automation/analytics-utm',
+      ]) {
+        const foreignRes = await apiRequestWithSelectedOrg(request, 'GET', path, {
+          token,
+          selectedOrgId: foreignOrgId,
+        })
+        expect(foreignRes.status(), `GET ${path} as Org B`).toBe(200)
+        const text = await foreignRes.text()
+        expect(text, `No AES-GCM ciphertext in ${path}`).not.toMatch(CIPHERTEXT_RE)
+        expect(text, `No raw connector secret in ${path}`).not.toContain(`sec-tc-ma-050-${stamp}`)
+        if (connectorId && path.includes('ecosystem')) {
+          expect(text, 'Org A connector absent from Org B list').not.toContain(connectorId)
+        }
+      }
+
     } finally {
       if (quizId) {
         await apiRequestWithSelectedOrg(request, 'DELETE', `/api/marketing_automation/quizzes/${quizId}`, {
           token,
           selectedOrgId: ownOrgId,
+        }).catch(() => undefined)
+      }
+      if (connectorId) {
+        await apiRequestWithSelectedOrg(request, 'POST', '/api/marketing_automation/connectors/ecosystem', {
+          token,
+          selectedOrgId: ownOrgId,
+          data: { action: 'disconnect', connectorType: 'n8n' },
         }).catch(() => undefined)
       }
       await deleteOrganizationIfExists(request, token, foreignOrgId)
