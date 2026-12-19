@@ -23,6 +23,12 @@ const ABSENT = {
   warranty_claims: false,
   customer_groups: false,
   push_notifications: false,
+  sales_channels: false,
+  communication_channels: false,
+  workflows: false,
+  currencies: false,
+  audit_logs: false,
+  notifications: false,
 }
 
 beforeEach(() => resetCapabilityCache())

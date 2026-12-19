@@ -45,6 +45,30 @@ export const features = [
     module: 'marketing_automation',
     dependsOn: ['marketing_automation.campaigns.view'],
   },
+  {
+    id: 'marketing_automation.analytics.view',
+    title: 'View marketing analytics, holdout lift, cohorts and prediction',
+    module: 'marketing_automation',
+    dependsOn: ['marketing_automation.campaigns.view'],
+  },
+  {
+    id: 'marketing_automation.holdout.manage',
+    title: 'Create, edit and close holdout experiments',
+    module: 'marketing_automation',
+    dependsOn: ['marketing_automation.analytics.view'],
+  },
+  {
+    id: 'marketing_automation.campaigns.approve',
+    title: 'Approve or request changes on campaign revisions',
+    module: 'marketing_automation',
+    dependsOn: ['marketing_automation.campaigns.view'],
+  },
+  {
+    id: 'marketing_automation.brands.manage',
+    title: 'Map sales channels to brand kits and sender profiles',
+    module: 'marketing_automation',
+    dependsOn: ['marketing_automation.campaigns.manage'],
+  },
 ]
 
 export default features

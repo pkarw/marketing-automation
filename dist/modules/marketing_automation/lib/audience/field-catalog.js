@@ -107,12 +107,15 @@ export const AUDIENCE_FIELDS = [
         max: 10,
         hintKey: `${key('survey.nps')}.hint`,
     },
+    { path: 'predictive.churnRisk', group: 'predictive', labelKey: key('predictive.churnRisk'), kind: 'text', operators: EXACT },
+    { path: 'predictive.ltvTier', group: 'predictive', labelKey: key('predictive.ltvTier'), kind: 'text', operators: EXACT },
+    { path: 'predictive.nextOrderDays', group: 'predictive', labelKey: key('predictive.nextOrderDays'), kind: 'days', operators: ['<=', '>='] },
     { path: 'customer.locale', group: 'customer', labelKey: key('customer.locale'), kind: 'choice', operators: EXACT, optionSource: 'locales' },
     { path: 'customer.email', group: 'customer', labelKey: key('customer.email'), kind: 'text', operators: ['=', '!=', 'CONTAINS'] },
     { path: 'customer.displayName', group: 'customer', labelKey: key('customer.displayName'), kind: 'text', operators: ['=', '!=', 'CONTAINS'] },
 ];
 export const AUDIENCE_FIELD_GROUPS = [
-    'journey', 'lists', 'deals', 'consent', 'orders', 'value', 'loyalty', 'engagement', 'location', 'survey', 'customer',
+    'journey', 'lists', 'deals', 'consent', 'orders', 'value', 'predictive', 'loyalty', 'engagement', 'location', 'survey', 'customer',
 ];
 /** Exit criteria see `since.*` first. The entry audience does not see those fields at all. */
 export function fieldsForExit(fields = AUDIENCE_FIELDS) {

@@ -40,6 +40,7 @@ import { buildDispatchDeps, logger, readScope } from "./shared.js";
 import type { HandlerContext, JobScope } from "./shared.js";
 import { reportError } from "@open-mercato/telemetry";
 import { readCapabilities } from "../lib/capabilities.js";
+import { takePredictiveDailySnapshot } from "../lib/predictive-snapshots.js";
 // See the note in dispatch.ts: this string must stay a literal.
 export const metadata: WorkerMeta = {
     queue: 'marketing-automation-sweep',
@@ -615,6 +616,14 @@ export default async function handle(job: QueuedJob<SweepJob>, ctx: HandlerConte
     }
     catch (error) {
         logger.warn('[internal] marketing segment snapshots failed', {
+            error: error instanceof Error ? error.message : String(error),
+        });
+    }
+    try {
+        await takePredictiveDailySnapshot(deps.em, scope, deps.now);
+    }
+    catch (error) {
+        logger.warn('[internal] marketing predictive daily snapshot failed', {
             error: error instanceof Error ? error.message : String(error),
         });
     }

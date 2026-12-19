@@ -23,6 +23,8 @@ import { useT } from '@open-mercato/shared/lib/i18n/context'
 import { useMarketingMutation, useLockedMarketingMutation } from '../../../components/useMarketingMutation'
 import { useOrganizationScopeVersion } from '@open-mercato/shared/lib/frontend/useOrganizationScope'
 import { formatDateTime } from '@open-mercato/shared/lib/time'
+import { CAMPAIGNS_TABS, MarketingSubNav } from '../../../components/MarketingSubNav'
+import { BrandSwitcher } from '../../../components/BrandSwitcher'
 
 
 type CampaignRow = {
@@ -391,6 +393,8 @@ export default function CampaignsListPage() {
   return (
     <Page>
       <PageBody>
+        <BrandSwitcher />
+        <MarketingSubNav items={CAMPAIGNS_TABS} />
         <div className="mb-3 flex flex-wrap items-center justify-end gap-2">
           {selectedIds.length > 0 ? (
             <>

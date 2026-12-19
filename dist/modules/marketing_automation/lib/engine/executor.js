@@ -203,6 +203,17 @@ export async function executeRun(run, steps, policy, deps, effects) {
                 stepLog.push(outcome(step, 'skipped', now, 'unsubscribed'));
                 continue;
             }
+            const purpose = typeof step.params?.purpose === 'string' ? step.params.purpose : 'promotional';
+            if (effects.isHoldoutHeld && await effects.isHoldoutHeld(run.subjectEntityId, purpose)) {
+                await effects.recordSend({
+                    channel: handler.channel,
+                    status: 'suppressed',
+                    stepId: step.id,
+                    suppressionReason: 'holdout',
+                });
+                stepLog.push(outcome(step, 'skipped', now, 'holdout'));
+                continue;
+            }
             /**
              * The recipient's own instructions, read once for both checks below.
              *

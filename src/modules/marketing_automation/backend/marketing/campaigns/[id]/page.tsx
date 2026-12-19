@@ -57,6 +57,8 @@ import type { CampaignDefinition, CampaignStep } from '../../../../lib/engine/ty
 import type { CampaignTriggerInput } from '../../../../data/validators'
 import { readApiErrorField } from '../../../../components/apiError'
 import { campaignTabs, MarketingSubNav } from '../../../../components/MarketingSubNav'
+import { ApprovalStatusBar } from '../../../../components/ApprovalStatusBar'
+import { BrandSwitcher } from '../../../../components/BrandSwitcher'
 import { StepQuickAddPopover } from '../../../../components/StepQuickAddPopover'
 import { useCanvasHistory } from '../../../../components/canvas/useCanvasHistory'
 import { StepPaletteSidebar } from '../../../../components/canvas/StepPaletteSidebar'
@@ -1062,7 +1064,9 @@ export default function CampaignEditorPage({ params }: { params?: { id?: string 
   return (
     <Page>
       <PageBody>
+        <BrandSwitcher />
         <MarketingSubNav items={campaignTabs(campaignId)} />
+        <ApprovalStatusBar resourceType="campaign" resourceId={campaignId} />
         <AiReviewBanner
           kind="campaign"
           id={campaignId}

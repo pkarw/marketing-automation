@@ -110,6 +110,8 @@ const updateForm: CommandHandler<z.infer<typeof updateSchema>, {
         if (input.staticListId !== undefined)
             row.staticListId = input.staticListId;
         await em.flush();
+        const { invalidateApprovalOnEdit } = await import("../lib/approvals.js");
+        await invalidateApprovalOnEdit(em, scope, 'form', row.id);
         return { id: row.id };
     },
 };
@@ -135,6 +137,16 @@ const publishForm: CommandHandler<{
             if (!subject.includes('{{doi.confirmUrl}}') && !doc.includes('{{doi.confirmUrl}}')) {
                 throw new CrudHttpError(400, { error: 'The confirmation mail must include {{doi.confirmUrl}}', code: 'marketing_automation.validation.doiLinkMissing' });
             }
+        }
+        const { assertPublishAllowed } = await import("../lib/approvals.js");
+        try {
+            await assertPublishAllowed(em, ctx.container, scope, 'form', row.id);
+        }
+        catch (error) {
+            throw new CrudHttpError(409, {
+                error: error instanceof Error ? error.message : 'Publishing requires approval',
+                code: 'marketing_automation.approvals.publishBlocked',
+            });
         }
         row.status = 'published';
         row.reviewedAt = new Date();

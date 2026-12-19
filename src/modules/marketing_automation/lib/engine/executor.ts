@@ -157,6 +157,12 @@ export type ExecutorSideEffects<TDeps> = {
    */
   isChannelSuppressed(subjectEntityId: string | null | undefined, channel: string): Promise<boolean>
   /**
+   * Whether an active holdout holds this subject out of PROMOTIONAL sends.
+   *
+   * Optional so existing tests keep compiling. Transactional, DOI and service mail never consult it.
+   */
+  isHoldoutHeld?(subjectEntityId: string | null | undefined, purpose?: string | null): Promise<boolean>
+  /**
    * What the recipient asked for themselves: their own cap and any pause.
    *
    * A separate effect from the policy because it is the CUSTOMER's instruction rather than the campaign's
@@ -402,6 +408,18 @@ export async function executeRun<TDeps>(
           suppressionReason: 'unsubscribed',
         })
         stepLog.push(outcome(step, 'skipped', now, 'unsubscribed'))
+        continue
+      }
+
+      const purpose = typeof step.params?.purpose === 'string' ? step.params.purpose : 'promotional'
+      if (effects.isHoldoutHeld && await effects.isHoldoutHeld(run.subjectEntityId, purpose)) {
+        await effects.recordSend({
+          channel: handler.channel,
+          status: 'suppressed',
+          stepId: step.id,
+          suppressionReason: 'holdout',
+        })
+        stepLog.push(outcome(step, 'skipped', now, 'holdout'))
         continue
       }
 

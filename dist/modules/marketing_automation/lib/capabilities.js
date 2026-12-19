@@ -1,4 +1,4 @@
-import { CATALOG_PRODUCTS, CUSTOMER_USERS, PROMOTIONS, SALES_ORDERS, USER_DEVICES, WARRANTY_CLAIMS, } from "./external/tables.js";
+import { CATALOG_PRODUCTS, CUSTOMER_USERS, PROMOTIONS, SALES_ORDERS, USER_DEVICES, WARRANTY_CLAIMS, SALES_CHANNELS, COMMUNICATION_CHANNELS, USER_TASKS, } from "./external/tables.js";
 const PROBES = {
     sales: SALES_ORDERS,
     catalog: CATALOG_PRODUCTS,
@@ -11,6 +11,12 @@ const PROBES = {
     warranty_claims: WARRANTY_CLAIMS,
     customer_groups: 'customer_groups',
     push_notifications: USER_DEVICES,
+    sales_channels: SALES_CHANNELS,
+    communication_channels: COMMUNICATION_CHANNELS,
+    workflows: USER_TASKS,
+    currencies: 'exchange_rates',
+    audit_logs: 'action_logs',
+    notifications: 'notifications',
 };
 let cached = null;
 let inFlight = null;
@@ -31,6 +37,12 @@ function emptyCapabilities() {
         warranty_claims: false,
         customer_groups: false,
         push_notifications: false,
+        sales_channels: false,
+        communication_channels: false,
+        workflows: false,
+        currencies: false,
+        audit_logs: false,
+        notifications: false,
     };
 }
 async function probe(em) {

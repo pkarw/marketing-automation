@@ -100,6 +100,8 @@ export async function GET(req: Request) {
   ])
 
   const row = await em.findOne(MarketingContactPreference, { ...scope, subjectEntityId })
+  const { listBrandMappings } = await import('../../../lib/brands.js')
+  const brands = await listBrandMappings(em, scope)
   return NextResponse.json({
     ok: true,
     /**
@@ -115,6 +117,7 @@ export async function GET(req: Request) {
       subscribedTopicListIds: row?.subscribedTopicListIds ?? [],
     },
     limits: { maxPerWeek: MAX_PER_WEEK, maxPauseDays: MAX_PAUSE_DAYS },
+    brands: brands.switcherVisible ? brands.channels.map((channel) => ({ salesChannelId: channel.salesChannelId, name: channel.name })) : [],
   })
 }
 
@@ -125,6 +128,8 @@ const patchSchema = z.object({
   snoozeDays: z.number().int().min(0).max(30).nullable().optional(),
   preferredLocale: z.string().trim().max(10).nullable().optional(),
   subscribedTopicListIds: z.array(z.string().uuid()).max(50).optional(),
+  salesChannelId: z.string().uuid().nullable().optional(),
+  unsubscribeAllBrands: z.boolean().optional(),
 })
 
 export async function PATCH(req: Request) {
@@ -138,6 +143,16 @@ export async function PATCH(req: Request) {
   const container = await createRequestContainer()
   const em = container.resolve<EntityManager>('em')
   const now = new Date()
+  if (parsed.data.unsubscribeAllBrands) {
+    await recordConsent(em, {
+      scope,
+      subjectEntityId,
+      channel: 'email',
+      state: 'unsubscribed',
+      source: 'customer',
+      now,
+    })
+  }
   if (parsed.data.consentEmail !== undefined) {
     await recordConsent(em, {
       scope,

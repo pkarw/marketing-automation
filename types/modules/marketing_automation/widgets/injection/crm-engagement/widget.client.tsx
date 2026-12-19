@@ -67,6 +67,34 @@ type Engagement = {
         href?: string | null;
         kind?: string;
     } | null;
+    holdout?: {
+        active: boolean;
+        name: string;
+        endsAt: string | null;
+        bucket: string | null;
+    } | null;
+    predictive?: {
+        collecting?: boolean;
+        contact?: {
+            projectedLtv?: number | null;
+            churnRisk?: string;
+            why?: string[];
+            nextOrderDays?: number | null;
+        };
+        sto?: {
+            hour: number | null;
+            confidence: string;
+            explanation: string;
+            filteredMppOpens: number;
+        };
+    } | null;
+    brands?: {
+        switcherVisible?: boolean;
+        channels?: Array<{
+            salesChannelId: string;
+            name: string;
+        }>;
+    };
 };
 function roleLabel(t: (key: string, fallback: string) => string, role: string | null): string {
     if (!role)
@@ -134,6 +162,12 @@ export default function CrmEngagementWidget({ context, }: InjectionWidgetCompone
     const sms = data.consent.find((row) => row.channel === 'sms');
     return (<div className="space-y-4">
       {data.entityType === 'deal' && data.openDeal ? (<Alert status="warning"><AlertDescription>{t('marketing_automation.crmWidget.dealGuard', 'Smart Guard can pause promotional marketing for people on this deal.')}</AlertDescription></Alert>) : null}
+      {data.holdout?.active ? (<StatusBadge variant="warning">{t('marketing_automation.crmWidget.holdout', 'Holdout')}: {data.holdout.name}{data.holdout.endsAt ? ` (${data.holdout.endsAt.slice(0, 10)})` : ''}</StatusBadge>) : null}
+      {data.predictive ? (<div className="rounded-lg border p-4 text-sm">
+          <div className="font-medium">{t('marketing_automation.predictive.crmTitle', 'Prediction and send time')}</div>
+          {data.predictive.collecting ? (<p>{t('marketing_automation.predictive.insufficient_history', 'Not enough history yet')}</p>) : (<p>{t('marketing_automation.predictive.ltv', 'Projected 12-month LTV')}: {data.predictive.contact?.projectedLtv ?? '—'} · {data.predictive.contact?.churnRisk}</p>)}
+          {data.predictive.sto ? <p className="mt-2 text-muted-foreground">{data.predictive.sto.explanation}</p> : null}
+        </div>) : null}
       {data.serviceGuard?.active ? (<Alert status="warning">
           <AlertDescription>
             {t('marketing_automation.guards.serviceGuard.activeBadge', 'Service Guard active')}

@@ -8,6 +8,9 @@ import { MarketingCampaign, MarketingCampaignRun, MarketingConsent, MarketingCus
 import { loadBuyingGroup } from "../../../lib/buying-group.js";
 import { isMissingRelation, loadSubjectDealFacts, subjectHasOpenDeal } from "../../../lib/crm/deal-read.js";
 import { CUSTOMER_DEAL_PEOPLE, CUSTOMER_ENTITIES, CUSTOMER_PERSON_COMPANY_LINKS } from "../../../lib/external/tables.js";
+import { resolveHoldoutSuppression } from "../../../lib/holdout.js";
+import { loadContactPredictive } from "../../../lib/analytics/predictive-read.js";
+import { listBrandMappings } from "../../../lib/brands.js";
 const routeMetadata = {
     GET: { requireAuth: true, requireFeatures: ['marketing_automation.runs.view'] },
 };
@@ -149,6 +152,11 @@ export async function GET(req) {
             const cases = await loadOpenServiceCases(em, { tenantId: auth.tenantId, organizationId }, personId);
             return cases[0] ? { active: true, label: cases[0].label, href: cases[0].href, kind: cases[0].kind } : { active: false };
         })(),
+        holdout: await resolveHoldoutSuppression(em, scope, people[0], new Date(), { purpose: 'promotional' }).then((result) => (result.holdout
+            ? { active: result.held || result.bucket === 'holdout', name: result.holdout.name, endsAt: result.holdout.endsAt?.toISOString() ?? null, bucket: result.bucket }
+            : null)),
+        predictive: people[0] ? await loadContactPredictive(em, scope, people[0]) : null,
+        brands: await listBrandMappings(em, scope),
         salesReplyPauses: pauses.map((row) => ({
             runId: row.runId,
             campaignId: row.campaignId,

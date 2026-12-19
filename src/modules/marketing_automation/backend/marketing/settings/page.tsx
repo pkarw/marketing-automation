@@ -46,6 +46,9 @@ type Settings = {
     formDays: number
     revenueMode: 'net_paid' | 'gross_placed'
   }
+  enterpriseReview?: boolean
+  requireDifferentReviewer?: boolean
+  approvalsWorkflowBridge?: boolean
   salesReplyAutoPauseConfig?: {
     enabled: boolean
     scope: 'person' | 'company'
@@ -240,6 +243,21 @@ export default function MarketingSettingsPage() {
               {t('marketing_automation.settings.legacyConsent', 'This organization was upgraded from v0.1.0. People with no recorded email consent can still be emailed. Switch strict opt-in on if that is no longer what you want.')}
             </div>
           ) : null}
+          <CheckboxField
+            checked={settings.enterpriseReview === true}
+            onCheckedChange={(checked) => setSettings({ ...settings, enterpriseReview: checked === true })}
+            label={t('marketing_automation.settings.enterpriseReview', 'Enterprise Review: require approval before publishing')}
+          />
+          <CheckboxField
+            checked={settings.requireDifferentReviewer === true}
+            onCheckedChange={(checked) => setSettings({ ...settings, requireDifferentReviewer: checked === true })}
+            label={t('marketing_automation.settings.requireDifferentReviewer', 'The author cannot approve their own campaign')}
+          />
+          <CheckboxField
+            checked={settings.approvalsWorkflowBridge === true}
+            onCheckedChange={(checked) => setSettings({ ...settings, approvalsWorkflowBridge: checked === true })}
+            label={t('marketing_automation.settings.workflowsBridge', 'Also create approval tasks in Workflows when that module is available')}
+          />
           <CheckboxField
             checked={settings.unrecordedConsentAllowsSending === true}
             onCheckedChange={(checked) => setSettings({ ...settings, unrecordedConsentAllowsSending: checked === true })}

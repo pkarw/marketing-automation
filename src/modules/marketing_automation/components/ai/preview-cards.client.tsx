@@ -40,7 +40,7 @@ function HitlDiff({ diff }: { diff?: Diff }) {
 
 export function CampaignPreviewCard({ payload }: AiUiPartProps) {
   const t = useT()
-  const data = (payload ?? {}) as { name?: string; triggerLabel?: string; estimatedAudience?: number; stepsPreview?: Array<{ index: number; label: string; type?: string }>; serviceGuard?: boolean; diff?: Diff; reviewUrl?: string }
+  const data = (payload ?? {}) as { name?: string; triggerLabel?: string; estimatedAudience?: number; stepsPreview?: Array<{ index: number; label: string; type?: string }>; serviceGuard?: boolean; diff?: Diff; reviewUrl?: string; brandName?: string; approvalStatus?: string }
   const types = new Set((data.stepsPreview ?? []).map((step) => step.type ?? step.label))
   return (
     <CardShell title={data.name ?? t('marketing_automation.aiCards.campaign', 'Campaign draft')} badge={t('marketing_automation.aiCards.draft', 'Draft — a person must enable')} href={data.reviewUrl ?? '/backend/marketing/campaigns'} cta={t('marketing_automation.aiCards.openStudio', 'Open in Studio')}>
@@ -51,6 +51,8 @@ export function CampaignPreviewCard({ payload }: AiUiPartProps) {
         {types.has('send_portal_message') ? <StatusBadge variant="neutral">{t('marketing_automation.aiCards.portal', 'Portal banner')}</StatusBadge> : null}
         {types.has('notify_staff_push') ? <StatusBadge variant="neutral">{t('marketing_automation.aiCards.staffPush', 'Staff push')}</StatusBadge> : null}
         {data.serviceGuard === true ? <StatusBadge variant="warning">{t('marketing_automation.aiCards.serviceGuard', 'Service Guard on')}</StatusBadge> : null}
+        {data.brandName ? <StatusBadge variant="neutral">{data.brandName}</StatusBadge> : null}
+        {data.approvalStatus ? <StatusBadge variant="warning">{data.approvalStatus}</StatusBadge> : null}
       </div>
       <HitlDiff diff={data.diff} />
     </CardShell>
@@ -90,6 +92,28 @@ export function SegmentPreviewCard({ payload }: AiUiPartProps) {
       {(data.matchedCount ?? 0) === 0 ? <Alert status="warning"><AlertDescription>{t('marketing_automation.aiCards.zeroMatch', '0 matching contacts — check the conditions before using this in a campaign.')}</AlertDescription></Alert> : <p>{t('marketing_automation.aiCards.audience', 'Audience')}: {data.matchedCount}{typeof data.totalContacts === 'number' ? ` / ${data.totalContacts}` : ''}</p>}
       <div className="mt-2 flex flex-wrap gap-1">{(data.rulePills ?? []).map((pill) => <StatusBadge key={pill} variant="neutral">{pill}</StatusBadge>)}</div>
       <HitlDiff diff={data.diff} />
+    </CardShell>
+  )
+}
+
+export function HoldoutLiftCard({ payload }: AiUiPartProps) {
+  const t = useT()
+  const data = (payload ?? {}) as { treatedPerContact?: number; holdoutPerContact?: number; test?: { significant?: boolean; pValue?: number | null }; unassigned?: { guestShare?: number }; reviewUrl?: string }
+  return (
+    <CardShell title={t('marketing_automation.aiCards.holdoutLift', 'Holdout lift')} badge={data.test?.significant ? t('marketing_automation.experiments.lift.significant', 'Statistically significant (95%)') : t('marketing_automation.experiments.lift.collecting', 'Collecting data')} href={data.reviewUrl ?? '/backend/marketing/experiments'} cta={t('marketing_automation.aiCards.openHoldout', 'Open holdout dashboard')}>
+      <p>{t('marketing_automation.experiments.treated', 'Treated')}: {data.treatedPerContact ?? '—'}</p>
+      <p>{t('marketing_automation.experiments.holdout', 'Holdout')}: {data.holdoutPerContact ?? '—'}</p>
+      <p>{t('marketing_automation.experiments.unassigned_bucket.title', 'Default / Unassigned')}: {Math.round((data.unassigned?.guestShare ?? 0) * 100)}%</p>
+    </CardShell>
+  )
+}
+
+export function ApprovalReviewCard({ payload }: AiUiPartProps) {
+  const t = useT()
+  const data = (payload ?? {}) as { id?: string; reviewUrl?: string; status?: string }
+  return (
+    <CardShell title={t('marketing_automation.aiCards.approvalReview', 'Approval review')} badge={data.status ?? 'in_review'} href={data.reviewUrl ?? '/backend/marketing/approvals'} cta={t('marketing_automation.aiCards.openReviewer', 'Open in reviewer panel')}>
+      <p>{t('marketing_automation.aiCards.humanApproves', 'A person must approve this revision. The assistant cannot approve or release it.')}</p>
     </CardShell>
   )
 }

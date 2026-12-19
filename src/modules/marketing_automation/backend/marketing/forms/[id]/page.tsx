@@ -17,6 +17,7 @@ import { useT } from '@open-mercato/shared/lib/i18n/context'
 import { useBrandKit } from '../../../../components/email/useBrandKit'
 import { BrandKitLogo } from '../../../../components/BrandKitLogo'
 import { ACQUISITION_TABS, MarketingSubNav } from '../../../../components/MarketingSubNav'
+import { ApprovalStatusBar } from '../../../../components/ApprovalStatusBar'
 import { useMarketingMutation } from '../../../../components/useMarketingMutation'
 import { MediaPickerDialog } from '../../../../components/email/MediaPickerDialog'
 
@@ -82,6 +83,7 @@ export default function FormStudioPage({ params }: { params: { id: string } }) {
     <Page>
       <PageBody>
         <MarketingSubNav items={ACQUISITION_TABS} />
+        <ApprovalStatusBar resourceType="form" resourceId={params.id} />
         <div className="mb-4 flex items-center justify-between">
           <h1 className="text-lg font-semibold">{form.title} · {form.status}</h1>
           <div className="flex gap-2">

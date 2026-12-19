@@ -6,6 +6,9 @@ import {
   SALES_ORDERS,
   USER_DEVICES,
   WARRANTY_CLAIMS,
+  SALES_CHANNELS,
+  COMMUNICATION_CHANNELS,
+  USER_TASKS,
 } from './external/tables.js'
 
 /**
@@ -26,6 +29,12 @@ export type MarketingCapabilities = {
   warranty_claims: boolean
   customer_groups: boolean
   push_notifications: boolean
+  sales_channels: boolean
+  communication_channels: boolean
+  workflows: boolean
+  currencies: boolean
+  audit_logs: boolean
+  notifications: boolean
 }
 
 const PROBES: Record<keyof MarketingCapabilities, string> = {
@@ -40,6 +49,12 @@ const PROBES: Record<keyof MarketingCapabilities, string> = {
   warranty_claims: WARRANTY_CLAIMS,
   customer_groups: 'customer_groups',
   push_notifications: USER_DEVICES,
+  sales_channels: SALES_CHANNELS,
+  communication_channels: COMMUNICATION_CHANNELS,
+  workflows: USER_TASKS,
+  currencies: 'exchange_rates',
+  audit_logs: 'action_logs',
+  notifications: 'notifications',
 }
 
 let cached: MarketingCapabilities | null = null
@@ -63,6 +78,12 @@ function emptyCapabilities(): MarketingCapabilities {
     warranty_claims: false,
     customer_groups: false,
     push_notifications: false,
+    sales_channels: false,
+    communication_channels: false,
+    workflows: false,
+    currencies: false,
+    audit_logs: false,
+    notifications: false,
   }
 }
 

@@ -54,6 +54,16 @@ const ALLOWED_TOOLS = [
     'marketing_automation.media.search',
     'marketing_automation.portal_messages.list',
     'marketing_automation.preferences.get_contact',
+    'marketing_automation.create_holdout_draft',
+    'marketing_automation.get_holdout_lift',
+    'marketing_automation.get_cohort_retention',
+    'marketing_automation.get_predictive_summary',
+    'marketing_automation.create_predictive_segment',
+    'marketing_automation.get_sto_explanation',
+    'marketing_automation.run_preflight_guardrails',
+    'marketing_automation.submit_for_review',
+    'marketing_automation.get_approval_status',
+    'marketing_automation.list_brands',
 ];
 const SYSTEM_PROMPT = [
     'ROLE',
