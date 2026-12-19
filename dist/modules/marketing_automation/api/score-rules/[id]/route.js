@@ -1,3 +1,5 @@
+import { marketingErrorSchema, marketingJsonResponseSchema } from "../../openapi.js";
+import { z } from "zod";
 import { organizationScopeRequiredResponse, resolveActiveOrganizationId } from "@open-mercato/shared/lib/auth/organizationScope";
 import { NextResponse } from "next/server";
 import { getAuthFromRequest } from "@open-mercato/shared/lib/auth/server";
@@ -132,17 +134,46 @@ export async function DELETE(req) {
     return commandJsonResponse(executed.result, 200, executed.logEntry);
 }
 export const openApi = {
-    GET: { summary: 'Read a score rule', tags: ['Marketing Automation'], responses: { 200: { description: 'The rule' } } },
-    PUT: {
-        summary: 'Update a score rule',
-        description: 'Queues a pass that applies the change to every customer.',
-        tags: ['Marketing Automation'],
-        responses: { 200: { description: 'Updated' }, 400: { description: 'Invalid' }, 409: { description: 'Changed since it was read' } },
-    },
-    DELETE: {
-        summary: 'Remove a score rule',
-        description: 'Soft delete. The pass it queues takes the rule\'s points back from everybody who had them.',
-        tags: ['Marketing Automation'],
-        responses: { 200: { description: 'Removed' } },
+    tag: 'Marketing Automation',
+    summary: "Read score-rules/id",
+    pathParams: z.object({ "id": z.string().min(1) }),
+    methods: {
+        GET: {
+            summary: "Read a score rule",
+            tags: ['Marketing Automation'],
+            responses: [{ status: 200, description: 'Success', schema: marketingJsonResponseSchema }],
+            errors: [
+                { status: 400, description: 'Error', schema: marketingErrorSchema },
+                { status: 401, description: 'Error', schema: marketingErrorSchema },
+                { status: 403, description: 'Error', schema: marketingErrorSchema },
+                { status: 404, description: 'Error', schema: marketingErrorSchema },
+                { status: 409, description: 'Error', schema: marketingErrorSchema },
+            ],
+        },
+        PUT: {
+            summary: "Update a score rule",
+            tags: ['Marketing Automation'],
+            requestBody: { contentType: 'application/json', schema: scoreRuleUpdateSchema },
+            responses: [{ status: 200, description: 'Success', schema: marketingJsonResponseSchema }],
+            errors: [
+                { status: 400, description: 'Error', schema: marketingErrorSchema },
+                { status: 401, description: 'Error', schema: marketingErrorSchema },
+                { status: 403, description: 'Error', schema: marketingErrorSchema },
+                { status: 404, description: 'Error', schema: marketingErrorSchema },
+                { status: 409, description: 'Error', schema: marketingErrorSchema },
+            ],
+        },
+        DELETE: {
+            summary: "Remove a score rule",
+            tags: ['Marketing Automation'],
+            responses: [{ status: 200, description: 'Success', schema: marketingJsonResponseSchema }],
+            errors: [
+                { status: 400, description: 'Error', schema: marketingErrorSchema },
+                { status: 401, description: 'Error', schema: marketingErrorSchema },
+                { status: 403, description: 'Error', schema: marketingErrorSchema },
+                { status: 404, description: 'Error', schema: marketingErrorSchema },
+                { status: 409, description: 'Error', schema: marketingErrorSchema },
+            ],
+        },
     },
 };

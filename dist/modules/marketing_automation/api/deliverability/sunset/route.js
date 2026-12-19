@@ -1,3 +1,4 @@
+import { marketingErrorSchema, marketingJsonResponseSchema } from "../../openapi.js";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getAuthFromRequest } from "@open-mercato/shared/lib/auth/server";
@@ -73,3 +74,30 @@ export async function PUT(req) {
     const response = await GET(req);
     return commandJsonResponse(await response.json(), response.status, executed.logEntry);
 }
+export const openApi = {
+    tag: 'Marketing Automation',
+    summary: "Read deliverability/sunset",
+    methods: {
+        GET: {
+            summary: "Read deliverability/sunset",
+            tags: ['Marketing Automation'],
+            responses: [{ status: 200, description: 'Success', schema: marketingJsonResponseSchema }],
+            errors: [
+                { status: 400, description: 'Error', schema: marketingErrorSchema },
+                { status: 401, description: 'Error', schema: marketingErrorSchema },
+                { status: 403, description: 'Error', schema: marketingErrorSchema },
+            ],
+        },
+        PUT: {
+            summary: "Replace deliverability/sunset",
+            tags: ['Marketing Automation'],
+            requestBody: { contentType: 'application/json', schema: bodySchema },
+            responses: [{ status: 200, description: 'Success', schema: marketingJsonResponseSchema }],
+            errors: [
+                { status: 400, description: 'Error', schema: marketingErrorSchema },
+                { status: 401, description: 'Error', schema: marketingErrorSchema },
+                { status: 403, description: 'Error', schema: marketingErrorSchema },
+            ],
+        },
+    },
+};

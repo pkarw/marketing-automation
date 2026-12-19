@@ -1,3 +1,5 @@
+import type { OpenApiRouteDoc } from "@open-mercato/shared/lib/openapi/types";
+import { marketingErrorSchema, marketingJsonResponseSchema } from "../../../openapi.js";
 import { NextResponse } from "next/server";
 import { organizationScopeRequiredResponse, resolveActiveOrganizationId } from "@open-mercato/shared/lib/auth/organizationScope";
 import { z } from "zod";
@@ -112,11 +114,22 @@ export async function POST(req: Request) {
         sent: false,
     });
 }
-export const openApi = {
-    POST: {
-        summary: 'Dry-run a campaign against one subject',
-        description: 'Reports whether the subject matches the audience and what the step plan would be, sending nothing. Uses the same evaluator and planner as the engine.',
-        tags: ['Marketing Automation'],
-        responses: { 200: { description: 'The dry-run report' }, 404: { description: 'Not found' } },
+export const openApi: OpenApiRouteDoc = {
+    tag: 'Marketing Automation',
+    summary: "Create or run campaigns/id/test-dispatch",
+    pathParams: z.object({ "id": z.string().min(1) }),
+    methods: {
+        POST: {
+            summary: "Dry-run a campaign against one subject",
+            tags: ['Marketing Automation'],
+            requestBody: { contentType: 'application/json', schema: bodySchema },
+            responses: [{ status: 200, description: 'Success', schema: marketingJsonResponseSchema }],
+            errors: [
+                { status: 400, description: 'Error', schema: marketingErrorSchema },
+                { status: 401, description: 'Error', schema: marketingErrorSchema },
+                { status: 403, description: 'Error', schema: marketingErrorSchema },
+                { status: 404, description: 'Error', schema: marketingErrorSchema },
+            ],
+        },
     },
 };

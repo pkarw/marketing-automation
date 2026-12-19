@@ -1,3 +1,6 @@
+import type { OpenApiRouteDoc } from "@open-mercato/shared/lib/openapi/types";
+import { marketingErrorSchema, marketingJsonResponseSchema } from "../../openapi.js";
+import { z } from "zod";
 import { NextResponse } from "next/server";
 import { organizationScopeRequiredResponse, resolveActiveOrganizationId } from "@open-mercato/shared/lib/auth/organizationScope";
 import { getAuthFromRequest } from "@open-mercato/shared/lib/auth/server";
@@ -99,16 +102,32 @@ export async function DELETE(req: Request) {
         return commandErrorResponse(error);
     }
 }
-export const openApi = {
-    GET: {
-        summary: 'Get a campaign with its full authored graph',
-        tags: ['Marketing Automation'],
-        responses: { 200: { description: 'The campaign, its triggers and its definition' }, 404: { description: 'Not found' } },
-    },
-    DELETE: {
-        summary: 'Delete a campaign',
-        description: 'Soft-deletes the campaign and disables it, so customers parked mid-journey stop instead of continuing.',
-        tags: ['Marketing Automation'],
-        responses: { 200: { description: 'Deleted' }, 404: { description: 'Not found' } },
+export const openApi: OpenApiRouteDoc = {
+    tag: 'Marketing Automation',
+    summary: "Read campaigns/id",
+    pathParams: z.object({ "id": z.string().min(1) }),
+    methods: {
+        GET: {
+            summary: "Get a campaign with its full authored graph",
+            tags: ['Marketing Automation'],
+            responses: [{ status: 200, description: 'Success', schema: marketingJsonResponseSchema }],
+            errors: [
+                { status: 400, description: 'Error', schema: marketingErrorSchema },
+                { status: 401, description: 'Error', schema: marketingErrorSchema },
+                { status: 403, description: 'Error', schema: marketingErrorSchema },
+                { status: 404, description: 'Error', schema: marketingErrorSchema },
+            ],
+        },
+        DELETE: {
+            summary: "Delete a campaign",
+            tags: ['Marketing Automation'],
+            responses: [{ status: 200, description: 'Success', schema: marketingJsonResponseSchema }],
+            errors: [
+                { status: 400, description: 'Error', schema: marketingErrorSchema },
+                { status: 401, description: 'Error', schema: marketingErrorSchema },
+                { status: 403, description: 'Error', schema: marketingErrorSchema },
+                { status: 404, description: 'Error', schema: marketingErrorSchema },
+            ],
+        },
     },
 };

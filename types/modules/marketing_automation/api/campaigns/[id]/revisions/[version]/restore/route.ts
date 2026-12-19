@@ -1,3 +1,6 @@
+import type { OpenApiRouteDoc } from "@open-mercato/shared/lib/openapi/types";
+import { marketingErrorSchema, marketingJsonBodySchema, marketingJsonResponseSchema } from "../../../../../openapi.js";
+import { z } from "zod";
 import { NextResponse } from "next/server";
 import { organizationScopeRequiredResponse, resolveActiveOrganizationId } from "@open-mercato/shared/lib/auth/organizationScope";
 import type { EntityManager } from "@mikro-orm/postgresql";
@@ -173,16 +176,22 @@ export async function POST(req: Request) {
         throw error;
     }
 }
-export const openApi = {
-    POST: {
-        summary: 'Restore a saved version of a campaign',
-        description: 'Applies the snapshot through the ordinary save command, so it is validated and version-checked, and becomes a NEW version noted as a restore. Answers 409 if somebody edited the campaign since the caller read it, and 400 with a validation code if the snapshot no longer passes the current rules.',
-        tags: ['Marketing Automation'],
-        responses: {
-            200: { description: 'Restored' },
-            400: { description: 'The snapshot is no longer a valid campaign' },
-            404: { description: 'No such campaign or version' },
-            409: { description: 'Changed since it was read' },
+export const openApi: OpenApiRouteDoc = {
+    tag: 'Marketing Automation',
+    summary: "Create or run campaigns/id/revisions/version/restore",
+    pathParams: z.object({ "id": z.string().min(1), "version": z.string().min(1) }),
+    methods: {
+        POST: {
+            summary: "Restore a saved version of a campaign",
+            tags: ['Marketing Automation'],
+            requestBody: { contentType: 'application/json', schema: marketingJsonBodySchema },
+            responses: [{ status: 200, description: 'Success', schema: marketingJsonResponseSchema }],
+            errors: [
+                { status: 400, description: 'Error', schema: marketingErrorSchema },
+                { status: 401, description: 'Error', schema: marketingErrorSchema },
+                { status: 403, description: 'Error', schema: marketingErrorSchema },
+                { status: 404, description: 'Error', schema: marketingErrorSchema },
+            ],
         },
     },
 };

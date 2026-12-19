@@ -1,3 +1,4 @@
+import { marketingErrorSchema, marketingJsonResponseSchema, marketingPageQuerySchema } from "../openapi.js";
 import { NextResponse } from "next/server";
 import { organizationScopeRequiredResponse, resolveActiveOrganizationId } from "@open-mercato/shared/lib/auth/organizationScope";
 import { getAuthFromRequest } from "@open-mercato/shared/lib/auth/server";
@@ -127,3 +128,20 @@ export async function GET(req) {
         legacyUpgrade: policy.legacyUpgrade,
     });
 }
+export const openApi = {
+    tag: 'Marketing Automation',
+    summary: "Read consents",
+    methods: {
+        GET: {
+            summary: "Read consents",
+            tags: ['Marketing Automation'],
+            query: marketingPageQuerySchema,
+            responses: [{ status: 200, description: 'Success', schema: marketingJsonResponseSchema }],
+            errors: [
+                { status: 400, description: 'Error', schema: marketingErrorSchema },
+                { status: 401, description: 'Error', schema: marketingErrorSchema },
+                { status: 403, description: 'Error', schema: marketingErrorSchema },
+            ],
+        },
+    },
+};

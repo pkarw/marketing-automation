@@ -25,6 +25,12 @@ export function attachOperationHeader(response, logEntry) {
     return response;
 }
 export function commandJsonResponse(body, status, logEntry) {
+    try {
+        markPrimarySticky();
+    }
+    catch {
+        // Read-routing is optional on hosts that have not enabled replicas.
+    }
     return attachOperationHeader(NextResponse.json(body, { status }), logEntry);
 }
 export async function executeMarketingCommand(opts) {

@@ -1,3 +1,5 @@
+import type { OpenApiRouteDoc } from "@open-mercato/shared/lib/openapi/types";
+import { marketingErrorSchema, marketingJsonResponseSchema } from "../openapi.js";
 import { NextResponse } from "next/server";
 import { organizationScopeRequiredResponse, resolveActiveOrganizationId } from "@open-mercato/shared/lib/auth/organizationScope";
 import type { EntityManager } from "@mikro-orm/postgresql";
@@ -47,11 +49,18 @@ export async function GET(req: Request) {
         windowDays: DIGEST_INTERVAL_DAYS,
     });
 }
-export const openApi = {
-    GET: {
-        summary: 'Lead routing: the rep pool, their load and their week',
-        description: 'The same figures the weekly digest notification carries. Requires `customers.people.view`, because it names leads.',
-        tags: ['Marketing Automation'],
-        responses: { 200: { description: 'Reps with their load and recent leads' } },
+export const openApi: OpenApiRouteDoc = {
+    tag: 'Marketing Automation',
+    summary: "Read lead-routing",
+    methods: {
+        GET: {
+            summary: "Lead routing: the rep pool, their load and their week",
+            tags: ['Marketing Automation'],
+            responses: [{ status: 200, description: 'Success', schema: marketingJsonResponseSchema }],
+            errors: [
+                { status: 401, description: 'Error', schema: marketingErrorSchema },
+                { status: 403, description: 'Error', schema: marketingErrorSchema },
+            ],
+        },
     },
 };

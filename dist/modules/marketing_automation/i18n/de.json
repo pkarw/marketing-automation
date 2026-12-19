@@ -2635,5 +2635,18 @@
   "marketing_automation.audit.growth.apply_signal_action": "Auf Wachstumssignal reagieren",
   "marketing_automation.audit.operations.test_send": "Test-E-Mail senden",
   "marketing_automation.audit.operations.webhook_test": "Test-Webhook senden",
-  "marketing_automation.audit.operations.push_test": "Test-Push senden"
+  "marketing_automation.audit.operations.push_test": "Test-Push senden",
+  "marketing_automation.errors.conflictReload": "Jemand anderes hat diesen Datensatz gespeichert. Laden Sie die Seite neu, prüfen Sie die neuere Version und versuchen Sie es erneut.",
+  "marketing_automation.errors.conflictRetry": "Laden Sie diese Seite neu, prüfen Sie die neuere Version und speichern Sie erneut.",
+  "marketing_automation.search.campaign": "Kampagne",
+  "marketing_automation.search.segment": "Zielgruppensegment",
+  "marketing_automation.search.contentBlock": "Inhaltsblock",
+  "marketing_automation.search.scoreRule": "Bewertungsregel",
+  "marketing_automation.search.form": "Formular",
+  "marketing_automation.search.quiz": "Produktquiz",
+  "marketing_automation.search.emailTemplate": "E-Mail-Vorlage",
+  "marketing_automation.search.list": "Statische Liste",
+  "marketing_automation.search.inboundHook": "Eingehender Hook",
+  "marketing_automation.search.holdout": "Holdout-Gruppe",
+  "marketing_automation.search.growth": "Wachstumsbriefing"
 }

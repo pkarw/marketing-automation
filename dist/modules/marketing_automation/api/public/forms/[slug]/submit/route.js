@@ -1,3 +1,4 @@
+import { marketingErrorSchema, marketingJsonResponseSchema } from "../../../../openapi.js";
 import { createHash, randomBytes } from "node:crypto";
 import { NextResponse } from "next/server";
 import { z } from "zod";
@@ -171,3 +172,31 @@ export async function completeSubmission(container, em, scope, form, submission,
         organizationId: scope.organizationId,
     }, { persistent: true });
 }
+export const openApi = {
+    tag: 'Marketing Automation',
+    summary: "Read public/forms/slug/submit",
+    pathParams: z.object({ "slug": z.string().min(1) }),
+    methods: {
+        GET: {
+            summary: "Read public/forms/slug/submit",
+            tags: ['Marketing Automation'],
+            responses: [{ status: 200, description: 'Success', schema: marketingJsonResponseSchema }],
+            errors: [
+                { status: 400, description: 'Error', schema: marketingErrorSchema },
+                { status: 404, description: 'Error', schema: marketingErrorSchema },
+                { status: 429, description: 'Error', schema: marketingErrorSchema },
+            ],
+        },
+        POST: {
+            summary: "Create or run public/forms/slug/submit",
+            tags: ['Marketing Automation'],
+            requestBody: { contentType: 'application/json', schema: submitSchema },
+            responses: [{ status: 200, description: 'Success', schema: marketingJsonResponseSchema }],
+            errors: [
+                { status: 400, description: 'Error', schema: marketingErrorSchema },
+                { status: 404, description: 'Error', schema: marketingErrorSchema },
+                { status: 429, description: 'Error', schema: marketingErrorSchema },
+            ],
+        },
+    },
+};

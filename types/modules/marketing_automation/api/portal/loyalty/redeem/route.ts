@@ -1,3 +1,5 @@
+import type { OpenApiRouteDoc } from "@open-mercato/shared/lib/openapi/types";
+import { marketingErrorSchema, marketingJsonResponseSchema } from "../../../openapi.js";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import type { EntityManager } from "@mikro-orm/postgresql";
@@ -46,3 +48,20 @@ export async function POST(req: Request) {
         return NextResponse.json({ error: result.error }, { status: 400 });
     return NextResponse.json({ code: result.code, availablePoints: result.account.availablePoints });
 }
+export const openApi: OpenApiRouteDoc = {
+    tag: 'Marketing Automation',
+    summary: "Create or run portal/loyalty/redeem",
+    methods: {
+        POST: {
+            summary: "Create or run portal/loyalty/redeem",
+            tags: ['Marketing Automation'],
+            requestBody: { contentType: 'application/json', schema: bodySchema },
+            responses: [{ status: 200, description: 'Success', schema: marketingJsonResponseSchema }],
+            errors: [
+                { status: 400, description: 'Error', schema: marketingErrorSchema },
+                { status: 403, description: 'Error', schema: marketingErrorSchema },
+                { status: 429, description: 'Error', schema: marketingErrorSchema },
+            ],
+        },
+    },
+};

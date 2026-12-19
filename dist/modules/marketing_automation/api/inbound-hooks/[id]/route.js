@@ -1,3 +1,5 @@
+import { marketingErrorSchema, marketingJsonResponseSchema } from "../../openapi.js";
+import { z } from "zod";
 import { NextResponse } from "next/server";
 import { organizationScopeRequiredResponse, resolveActiveOrganizationId } from "@open-mercato/shared/lib/auth/organizationScope";
 import { getAuthFromRequest } from "@open-mercato/shared/lib/auth/server";
@@ -105,15 +107,34 @@ export async function DELETE(req) {
     return commandJsonResponse(executed.result, 200, executed.logEntry);
 }
 export const openApi = {
-    PUT: {
-        summary: 'Rename, revoke or restore an inbound hook',
-        tags: ['Marketing Automation'],
-        responses: { 200: { description: 'The hook' }, 409: { description: 'Changed since it was read' } },
-    },
-    DELETE: {
-        summary: 'Remove an inbound hook',
-        description: 'Soft delete. Revoking is usually what is wanted, since it keeps the record of what the hook received.',
-        tags: ['Marketing Automation'],
-        responses: { 200: { description: 'Removed' } },
+    tag: 'Marketing Automation',
+    summary: "Replace inbound-hooks/id",
+    pathParams: z.object({ "id": z.string().min(1) }),
+    methods: {
+        PUT: {
+            summary: "Rename, revoke or restore an inbound hook",
+            tags: ['Marketing Automation'],
+            requestBody: { contentType: 'application/json', schema: inboundHookUpdateSchema },
+            responses: [{ status: 200, description: 'Success', schema: marketingJsonResponseSchema }],
+            errors: [
+                { status: 400, description: 'Error', schema: marketingErrorSchema },
+                { status: 401, description: 'Error', schema: marketingErrorSchema },
+                { status: 403, description: 'Error', schema: marketingErrorSchema },
+                { status: 404, description: 'Error', schema: marketingErrorSchema },
+                { status: 409, description: 'Error', schema: marketingErrorSchema },
+            ],
+        },
+        DELETE: {
+            summary: "Remove an inbound hook",
+            tags: ['Marketing Automation'],
+            responses: [{ status: 200, description: 'Success', schema: marketingJsonResponseSchema }],
+            errors: [
+                { status: 400, description: 'Error', schema: marketingErrorSchema },
+                { status: 401, description: 'Error', schema: marketingErrorSchema },
+                { status: 403, description: 'Error', schema: marketingErrorSchema },
+                { status: 404, description: 'Error', schema: marketingErrorSchema },
+                { status: 409, description: 'Error', schema: marketingErrorSchema },
+            ],
+        },
     },
 };

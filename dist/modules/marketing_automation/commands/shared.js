@@ -3,6 +3,7 @@ import { deferAfterTransactionCommit } from "@open-mercato/shared/lib/db/afterCo
 import { CrudHttpError } from "@open-mercato/shared/lib/crud/errors";
 import { resolveTranslations } from "@open-mercato/shared/lib/i18n/server";
 import { findOneWithDecryption, findWithDecryption } from "@open-mercato/shared/lib/encryption/find";
+import { markPrimarySticky } from "@open-mercato/shared/lib/db/read-routing";
 /**
  * Tenant + organization for a command write.
  *
@@ -37,15 +38,24 @@ export function commandEm(ctx) {
  * bus transaction with the ActionLog transition.
  */
 export async function withMarketingCommandWrite(ctx, write) {
+    const finish = async (result) => {
+        try {
+            markPrimarySticky();
+        }
+        catch {
+            // Read-routing is optional on hosts that have not enabled replicas.
+        }
+        return result;
+    };
     if (ctx.transactionalEm) {
         await ctx.beforeTransactionalWrite?.(ctx.transactionalEm);
-        return write(ctx.transactionalEm);
+        return finish(await write(ctx.transactionalEm));
     }
     const em = ctx.container.resolve('em').fork();
-    return em.transactional(async (tx) => {
+    return finish(await em.transactional(async (tx) => {
         await ctx.beforeTransactionalWrite?.(tx);
         return write(tx);
-    });
+    }));
 }
 export async function deferMarketingSideEffect(em, notify) {
     await deferAfterTransactionCommit(em, async () => {

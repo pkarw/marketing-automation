@@ -1,3 +1,6 @@
+import type { OpenApiRouteDoc } from '@open-mercato/shared/lib/openapi/types'
+import { marketingErrorSchema, marketingJsonBodySchema } from '../openapi.js'
+import { z } from 'zod'
 import { NextResponse } from 'next/server'
 import type { EntityManager } from '@mikro-orm/postgresql'
 import { createRequestContainer } from '@open-mercato/shared/lib/di/container'
@@ -215,18 +218,28 @@ export async function POST(req: Request) {
   return handle(req, await readComment(req))
 }
 
-export const openApi = {
-  GET: {
-    summary: 'Show the NPS answer back for confirmation',
-    description:
-      'Answers a page showing the score carried inside the signed token, with a Send button and a comment box. Deliberately records nothing: link scanners and gateways fetch every URL in an email, and a GET that stored the score would let them fabricate one — which matters more here than elsewhere, because the score is what win-back audiences target.',
-    tags: ['Marketing Automation'],
-    responses: { 200: { description: 'The confirmation page' }, 400: { description: 'Unusable link' } },
-  },
-  POST: {
-    summary: 'Record an NPS answer',
-    description: 'Stores the signed score along with the optional comment. The score is inside the signature, so a recipient cannot change their answer by editing the URL.',
-    tags: ['Marketing Automation'],
-    responses: { 200: { description: 'Recorded' }, 400: { description: 'Unusable link' }, 404: { description: 'No such survey' } },
+export const openApi: OpenApiRouteDoc = {
+  tag: 'Marketing Automation',
+  summary: "Read survey",
+  methods: {
+    GET: {
+      summary: "Show the NPS answer back for confirmation",
+      tags: ['Marketing Automation'],
+      responses: [{ status: 200, description: 'Success', schema: z.string(), mediaType: 'text/html' }],
+      errors: [
+        { status: 429, description: 'Error', schema: marketingErrorSchema },
+      ],
+    },
+    POST: {
+      summary: "Record an NPS answer",
+      tags: ['Marketing Automation'],
+      requestBody: { contentType: 'application/json', schema: marketingJsonBodySchema },
+      responses: [{ status: 200, description: 'Success', schema: z.string(), mediaType: 'text/html' }],
+      errors: [
+        { status: 400, description: 'Error', schema: marketingErrorSchema },
+        { status: 429, description: 'Error', schema: marketingErrorSchema },
+      ],
+    },
   },
 }
+

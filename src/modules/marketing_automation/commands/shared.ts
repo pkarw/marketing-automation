@@ -6,6 +6,7 @@ import { deferAfterTransactionCommit } from '@open-mercato/shared/lib/db/afterCo
 import { CrudHttpError } from '@open-mercato/shared/lib/crud/errors'
 import { resolveTranslations } from '@open-mercato/shared/lib/i18n/server'
 import { findOneWithDecryption, findWithDecryption } from '@open-mercato/shared/lib/encryption/find'
+import { markPrimarySticky } from '@open-mercato/shared/lib/db/read-routing'
 
 export type MarketingScope = { tenantId: string; organizationId: string }
 
@@ -59,15 +60,23 @@ export async function withMarketingCommandWrite<T>(
   ctx: CommandRuntimeContext,
   write: (em: EntityManager) => Promise<T>,
 ): Promise<T> {
+  const finish = async (result: T): Promise<T> => {
+    try {
+      markPrimarySticky()
+    } catch {
+      // Read-routing is optional on hosts that have not enabled replicas.
+    }
+    return result
+  }
   if (ctx.transactionalEm) {
     await ctx.beforeTransactionalWrite?.(ctx.transactionalEm)
-    return write(ctx.transactionalEm)
+    return finish(await write(ctx.transactionalEm))
   }
   const em = ctx.container.resolve<EntityManager>('em').fork()
-  return em.transactional(async (tx) => {
+  return finish(await em.transactional(async (tx) => {
     await ctx.beforeTransactionalWrite?.(tx)
     return write(tx)
-  })
+  }))
 }
 
 export async function deferMarketingSideEffect(

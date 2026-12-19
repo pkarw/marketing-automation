@@ -46,6 +46,7 @@ export default function MarketingPreferencesPage() {
     const [notLinked, setNotLinked] = React.useState(false);
     const [saving, setSaving] = React.useState(false);
     const [saved, setSaved] = React.useState(false);
+    const [conflictError, setConflictError] = React.useState<string | null>(null);
     const load = React.useCallback(async () => {
         setLoading(true);
         setLoadFailed(false);
@@ -75,8 +76,11 @@ export default function MarketingPreferencesPage() {
         pauseDays?: number | null;
         locale?: string | null;
     }) => {
+        if (saving)
+            return;
         setSaving(true);
         setSaved(false);
+        setConflictError(null);
         try {
             const response = await apiCallOrThrow<Answer>(PREFERENCES_PATH, {
                 method: 'PUT',
@@ -87,8 +91,16 @@ export default function MarketingPreferencesPage() {
                 setAnswer({ ...answer, ...response.result });
             setSaved(true);
         }
-        catch {
-            setLoadFailed(true);
+        catch (error) {
+            const status = error && typeof error === 'object' && 'status' in error ? (error as {
+                status?: number;
+            }).status : undefined;
+            if (status === 409) {
+                setConflictError(t('marketing_automation.errors.conflictReload', 'Somebody else saved this record. Reload the page to see the newer version, then try again.'));
+            }
+            else {
+                setLoadFailed(true);
+            }
         }
         finally {
             setSaving(false);
@@ -121,6 +133,7 @@ export default function MarketingPreferencesPage() {
       </div>
 
       {loadFailed ? <ErrorMessage label={t('marketing_automation.portal.failed', 'Something went wrong. Please try again.')}/> : null}
+      {conflictError ? <ErrorMessage label={conflictError}/> : null}
 
       <div className="space-y-2">
         <Label>{t('marketing_automation.portal.status', 'Marketing emails')}</Label>

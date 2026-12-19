@@ -1,3 +1,5 @@
+import type { OpenApiRouteDoc } from '@open-mercato/shared/lib/openapi/types'
+import { marketingErrorSchema, marketingJsonResponseSchema } from '../../openapi.js'
 import { NextResponse } from 'next/server'
 import type { EntityManager } from '@mikro-orm/postgresql'
 import { createRequestContainer } from '@open-mercato/shared/lib/di/container'
@@ -81,12 +83,19 @@ export async function GET(req: Request) {
   return NextResponse.redirect(claims.target as string, 302)
 }
 
-export const openApi = {
-  GET: {
-    summary: 'Marketing click redirect',
-    description:
-      'Records a click and redirects to the destination carried inside the signed token. Public. Not an open redirect: an unsigned or non-http(s) destination answers 404.',
-    tags: ['Marketing Automation'],
-    responses: { 302: { description: 'Redirect to the signed destination' }, 404: { description: 'Unusable token' } },
+export const openApi: OpenApiRouteDoc = {
+  tag: 'Marketing Automation',
+  summary: "Read track/click",
+  methods: {
+    GET: {
+      summary: "Marketing click redirect",
+      tags: ['Marketing Automation'],
+      responses: [{ status: 200, description: 'Success', schema: marketingJsonResponseSchema }],
+      errors: [
+        { status: 404, description: 'Error', schema: marketingErrorSchema },
+        { status: 429, description: 'Error', schema: marketingErrorSchema },
+      ],
+    },
   },
 }
+

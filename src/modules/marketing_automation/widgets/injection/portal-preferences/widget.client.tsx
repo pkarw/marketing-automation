@@ -17,6 +17,7 @@ export default function PortalPreferencesWidget() {
   const [locale, setLocale] = React.useState('pl')
   const [snoozedUntil, setSnoozedUntil] = React.useState<string | null>(null)
   const [brands, setBrands] = React.useState<Array<{ salesChannelId: string; name: string }>>([])
+  const [saving, setSaving] = React.useState(false)
 
   React.useEffect(() => {
     void apiCall<{ consent?: string | null; portal?: { consentPortal?: string | null; snoozedUntil?: string | null; preferredLocale?: string | null }; brands?: Array<{ salesChannelId: string; name: string }> }>(
@@ -32,12 +33,17 @@ export default function PortalPreferencesWidget() {
   }, [])
 
   const save = (patch: Record<string, unknown>) => {
+    if (saving) return
+    setSaving(true)
     void apiCall('/api/marketing_automation/portal/preferences', {
       method: 'PATCH',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify(patch),
     }).then((result) => {
       if (result.ok) flash(t('marketing_automation.portal.preferences.saved', 'Your communication preferences were saved'), 'success')
+      else if (result.status === 409) flash(t('marketing_automation.errors.conflictReload', 'Somebody else saved this record. Reload the page to see the newer version, then try again.'), 'error')
+    }).finally(() => {
+      setSaving(false)
     })
   }
 
@@ -79,7 +85,7 @@ export default function PortalPreferencesWidget() {
             </div>
           ) : null}
           <p className="text-xs text-muted-foreground">{t('marketing_automation.portal.preferences.transactional', 'Order confirmations, invoices and returns are always sent.')}</p>
-          <Button type="button" onClick={() => save({ consentEmail: email, consentSms: sms, consentPortal: portal, preferredLocale: locale })}>
+          <Button type="button" disabled={saving} onClick={() => save({ consentEmail: email, consentSms: sms, consentPortal: portal, preferredLocale: locale })}>
             {t('marketing_automation.portal.preferences.save', 'Save preferences')}
           </Button>
         </div>

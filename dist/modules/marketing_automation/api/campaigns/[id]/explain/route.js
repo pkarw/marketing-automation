@@ -1,3 +1,4 @@
+import { marketingErrorSchema, marketingJsonResponseSchema } from "../../../openapi.js";
 import { NextResponse } from "next/server";
 import { organizationScopeRequiredResponse, resolveActiveOrganizationId } from "@open-mercato/shared/lib/auth/organizationScope";
 import { z } from "zod";
@@ -209,13 +210,21 @@ export async function POST(req) {
     });
 }
 export const openApi = {
-    POST: {
-        summary: 'Explain whether a named customer would receive this campaign now',
-        description: 'Asks every send gate the same question the engine asks — audience, consent, the customer\'s pause and their own frequency limit, quiet hours, the campaign cap — in the order the engine applies them, and names the one that decided. Reads the same facts the dispatcher reads and calls the same pure functions, so the answer cannot drift from what a send would do. A disabled campaign is reported as the decisive reason, because it is the commonest one. Requires `runs.view`.',
-        tags: ['Marketing Automation'],
-        responses: {
-            200: { description: 'The verdict, and every gate with its detail' },
-            404: { description: 'No such campaign, or no such customer in this organization' },
+    tag: 'Marketing Automation',
+    summary: "Create or run campaigns/id/explain",
+    pathParams: z.object({ "id": z.string().min(1) }),
+    methods: {
+        POST: {
+            summary: "Explain whether a named customer would receive this campaign now",
+            tags: ['Marketing Automation'],
+            requestBody: { contentType: 'application/json', schema: bodySchema },
+            responses: [{ status: 200, description: 'Success', schema: marketingJsonResponseSchema }],
+            errors: [
+                { status: 400, description: 'Error', schema: marketingErrorSchema },
+                { status: 401, description: 'Error', schema: marketingErrorSchema },
+                { status: 403, description: 'Error', schema: marketingErrorSchema },
+                { status: 404, description: 'Error', schema: marketingErrorSchema },
+            ],
         },
     },
 };

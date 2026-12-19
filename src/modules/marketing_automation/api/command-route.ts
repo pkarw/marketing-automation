@@ -43,6 +43,11 @@ export function attachOperationHeader(response: NextResponse, logEntry: unknown)
 }
 
 export function commandJsonResponse(body: unknown, status: number, logEntry: unknown): NextResponse {
+  try {
+    markPrimarySticky()
+  } catch {
+    // Read-routing is optional on hosts that have not enabled replicas.
+  }
   return attachOperationHeader(NextResponse.json(body, { status }), logEntry)
 }
 

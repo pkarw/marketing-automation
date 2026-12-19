@@ -9,6 +9,7 @@
     "src/modules/marketing_automation/setup.ts",
     "src/modules/marketing_automation/privacy.ts",
     "src/modules/marketing_automation/encryption.ts",
+    "src/modules/marketing_automation/search.ts",
     "src/modules/marketing_automation/events.ts",
     "src/modules/marketing_automation/notifications.ts",
     "src/modules/marketing_automation/notifications.client.ts",

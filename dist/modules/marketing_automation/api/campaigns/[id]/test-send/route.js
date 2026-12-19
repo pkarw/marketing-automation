@@ -1,3 +1,4 @@
+import { marketingErrorSchema, marketingJsonResponseSchema } from "../../../openapi.js";
 import { NextResponse } from "next/server";
 import { organizationScopeRequiredResponse, resolveActiveOrganizationId } from "@open-mercato/shared/lib/auth/organizationScope";
 import { z } from "zod";
@@ -96,15 +97,21 @@ export async function POST(req) {
     return commandJsonResponse(result, 200, executed.logEntry);
 }
 export const openApi = {
-    POST: {
-        summary: 'Send one real test message for a step',
-        description: 'Renders the step through the same function a real send uses and delivers it to the CALLER\'s own address, taken from the session — the request cannot name a recipient. Untracked and unrecorded. Gated by `marketing_automation.test_dispatch`; interpolating a named subject\'s data additionally requires `customers.people.view`, without which the placeholders are left unfilled.',
-        tags: ['Marketing Automation'],
-        responses: {
-            200: { description: 'Sent' },
-            400: { description: 'The step is not an email step, is not filled in, or the account has no address' },
-            404: { description: 'No such campaign or step' },
-            502: { description: 'The transport rejected the message' },
+    tag: 'Marketing Automation',
+    summary: "Create or run campaigns/id/test-send",
+    pathParams: z.object({ "id": z.string().min(1) }),
+    methods: {
+        POST: {
+            summary: "Send one real test message for a step",
+            tags: ['Marketing Automation'],
+            requestBody: { contentType: 'application/json', schema: bodySchema },
+            responses: [{ status: 200, description: 'Success', schema: marketingJsonResponseSchema }],
+            errors: [
+                { status: 400, description: 'Error', schema: marketingErrorSchema },
+                { status: 401, description: 'Error', schema: marketingErrorSchema },
+                { status: 403, description: 'Error', schema: marketingErrorSchema },
+                { status: 404, description: 'Error', schema: marketingErrorSchema },
+            ],
         },
     },
 };

@@ -1,3 +1,5 @@
+import { marketingErrorSchema, marketingJsonResponseSchema } from "../../../openapi.js";
+import { z } from "zod";
 import { NextResponse } from "next/server";
 import { organizationScopeRequiredResponse, resolveActiveOrganizationId } from "@open-mercato/shared/lib/auth/organizationScope";
 import { getAuthFromRequest } from "@open-mercato/shared/lib/auth/server";
@@ -47,10 +49,20 @@ export async function GET(req) {
     });
 }
 export const openApi = {
-    GET: {
-        summary: 'Segment size by day',
-        description: 'What the daily snapshot pass recorded. Each point says whether it was an exact count or a bounded sample, because a series that mixes them silently misreports a trend.',
-        tags: ['Marketing Automation'],
-        responses: { 200: { description: 'Points, oldest first' }, 404: { description: 'No such segment' } },
+    tag: 'Marketing Automation',
+    summary: "Read segments/id/history",
+    pathParams: z.object({ "id": z.string().min(1) }),
+    methods: {
+        GET: {
+            summary: "Segment size by day",
+            tags: ['Marketing Automation'],
+            responses: [{ status: 200, description: 'Success', schema: marketingJsonResponseSchema }],
+            errors: [
+                { status: 400, description: 'Error', schema: marketingErrorSchema },
+                { status: 401, description: 'Error', schema: marketingErrorSchema },
+                { status: 403, description: 'Error', schema: marketingErrorSchema },
+                { status: 404, description: 'Error', schema: marketingErrorSchema },
+            ],
+        },
     },
 };

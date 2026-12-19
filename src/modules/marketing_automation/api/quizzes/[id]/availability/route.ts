@@ -1,3 +1,6 @@
+import type { OpenApiRouteDoc } from '@open-mercato/shared/lib/openapi/types'
+import { marketingErrorSchema, marketingJsonResponseSchema } from '../../../openapi.js'
+import { z } from 'zod'
 import { NextResponse } from 'next/server'
 import type { EntityManager } from '@mikro-orm/postgresql'
 import { getAuthFromRequest } from '@open-mercato/shared/lib/auth/server'
@@ -26,4 +29,23 @@ export async function GET(req: Request) {
   if (!quiz) return NextResponse.json({ error: 'Not found' }, { status: 404 })
   const availability = await loadCatalogAvailability(em, { tenantId: auth.tenantId, organizationId }, productId)
   return NextResponse.json(availability)
+}
+
+export const openApi: OpenApiRouteDoc = {
+  tag: 'Marketing Automation',
+  summary: "Read quizzes/id/availability",
+  pathParams: z.object({ "id": z.string().min(1) }),
+  methods: {
+    GET: {
+      summary: "Read quizzes/id/availability",
+      tags: ['Marketing Automation'],
+      responses: [{ status: 200, description: 'Success', schema: marketingJsonResponseSchema }],
+      errors: [
+        { status: 400, description: 'Error', schema: marketingErrorSchema },
+        { status: 401, description: 'Error', schema: marketingErrorSchema },
+        { status: 403, description: 'Error', schema: marketingErrorSchema },
+        { status: 404, description: 'Error', schema: marketingErrorSchema },
+      ],
+    },
+  },
 }

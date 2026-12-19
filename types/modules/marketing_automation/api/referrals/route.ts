@@ -1,3 +1,5 @@
+import type { OpenApiRouteDoc } from "@open-mercato/shared/lib/openapi/types";
+import { marketingErrorSchema, marketingJsonResponseSchema } from "../openapi.js";
 import { NextResponse } from "next/server";
 import { organizationScopeRequiredResponse, resolveActiveOrganizationId } from "@open-mercato/shared/lib/auth/organizationScope";
 import { z } from "zod";
@@ -154,17 +156,30 @@ export async function POST(req: Request) {
         return executed.response;
     return commandJsonResponse(executed.result, 200, executed.logEntry);
 }
-export const openApi = {
-    GET: {
-        summary: 'List referral codes with how many people used them',
-        description: 'Ordered by conversions, then by claims — the question being asked is which customers bring people who actually buy.',
-        tags: ['Marketing Automation'],
-        responses: { 200: { description: 'Codes with claim and conversion counts' } },
-    },
-    POST: {
-        summary: 'Issue (or read back) a customer referral code',
-        description: 'Idempotent: one live code per customer, because a replaced code would break every message that already printed it.',
-        tags: ['Marketing Automation'],
-        responses: { 200: { description: 'The code and its shareable URL' }, 404: { description: 'No such customer' } },
+export const openApi: OpenApiRouteDoc = {
+    tag: 'Marketing Automation',
+    summary: "Read referrals",
+    methods: {
+        GET: {
+            summary: "List referral codes with how many people used them",
+            tags: ['Marketing Automation'],
+            responses: [{ status: 200, description: 'Success', schema: marketingJsonResponseSchema }],
+            errors: [
+                { status: 400, description: 'Error', schema: marketingErrorSchema },
+                { status: 401, description: 'Error', schema: marketingErrorSchema },
+                { status: 403, description: 'Error', schema: marketingErrorSchema },
+            ],
+        },
+        POST: {
+            summary: "Issue (or read back) a customer referral code",
+            tags: ['Marketing Automation'],
+            requestBody: { contentType: 'application/json', schema: issueSchema },
+            responses: [{ status: 200, description: 'Success', schema: marketingJsonResponseSchema }],
+            errors: [
+                { status: 400, description: 'Error', schema: marketingErrorSchema },
+                { status: 401, description: 'Error', schema: marketingErrorSchema },
+                { status: 403, description: 'Error', schema: marketingErrorSchema },
+            ],
+        },
     },
 };

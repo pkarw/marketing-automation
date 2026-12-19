@@ -1,3 +1,5 @@
+import type { OpenApiRouteDoc } from "@open-mercato/shared/lib/openapi/types";
+import { marketingErrorSchema, marketingJsonResponseSchema } from "../../../openapi.js";
 import { NextResponse } from "next/server";
 import { organizationScopeRequiredResponse, resolveActiveOrganizationId } from "@open-mercato/shared/lib/auth/organizationScope";
 import { z } from "zod";
@@ -125,17 +127,33 @@ export async function POST(req: Request) {
     });
     return commandJsonResponse(report, 200, executed.logEntry);
 }
-export const openApi = {
-    GET: {
-        summary: 'Export a customer marketing data',
-        description: 'Everything this module holds about one person: consent and its history, score entries, campaign runs, messages and engagement. Curated rather than dumped — internal ids and the engine context are not part of what the data says about them.',
-        tags: ['Marketing Automation'],
-        responses: { 200: { description: 'The export' } },
-    },
-    POST: {
-        summary: 'Erase a customer marketing data',
-        description: 'Unlinks the person from every row this module holds, including the subject id inside the run context, and keeps the rows so historical campaign totals stay true. Consent records are deliberately KEPT, because forgetting an unsubscribe is how somebody gets mailed again. Requires {"confirm":"erase"} in the body.',
-        tags: ['Marketing Automation'],
-        responses: { 200: { description: 'The erasure report' }, 400: { description: 'Not confirmed' } },
+export const openApi: OpenApiRouteDoc = {
+    tag: 'Marketing Automation',
+    summary: "Read customers/id/gdpr",
+    pathParams: z.object({ "id": z.string().min(1) }),
+    methods: {
+        GET: {
+            summary: "Export a customer marketing data",
+            tags: ['Marketing Automation'],
+            responses: [{ status: 200, description: 'Success', schema: marketingJsonResponseSchema }],
+            errors: [
+                { status: 400, description: 'Error', schema: marketingErrorSchema },
+                { status: 401, description: 'Error', schema: marketingErrorSchema },
+                { status: 403, description: 'Error', schema: marketingErrorSchema },
+                { status: 404, description: 'Error', schema: marketingErrorSchema },
+            ],
+        },
+        POST: {
+            summary: "Erase a customer marketing data",
+            tags: ['Marketing Automation'],
+            requestBody: { contentType: 'application/json', schema: eraseSchema },
+            responses: [{ status: 200, description: 'Success', schema: marketingJsonResponseSchema }],
+            errors: [
+                { status: 400, description: 'Error', schema: marketingErrorSchema },
+                { status: 401, description: 'Error', schema: marketingErrorSchema },
+                { status: 403, description: 'Error', schema: marketingErrorSchema },
+                { status: 404, description: 'Error', schema: marketingErrorSchema },
+            ],
+        },
     },
 };

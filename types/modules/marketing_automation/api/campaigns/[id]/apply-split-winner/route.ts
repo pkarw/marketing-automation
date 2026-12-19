@@ -1,3 +1,6 @@
+import type { OpenApiRouteDoc } from "@open-mercato/shared/lib/openapi/types";
+import { marketingErrorSchema, marketingJsonBodySchema, marketingJsonResponseSchema } from "../../../openapi.js";
+import { z } from "zod";
 import { NextResponse } from "next/server";
 import type { EntityManager } from "@mikro-orm/postgresql";
 import { organizationScopeRequiredResponse, resolveActiveOrganizationId } from "@open-mercato/shared/lib/auth/organizationScope";
@@ -104,15 +107,23 @@ export async function POST(req: Request) {
         throw error;
     }
 }
-export const openApi = {
-    POST: {
-        summary: 'Promote the winning variant of a split',
-        description: 'Replaces the split with the winning lane\'s steps, in place, so subjects already in that lane keep walking the same chain. Requires the updatedAt the client last read; a mismatch answers 409. Refuses a promotion whose result would not be runnable.',
-        tags: ['Marketing Automation'],
-        responses: {
-            200: { description: 'Applied, with the new updatedAt' },
-            404: { description: 'No such split or variant' },
-            409: { description: 'The campaign changed since it was read' },
+export const openApi: OpenApiRouteDoc = {
+    tag: 'Marketing Automation',
+    summary: "Create or run campaigns/id/apply-split-winner",
+    pathParams: z.object({ "id": z.string().min(1) }),
+    methods: {
+        POST: {
+            summary: "Promote the winning variant of a split",
+            tags: ['Marketing Automation'],
+            requestBody: { contentType: 'application/json', schema: marketingJsonBodySchema },
+            responses: [{ status: 200, description: 'Success', schema: marketingJsonResponseSchema }],
+            errors: [
+                { status: 400, description: 'Error', schema: marketingErrorSchema },
+                { status: 401, description: 'Error', schema: marketingErrorSchema },
+                { status: 403, description: 'Error', schema: marketingErrorSchema },
+                { status: 404, description: 'Error', schema: marketingErrorSchema },
+                { status: 409, description: 'Error', schema: marketingErrorSchema },
+            ],
         },
     },
 };

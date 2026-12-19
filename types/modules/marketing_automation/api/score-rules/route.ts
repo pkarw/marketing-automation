@@ -1,3 +1,5 @@
+import type { OpenApiRouteDoc } from "@open-mercato/shared/lib/openapi/types";
+import { marketingErrorSchema, marketingJsonResponseSchema, marketingPageQuerySchema } from "../openapi.js";
 import { NextResponse } from "next/server";
 import { organizationScopeRequiredResponse, resolveActiveOrganizationId } from "@open-mercato/shared/lib/auth/organizationScope";
 import type { EntityManager } from "@mikro-orm/postgresql";
@@ -79,16 +81,31 @@ export async function POST(req: Request) {
         return executed.response;
     return commandJsonResponse(executed.result, 200, executed.logEntry);
 }
-export const openApi = {
-    GET: {
-        summary: 'List score rules',
-        tags: ['Marketing Automation'],
-        responses: { 200: { description: 'Score rules' } },
-    },
-    POST: {
-        summary: 'Create a score rule',
-        description: 'The condition is a segment expression and may not read `score` or `segments`. Creating a rule queues a pass that applies it to every customer.',
-        tags: ['Marketing Automation'],
-        responses: { 200: { description: 'The rule' }, 400: { description: 'Invalid, or reads score or segments' } },
+export const openApi: OpenApiRouteDoc = {
+    tag: 'Marketing Automation',
+    summary: "Read score-rules",
+    methods: {
+        GET: {
+            summary: "List score rules",
+            tags: ['Marketing Automation'],
+            query: marketingPageQuerySchema,
+            responses: [{ status: 200, description: 'Success', schema: marketingJsonResponseSchema }],
+            errors: [
+                { status: 400, description: 'Error', schema: marketingErrorSchema },
+                { status: 401, description: 'Error', schema: marketingErrorSchema },
+                { status: 403, description: 'Error', schema: marketingErrorSchema },
+            ],
+        },
+        POST: {
+            summary: "Create a score rule",
+            tags: ['Marketing Automation'],
+            requestBody: { contentType: 'application/json', schema: scoreRuleCreateSchema },
+            responses: [{ status: 200, description: 'Success', schema: marketingJsonResponseSchema }],
+            errors: [
+                { status: 400, description: 'Error', schema: marketingErrorSchema },
+                { status: 401, description: 'Error', schema: marketingErrorSchema },
+                { status: 403, description: 'Error', schema: marketingErrorSchema },
+            ],
+        },
     },
 };

@@ -1,3 +1,5 @@
+import type { OpenApiRouteDoc } from "@open-mercato/shared/lib/openapi/types";
+import { marketingErrorSchema, marketingJsonBodySchema, marketingJsonResponseSchema } from "../openapi.js";
 import { NextResponse } from "next/server";
 import type { EntityManager } from "@mikro-orm/postgresql";
 import { createRequestContainer } from "@open-mercato/shared/lib/di/container";
@@ -240,15 +242,20 @@ async function resolveSubject(em: EntityManager, scope: {
      */
     return null;
 }
-export const openApi = {
-    POST: {
-        summary: 'Start a campaign from outside the platform',
-        description: 'Public, authorised by the signed token in the `t` query parameter. Identify the customer with `customerId` or `email`; every other field is exposed to the campaign as `trigger.*`. Always answers 202 once the signature verifies, so the endpoint cannot be used to probe which addresses exist — what happened is shown on the hook in the admin UI.',
-        tags: ['Marketing Automation'],
-        responses: {
-            202: { description: 'Accepted' },
-            400: { description: 'Unusable token, revoked hook, or malformed body' },
-            413: { description: 'Body larger than the accepted limit' },
+export const openApi: OpenApiRouteDoc = {
+    tag: 'Marketing Automation',
+    summary: "Create or run inbound",
+    methods: {
+        POST: {
+            summary: "Start a campaign from outside the platform",
+            tags: ['Marketing Automation'],
+            requestBody: { contentType: 'application/json', schema: marketingJsonBodySchema },
+            responses: [{ status: 200, description: 'Success', schema: marketingJsonResponseSchema }],
+            errors: [
+                { status: 400, description: 'Error', schema: marketingErrorSchema },
+                { status: 409, description: 'Error', schema: marketingErrorSchema },
+                { status: 429, description: 'Error', schema: marketingErrorSchema },
+            ],
         },
     },
 };

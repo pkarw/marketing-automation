@@ -1,3 +1,6 @@
+import type { OpenApiRouteDoc } from '@open-mercato/shared/lib/openapi/types'
+import { marketingErrorSchema, marketingJsonResponseSchema } from '../../../openapi.js'
+import { z } from 'zod'
 import { NextResponse } from 'next/server'
 import { organizationScopeRequiredResponse, resolveActiveOrganizationId } from '@open-mercato/shared/lib/auth/organizationScope'
 import type { EntityManager } from '@mikro-orm/postgresql'
@@ -48,11 +51,22 @@ export async function GET(req: Request) {
   return NextResponse.json({ items: await listRevisions(em, scope, campaign.id) })
 }
 
-export const openApi = {
-  GET: {
-    summary: 'List the saved versions of a campaign',
-    description: 'Newest first, capped at the retained history. Each entry says who saved it, when, whether it was a restore, and how many steps and triggers it held.',
-    tags: ['Marketing Automation'],
-    responses: { 200: { description: 'Versions, newest first' }, 404: { description: 'No such campaign' } },
+export const openApi: OpenApiRouteDoc = {
+  tag: 'Marketing Automation',
+  summary: "Read campaigns/id/revisions",
+  pathParams: z.object({ "id": z.string().min(1) }),
+  methods: {
+    GET: {
+      summary: "List the saved versions of a campaign",
+      tags: ['Marketing Automation'],
+      responses: [{ status: 200, description: 'Success', schema: marketingJsonResponseSchema }],
+      errors: [
+        { status: 400, description: 'Error', schema: marketingErrorSchema },
+        { status: 401, description: 'Error', schema: marketingErrorSchema },
+        { status: 403, description: 'Error', schema: marketingErrorSchema },
+        { status: 404, description: 'Error', schema: marketingErrorSchema },
+      ],
+    },
   },
 }
+

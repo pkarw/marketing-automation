@@ -1,3 +1,5 @@
+import type { OpenApiRouteDoc } from '@open-mercato/shared/lib/openapi/types'
+import { marketingErrorSchema, marketingJsonResponseSchema } from '../../../openapi.js'
 import { NextResponse } from 'next/server'
 import { organizationScopeRequiredResponse, resolveActiveOrganizationId } from '@open-mercato/shared/lib/auth/organizationScope'
 import { z } from 'zod'
@@ -220,16 +222,24 @@ export async function POST(req: Request) {
   })
 }
 
-export const openApi = {
-  POST: {
-    summary: 'Render a message exactly as a send would, without sending it',
-    description:
-      'Runs the same `renderEmail` a real send and a test send use, with content blocks and the recommendation block resolved the same way, and answers with the finished subject and body. Tracking is off, because there is no run to attribute an open to. Requires `campaigns.manage`.',
-    tags: ['Marketing Automation'],
-    responses: {
-      200: { description: 'The rendered message' },
-      400: { description: 'Not an email step, or not filled in yet' },
-      404: { description: 'No such campaign or step' },
+export const openApi: OpenApiRouteDoc = {
+  tag: 'Marketing Automation',
+  summary: "Create or run campaigns/id/render",
+  pathParams: z.object({ "id": z.string().min(1) }),
+  methods: {
+    POST: {
+      summary: "Render a message exactly as a send would, without sending it",
+      tags: ['Marketing Automation'],
+      requestBody: { contentType: 'application/json', schema: bodySchema },
+      responses: [{ status: 200, description: 'Success', schema: marketingJsonResponseSchema }],
+      errors: [
+        { status: 400, description: 'Error', schema: marketingErrorSchema },
+        { status: 401, description: 'Error', schema: marketingErrorSchema },
+        { status: 403, description: 'Error', schema: marketingErrorSchema },
+        { status: 404, description: 'Error', schema: marketingErrorSchema },
+        { status: 409, description: 'Error', schema: marketingErrorSchema },
+      ],
     },
   },
 }
+

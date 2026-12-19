@@ -1,3 +1,5 @@
+import type { OpenApiRouteDoc } from '@open-mercato/shared/lib/openapi/types'
+import { marketingErrorSchema, marketingJsonResponseSchema } from '../../../openapi.js'
 import { NextResponse } from 'next/server'
 import { organizationScopeRequiredResponse, resolveActiveOrganizationId } from '@open-mercato/shared/lib/auth/organizationScope'
 import { z } from 'zod'
@@ -111,16 +113,23 @@ export async function POST(req: Request) {
   return commandJsonResponse(executed.result, 202, executed.logEntry)
 }
 
-export const openApi = {
-  POST: {
-    summary: 'Apply an action to everybody in a segment',
-    description:
-      'Queues the work and answers 202 with a progress job id. Membership is resolved when the job runs, not when it is requested, so the action applies to who is in the segment then.',
-    tags: ['Marketing Automation'],
-    responses: {
-      202: { description: 'Queued, with the progress job id' },
-      404: { description: 'No such segment' },
-      503: { description: 'No progress tracking in this installation' },
+export const openApi: OpenApiRouteDoc = {
+  tag: 'Marketing Automation',
+  summary: "Create or run segments/id/actions",
+  pathParams: z.object({ "id": z.string().min(1) }),
+  methods: {
+    POST: {
+      summary: "Apply an action to everybody in a segment",
+      tags: ['Marketing Automation'],
+      requestBody: { contentType: 'application/json', schema: bodySchema },
+      responses: [{ status: 200, description: 'Success', schema: marketingJsonResponseSchema }],
+      errors: [
+        { status: 400, description: 'Error', schema: marketingErrorSchema },
+        { status: 401, description: 'Error', schema: marketingErrorSchema },
+        { status: 403, description: 'Error', schema: marketingErrorSchema },
+        { status: 404, description: 'Error', schema: marketingErrorSchema },
+      ],
     },
   },
 }
+

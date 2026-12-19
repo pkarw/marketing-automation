@@ -1,3 +1,5 @@
+import { marketingErrorSchema, marketingJsonResponseSchema } from "../../openapi.js";
+import { z } from "zod";
 import { NextResponse } from "next/server";
 import { organizationScopeRequiredResponse, resolveActiveOrganizationId } from "@open-mercato/shared/lib/auth/organizationScope";
 import { getAuthFromRequest } from "@open-mercato/shared/lib/auth/server";
@@ -47,10 +49,21 @@ export async function DELETE(req) {
     return commandJsonResponse(executed.result, 200, executed.logEntry);
 }
 export const openApi = {
-    DELETE: {
-        summary: 'Stop watching a product',
-        description: 'Soft delete, so the demand figures keep the history and the customer may watch the same product again from a new reference price.',
-        tags: ['Marketing Automation'],
-        responses: { 200: { description: 'Stopped' }, 404: { description: 'No such watch' } },
+    tag: 'Marketing Automation',
+    summary: "Delete watches/id",
+    pathParams: z.object({ "id": z.string().min(1) }),
+    methods: {
+        DELETE: {
+            summary: "Stop watching a product",
+            tags: ['Marketing Automation'],
+            responses: [{ status: 200, description: 'Success', schema: marketingJsonResponseSchema }],
+            errors: [
+                { status: 400, description: 'Error', schema: marketingErrorSchema },
+                { status: 401, description: 'Error', schema: marketingErrorSchema },
+                { status: 403, description: 'Error', schema: marketingErrorSchema },
+                { status: 404, description: 'Error', schema: marketingErrorSchema },
+                { status: 409, description: 'Error', schema: marketingErrorSchema },
+            ],
+        },
     },
 };

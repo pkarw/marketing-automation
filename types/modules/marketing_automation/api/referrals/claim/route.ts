@@ -1,3 +1,5 @@
+import type { OpenApiRouteDoc } from "@open-mercato/shared/lib/openapi/types";
+import { marketingErrorSchema, marketingJsonResponseSchema } from "../../openapi.js";
 import { NextResponse } from "next/server";
 import { organizationScopeRequiredResponse, resolveActiveOrganizationId } from "@open-mercato/shared/lib/auth/organizationScope";
 import { z } from "zod";
@@ -62,15 +64,20 @@ export async function POST(req: Request) {
         return executed.response;
     return commandJsonResponse(executed.result, 200, executed.logEntry);
 }
-export const openApi = {
-    POST: {
-        summary: 'Claim a referral code for a customer',
-        description: 'Records a pending referral. It converts on its own when that customer places their first non-cancelled order, which is what fires the referral trigger for the REFERRER. Refuses a self-referral, a second claim for the same customer, and a customer who has already bought — each with its own code.',
-        tags: ['Marketing Automation'],
-        responses: {
-            200: { description: 'Claimed' },
-            404: { description: 'No such customer, or no such code' },
-            409: { description: 'Already referred, already a customer, or the code belongs to this customer' },
+export const openApi: OpenApiRouteDoc = {
+    tag: 'Marketing Automation',
+    summary: "Create or run referrals/claim",
+    methods: {
+        POST: {
+            summary: "Claim a referral code for a customer",
+            tags: ['Marketing Automation'],
+            requestBody: { contentType: 'application/json', schema: bodySchema },
+            responses: [{ status: 200, description: 'Success', schema: marketingJsonResponseSchema }],
+            errors: [
+                { status: 400, description: 'Error', schema: marketingErrorSchema },
+                { status: 401, description: 'Error', schema: marketingErrorSchema },
+                { status: 403, description: 'Error', schema: marketingErrorSchema },
+            ],
         },
     },
 };

@@ -1,3 +1,6 @@
+import type { OpenApiRouteDoc } from '@open-mercato/shared/lib/openapi/types'
+import { marketingErrorSchema } from '../../../../openapi.js'
+import { z } from 'zod'
 import { NextResponse } from 'next/server'
 import { createRequestContainer } from '@open-mercato/shared/lib/di/container'
 import { enforceMarketingRateLimit, optOutRateLimitConfig } from '../../../../../lib/rate-limit.js'
@@ -21,4 +24,21 @@ export async function GET(req: Request) {
   return new NextResponse(embedScript(decodeURIComponent(slug)), {
     headers: { 'content-type': 'application/javascript; charset=utf-8', 'cache-control': 'public, max-age=60' },
   })
+}
+
+export const openApi: OpenApiRouteDoc = {
+  tag: 'Marketing Automation',
+  summary: "Read public/quizzes/slug/embed",
+  pathParams: z.object({ "slug": z.string().min(1) }),
+  methods: {
+    GET: {
+      summary: "Read public/quizzes/slug/embed",
+      tags: ['Marketing Automation'],
+      responses: [{ status: 200, description: 'Success', schema: z.string(), mediaType: 'application/javascript' }],
+      errors: [
+        { status: 404, description: 'Error', schema: marketingErrorSchema },
+        { status: 429, description: 'Error', schema: marketingErrorSchema },
+      ],
+    },
+  },
 }

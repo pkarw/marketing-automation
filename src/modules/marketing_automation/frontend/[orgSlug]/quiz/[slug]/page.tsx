@@ -32,6 +32,7 @@ export default function PublicQuizPage({ params }: { params: { orgSlug: string; 
   const [email, setEmail] = React.useState('')
   const [consent, setConsent] = React.useState(false)
   const [products, setProducts] = React.useState<Product[] | null>(null)
+  const [submitting, setSubmitting] = React.useState(false)
   const [error, setError] = React.useState<string | null>(null)
 
   React.useEffect(() => {
@@ -43,6 +44,8 @@ export default function PublicQuizPage({ params }: { params: { orgSlug: string; 
   }, [params.orgSlug, params.slug, t])
 
   const submit = async (skipCapture: boolean) => {
+    if (submitting) return
+    setSubmitting(true)
     setError(null)
     const result = await apiCall<{ recommendations?: { products?: Product[]; skus?: string[] } }>(
       `/api/marketing_automation/public/quizzes/${encodeURIComponent(params.slug)}/complete`,
@@ -59,9 +62,11 @@ export default function PublicQuizPage({ params }: { params: { orgSlug: string; 
     )
     if (!result.ok) {
       setError(t('marketing_automation.v08.quiz.public.unavailable', 'This quiz is not available right now.'))
+      setSubmitting(false)
       return
     }
     setProducts(result.result?.recommendations?.products ?? [])
+    setSubmitting(false)
   }
 
   if (products) {
@@ -158,9 +163,9 @@ export default function PublicQuizPage({ params }: { params: { orgSlug: string; 
       )}
       {error ? <Alert status="error"><AlertDescription>{error}</AlertDescription></Alert> : null}
       <div className="flex flex-wrap gap-2">
-        <Button type="submit">{t('marketing_automation.v08.quiz.public.submit', 'See recommendations')}</Button>
+        <Button type="submit" disabled={submitting}>{t('marketing_automation.v08.quiz.public.submit', 'See recommendations')}</Button>
         {quiz.captureMode === 'optional' ? (
-          <Button type="button" variant="outline" onClick={() => { void submit(true) }}>
+          <Button type="button" variant="outline" disabled={submitting} onClick={() => { void submit(true) }}>
             {t('marketing_automation.v08.quiz.public.skip', 'Skip and see results')}
           </Button>
         ) : null}

@@ -1,3 +1,4 @@
+import { marketingErrorSchema, marketingJsonResponseSchema, marketingPageQuerySchema } from "../openapi.js";
 import { NextResponse } from "next/server";
 import { organizationScopeRequiredResponse, resolveActiveOrganizationId } from "@open-mercato/shared/lib/auth/organizationScope";
 import { z } from "zod";
@@ -120,16 +121,32 @@ export async function POST(req) {
     }
 }
 export const openApi = {
-    GET: {
-        summary: 'List marketing campaigns',
-        description: 'Returns campaigns for the authenticated organization, with their trigger summary and step count.',
-        tags: ['Marketing Automation'],
-        responses: { 200: { description: 'A page of campaigns' } },
-    },
-    POST: {
-        summary: 'Create a marketing campaign',
-        description: 'Creates an empty, disabled campaign. The graph is authored separately through save-graph.',
-        tags: ['Marketing Automation'],
-        responses: { 201: { description: 'The created campaign id' } },
+    tag: 'Marketing Automation',
+    summary: "Read campaigns",
+    methods: {
+        GET: {
+            summary: "List marketing campaigns",
+            tags: ['Marketing Automation'],
+            query: marketingPageQuerySchema,
+            responses: [{ status: 200, description: 'Success', schema: marketingJsonResponseSchema }],
+            errors: [
+                { status: 400, description: 'Error', schema: marketingErrorSchema },
+                { status: 401, description: 'Error', schema: marketingErrorSchema },
+                { status: 403, description: 'Error', schema: marketingErrorSchema },
+                { status: 409, description: 'Error', schema: marketingErrorSchema },
+            ],
+        },
+        POST: {
+            summary: "Create a marketing campaign",
+            tags: ['Marketing Automation'],
+            requestBody: { contentType: 'application/json', schema: createBodySchema },
+            responses: [{ status: 201, description: 'Success', schema: marketingJsonResponseSchema }],
+            errors: [
+                { status: 400, description: 'Error', schema: marketingErrorSchema },
+                { status: 401, description: 'Error', schema: marketingErrorSchema },
+                { status: 403, description: 'Error', schema: marketingErrorSchema },
+                { status: 409, description: 'Error', schema: marketingErrorSchema },
+            ],
+        },
     },
 };

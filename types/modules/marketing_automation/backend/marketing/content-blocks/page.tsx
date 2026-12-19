@@ -118,6 +118,9 @@ export default function ContentBlocksPage() {
                 const code = readApiErrorField(error, 'code');
                 flash(code ? t(code, readApiErrorField(error, 'error') ?? code) : t('marketing_automation.blocks.saveFailed', 'Could not save the block.'), 'error');
             }
+            else {
+                flash(t('marketing_automation.errors.conflictReload', 'Somebody else saved this record. Reload the page to see the newer version, then try again.'), 'error');
+            }
         }
         finally {
             setSaving(false);
@@ -139,6 +142,9 @@ export default function ContentBlocksPage() {
         catch (error) {
             if (!extractOptimisticLockConflict(error)) {
                 flash(t('marketing_automation.blocks.deleteFailed', 'Could not remove the block.'), 'error');
+            }
+            else {
+                flash(t('marketing_automation.errors.conflictReload', 'Somebody else saved this record. Reload the page to see the newer version, then try again.'), 'error');
             }
         }
     };

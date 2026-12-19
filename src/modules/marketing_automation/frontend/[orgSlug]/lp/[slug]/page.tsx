@@ -28,6 +28,7 @@ export default function LandingPage({ params }: { params: { orgSlug: string; slu
   const [consent, setConsent] = React.useState(false)
   const [website, setWebsite] = React.useState('')
   const [done, setDone] = React.useState(false)
+  const [submitting, setSubmitting] = React.useState(false)
   const [error, setError] = React.useState<string | null>(null)
   const kit = form?.brandKit ?? DEFAULT_BRAND_KIT
 
@@ -55,6 +56,8 @@ export default function LandingPage({ params }: { params: { orgSlug: string; slu
   return (
     <form className="mx-auto max-w-md space-y-3 p-8" style={{ background: kit.colors.background, color: kit.colors.text, fontFamily: kit.typography.bodyFont }} onSubmit={(event) => {
       event.preventDefault()
+      if (submitting) return
+      setSubmitting(true)
       setError(null)
       void apiCall<{ ok?: boolean; error?: string }>(`/api/marketing_automation/public/forms/${params.slug}/submit?org=${encodeURIComponent(params.orgSlug)}`, {
         method: 'POST',
@@ -74,6 +77,8 @@ export default function LandingPage({ params }: { params: { orgSlug: string; slu
           return
         }
         setDone(true)
+      }).finally(() => {
+        setSubmitting(false)
       })
     }}>
       <BrandKitLogo
@@ -102,7 +107,7 @@ export default function LandingPage({ params }: { params: { orgSlug: string; slu
         onCheckedChange={(checked) => setConsent(checked === true)}
       />
       {error ? <Alert status="error"><AlertDescription>{error}</AlertDescription></Alert> : null}
-      <Button type="submit" style={{ background: kit.colors.primary }}>{t('marketing_automation.forms.submit', 'Submit')}</Button>
+      <Button type="submit" disabled={submitting} style={{ background: kit.colors.primary }}>{t('marketing_automation.forms.submit', 'Submit')}</Button>
     </form>
   )
 }

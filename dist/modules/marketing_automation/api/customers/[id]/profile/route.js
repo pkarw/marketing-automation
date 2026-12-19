@@ -1,3 +1,5 @@
+import { marketingErrorSchema, marketingJsonResponseSchema } from "../../../openapi.js";
+import { z } from "zod";
 import { NextResponse } from "next/server";
 import { organizationScopeRequiredResponse, resolveActiveOrganizationId } from "@open-mercato/shared/lib/auth/organizationScope";
 import { getAuthFromRequest } from "@open-mercato/shared/lib/auth/server";
@@ -247,10 +249,20 @@ export async function GET(req) {
     });
 }
 export const openApi = {
-    GET: {
-        summary: 'Everything marketing automation knows about one customer',
-        description: 'Score and tier, order aggregates, tags, message and engagement counts, what the next message would recommend to them, and the most recent score entries and campaign runs. Requires both `marketing_automation.runs.view` and `customers.people.view`, because it names a person and reports their behaviour.',
-        tags: ['Marketing Automation'],
-        responses: { 200: { description: 'The profile' }, 404: { description: 'Not found' } },
+    tag: 'Marketing Automation',
+    summary: "Read customers/id/profile",
+    pathParams: z.object({ "id": z.string().min(1) }),
+    methods: {
+        GET: {
+            summary: "Everything marketing automation knows about one customer",
+            tags: ['Marketing Automation'],
+            responses: [{ status: 200, description: 'Success', schema: marketingJsonResponseSchema }],
+            errors: [
+                { status: 400, description: 'Error', schema: marketingErrorSchema },
+                { status: 401, description: 'Error', schema: marketingErrorSchema },
+                { status: 403, description: 'Error', schema: marketingErrorSchema },
+                { status: 404, description: 'Error', schema: marketingErrorSchema },
+            ],
+        },
     },
 };

@@ -1,3 +1,5 @@
+import type { OpenApiRouteDoc } from '@open-mercato/shared/lib/openapi/types'
+import { marketingErrorSchema, marketingJsonResponseSchema, marketingPageQuerySchema } from '../openapi.js'
 import { NextResponse } from 'next/server'
 import type { EntityManager } from '@mikro-orm/postgresql'
 import { createRequestContainer } from '@open-mercato/shared/lib/di/container'
@@ -68,12 +70,20 @@ export async function GET(req: Request) {
   })
 }
 
-export const openApi = {
-  GET: {
-    summary: 'List the requests that reached the inbound hooks',
-    description:
-      'The logged requests, newest first, optionally narrowed to one hook with `hookId`. Each row carries the body as posted, so the endpoint requires `campaigns.manage` rather than `campaigns.view`. Rows are removed automatically after the retention window the response reports.',
-    tags: ['Marketing Automation'],
-    responses: { 200: { description: 'The logged requests' } },
+export const openApi: OpenApiRouteDoc = {
+  tag: 'Marketing Automation',
+  summary: "Read inbound-requests",
+  methods: {
+    GET: {
+      summary: "List the requests that reached the inbound hooks",
+      tags: ['Marketing Automation'],
+      query: marketingPageQuerySchema,
+      responses: [{ status: 200, description: 'Success', schema: marketingJsonResponseSchema }],
+      errors: [
+        { status: 401, description: 'Error', schema: marketingErrorSchema },
+        { status: 403, description: 'Error', schema: marketingErrorSchema },
+      ],
+    },
   },
 }
+
