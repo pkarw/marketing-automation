@@ -1,0 +1,34 @@
+# Open Mercato Marketing Automation — Product Landing Page
+
+100% static, self-contained HTML/CSS/JS product landing page for `@piotrkarwatka/marketing-automation` `v0.6.0` (Open Mercato `v0.12+`).
+
+## Quick Local Preview
+
+```bash
+cd docs/landing
+python3 -m http.server 8080
+# Open http://localhost:8080
+```
+
+Serve from `docs/` if you want the relative `../videos/` and `../screenshots/` paths to resolve the same way GitHub Pages does:
+
+```bash
+cd docs
+python3 -m http.server 8080
+# Open http://localhost:8080/landing/
+```
+
+## Assets
+
+- Hero loop: `../videos/marketing-automation-v0.6.0-hero-loop.mp4`
+- Full demo: `../videos/marketing-automation-v0.6.0-demo.mp4`
+- Poster: `../videos/v0.6.0-thumbnail.png`
+- Screenshots: `../screenshots/v0.6.0/`
+
+## Features Included
+
+- **Dual Theme:** Crisp Dark Mode default (`#09090B`) + high-contrast Light Mode toggle persisted in `localStorage`.
+- **Bilingual `EN / PL`:** Default `EN` with instant client-side switch to `PL`.
+- **Interactive Bento Showcase:** Category filters + full-resolution Lightbox for real `v0.6.0` product screenshots.
+- **Zero-ETL Architecture Diagram & Honest Comparison Table:** Side-by-side vs Klaviyo, HubSpot, Customer.io, Brevo, and Mautic.
+- **Agent-Native MCP Playground & 3-Step Setup:** Real `marketing_automation.*` tool calls and copy-paste Yarn/CLI installation.

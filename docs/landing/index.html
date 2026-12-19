@@ -1,0 +1,694 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Open Mercato Marketing Automation — Zero-ETL Native Module</title>
+  <meta name="description" content="Zero-ETL native marketing automation for Open Mercato v0.12+. Zero contact tax, B2C + B2B True Net Paid revenue attribution, live WMS stock guardrails, and 37 agent-native MCP tools." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem('om-ma-theme');
+        if (saved === 'light' || saved === 'dark') {
+          document.documentElement.setAttribute('data-theme', saved);
+        }
+      } catch (e) {}
+    })();
+  </script>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%236366f1'/%3E%3Cpath d='M17 5L7 18h8l-1 9 11-13h-8l1-9z' fill='none' stroke='white' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="bg-grid" aria-hidden="true"></div>
+  <div class="bg-glow" aria-hidden="true"></div>
+
+  <!-- ====================================================================
+       Sticky Glassmorphic Navbar
+       ==================================================================== -->
+  <header class="navbar">
+    <div class="container nav-inner">
+      <a href="#top" class="brand" aria-label="Open Mercato Marketing Automation">
+        <span class="brand-mark" aria-hidden="true">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z" />
+          </svg>
+        </span>
+        <span>Open Mercato</span>
+        <span class="brand-sep">·</span>
+        <span class="brand-sub">Marketing Automation</span>
+      </a>
+
+      <nav class="nav-links" aria-label="Primary">
+        <a href="#features" data-i18n="nav.features">Features</a>
+        <a href="#architecture" data-i18n="nav.architecture">Architecture</a>
+        <a href="#compare" data-i18n="nav.compare">Compare</a>
+        <a href="#mcp-dx" data-i18n="nav.dx">MCP &amp; DX</a>
+        <a href="#demo" data-i18n="nav.demo">Demo</a>
+      </nav>
+
+      <div class="nav-actions">
+        <div class="lang-toggle" role="group" aria-label="Language">
+          <button type="button" class="lang-btn active" data-lang="en" aria-pressed="true">EN</button>
+          <button type="button" class="lang-btn" data-lang="pl" aria-pressed="false">PL</button>
+        </div>
+
+        <button type="button" class="icon-btn" id="themeToggle" aria-label="Toggle dark or light theme" title="Toggle theme">
+          <svg class="icon-sun" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="4"></circle>
+            <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>
+          </svg>
+          <svg class="icon-moon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" style="display:none">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+          </svg>
+        </button>
+
+        <a href="https://github.com/pkarw/marketing-automation" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-nav nav-github-desktop">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.57.1.78-.25.78-.55 0-.27-.01-1.16-.02-2.11-3.2.7-3.87-1.36-3.87-1.36-.52-1.33-1.28-1.69-1.28-1.69-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.76 2.7 1.25 3.36.96.1-.75.4-1.25.73-1.54-2.55-.29-5.24-1.28-5.24-5.68 0-1.25.45-2.28 1.18-3.08-.12-.29-.51-1.46.11-3.04 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.78 0c2.2-1.49 3.17-1.18 3.17-1.18.62 1.58.23 2.75.11 3.04.74.8 1.18 1.83 1.18 3.08 0 4.41-2.69 5.39-5.26 5.67.41.36.78 1.06.78 2.14 0 1.55-.01 2.8-.01 3.18 0 .31.21.66.79.55A11.51 11.51 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5Z"/>
+          </svg>
+          <span>GitHub</span>
+        </a>
+
+        <button type="button" class="icon-btn mobile-menu-btn" id="mobileMenuBtn" aria-label="Open menu" aria-expanded="false">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+            <path d="M4 7h16M4 12h16M4 17h16" />
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <div class="mobile-drawer" id="mobileDrawer" aria-label="Mobile Navigation">
+    <a href="#features" data-i18n="nav.features">Features</a>
+    <a href="#architecture" data-i18n="nav.architecture">Architecture</a>
+    <a href="#compare" data-i18n="nav.compare">Compare</a>
+    <a href="#mcp-dx" data-i18n="nav.dx">MCP &amp; DX</a>
+    <a href="#demo" data-i18n="nav.demo">Demo</a>
+    <a href="https://github.com/pkarw/marketing-automation" target="_blank" rel="noopener noreferrer">GitHub →</a>
+  </div>
+
+  <main id="top">
+    <!-- ====================================================================
+         Hero Section
+         ==================================================================== -->
+    <section class="hero">
+      <div class="container">
+        <div class="hero-badge">
+          <span class="dot" aria-hidden="true"></span>
+          <strong>Open Mercato v0.12+</strong>
+          <span class="badge-sep">·</span>
+          <span data-i18n="hero.badgeMid">Native Zero-ETL Module</span>
+          <span class="badge-sep">·</span>
+          <span data-i18n="hero.badgeRight">v0.6.0 Live</span>
+        </div>
+
+        <h1 class="hero-title" data-i18n-html="hero.title">
+          Zero-ETL Native <span class="accent-word">Marketing Automation</span> for Open Mercato
+        </h1>
+
+        <p class="hero-sub" data-i18n="hero.sub">
+          Stop paying the Klaviyo &amp; HubSpot contact tax. Run visual email studios, multi-step journeys, B2C + B2B True Net Paid revenue attribution, live WMS stock guardrails, and 37 agent-native MCP tools directly inside your self-hosted Open Mercato app — with 100% GDPR/PII ownership.
+        </p>
+
+        <div class="hero-actions">
+          <div class="cli-pill">
+            <span><span class="prompt">$</span> yarn add @piotrkarwatka/marketing-automation</span>
+            <button type="button" class="copy-btn" data-copy="yarn add @piotrkarwatka/marketing-automation">
+              <span data-i18n="common.copy">Copy</span>
+            </button>
+          </div>
+          <a href="#demo" class="btn btn-primary" data-i18n="hero.watchDemo">Watch Demo</a>
+          <a href="https://github.com/pkarw/marketing-automation" target="_blank" rel="noopener noreferrer" class="btn btn-secondary" data-i18n="hero.viewGithub">View on GitHub</a>
+        </div>
+
+        <!-- Hero Product Frame with Video Loop -->
+        <div class="product-frame">
+          <div class="frame-chrome">
+            <div class="frame-dots" aria-hidden="true">
+              <span></span><span></span><span></span>
+            </div>
+            <div class="frame-url">app.openmercato.local/backend/marketing/campaigns</div>
+            <div class="frame-status">v0.6.0 · Zero-ETL</div>
+          </div>
+          <div class="hero-video-wrap">
+            <!-- SWAP_HERO_VIDEO: v0.6.0 hero loop -->
+            <video id="heroVideo" autoplay muted loop playsinline poster="../videos/v0.6.0-thumbnail.png">
+              <source src="../videos/marketing-automation-v0.6.0-hero-loop.mp4" type="video/mp4" />
+            </video>
+            <button type="button" class="video-control-pill" id="heroVideoToggle" aria-label="Pause or play preview video">
+              <span id="heroVideoLabel" data-i18n="hero.pause">Pause</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Concrete Factual Metrics Strip -->
+        <div class="metrics-strip">
+          <div class="metric-item">
+            <div class="metric-value">40</div>
+            <div class="metric-label" data-i18n="metrics.entities">Database entities</div>
+          </div>
+          <div class="metric-item">
+            <div class="metric-value">20</div>
+            <div class="metric-label" data-i18n="metrics.steps">Journey steps</div>
+          </div>
+          <div class="metric-item">
+            <div class="metric-value">18</div>
+            <div class="metric-label" data-i18n="metrics.templates">Journey templates</div>
+          </div>
+          <div class="metric-item">
+            <div class="metric-value">10</div>
+            <div class="metric-label" data-i18n="metrics.blocks">Email Studio blocks</div>
+          </div>
+          <div class="metric-item">
+            <div class="metric-value">37</div>
+            <div class="metric-label" data-i18n="metrics.mcp">Agent-native MCP &amp; AI tools</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ====================================================================
+         Interactive Bento Feature Showcase
+         ==================================================================== -->
+    <section class="section" id="features">
+      <div class="container">
+        <div class="section-header">
+          <div class="section-eyebrow" data-i18n="bento.eyebrow">Real Product Screens · v0.6.0</div>
+          <h2 class="section-title" data-i18n="bento.title">Everything your growth team needs, wired directly to ERP &amp; CRM</h2>
+          <p class="section-desc" data-i18n="bento.desc">
+            Every screenshot below is captured straight from Open Mercato v0.12+. Click any screen to inspect it at full resolution.
+          </p>
+        </div>
+
+        <div class="bento-controls">
+          <div class="filter-tabs" role="tablist" aria-label="Feature categories">
+            <button type="button" class="filter-tab active" data-filter="all" data-i18n="bento.tabAll">All</button>
+            <button type="button" class="filter-tab" data-filter="studio" data-i18n="bento.tabStudio">Studio &amp; Journeys</button>
+            <button type="button" class="filter-tab" data-filter="revenue" data-i18n="bento.tabRevenue">Revenue &amp; WMS</button>
+            <button type="button" class="filter-tab" data-filter="ai" data-i18n="bento.tabAi">CRM, AI &amp; Next</button>
+          </div>
+          <span class="bento-hint" data-i18n="bento.hint">Click any screen for full-res lightbox · ← / → to browse</span>
+        </div>
+
+        <div class="bento-grid">
+          <!-- Card 1: Visual Email Studio + WMS Guardrails -->
+          <article class="bento-card span-7" data-cat="studio revenue">
+            <div class="bento-body">
+              <div class="bento-meta">
+                <span class="tag tag-accent">Email Studio + WMS</span>
+                <span class="tag">5 Locales · Brand Kit</span>
+              </div>
+              <h3 class="bento-title" data-i18n="bento.c1Title">Email Studio 2.0: Coupon, Cart Summary &amp; WMS Guardrails</h3>
+              <p class="bento-desc" data-i18n="bento.c1Desc">
+                Drag-and-drop block editor with Brand Kit, 5 languages, and live warehouse stock checks at send time. Simulate In stock / Low stock / Out of stock right on the canvas — automatically hide or swap sold-out SKUs before delivery.
+              </p>
+            </div>
+            <div class="bento-media" data-lightbox-index="0" role="button" tabindex="0" aria-label="Open Visual Email Studio screenshot">
+              <img src="../screenshots/v0.6.0/03-email-studio-coupon-cart-summary.png" alt="Visual Email Studio with Live WMS stock guardrails and low-stock badge simulator" loading="lazy" />
+              <span class="zoom-chip" data-i18n="common.inspect">Inspect ↗</span>
+            </div>
+          </article>
+
+          <!-- Card 2: Journey Builder 2.0 -->
+          <article class="bento-card span-5" data-cat="studio">
+            <div class="bento-body">
+              <div class="bento-meta">
+                <span class="tag tag-accent">Journey Canvas 2.0</span>
+                <span class="tag">20 Steps</span>
+              </div>
+              <h3 class="bento-title" data-i18n="bento.c2Title">Native 1:1 Dynamic Coupon Step</h3>
+              <p class="bento-desc" data-i18n="bento.c2Desc">
+                Orchestrate Email, SMS, CRM deals/tasks/notes, HTTP/Webhooks (SSRF-guarded), if/else branches, wait-for-event, quiet hours, and per-customer timeline previews before enabling.
+              </p>
+            </div>
+            <div class="bento-media" data-lightbox-index="1" role="button" tabindex="0" aria-label="Open Journey Builder screenshot">
+              <img src="../screenshots/v0.6.0/01-issue-promotion-code-inspector.png" alt="Journey Canvas 2.0 with steps and per-customer dry-run preview" loading="lazy" />
+              <span class="zoom-chip" data-i18n="common.inspect">Inspect ↗</span>
+            </div>
+          </article>
+
+          <!-- Card 3: True Net Paid Revenue Attribution -->
+          <article class="bento-card span-7" data-cat="revenue">
+            <div class="bento-body">
+              <div class="bento-meta">
+                <span class="tag tag-emerald">Finance-Grade ROI</span>
+                <span class="tag">First / Last / Linear</span>
+              </div>
+              <h3 class="bento-title" data-i18n="bento.c3Title">Coupon ROI &amp; True Net Paid Revenue</h3>
+              <p class="bento-desc" data-i18n="bento.c3Desc">
+                Subtracts refunds and cancelled orders with multi-currency FX conversion. Strictly separates B2C Orders and B2B Won Deals so the same customer is never double-counted.
+              </p>
+            </div>
+            <div class="bento-media" data-lightbox-index="2" role="button" tabindex="0" aria-label="Open Revenue Attribution dashboard screenshot">
+              <img src="../screenshots/v0.6.0/02-revenue-coupon-attribution.png" alt="True Net Paid Revenue Attribution dashboard separating B2C Orders and B2B Won Deals" loading="lazy" />
+              <span class="zoom-chip" data-i18n="common.inspect">Inspect ↗</span>
+            </div>
+          </article>
+
+          <!-- Card 4: Native CRM Marketing Tab & ABM Buying Group -->
+          <article class="bento-card span-5" data-cat="ai">
+            <div class="bento-body">
+              <div class="bento-meta">
+                <span class="tag tag-emerald">Deep CRM Moat</span>
+                <span class="tag">ABM + Auto-Pause</span>
+              </div>
+              <h3 class="bento-title" data-i18n="bento.c4Title">Service Guard on the CRM Person card</h3>
+              <p class="bento-desc" data-i18n="bento.c4Desc">
+                Injected straight into Open Mercato Person, Company &amp; Deal cards. Tracks buying-group roles, Active-Deal Smart Guard, and auto-pauses journeys the second a prospect replies to sales.
+              </p>
+            </div>
+            <div class="bento-media" data-lightbox-index="3" role="button" tabindex="0" aria-label="Open CRM Company Marketing tab screenshot">
+              <img src="../screenshots/v0.6.0/10-crm-person-service-guard-badge.png" alt="Open Mercato CRM Company card with native Marketing tab and ABM buying group" loading="lazy" />
+              <span class="zoom-chip" data-i18n="common.inspect">Inspect ↗</span>
+            </div>
+          </article>
+
+          <!-- Card 5: Demand Watches -->
+          <article class="bento-card span-4" data-cat="revenue">
+            <div class="bento-body">
+              <div class="bento-meta">
+                <span class="tag tag-amber">Commerce Intelligence</span>
+              </div>
+              <h3 class="bento-title" data-i18n="bento.c5Title">Conditional block visibility</h3>
+              <p class="bento-desc" data-i18n="bento.c5Desc">
+                Event-driven WMS restock alerts with batch throttle and live catalog price-drop triggers — zero polling scripts.
+              </p>
+            </div>
+            <div class="bento-media" data-lightbox-index="4" role="button" tabindex="0" aria-label="Open Demand Watches screenshot">
+              <img src="../screenshots/v0.6.0/04-email-studio-conditional-visibility.png" alt="Back in stock and price drop demand watches table" loading="lazy" />
+              <span class="zoom-chip" data-i18n="common.inspect">Inspect ↗</span>
+            </div>
+          </article>
+
+          <!-- Card 6: A/B Winner by Revenue + RFM -->
+          <article class="bento-card span-4" data-cat="revenue studio">
+            <div class="bento-body">
+              <div class="bento-meta">
+                <span class="tag tag-emerald">A/B by Revenue</span>
+              </div>
+              <h3 class="bento-title" data-i18n="bento.c6Title">Customer Portal in-app banner</h3>
+              <p class="bento-desc" data-i18n="bento.c6Desc">
+                Pick broadcast winners by actual net revenue and RPR, paired with live RFM segments (VIP, Loyal, At-Risk, Hibernating).
+              </p>
+            </div>
+            <div class="bento-media" data-lightbox-index="5" role="button" tabindex="0" aria-label="Open Broadcast A/B Results screenshot">
+              <img src="../screenshots/v0.6.0/07-customer-portal-in-app-message.png" alt="Broadcast A/B test results with True Net Paid revenue winner" loading="lazy" />
+              <span class="zoom-chip" data-i18n="common.inspect">Inspect ↗</span>
+            </div>
+          </article>
+
+          <!-- Card 7: AI Marketing Copilot (HITL) -->
+          <article class="bento-card span-4" data-cat="ai">
+            <div class="bento-body">
+              <div class="bento-meta">
+                <span class="tag tag-accent">AI Copilot · HITL</span>
+                <span class="tag">registerAiUiPart</span>
+              </div>
+              <h3 class="bento-title" data-i18n="bento.c7Title">AI Marketing Copilot with Diff &amp; Safety</h3>
+              <p class="bento-desc" data-i18n="bento.c7Desc">
+                4 rich interactive cards in Open Mercato AI Assistant. AI drafts campaigns, broadcasts, forms &amp; segments with a visual diff — humans always click Publish.
+              </p>
+            </div>
+            <div class="hitl-mock" aria-label="AI Copilot Human-in-the-Loop preview card">
+              <div class="hitl-header">
+                <span class="hitl-tool">marketing_automation:campaign</span>
+                <span class="tag tag-amber">Draft</span>
+              </div>
+              <div class="hitl-diff">
+                <span class="diff-meta">Trigger: marketing_automation.rfm.segment_changed</span>
+                <span class="diff-add">+ Step 1: Send Email (VIP Replenishment · WMS Guard ON)</span>
+                <span class="diff-add">+ Step 2: Wait 4 days → If no order → Send SMS</span>
+                <span class="diff-meta">Est. audience: 26 contacts (At-Risk → Loyal)</span>
+              </div>
+              <div class="hitl-footer">
+                <span data-i18n="bento.c7Guard">AI cannot publish · Human approval required</span>
+                <span class="hitl-btn" data-i18n="bento.c7Cta">Open in Studio →</span>
+              </div>
+            </div>
+          </article>
+
+          <!-- Card 8: Coming Next in v0.6.0 -->
+          <article class="bento-card span-12 next-strip" data-cat="ai revenue studio">
+            <div>
+              <div class="bento-meta" style="margin-bottom:10px">
+                <span class="tag tag-accent" data-i18n="bento.nextBadge">Now in v0.6.0</span>
+              </div>
+              <h3 class="bento-title" style="font-size:21px" data-i18n="bento.nextTitle">Native 1:1 Coupons, Email Studio 2.0 &amp; Customer Portal Messaging</h3>
+              <p class="bento-desc" data-i18n="bento.nextDesc">
+                Extending the zero-ETL moat into full-lifecycle checkout recovery, dynamic single-use promo codes, conditional email blocks, and in-portal customer banners.
+              </p>
+            </div>
+            <div class="next-pills">
+              <div class="next-pill">
+                <strong data-i18n="bento.n1Title">1:1 Dynamic Coupons</strong>
+                <span data-i18n="bento.n1Desc">Issue Promotion Code step + Abandoned Cart &amp; Failed Checkout recovery + coupon ROI.</span>
+              </div>
+              <div class="next-pill">
+                <strong data-i18n="bento.n2Title">Email Studio 2.0</strong>
+                <span data-i18n="bento.n2Desc">Conditional block visibility (Show only if…), Cart Summary block &amp; Media Library picker.</span>
+              </div>
+              <div class="next-pill">
+                <strong data-i18n="bento.n3Title">Portal In-App &amp; Service Guard</strong>
+                <span data-i18n="bento.n3Desc">portal:dashboard:before banners, Self-Service Preference Center, Service Guard &amp; Staff Push.</span>
+              </div>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- ====================================================================
+         Zero-ETL Architecture Visual
+         ==================================================================== -->
+    <section class="section" id="architecture">
+      <div class="container">
+        <div class="section-header">
+          <div class="section-eyebrow" data-i18n="arch.eyebrow">Architecture Moat</div>
+          <h2 class="section-title" data-i18n="arch.title">Why Zero-ETL inside Open Mercato beats bolted-on SaaS</h2>
+          <p class="section-desc" data-i18n="arch.desc">
+            Traditional marketing clouds copy a stale slice of your customer table into a separate database. Open Mercato Marketing Automation executes natively on the same CommandBus, event bus, and encrypted PostgreSQL schema.
+          </p>
+        </div>
+
+        <div class="arch-grid">
+          <!-- Legacy Bolted-On SaaS -->
+          <div class="arch-panel">
+            <div class="arch-panel-head">
+              <h3 data-i18n="arch.oldTitle">Bolted-on Marketing SaaS</h3>
+              <span class="tag" data-i18n="arch.oldBadge">Sync Lag &amp; Contact Tax</span>
+            </div>
+
+            <div class="arch-diagram">
+              <svg viewBox="0 0 460 150" width="100%" aria-label="Bolted-on SaaS architecture with ETL sync lag and duplicated PII">
+                <rect x="10" y="18" width="118" height="44" rx="8" fill="none" stroke="currentColor" stroke-opacity="0.28" stroke-width="1.2"/>
+                <text x="69" y="38" text-anchor="middle" fill="currentColor" font-size="11" font-family="Inter, sans-serif" font-weight="600">ERP / CRM / WMS</text>
+                <text x="69" y="53" text-anchor="middle" fill="currentColor" fill-opacity="0.55" font-size="9.5" font-family="JetBrains Mono, monospace">Source of truth</text>
+
+                <line x1="128" y1="40" x2="196" y2="40" stroke="#f43f5e" stroke-width="1.4" stroke-dasharray="4 4"/>
+                <text x="162" y="31" text-anchor="middle" fill="#fda4af" font-size="9" font-family="JetBrains Mono, monospace">ETL / CSV</text>
+
+                <rect x="196" y="18" width="110" height="44" rx="8" fill="rgba(244,63,94,0.08)" stroke="#f43f5e" stroke-opacity="0.45" stroke-width="1.2"/>
+                <text x="251" y="38" text-anchor="middle" fill="#fda4af" font-size="10.5" font-family="Inter, sans-serif" font-weight="600">Webhook Glue</text>
+                <text x="251" y="53" text-anchor="middle" fill="#fda4af" fill-opacity="0.75" font-size="9" font-family="JetBrains Mono, monospace">Stale stock</text>
+
+                <line x1="306" y1="40" x2="342" y2="40" stroke="#f43f5e" stroke-width="1.4" stroke-dasharray="4 4"/>
+
+                <rect x="342" y="18" width="108" height="44" rx="8" fill="none" stroke="currentColor" stroke-opacity="0.28" stroke-width="1.2"/>
+                <text x="396" y="38" text-anchor="middle" fill="currentColor" font-size="11" font-family="Inter, sans-serif" font-weight="600">3rd-Party Cloud</text>
+                <text x="396" y="53" text-anchor="middle" fill="currentColor" fill-opacity="0.55" font-size="9.5" font-family="JetBrains Mono, monospace">Copied PII</text>
+
+                <rect x="10" y="88" width="440" height="46" rx="8" fill="rgba(244,63,94,0.06)" stroke="#f43f5e" stroke-opacity="0.28" stroke-width="1"/>
+                <text x="230" y="108" text-anchor="middle" fill="#fda4af" font-size="10.5" font-family="JetBrains Mono, monospace">Refunds missing · B2B deals blind · Out-of-stock promos sent</text>
+                <text x="230" y="124" text-anchor="middle" fill="currentColor" fill-opacity="0.55" font-size="10" font-family="Inter, sans-serif">Bill grows every time your contact list grows</text>
+              </svg>
+            </div>
+
+            <ul class="arch-points">
+              <li><span class="mark-bad">×</span><span data-i18n="arch.old1">Duplicated customer PII exported to third-party servers — GDPR &amp; DPA overhead.</span></li>
+              <li><span class="mark-bad">×</span><span data-i18n="arch.old2">Gross order attribution ignores refunds, cancellations, FX rates, and B2B Won Deals.</span></li>
+              <li><span class="mark-bad">×</span><span data-i18n="arch.old3">No send-time WMS check — newsletters keep promoting sold-out SKUs.</span></li>
+              <li><span class="mark-bad">×</span><span data-i18n="arch.old4">Per-contact pricing punishes growth with $1,000–$5,000+/mo SaaS tiers.</span></li>
+            </ul>
+          </div>
+
+          <!-- Open Mercato Native Zero-ETL -->
+          <div class="arch-panel native">
+            <div class="arch-panel-head">
+              <h3 data-i18n="arch.newTitle">Open Mercato Native (Zero-ETL)</h3>
+              <span class="tag tag-emerald" data-i18n="arch.newBadge">Single Process · Live State</span>
+            </div>
+
+            <div class="arch-diagram">
+              <svg viewBox="0 0 480 150" width="100%" aria-label="Open Mercato Zero-ETL native architecture">
+                <rect x="145" y="10" width="190" height="44" rx="9" fill="rgba(99,102,241,0.16)" stroke="#6366f1" stroke-width="1.4"/>
+                <text x="240" y="30" text-anchor="middle" fill="currentColor" font-size="11.5" font-family="Inter, sans-serif" font-weight="600">Marketing Automation v0.6</text>
+                <text x="240" y="45" text-anchor="middle" fill="#a5b4fc" font-size="9.5" font-family="JetBrains Mono, monospace">CommandBus · Event Bus · MCP</text>
+
+                <line x1="240" y1="54" x2="54" y2="92" stroke="#10b981" stroke-opacity="0.7" stroke-width="1.3"/>
+                <line x1="240" y1="54" x2="147" y2="92" stroke="#10b981" stroke-opacity="0.7" stroke-width="1.3"/>
+                <line x1="240" y1="54" x2="240" y2="92" stroke="#10b981" stroke-opacity="0.7" stroke-width="1.3"/>
+                <line x1="240" y1="54" x2="333" y2="92" stroke="#10b981" stroke-opacity="0.7" stroke-width="1.3"/>
+                <line x1="240" y1="54" x2="426" y2="92" stroke="#10b981" stroke-opacity="0.7" stroke-width="1.3"/>
+
+                <rect x="10" y="92" width="88" height="46" rx="8" fill="rgba(16,185,129,0.09)" stroke="#10b981" stroke-opacity="0.45" stroke-width="1.1"/>
+                <text x="54" y="112" text-anchor="middle" fill="currentColor" font-size="10.5" font-weight="600" font-family="Inter, sans-serif">CRM</text>
+                <text x="54" y="127" text-anchor="middle" fill="#6ee7b7" font-size="8.5" font-family="JetBrains Mono, monospace">customers</text>
+
+                <rect x="103" y="92" width="88" height="46" rx="8" fill="rgba(16,185,129,0.09)" stroke="#10b981" stroke-opacity="0.45" stroke-width="1.1"/>
+                <text x="147" y="112" text-anchor="middle" fill="currentColor" font-size="10.5" font-weight="600" font-family="Inter, sans-serif">Sales</text>
+                <text x="147" y="127" text-anchor="middle" fill="#6ee7b7" font-size="8.5" font-family="JetBrains Mono, monospace">orders/deals</text>
+
+                <rect x="196" y="92" width="88" height="46" rx="8" fill="rgba(16,185,129,0.09)" stroke="#10b981" stroke-opacity="0.45" stroke-width="1.1"/>
+                <text x="240" y="112" text-anchor="middle" fill="currentColor" font-size="10.5" font-weight="600" font-family="Inter, sans-serif">Catalog/WMS</text>
+                <text x="240" y="127" text-anchor="middle" fill="#6ee7b7" font-size="8.5" font-family="JetBrains Mono, monospace">availability</text>
+
+                <rect x="289" y="92" width="88" height="46" rx="8" fill="rgba(16,185,129,0.09)" stroke="#10b981" stroke-opacity="0.45" stroke-width="1.1"/>
+                <text x="333" y="112" text-anchor="middle" fill="currentColor" font-size="10.5" font-weight="600" font-family="Inter, sans-serif">Privacy</text>
+                <text x="333" y="127" text-anchor="middle" fill="#6ee7b7" font-size="8.5" font-family="JetBrains Mono, monospace">PII / GDPR</text>
+
+                <rect x="382" y="92" width="88" height="46" rx="8" fill="rgba(16,185,129,0.09)" stroke="#10b981" stroke-opacity="0.45" stroke-width="1.1"/>
+                <text x="426" y="112" text-anchor="middle" fill="currentColor" font-size="10.5" font-weight="600" font-family="Inter, sans-serif">AI / MCP</text>
+                <text x="426" y="127" text-anchor="middle" fill="#6ee7b7" font-size="8.5" font-family="JetBrains Mono, monospace">37 tools</text>
+              </svg>
+            </div>
+
+            <ul class="arch-points">
+              <li><span class="mark-good">✓</span><span data-i18n="arch.new1">Direct access to CRM Person/Company/Deal cards, Sales orders, and WMS stock — zero sync lag.</span></li>
+              <li><span class="mark-good">✓</span><span data-i18n="arch.new2">Finance-grade True Net Paid attribution with refunds subtracted and FX conversion.</span></li>
+              <li><span class="mark-good">✓</span><span data-i18n="arch.new3">Keyed blind index, PII encryption, RFC 8058 one-click unsubscribe &amp; GDPR export/erasure built in.</span></li>
+              <li><span class="mark-good">✓</span><span data-i18n="arch.new4">MIT-licensed module — pay only for your own hosting and ESP/SMS delivery (Resend, Postmark, SES, Twilio).</span></li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ====================================================================
+         Comparison Table
+         ==================================================================== -->
+    <section class="section" id="compare">
+      <div class="container">
+        <div class="section-header">
+          <div class="section-eyebrow" data-i18n="cmp.eyebrow">Honest Comparison</div>
+          <h2 class="section-title" data-i18n="cmp.title">How it compares to legacy marketing clouds</h2>
+          <p class="section-desc" data-i18n="cmp.desc">
+            No inflated claims — a side-by-side look at architecture, pricing model, revenue accuracy, warehouse awareness, and AI agent parity.
+          </p>
+        </div>
+
+        <div class="table-wrap">
+          <table class="compare-table">
+            <thead>
+              <tr>
+                <th data-i18n="cmp.colCriteria">Capability</th>
+                <th class="col-om">Open Mercato MA</th>
+                <th>Klaviyo</th>
+                <th>HubSpot</th>
+                <th>Customer.io</th>
+                <th>Brevo</th>
+                <th>Mautic</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td data-i18n="cmp.r1">Zero-ETL Native ERP &amp; CRM</td>
+                <td class="col-om">
+                  <span class="cell-status status-yes">✓ <span data-i18n="cmp.native">Native</span></span>
+                  <span class="cell-note" data-i18n="cmp.r1Om">Runs inside Open Mercato CRM, Sales, Catalog &amp; WMS</span>
+                </td>
+                <td><span class="cell-status status-no">× ETL</span><span class="cell-note" data-i18n="cmp.r1Sync">External sync</span></td>
+                <td><span class="cell-status status-partial">◐ CRM only</span><span class="cell-note" data-i18n="cmp.r1Hs">No native ERP/WMS</span></td>
+                <td><span class="cell-status status-no">× ETL</span><span class="cell-note" data-i18n="cmp.r1Sync">External sync</span></td>
+                <td><span class="cell-status status-no">× ETL</span><span class="cell-note" data-i18n="cmp.r1Sync">External sync</span></td>
+                <td><span class="cell-status status-no">× ETL</span><span class="cell-note" data-i18n="cmp.r1Mautic">Standalone DB</span></td>
+              </tr>
+              <tr>
+                <td data-i18n="cmp.r2">Pricing / Contact Tax</td>
+                <td class="col-om">
+                  <span class="cell-status status-yes">✓ MIT</span>
+                  <span class="cell-note" data-i18n="cmp.r2Om">Pay only hosting + ESP/SMS</span>
+                </td>
+                <td><span class="cell-status status-no">× SaaS</span><span class="cell-note" data-i18n="cmp.r2High">Per-profile tiers</span></td>
+                <td><span class="cell-status status-no">× SaaS</span><span class="cell-note" data-i18n="cmp.r2High">Per-profile tiers</span></td>
+                <td><span class="cell-status status-partial">◐ Volume</span><span class="cell-note" data-i18n="cmp.r2Vol">Send volume tiers</span></td>
+                <td><span class="cell-status status-partial">◐ Volume</span><span class="cell-note" data-i18n="cmp.r2Vol">Send volume tiers</span></td>
+                <td><span class="cell-status status-yes">✓ OSS</span><span class="cell-note" data-i18n="cmp.r2Mautic">Separate infra</span></td>
+              </tr>
+              <tr>
+                <td data-i18n="cmp.r3">B2C Orders + B2B Deals True Net Paid</td>
+                <td class="col-om">
+                  <span class="cell-status status-yes">✓ <span data-i18n="cmp.builtIn">Built-in</span></span>
+                  <span class="cell-note" data-i18n="cmp.r3Om">Refunds &amp; cancellations deducted, FX, separated B2C/B2B</span>
+                </td>
+                <td><span class="cell-status status-partial">◐ Gross</span><span class="cell-note">Often gross placed totals</span></td>
+                <td><span class="cell-status status-partial">◐ Gross</span><span class="cell-note">Often gross placed totals</span></td>
+                <td><span class="cell-status status-partial">◐ Gross</span><span class="cell-note">Often gross placed totals</span></td>
+                <td><span class="cell-status status-partial">◐ Gross</span><span class="cell-note">Often gross placed totals</span></td>
+                <td><span class="cell-status status-no">× Limited</span><span class="cell-note">Limited native attribution</span></td>
+              </tr>
+              <tr>
+                <td data-i18n="cmp.r4">Live WMS Send-Time Stock Guardrails</td>
+                <td class="col-om">
+                  <span class="cell-status status-yes">✓ <span data-i18n="cmp.realTime">Real-time</span></span>
+                  <span class="cell-note" data-i18n="cmp.r4Om">Hide/swap OOS SKUs &amp; low-stock badges at send time</span>
+                </td>
+                <td><span class="cell-status status-no">×</span><span class="cell-note">Plugin / sync dependent</span></td>
+                <td><span class="cell-status status-no">×</span><span class="cell-note">No native WMS</span></td>
+                <td><span class="cell-status status-no">×</span><span class="cell-note">No native WMS</span></td>
+                <td><span class="cell-status status-no">×</span><span class="cell-note">No native WMS</span></td>
+                <td><span class="cell-status status-no">×</span><span class="cell-note">Manual rules</span></td>
+              </tr>
+              <tr>
+                <td data-i18n="cmp.r5">Agent-Native MCP &amp; HITL AI Parity</td>
+                <td class="col-om">
+                  <span class="cell-status status-yes">✓ 37 tools</span>
+                  <span class="cell-note" data-i18n="cmp.r5Om">Rich HITL diff cards; AI drafts, human publishes</span>
+                </td>
+                <td><span class="cell-status status-partial">◐ Vendor AI</span><span class="cell-note">Usually not open MCP</span></td>
+                <td><span class="cell-status status-partial">◐ Vendor AI</span><span class="cell-note">Usually not open MCP</span></td>
+                <td><span class="cell-status status-partial">◐ Vendor AI</span><span class="cell-note">Usually not open MCP</span></td>
+                <td><span class="cell-status status-partial">◐ Vendor AI</span><span class="cell-note">Usually not open MCP</span></td>
+                <td><span class="cell-status status-no">× Limited</span><span class="cell-note">Limited native agent tooling</span></td>
+              </tr>
+              <tr>
+                <td data-i18n="cmp.r6">Self-Hosted &amp; Full GDPR / PII Ownership</td>
+                <td class="col-om">
+                  <span class="cell-status status-yes">✓ <span data-i18n="cmp.builtIn">Built-in</span></span>
+                  <span class="cell-note" data-i18n="cmp.r6Om">Keyed blind index, PII encryption, RFC 8058, DOI</span>
+                </td>
+                <td><span class="cell-status status-partial">◐ Hosted</span><span class="cell-note">Vendor-hosted PII</span></td>
+                <td><span class="cell-status status-partial">◐ Hosted</span><span class="cell-note">Vendor-hosted PII</span></td>
+                <td><span class="cell-status status-partial">◐ Hosted</span><span class="cell-note">Vendor-hosted PII</span></td>
+                <td><span class="cell-status status-partial">◐ Hosted</span><span class="cell-note">Vendor-hosted PII</span></td>
+                <td><span class="cell-status status-yes">✓ Self-host</span><span class="cell-note">Separate contact database</span></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="mcp-dx">
+      <div class="container">
+        <div class="section-header">
+          <div class="section-eyebrow" data-i18n="dx.eyebrow">Developer Experience &amp; MCP</div>
+          <h2 class="section-title" data-i18n="dx.title">Install in 3 steps. Operate via UI or 37 MCP tools.</h2>
+          <p class="section-desc" data-i18n="dx.desc">
+            Every workflow available in the UI has an agent-safe MCP counterpart with strict tenant scoping and human-in-the-loop approval before anything publishes.
+          </p>
+        </div>
+        <div class="dx-grid">
+          <div class="dx-card">
+            <div class="dx-card-head">
+              <h3 data-i18n="dx.installTitle">Open Mercato v0.12+ Setup</h3>
+              <div class="segmented">
+                <button type="button" class="seg-btn active" data-install="yarn">Yarn</button>
+                <button type="button" class="seg-btn" data-install="cli">CLI</button>
+              </div>
+            </div>
+            <div class="install-steps">
+              <div class="step-box">
+                <div class="step-head"><span class="step-num"><i>1</i> <span data-i18n="dx.s1">Install &amp; enable the module</span></span></div>
+                <pre class="step-code" id="installYarn"><span class="tok-cmd">yarn add</span> <span class="tok-arg">@piotrkarwatka/marketing-automation</span>
+<span class="tok-cmd">yarn mercato module enable</span> <span class="tok-arg">@piotrkarwatka/marketing-automation --allow-third-party</span></pre>
+                <pre class="step-code" id="installCli" style="display:none"><span class="tok-cmd">npx create-mercato-module install</span> <span class="tok-arg">@piotrkarwatka/marketing-automation</span></pre>
+              </div>
+              <div class="step-box">
+                <div class="step-head"><span class="step-num"><i>2</i> <span data-i18n="dx.s2">Configure signing secret &amp; public URL</span></span></div>
+                <pre class="step-code">APP_URL=https://your-app.example.com
+OM_MARKETING_TRACKING_SECRET=replace-with-a-long-random-secret</pre>
+              </div>
+              <div class="step-box">
+                <div class="step-head"><span class="step-num"><i>3</i> <span data-i18n="dx.s3">Generate registries &amp; migrate PostgreSQL</span></span></div>
+                <pre class="step-code"><span class="tok-cmd">yarn generate</span>
+<span class="tok-cmd">yarn db:migrate</span></pre>
+              </div>
+            </div>
+          </div>
+          <div class="dx-card">
+            <div class="dx-card-head">
+              <h3 data-i18n="dx.mcpTitle">Agent-Native MCP Playground</h3>
+              <div class="mcp-tabs">
+                <button type="button" class="mcp-tab active" data-scenario="winback" data-i18n="dx.scWinback">Create Win-back Journey</button>
+                <button type="button" class="mcp-tab" data-scenario="roi" data-i18n="dx.scRoi">Audit Revenue ROI</button>
+                <button type="button" class="mcp-tab" data-scenario="stock" data-i18n="dx.scStock">Draft Stock-Aware Broadcast</button>
+              </div>
+            </div>
+            <div class="mcp-terminal" id="mcpTerminal"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="demo">
+      <div class="container">
+        <div class="section-header">
+          <div class="section-eyebrow" data-i18n="demo.eyebrow">Full Product Walkthrough</div>
+          <h2 class="section-title" data-i18n="demo.title">See v0.6.0 running end-to-end in Open Mercato</h2>
+          <p class="section-desc" data-i18n="demo.desc">
+            1:1 coupons, Coupon ROI, Email Studio 2.0, Customer Portal banners, 30-day Snooze, Service Guard, and staff push — captured directly from the live module.
+          </p>
+        </div>
+        <div class="demo-wrap">
+          <div class="product-frame">
+            <div class="frame-chrome">
+              <div class="frame-dots" aria-hidden="true"><span></span><span></span><span></span></div>
+              <div class="frame-url">app.openmercato.local/backend/marketing</div>
+              <div class="frame-status">v0.6.0 · Demo</div>
+            </div>
+            <div class="demo-video-box">
+              <!-- SWAP_DEMO_VIDEO: v0.6.0 full demo -->
+              <video controls playsinline poster="../videos/v0.6.0-thumbnail.png">
+                <source src="../videos/marketing-automation-v0.6.0-demo.mp4" type="video/mp4" />
+              </video>
+            </div>
+          </div>
+        </div>
+        <div class="cta-card">
+          <h2 data-i18n="cta.title">Own your marketing stack. Keep your PII.</h2>
+          <p data-i18n="cta.desc">MIT-licensed, built for Open Mercato v0.12+, and engineered for teams that refuse to pay a SaaS tax on their own customers.</p>
+          <div class="cta-buttons">
+            <a href="https://github.com/pkarw/marketing-automation" target="_blank" rel="noopener noreferrer" class="btn btn-primary">GitHub</a>
+            <a href="#demo" class="btn btn-secondary" data-i18n="hero.watchDemo">Watch Demo</a>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="container footer-inner">
+      <span data-i18n="footer.note">Native Zero-ETL Module for Open Mercato v0.12+</span>
+      <div class="footer-links">
+        <a href="https://github.com/pkarw/marketing-automation" target="_blank" rel="noopener noreferrer">GitHub</a>
+        <a href="../../README.md">README</a>
+      </div>
+    </div>
+  </footer>
+
+  <div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-label="Screenshot lightbox">
+    <div class="lightbox-dialog">
+      <div class="lightbox-bar">
+        <div>
+          <span class="lightbox-title" id="lbTitle"></span>
+          <span class="lightbox-counter" id="lbCounter"></span>
+        </div>
+        <div class="lightbox-actions">
+          <button type="button" class="lb-btn" id="lbPrev" aria-label="Previous screenshot">←</button>
+          <button type="button" class="lb-btn" id="lbNext" aria-label="Next screenshot">→</button>
+          <button type="button" class="lb-btn" id="lbClose" aria-label="Close lightbox">Esc</button>
+        </div>
+      </div>
+      <div class="lightbox-img-wrap">
+        <img id="lbImg" alt="" />
+      </div>
+      <div class="lightbox-caption" id="lbCaption"></div>
+    </div>
+  </div>
+
+  <script src="./app.js"></script>
+</body>
+</html>
