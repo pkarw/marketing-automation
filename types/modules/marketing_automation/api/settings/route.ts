@@ -140,6 +140,9 @@ const bodySchema = z.object({
         formDays: z.coerce.number().int().min(1).max(180).optional(),
         revenueMode: z.enum(['net_paid', 'gross_placed']).optional(),
     }).optional(),
+    enterpriseReview: z.boolean().optional(),
+    requireDifferentReviewer: z.boolean().optional(),
+    approvalsWorkflowBridge: z.boolean().optional(),
     serviceGuardConfig: z.object({
         enabled: z.boolean().optional(),
         onOpenReturn: z.boolean().optional(),
@@ -254,6 +257,9 @@ export async function GET(req: Request) {
             holdDays: 14,
             ...((await service.getValue<Record<string, unknown>>(MODULE_ID, 'serviceGuardConfig', { scope })) ?? {}),
         },
+        enterpriseReview: (await service.getValue<unknown>(MODULE_ID, 'enterpriseReview', { defaultValue: false, scope })) === true,
+        requireDifferentReviewer: (await service.getValue<unknown>(MODULE_ID, 'requireDifferentReviewer', { defaultValue: false, scope })) === true,
+        approvalsWorkflowBridge: (await service.getValue<unknown>(MODULE_ID, 'approvalsWorkflowBridge', { defaultValue: false, scope })) === true,
     });
 }
 export async function PUT(req: Request) {
@@ -305,6 +311,15 @@ export async function PUT(req: Request) {
     }
     if (parsed.data.serviceGuardConfig !== undefined) {
         await service.setValue(MODULE_ID, 'serviceGuardConfig', parsed.data.serviceGuardConfig, scope);
+    }
+    if (parsed.data.enterpriseReview !== undefined) {
+        await service.setValue(MODULE_ID, 'enterpriseReview', parsed.data.enterpriseReview, scope);
+    }
+    if (parsed.data.requireDifferentReviewer !== undefined) {
+        await service.setValue(MODULE_ID, 'requireDifferentReviewer', parsed.data.requireDifferentReviewer, scope);
+    }
+    if (parsed.data.approvalsWorkflowBridge !== undefined) {
+        await service.setValue(MODULE_ID, 'approvalsWorkflowBridge', parsed.data.approvalsWorkflowBridge, scope);
     }
     if (parsed.data.unrecordedConsentAllowsSending !== undefined) {
         await service.setValue(MODULE_ID, UNRECORDED_CONSENT_CONFIG, parsed.data.unrecordedConsentAllowsSending, scope);

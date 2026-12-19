@@ -49,6 +49,13 @@ export function MarketingSubNav({ items }: { items: SubNavItem[] }) {
 export const OVERVIEW_TABS: SubNavItem[] = [
   { href: '/backend/marketing/setup', labelKey: 'marketing_automation.nav.tab.setup', fallback: 'Getting started' },
   { href: '/backend/marketing/revenue', labelKey: 'marketing_automation.nav.tab.revenue', fallback: 'Revenue and ROI' },
+  { href: '/backend/marketing/experiments', labelKey: 'marketing_automation.nav.tab.experiments', fallback: 'Experiments and holdout' },
+  { href: '/backend/marketing/analytics/predictive', labelKey: 'marketing_automation.nav.tab.predictive', fallback: 'Cohorts and prediction' },
+]
+
+export const CAMPAIGNS_TABS: SubNavItem[] = [
+  { href: '/backend/marketing/campaigns', labelKey: 'marketing_automation.nav.tab.campaigns', fallback: 'All campaigns' },
+  { href: '/backend/marketing/approvals', labelKey: 'marketing_automation.nav.tab.approvals', fallback: 'Approvals', match: ['/backend/marketing/approvals'] },
 ]
 
 export const AUDIENCE_TABS: SubNavItem[] = [
@@ -77,6 +84,7 @@ export const SETTINGS_TABS: SubNavItem[] = [
   { href: '/backend/marketing/settings', labelKey: 'marketing_automation.nav.tab.general', fallback: 'General' },
   { href: '/backend/marketing/deliverability', labelKey: 'marketing_automation.nav.tab.deliverability', fallback: 'Deliverability' },
   { href: '/backend/marketing/channels', labelKey: 'marketing_automation.nav.tab.channels', fallback: 'Channels (SMS)' },
+  { href: '/backend/marketing/brands', labelKey: 'marketing_automation.nav.tab.brands', fallback: 'Brands and stores' },
   { href: '/backend/marketing/jobs', labelKey: 'marketing_automation.nav.tab.diagnostics', fallback: 'Diagnostics' },
 ]
 

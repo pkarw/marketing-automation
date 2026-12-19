@@ -5,6 +5,7 @@ import { convertAmount, orderRevenue } from "../engine/net-revenue.js";
 import { DEFAULT_ATTRIBUTION_CONFIG } from "../attribution-config.js";
 import { MarketingCampaign } from "../../data/entities.js";
 import { accumulateFxOnce, bucketRevenueSeries } from "./revenue-aggregate.js";
+import { matchesSalesChannel, parseSalesChannelFilter } from "../channel-filter.js";
 const ORDER_TOUCHES_SQL = (eventType) => `
   with touches as (
     select distinct e.campaign_id as source_id,
@@ -32,7 +33,8 @@ const ORDER_TOUCHES_SQL = (eventType) => `
          o.paid_total_amount::text as paid_total_amount,
          o.refunded_total_amount::text as refunded_total_amount,
          o.placed_at,
-         o.customer_entity_id
+         o.customer_entity_id,
+         o.channel_id
     from touches t
     join ${SALES_ORDERS} o
       on o.customer_entity_id = t.subject_entity_id
@@ -158,6 +160,13 @@ export async function loadRevenueAttribution(em, scope, query, container = null)
                 scope.tenantId, scope.organizationId, query.from, query.to,
             ]);
             orderRows.push(...(opens ?? []));
+        }
+        const channelFilter = parseSalesChannelFilter(query.salesChannelId);
+        if (channelFilter.mode !== 'all') {
+            for (let index = orderRows.length - 1; index >= 0; index -= 1) {
+                if (!matchesSalesChannel(orderRows[index]?.channel_id, channelFilter))
+                    orderRows.splice(index, 1);
+            }
         }
     }
     const dealRows = [];

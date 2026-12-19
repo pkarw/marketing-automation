@@ -7,6 +7,7 @@ import { findWithDecryption } from '@open-mercato/shared/lib/encryption/find'
 import { CustomerEntity } from '@open-mercato/core/modules/customers/data/entities'
 import { MarketingConsent } from '../../data/entities.js'
 import { loadConsentPolicy } from '../../lib/consent-policy.js'
+import { parseSalesChannelFilter, salesChannelWhere } from '../../lib/channel-filter.js'
 
 /**
  * The consent register.
@@ -54,10 +55,12 @@ export async function GET(req: Request) {
   const container = await createRequestContainer()
   const em = container.resolve<EntityManager>('em')
   const scope = { tenantId: auth.tenantId, organizationId }
+  const salesChannelFilter = parseSalesChannelFilter(url.searchParams.get('salesChannelId'))
   const where = {
     ...scope,
     ...(stateParam ? { state: stateParam as 'subscribed' | 'unsubscribed' } : {}),
     ...(channelParam ? { channel: channelParam as 'email' | 'sms' | 'push' } : {}),
+    ...salesChannelWhere(salesChannelFilter),
   }
 
   const [subscribed, unsubscribed, people, policy] = await Promise.all([

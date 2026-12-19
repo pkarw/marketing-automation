@@ -17,6 +17,7 @@ import { ColorPickerField } from '../../../components/email/ColorPickerField'
 import { useUnsavedGuard } from '../../../components/useUnsavedGuard'
 import { useConfirmDialog } from '@open-mercato/ui/backend/confirm-dialog'
 import { useMarketingMutation } from '../../../components/useMarketingMutation'
+import { BrandSwitcher, brandApiSuffix } from '../../../components/BrandSwitcher'
 import { ImageUrlField } from '../../../components/email/ImageUrlField'
 import { MediaPickerDialog } from '../../../components/email/MediaPickerDialog'
 
@@ -36,7 +37,7 @@ export default function BrandKitPage() {
   useUnsavedGuard(dirty, () => confirm({ text: t('marketing_automation.studio.unsaved', 'Leave without saving?') }))
 
   React.useEffect(() => {
-    void apiCall<{ kit?: BrandKit }>('/api/marketing_automation/brand-kit').then((result) => {
+    void apiCall<{ kit?: BrandKit }>(`/api/marketing_automation/brand-kit${brandApiSuffix()}`).then((result) => {
       if (result.ok && result.result?.kit) {
         setKit(result.result.kit)
         setSaved(JSON.stringify(result.result.kit))
@@ -68,6 +69,7 @@ export default function BrandKitPage() {
   return (
     <Page>
       <PageBody>
+        <BrandSwitcher />
         <MarketingSubNav items={CONTENT_TABS} />
         {loading ? <Spinner /> : (
           <div className="grid gap-4 lg:grid-cols-[55%_45%]">

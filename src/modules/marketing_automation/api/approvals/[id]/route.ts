@@ -1,0 +1,66 @@
+import { NextResponse } from 'next/server'
+import type { EntityManager } from '@mikro-orm/postgresql'
+import { getAuthFromRequest } from '@open-mercato/shared/lib/auth/server'
+import { organizationScopeRequiredResponse, resolveActiveOrganizationId } from '@open-mercato/shared/lib/auth/organizationScope'
+import { createRequestContainer } from '@open-mercato/shared/lib/di/container'
+import { MarketingApprovalComment, MarketingCampaign, MarketingCampaignApproval, MarketingCampaignRevision, MarketingForm } from '../../../data/entities.js'
+import { buildCampaignPreflight } from '../../../lib/approvals.js'
+import { readPathUuid } from '../../shared.js'
+
+const routeMetadata = {
+  GET: { requireAuth: true, requireFeatures: ['marketing_automation.campaigns.view'] },
+}
+export const metadata = routeMetadata
+
+export async function GET(req: Request) {
+  const auth = await getAuthFromRequest(req)
+  if (!auth?.tenantId) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  const organizationId = resolveActiveOrganizationId(auth)
+  if (!organizationId) return organizationScopeRequiredResponse()
+  const id = readPathUuid(req)
+  if (!id) return NextResponse.json({ error: 'Missing id' }, { status: 400 })
+  const em = (await createRequestContainer()).resolve<EntityManager>('em')
+  const scope = { tenantId: auth.tenantId, organizationId }
+  const approval = await em.findOne(MarketingCampaignApproval, { id, ...scope })
+  if (!approval) return NextResponse.json({ error: 'Not found' }, { status: 404 })
+  const comments = await em.find(MarketingApprovalComment, { ...scope, approvalId: approval.id }, { orderBy: { createdAt: 'ASC' } })
+  let before: unknown = null
+  let after: unknown = null
+  let name = approval.resourceId
+  let guardrails = { blockers: [] as unknown[], warnings: [] as unknown[] }
+  if (approval.resourceType === 'campaign') {
+    const campaign = await em.findOne(MarketingCampaign, { id: approval.resourceId, ...scope })
+    name = campaign?.name ?? name
+    after = campaign?.definition ?? null
+    const revisions = await em.find(MarketingCampaignRevision, { ...scope, campaignId: approval.resourceId }, { orderBy: { version: 'DESC' }, limit: 2 })
+    before = revisions[1]?.definition ?? revisions[0]?.definition ?? null
+    if (campaign) guardrails = await buildCampaignPreflight(em, scope, campaign, new Date())
+  } else {
+    const form = await em.findOne(MarketingForm, { id: approval.resourceId, ...scope })
+    name = form?.title ?? name
+    after = form ?? null
+  }
+  return NextResponse.json({
+    approval: {
+      id: approval.id,
+      resourceType: approval.resourceType,
+      resourceId: approval.resourceId,
+      name,
+      revisionId: approval.revisionId,
+      status: approval.status,
+      submittedBy: approval.submittedBy ?? null,
+      submittedAt: approval.submittedAt.toISOString(),
+      reviewedBy: approval.reviewedBy ?? null,
+      reviewedAt: approval.reviewedAt?.toISOString() ?? null,
+    },
+    comments: comments.map((row) => ({
+      id: row.id,
+      authorId: row.authorId,
+      body: row.body,
+      targetStepId: row.targetStepId ?? null,
+      createdAt: row.createdAt.toISOString(),
+    })),
+    diff: { before, after },
+    guardrails,
+  })
+}

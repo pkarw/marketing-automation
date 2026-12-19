@@ -22,6 +22,8 @@ import { useT } from "@open-mercato/shared/lib/i18n/context";
 import { useMarketingMutation, useLockedMarketingMutation } from "../../../components/useMarketingMutation.js";
 import { useOrganizationScopeVersion } from "@open-mercato/shared/lib/frontend/useOrganizationScope";
 import { formatDateTime } from "@open-mercato/shared/lib/time";
+import { CAMPAIGNS_TABS, MarketingSubNav } from "../../../components/MarketingSubNav.js";
+import { BrandSwitcher, readBrandContext } from "../../../components/BrandSwitcher.js";
 type CampaignRow = {
     id: string;
     name: string;
@@ -98,6 +100,9 @@ export default function CampaignsListPage() {
         setLoadFailed(false);
         try {
             const query = new URLSearchParams({ page: String(page), pageSize: String(pageSize) });
+            const channel = readBrandContext();
+            if (channel)
+                query.set('salesChannelId', channel);
             const result = await apiCall<CampaignsResponse>(`/api/marketing_automation/campaigns?${query.toString()}`);
             /**
              * A non-ok response is not an empty list.
@@ -373,6 +378,8 @@ export default function CampaignsListPage() {
     const emptyState = (<ListEmptyState title={t('marketing_automation.list.empty.title', 'No campaigns yet')} description={t('marketing_automation.list.empty.description', 'A campaign reacts to something that happens, decides who it applies to, and then runs a series of steps.')} createHref="/backend/marketing/setup" createLabel={t('marketing_automation.list.empty.action', 'Check what this installation needs')}/>);
     return (<Page>
       <PageBody>
+        <BrandSwitcher onChange={() => { void load(); }}/>
+        <MarketingSubNav items={CAMPAIGNS_TABS}/>
         <div className="mb-3 flex flex-wrap items-center justify-end gap-2">
           {selectedIds.length > 0 ? (<>
               <Button type="button" variant="outline" onClick={() => void runBulk('enable')}>{t('marketing_automation.bulk.enable', 'Enable selected')}</Button>

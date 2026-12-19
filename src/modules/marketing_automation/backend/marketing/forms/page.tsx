@@ -12,6 +12,7 @@ import { apiCall, apiCallOrThrow } from '@open-mercato/ui/backend/utils/apiCall'
 import { useT } from '@open-mercato/shared/lib/i18n/context'
 import { ACQUISITION_TABS, MarketingSubNav } from '../../../components/MarketingSubNav'
 import { useMarketingMutation } from '../../../components/useMarketingMutation'
+import { BrandSwitcher, brandApiSuffix } from '../../../components/BrandSwitcher'
 
 type Row = { id: string; title: string; slug: string; status: string; doubleOptInEnabled: boolean }
 
@@ -25,7 +26,7 @@ export default function FormsPage() {
 
   const load = React.useCallback(async () => {
     setLoading(true)
-    const result = await apiCall<{ items: Row[] }>('/api/marketing_automation/forms')
+    const result = await apiCall<{ items: Row[] }>(`/api/marketing_automation/forms${brandApiSuffix()}`)
     if (result.ok && result.result) setRows(result.result.items)
     setLoading(false)
   }, [])
@@ -34,6 +35,7 @@ export default function FormsPage() {
   return (
     <Page>
       <PageBody>
+        <BrandSwitcher onChange={() => { void load() }} />
         <MarketingSubNav items={ACQUISITION_TABS} />
         <div className="mb-4 flex flex-wrap items-end gap-2">
           <div>

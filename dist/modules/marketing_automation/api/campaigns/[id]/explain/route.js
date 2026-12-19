@@ -18,6 +18,8 @@ import { isSuppressedByConsent } from "../../../../lib/consent.js";
 import { loadConsentPolicy } from "../../../../lib/consent-policy.js";
 import { countSendsSince } from "../../../../lib/runs.js";
 import { mayReadSubjectPii, readPathUuid } from "../../../shared.js";
+import { resolveHoldoutSuppression } from "../../../../lib/holdout.js";
+import { loadExplainableSto } from "../../../../lib/analytics/sto.js";
 /**
  * Why this customer would, or would not, receive this campaign right now.
  *
@@ -132,6 +134,8 @@ export async function POST(req) {
     });
     const openCases = matchingServiceCases(servicePolicy, await loadOpenServiceCases(em, scope, customer.id));
     const serviceCase = openCases[0] ?? null;
+    const holdout = await resolveHoldoutSuppression(em, scope, customer.id, now, { campaignId, purpose: 'promotional' });
+    const sto = await loadExplainableSto(em, scope, { subjectEntityId: customer.id, campaignId });
     const explanation = explainDelivery({
         subject,
         audience: (definition.audience ?? null),
@@ -145,6 +149,12 @@ export async function POST(req) {
             serviceGuard: serviceCase
                 ? { active: true, label: serviceCase.label, kind: serviceCase.kind, openedAt: serviceCase.openedAt }
                 : { active: false },
+            holdout: {
+                held: holdout.held,
+                name: holdout.holdout?.name ?? null,
+                endsAt: holdout.holdout?.endsAt?.toISOString() ?? null,
+            },
+            sto: { hour: sto.hour, explanation: sto.explanation, filteredMppOpens: sto.filteredMppOpens },
         },
         now,
         logger,

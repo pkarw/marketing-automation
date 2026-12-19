@@ -46,6 +46,8 @@ export type ExplainInput = {
     sentInPreferenceWindow: number
     timeZone: string
     serviceGuard?: { active: boolean; label?: string | null; kind?: string | null; openedAt?: string | null } | null
+    holdout?: { held: boolean; name?: string | null; endsAt?: string | null } | null
+    sto?: { hour: number | null; explanation?: string | null; filteredMppOpens?: number | null } | null
   }
   now: Date
   /**
@@ -106,6 +108,12 @@ export function explainDelivery(input: ExplainInput): Explanation {
   // Permission, then scheduling. A refused message is dropped; a deferred one is only later.
   record('consent', facts.suppressed ? 'drop' : 'pass', { suppressed: facts.suppressed })
 
+  record('holdout', facts.holdout?.held ? 'drop' : 'pass', {
+    held: facts.holdout?.held === true,
+    name: facts.holdout?.name ?? null,
+    endsAt: facts.holdout?.endsAt ?? null,
+  })
+
   const serviceActive = facts.serviceGuard?.active === true
   record('serviceGuard', serviceActive ? 'drop' : 'pass', {
     label: facts.serviceGuard?.label ?? null,
@@ -145,6 +153,9 @@ export function explainDelivery(input: ExplainInput): Explanation {
     hour: authoredHour,
     localHour,
     timeZone: zone,
+    stoHour: facts.sto?.hour ?? null,
+    stoExplanation: facts.sto?.explanation ?? null,
+    filteredMppOpens: facts.sto?.filteredMppOpens ?? null,
   })
 
   const quiet = isWithinQuietHours(policy.quietHours, zone, now)

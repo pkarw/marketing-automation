@@ -7,6 +7,7 @@ import { resolveTier } from "./engine/tiers.js";
 import { computeSegmentSlugs, loadSegmentDefinitions } from "./segments.js";
 import { loadPreferredLocale } from "./preferences.js";
 import { computeRfm, grossPercentile, projectCustomerValue } from "./engine/rfm.js";
+import { churnRiskFor, ltvTierFor, nextOrderDays } from "./engine/predictive.js";
 import { loadValueBoundaries } from "./value-boundaries.js";
 /**
  * Re-exported from here because every existing caller imports it from this module, and the definition of "an
@@ -455,6 +456,27 @@ options) {
         // A missing row is its own state. Collapsing it into `subscribed` would make "explicitly opted in"
         // and "never asked" the same audience, which is the distinction the field exists to draw.
         consent: { email: emailConsent ?? 'unrecorded' },
+        ...(orders ? {
+            predictive: (() => {
+                const contact = {
+                    orderCount: orders.count,
+                    daysSinceLast: orders.daysSinceLast ?? null,
+                    cycleDays: orders.count >= 2 && orders.firstPlacedAt && orders.lastPlacedAt
+                        ? Math.max(1, Math.round((new Date(orders.lastPlacedAt).getTime() - new Date(orders.firstPlacedAt).getTime()) / 86400000 / Math.max(1, orders.count - 1)))
+                        : null,
+                    projectedAnnualGross: projectedValue?.projectedAnnualGross ?? null,
+                    rfm: orders ? computeRfm(orders, boundaries) : null,
+                    buyerCount: boundaries.buyerCount,
+                    recentEngagements: engagement.opened + engagement.clicked,
+                };
+                const next = nextOrderDays(contact);
+                return {
+                    churnRisk: churnRiskFor(contact).risk,
+                    ltvTier: ltvTierFor(contact.projectedAnnualGross, projectedValue?.grossPercentile ?? null),
+                    ...(next == null ? {} : { nextOrderDays: next }),
+                };
+            })(),
+        } : {}),
     };
     /**
      * Membership last, because a segment is an expression over everything above.

@@ -47,6 +47,11 @@ const EXPECTED_ENTITIES = [
   'MarketingIssuedCoupon',
   'MarketingPortalMessage',
   'MarketingStaffPushThrottle',
+  'MarketingHoldoutGroup',
+  'MarketingHoldoutAssignment',
+  'MarketingCampaignApproval',
+  'MarketingApprovalComment',
+  'MarketingPredictiveDailySnapshot',
 ]
 
 test('package.json satisfies create-mercato-module and marketplace metadata contract', () => {

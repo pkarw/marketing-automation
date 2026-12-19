@@ -8,6 +8,7 @@ import { CrudHttpError } from "@open-mercato/shared/lib/crud/errors";
 import { MarketingBrandKit } from "../../data/entities.js";
 import { DEFAULT_BRAND_KIT, brandKitSchema } from "../../lib/email/schema.js";
 import { buildRequestCommandContext } from "../shared.js";
+import { parseSalesChannelFilter } from "../../lib/channel-filter.js";
 const routeMetadata = {
     GET: { requireAuth: true, requireFeatures: ['marketing_automation.campaigns.view'] },
     PUT: { requireAuth: true, requireFeatures: ['marketing_automation.campaigns.manage'] },
@@ -22,7 +23,12 @@ export async function GET(req: Request) {
         return organizationScopeRequiredResponse();
     const container = await createRequestContainer();
     const em = container.resolve<EntityManager>('em');
-    const row = await em.findOne(MarketingBrandKit, { tenantId: auth.tenantId, organizationId });
+    const channelFilter = parseSalesChannelFilter(new URL(req.url).searchParams.get('salesChannelId'));
+    const row = await em.findOne(MarketingBrandKit, {
+        tenantId: auth.tenantId,
+        organizationId,
+        salesChannelId: channelFilter.mode === 'channel' ? channelFilter.salesChannelId : null,
+    });
     const parsed = brandKitSchema.safeParse(row?.kit);
     return NextResponse.json({ kit: parsed.success ? parsed.data : DEFAULT_BRAND_KIT, updatedAt: row?.updatedAt.toISOString() ?? null });
 }

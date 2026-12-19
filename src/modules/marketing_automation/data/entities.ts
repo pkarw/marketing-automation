@@ -14,7 +14,7 @@ import { Entity, Index, PrimaryKey, Property, Unique } from '@mikro-orm/decorato
 @Index({ name: 'mkt_campaigns_scope_enabled_idx', properties: ['tenantId', 'organizationId', 'isEnabled'] })
 @Index({ name: 'mkt_campaigns_scope_deleted_idx', properties: ['tenantId', 'organizationId', 'deletedAt'] })
 export class MarketingCampaign {
-  [OptionalProps]?: 'isEnabled' | 'breakerResetAt' | 'breakerTrippedAt' | 'createdAt' | 'updatedAt' | 'deletedAt' | 'mode' | 'broadcastConfig' | 'origin' | 'reviewedAt'
+  [OptionalProps]?: 'isEnabled' | 'breakerResetAt' | 'breakerTrippedAt' | 'createdAt' | 'updatedAt' | 'deletedAt' | 'mode' | 'broadcastConfig' | 'origin' | 'reviewedAt' | 'salesChannelId'
 
   @PrimaryKey({ type: 'uuid', defaultRaw: 'gen_random_uuid()' })
   id!: string
@@ -96,6 +96,9 @@ export class MarketingCampaign {
 
   @Property({ name: 'deleted_at', type: Date, nullable: true })
   deletedAt?: Date | null
+
+  @Property({ name: 'sales_channel_id', type: 'uuid', nullable: true })
+  salesChannelId?: string | null
 }
 
 /**
@@ -646,9 +649,18 @@ export class MarketingCustomerScoreEntry {
  * hidden in a column default.
  */
 @Entity({ tableName: 'marketing_consents' })
-@Unique({ name: 'marketing_consents_subject_channel_uniq', properties: ['tenantId', 'organizationId', 'subjectEntityId', 'channel'] })
+@Index({
+  name: 'marketing_consents_subject_channel_null_uq',
+  expression:
+    'create unique index "marketing_consents_subject_channel_null_uq" on "marketing_consents" ("tenant_id", "organization_id", "subject_entity_id", "channel") where sales_channel_id is null',
+})
+@Index({
+  name: 'marketing_consents_subject_channel_brand_uq',
+  expression:
+    'create unique index "marketing_consents_subject_channel_brand_uq" on "marketing_consents" ("tenant_id", "organization_id", "subject_entity_id", "channel", "sales_channel_id") where sales_channel_id is not null',
+})
 export class MarketingConsent {
-  [OptionalProps]?: 'createdAt' | 'updatedAt'
+  [OptionalProps]?: 'createdAt' | 'updatedAt' | 'salesChannelId'
 
   @PrimaryKey({ type: 'uuid', defaultRaw: 'gen_random_uuid()' })
   id!: string
@@ -675,6 +687,9 @@ export class MarketingConsent {
   /** How it was decided: the customer clicked, an operator set it, or an import brought it. */
   @Property({ type: 'text' })
   source!: 'customer' | 'operator' | 'import'
+
+  @Property({ name: 'sales_channel_id', type: 'uuid', nullable: true })
+  salesChannelId?: string | null
 
   @Property({ name: 'created_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() })
   createdAt!: Date
@@ -1451,6 +1466,9 @@ export class MarketingContactPreference {
 
   @Property({ name: 'subscribed_topic_list_ids', type: 'jsonb', nullable: true })
   subscribedTopicListIds?: string[] | null
+
+  @Property({ name: 'sales_channel_id', type: 'uuid', nullable: true })
+  salesChannelId?: string | null
 }
 
 /**
@@ -1619,9 +1637,18 @@ export class MarketingEmailIndex {
 
 /** One brand kit per tenant and organization. The compiler reads it when a block does not override it. */
 @Entity({ tableName: 'marketing_brand_kits' })
-@Unique({ name: 'marketing_brand_kits_scope_uq', properties: ['tenantId', 'organizationId'] })
+@Index({
+  name: 'marketing_brand_kits_scope_null_uq',
+  expression:
+    'create unique index "marketing_brand_kits_scope_null_uq" on "marketing_brand_kits" ("tenant_id", "organization_id") where sales_channel_id is null',
+})
+@Index({
+  name: 'marketing_brand_kits_scope_channel_uq',
+  expression:
+    'create unique index "marketing_brand_kits_scope_channel_uq" on "marketing_brand_kits" ("tenant_id", "organization_id", "sales_channel_id") where sales_channel_id is not null',
+})
 export class MarketingBrandKit {
-  [OptionalProps]?: 'createdAt' | 'updatedAt' | 'logoUrl' | 'logoAlt' | 'logoWidthPx'
+  [OptionalProps]?: 'createdAt' | 'updatedAt' | 'logoUrl' | 'logoAlt' | 'logoWidthPx' | 'salesChannelId'
 
   @PrimaryKey({ type: 'uuid', defaultRaw: 'gen_random_uuid()' })
   id!: string
@@ -1635,6 +1662,9 @@ export class MarketingBrandKit {
   /** The whole kit, in the shape `brandKitSchema` validates. One jsonb so the UX contract can grow. */
   @Property({ type: 'jsonb' })
   kit!: Record<string, unknown>
+
+  @Property({ name: 'sales_channel_id', type: 'uuid', nullable: true })
+  salesChannelId?: string | null
 
   @Property({ name: 'created_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() })
   createdAt!: Date
@@ -1877,6 +1907,9 @@ export class MarketingForm {
 
   @Property({ name: 'reviewed_at', type: Date, nullable: true })
   reviewedAt?: Date | null
+
+  @Property({ name: 'sales_channel_id', type: 'uuid', nullable: true })
+  salesChannelId?: string | null
 
   @Property({ name: 'created_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() })
   createdAt!: Date
@@ -2240,4 +2273,183 @@ export class MarketingStaffPushThrottle {
 
   @Property({ name: 'sent_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() })
   sentAt!: Date
+}
+
+@Entity({ tableName: 'marketing_holdout_groups' })
+@Index({ name: 'marketing_holdout_groups_scope_idx', properties: ['tenantId', 'organizationId', 'status'] })
+export class MarketingHoldoutGroup {
+  [OptionalProps]?: 'createdAt' | 'updatedAt' | 'status' | 'salesChannelId' | 'campaignId' | 'startsAt' | 'endsAt' | 'autoEnd'
+
+  @PrimaryKey({ type: 'uuid', defaultRaw: 'gen_random_uuid()' })
+  id!: string
+
+  @Property({ name: 'tenant_id', type: 'uuid' })
+  tenantId!: string
+
+  @Property({ name: 'organization_id', type: 'uuid' })
+  organizationId!: string
+
+  @Property({ name: 'sales_channel_id', type: 'uuid', nullable: true })
+  salesChannelId?: string | null
+
+  @Property({ type: 'text' })
+  scope!: 'global' | 'campaign'
+
+  @Property({ name: 'campaign_id', type: 'uuid', nullable: true })
+  campaignId?: string | null
+
+  @Property({ type: 'text' })
+  name!: string
+
+  @Property({ name: 'holdout_percent', type: 'int' })
+  holdoutPercent!: number
+
+  @Property({ type: 'text', default: 'draft' })
+  status: 'draft' | 'active' | 'ended' = 'draft'
+
+  @Property({ name: 'starts_at', type: Date, nullable: true })
+  startsAt?: Date | null
+
+  @Property({ name: 'ends_at', type: Date, nullable: true })
+  endsAt?: Date | null
+
+  @Property({ name: 'auto_end', type: 'boolean', default: true })
+  autoEnd: boolean = true
+
+  @Property({ name: 'created_by', type: 'uuid', nullable: true })
+  createdBy?: string | null
+
+  @Property({ name: 'created_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() })
+  createdAt!: Date
+
+  @Property({ name: 'updated_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date(), onUpdate: () => new Date() })
+  updatedAt!: Date
+}
+
+@Entity({ tableName: 'marketing_holdout_assignments' })
+@Unique({ name: 'marketing_holdout_assignments_uq', properties: ['tenantId', 'organizationId', 'holdoutGroupId', 'subjectId'] })
+@Index({ name: 'marketing_holdout_assignments_subject_idx', properties: ['tenantId', 'organizationId', 'subjectId'] })
+export class MarketingHoldoutAssignment {
+  [OptionalProps]?: 'assignedAt'
+
+  @PrimaryKey({ type: 'uuid', defaultRaw: 'gen_random_uuid()' })
+  id!: string
+
+  @Property({ name: 'tenant_id', type: 'uuid' })
+  tenantId!: string
+
+  @Property({ name: 'organization_id', type: 'uuid' })
+  organizationId!: string
+
+  @Property({ name: 'holdout_group_id', type: 'uuid' })
+  holdoutGroupId!: string
+
+  @Property({ name: 'subject_id', type: 'uuid' })
+  subjectId!: string
+
+  @Property({ type: 'text' })
+  bucket!: 'treated' | 'holdout'
+
+  @Property({ name: 'assigned_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() })
+  assignedAt!: Date
+}
+
+@Entity({ tableName: 'marketing_campaign_approvals' })
+@Index({ name: 'marketing_campaign_approvals_queue_idx', properties: ['tenantId', 'organizationId', 'status'] })
+@Index({ name: 'marketing_campaign_approvals_resource_idx', properties: ['tenantId', 'organizationId', 'resourceType', 'resourceId'] })
+export class MarketingCampaignApproval {
+  [OptionalProps]?: 'submittedAt' | 'reviewedBy' | 'reviewedAt' | 'workflowTaskId' | 'guardrailsSnapshotJson'
+
+  @PrimaryKey({ type: 'uuid', defaultRaw: 'gen_random_uuid()' })
+  id!: string
+
+  @Property({ name: 'tenant_id', type: 'uuid' })
+  tenantId!: string
+
+  @Property({ name: 'organization_id', type: 'uuid' })
+  organizationId!: string
+
+  @Property({ name: 'resource_type', type: 'text' })
+  resourceType!: 'campaign' | 'form'
+
+  @Property({ name: 'resource_id', type: 'uuid' })
+  resourceId!: string
+
+  @Property({ name: 'revision_id', type: 'text' })
+  revisionId!: string
+
+  @Property({ type: 'text', default: 'draft' })
+  status: 'draft' | 'in_review' | 'changes_requested' | 'approved' | 'published' = 'draft'
+
+  @Property({ name: 'submitted_by', type: 'uuid', nullable: true })
+  submittedBy?: string | null
+
+  @Property({ name: 'submitted_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() })
+  submittedAt!: Date
+
+  @Property({ name: 'reviewed_by', type: 'uuid', nullable: true })
+  reviewedBy?: string | null
+
+  @Property({ name: 'reviewed_at', type: Date, nullable: true })
+  reviewedAt?: Date | null
+
+  @Property({ name: 'guardrails_snapshot_json', type: 'jsonb' })
+  guardrailsSnapshotJson: Record<string, unknown> = {}
+
+  @Property({ name: 'workflow_task_id', type: 'uuid', nullable: true })
+  workflowTaskId?: string | null
+}
+
+@Entity({ tableName: 'marketing_approval_comments' })
+@Index({ name: 'marketing_approval_comments_approval_idx', properties: ['approvalId', 'createdAt'] })
+export class MarketingApprovalComment {
+  [OptionalProps]?: 'createdAt' | 'targetStepId'
+
+  @PrimaryKey({ type: 'uuid', defaultRaw: 'gen_random_uuid()' })
+  id!: string
+
+  @Property({ name: 'tenant_id', type: 'uuid' })
+  tenantId!: string
+
+  @Property({ name: 'organization_id', type: 'uuid' })
+  organizationId!: string
+
+  @Property({ name: 'approval_id', type: 'uuid' })
+  approvalId!: string
+
+  @Property({ name: 'author_id', type: 'uuid' })
+  authorId!: string
+
+  @Property({ name: 'target_step_id', type: 'text', nullable: true })
+  targetStepId?: string | null
+
+  @Property({ type: 'text' })
+  body!: string
+
+  @Property({ name: 'created_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() })
+  createdAt!: Date
+}
+
+@Entity({ tableName: 'marketing_predictive_daily_snapshots' })
+@Unique({ name: 'marketing_predictive_daily_snapshots_uq', properties: ['tenantId', 'organizationId', 'day'] })
+export class MarketingPredictiveDailySnapshot {
+  [OptionalProps]?: 'computedAt'
+
+  @PrimaryKey({ type: 'uuid', defaultRaw: 'gen_random_uuid()' })
+  id!: string
+
+  @Property({ name: 'tenant_id', type: 'uuid' })
+  tenantId!: string
+
+  @Property({ name: 'organization_id', type: 'uuid' })
+  organizationId!: string
+
+  @Property({ type: 'text' })
+  day!: string
+
+  @Property({ type: 'jsonb' })
+  payload!: Record<string, unknown>
+
+  @Property({ name: 'computed_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() })
+  computedAt!: Date
 }

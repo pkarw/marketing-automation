@@ -178,3 +178,42 @@ test('Referral codes, HTML interpolation, and PII email redaction behave safely'
     'Hello &lt;script&gt;!',
   )
 })
+
+test('v0.7 holdout assignment is deterministic and never holds transactional mail', async () => {
+  const holdout = await loadDist('engine/holdout.js')
+  const first = holdout.assignHoldoutBucket('tenant', 'holdout', 'subject', 10)
+  const second = holdout.assignHoldoutBucket('tenant', 'holdout', 'subject', 10)
+  assert.equal(first, second)
+  assert.equal(holdout.shouldSuppressForHoldout({ purpose: 'doi', bucket: 'holdout' }), false)
+  assert.equal(holdout.shouldSuppressForHoldout({ purpose: 'promotional', bucket: 'holdout' }), true)
+})
+
+test('v0.7 lift stats, MPP filter, approval invalidation and channel reconciliation', async () => {
+  const lift = await loadDist('engine/lift-stats.js')
+  const mpp = await loadDist('engine/mpp.js')
+  const approval = await loadDist('engine/approval.js')
+  const channels = await loadDist('engine/channel-bucket.js')
+  const welch = lift.liftFromRevenueSamples([12, 11, 13, 12, 14, 11], [3, 4, 3, 5, 4, 3])
+  assert.equal(welch.method, 'welch')
+  assert.equal(welch.significant, true)
+  const z = lift.twoProportionZTest(40, 80, 8, 80)
+  assert.equal(z.method, 'z')
+  const sentAt = new Date('2026-12-01T10:00:00.000Z')
+  const filtered = mpp.filterMppOpens([
+    { type: 'opened', occurredAt: new Date('2026-12-01T10:00:01.000Z'), sentAt },
+    { type: 'clicked', occurredAt: new Date('2026-12-01T10:04:00.000Z'), sentAt },
+  ])
+  assert.equal(filtered.filteredMppOpens, 1)
+  assert.equal(approval.nextApprovalStatus('approved', 'edit'), 'draft')
+  assert.equal(approval.publishBlockedByReview({
+    enterpriseReview: true,
+    status: 'draft',
+    approvedRevisionId: null,
+    currentRevisionId: '2',
+  }), true)
+  const reconciled = channels.reconcileChannelTotals([
+    { channelId: 'a', amount: 10 },
+    { channelId: null, amount: 5 },
+  ])
+  assert.equal(channels.brandSumsMatchOrgTotal(reconciled.buckets, 15), true)
+})

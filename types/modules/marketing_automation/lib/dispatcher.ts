@@ -161,6 +161,16 @@ export function buildEffects(deps: DispatchDeps, run: {
         loadContactPreference: async (subjectEntityId) => (subjectEntityId
             ? loadContactPreference(deps.em, deps.scope, subjectEntityId)
             : null),
+        isHoldoutHeld: async (subjectEntityId, purpose) => {
+            if (!subjectEntityId)
+                return false;
+            const { resolveHoldoutSuppression } = await import("./holdout.js");
+            const result = await resolveHoldoutSuppression(deps.em, deps.scope, subjectEntityId, deps.now ?? new Date(), {
+                campaignId: run.campaignId,
+                purpose: purpose ?? 'promotional',
+            });
+            return result.held;
+        },
         isChannelSuppressed: async (subjectEntityId, channel) => {
             if (!subjectEntityId)
                 return false;

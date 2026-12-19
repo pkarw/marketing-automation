@@ -3,6 +3,19 @@ import * as React from "react";
 import { Button } from "@open-mercato/ui/primitives/button";
 import { useT } from "@open-mercato/shared/lib/i18n/context";
 import { diffCampaignGraphs, type DiffLine } from "../../lib/ai/revision-diff.js";
+export function RevisionDiffPanel({ before, after, }: {
+    before: unknown;
+    after: unknown;
+}) {
+    const t = useT();
+    const lines = diffCampaignGraphs(before, after);
+    return (<div className="rounded-lg border border-border p-3 text-sm">
+      <div className="mb-2 font-medium">{t('marketing_automation.ai.diff.title', 'Differences')}</div>
+      {lines.length === 0
+            ? <p className="text-muted-foreground">{t('marketing_automation.ai.diff.empty', 'Nothing differs from the last saved version.')}</p>
+            : <ul className="space-y-1">{lines.map((line, index) => <li key={`${line.kind}-${line.label}-${index}`}>{labelFor(t, line)}</li>)}</ul>}
+    </div>);
+}
 export function AiRevisionDiffModal({ open, before, after, onClose, }: {
     open: boolean;
     before: unknown;

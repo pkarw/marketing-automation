@@ -16,6 +16,7 @@ import { ColorPickerField } from "../../../components/email/ColorPickerField.js"
 import { useUnsavedGuard } from "../../../components/useUnsavedGuard.js";
 import { useConfirmDialog } from "@open-mercato/ui/backend/confirm-dialog";
 import { useMarketingMutation } from "../../../components/useMarketingMutation.js";
+import { BrandSwitcher, brandApiSuffix } from "../../../components/BrandSwitcher.js";
 import { ImageUrlField } from "../../../components/email/ImageUrlField.js";
 import { MediaPickerDialog } from "../../../components/email/MediaPickerDialog.js";
 const COLOR_KEYS = ['primary', 'secondary', 'background', 'surface', 'text', 'mutedText', 'link'] as const;
@@ -34,7 +35,7 @@ export default function BrandKitPage() {
     React.useEffect(() => {
         void apiCall<{
             kit?: BrandKit;
-        }>('/api/marketing_automation/brand-kit').then((result) => {
+        }>(`/api/marketing_automation/brand-kit${brandApiSuffix()}`).then((result) => {
             if (result.ok && result.result?.kit) {
                 setKit(result.result.kit);
                 setSaved(JSON.stringify(result.result.kit));
@@ -64,6 +65,7 @@ export default function BrandKitPage() {
     const primaryOnSurface = contrastRatio(kit.colors.primary, kit.colors.surface);
     return (<Page>
       <PageBody>
+        <BrandSwitcher />
         <MarketingSubNav items={CONTENT_TABS}/>
         {loading ? <Spinner /> : (<div className="grid gap-4 lg:grid-cols-[55%_45%]">
             <div className="space-y-3">

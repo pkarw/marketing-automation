@@ -47,6 +47,7 @@ export async function GET(req: Request) {
         stream,
         revenueMode,
         config,
+        salesChannelId: url.searchParams.get('salesChannelId'),
     }, container);
     const { touchIndex: _touchIndex, ...payload } = result;
     return NextResponse.json(payload);

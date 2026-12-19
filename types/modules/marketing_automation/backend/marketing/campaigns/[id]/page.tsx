@@ -43,6 +43,8 @@ import type { CampaignDefinition, CampaignStep } from "../../../../lib/engine/ty
 import type { CampaignTriggerInput } from "../../../../data/validators.js";
 import { readApiErrorField } from "../../../../components/apiError.js";
 import { campaignTabs, MarketingSubNav } from "../../../../components/MarketingSubNav.js";
+import { ApprovalStatusBar } from "../../../../components/ApprovalStatusBar.js";
+import { BrandSwitcher } from "../../../../components/BrandSwitcher.js";
 import { StepQuickAddPopover } from "../../../../components/StepQuickAddPopover.js";
 import { useCanvasHistory } from "../../../../components/canvas/useCanvasHistory.js";
 import { StepPaletteSidebar } from "../../../../components/canvas/StepPaletteSidebar.js";
@@ -1055,7 +1057,9 @@ export default function CampaignEditorPage({ params }: {
         : null;
     return (<Page>
       <PageBody>
+        <BrandSwitcher />
         <MarketingSubNav items={campaignTabs(campaignId)}/>
+        <ApprovalStatusBar resourceType="campaign" resourceId={campaignId}/>
         <AiReviewBanner kind="campaign" id={campaignId} origin={origin} reviewedAt={reviewedAt} updatedAt={updatedAt} current={definition} onApproved={() => setReviewedAt(new Date().toISOString())} onDiscarded={() => window.location.reload()}/>
         <div className="mb-4 flex flex-wrap items-end gap-3">
           <div className="min-w-64 flex-1 space-y-1">

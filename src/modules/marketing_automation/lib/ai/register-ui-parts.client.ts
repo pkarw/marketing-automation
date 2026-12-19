@@ -6,6 +6,8 @@ import {
   CampaignPreviewCard,
   FormPreviewCard,
   SegmentPreviewCard,
+  HoldoutLiftCard,
+  ApprovalReviewCard,
 } from '../../components/ai/preview-cards.client'
 
 let registered = false
@@ -18,4 +20,6 @@ export function ensureMarketingAiUiPartsRegistered(): void {
   registerAiUiPart('marketing_automation:broadcast-preview-card', BroadcastPreviewCard)
   registerAiUiPart('marketing_automation:form-preview-card', FormPreviewCard)
   registerAiUiPart('marketing_automation:segment-preview-card', SegmentPreviewCard)
+  registerAiUiPart('marketing_automation:holdout_lift', HoldoutLiftCard)
+  registerAiUiPart('marketing_automation:approval_review', ApprovalReviewCard)
 }

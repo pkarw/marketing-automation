@@ -652,6 +652,9 @@ const saveCampaignGraphCommand: CommandHandler<
       await replaceTriggers(tx, campaign.id, scope, payload.triggers)
     })
 
+    const { invalidateApprovalOnEdit } = await import('../lib/approvals.js')
+    await invalidateApprovalOnEdit(em, scope, 'campaign', campaign.id)
+
     /**
      * History, recorded after the commit and never able to fail the save.
      *
@@ -749,6 +752,15 @@ const setCampaignEnabledCommand: CommandHandler<
     // Enabling a campaign with nothing to run is a configuration mistake that looks like success,
     // so it is refused here rather than discovered when nobody receives anything.
     if (payload.isEnabled) {
+      const { assertPublishAllowed } = await import('../lib/approvals.js')
+      try {
+        await assertPublishAllowed(em, ctx.container, scope, 'campaign', campaign.id)
+      } catch (error) {
+        throw new CrudHttpError(409, {
+          error: error instanceof Error ? error.message : 'Publishing requires approval',
+          code: 'marketing_automation.approvals.publishBlocked',
+        })
+      }
       const definition = campaignDefinitionSchema.parse(campaign.definition)
       if (definition.steps.length === 0) {
         throw invalidGraph(VALIDATION_CODES.noSteps, 'A campaign cannot be enabled with no steps')

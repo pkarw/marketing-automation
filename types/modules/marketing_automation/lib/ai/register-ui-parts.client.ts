@@ -1,6 +1,6 @@
 "use client";
 import { registerAiUiPart } from "@open-mercato/ui/ai";
-import { BroadcastPreviewCard, CampaignPreviewCard, FormPreviewCard, SegmentPreviewCard, } from "../../components/ai/preview-cards.client.js";
+import { BroadcastPreviewCard, CampaignPreviewCard, FormPreviewCard, SegmentPreviewCard, HoldoutLiftCard, ApprovalReviewCard, } from "../../components/ai/preview-cards.client.js";
 let registered = false;
 /** Idempotent: bundlers cannot drop this because callers invoke the function, not a side-effect import. */
 export function ensureMarketingAiUiPartsRegistered(): void {
@@ -11,4 +11,6 @@ export function ensureMarketingAiUiPartsRegistered(): void {
     registerAiUiPart('marketing_automation:broadcast-preview-card', BroadcastPreviewCard);
     registerAiUiPart('marketing_automation:form-preview-card', FormPreviewCard);
     registerAiUiPart('marketing_automation:segment-preview-card', SegmentPreviewCard);
+    registerAiUiPart('marketing_automation:holdout_lift', HoldoutLiftCard);
+    registerAiUiPart('marketing_automation:approval_review', ApprovalReviewCard);
 }

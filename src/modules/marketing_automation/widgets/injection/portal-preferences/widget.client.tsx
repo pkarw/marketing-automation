@@ -16,9 +16,10 @@ export default function PortalPreferencesWidget() {
   const [portal, setPortal] = React.useState(true)
   const [locale, setLocale] = React.useState('pl')
   const [snoozedUntil, setSnoozedUntil] = React.useState<string | null>(null)
+  const [brands, setBrands] = React.useState<Array<{ salesChannelId: string; name: string }>>([])
 
   React.useEffect(() => {
-    void apiCall<{ consent?: string | null; portal?: { consentPortal?: string | null; snoozedUntil?: string | null; preferredLocale?: string | null } }>(
+    void apiCall<{ consent?: string | null; portal?: { consentPortal?: string | null; snoozedUntil?: string | null; preferredLocale?: string | null }; brands?: Array<{ salesChannelId: string; name: string }> }>(
       '/api/marketing_automation/portal/preferences',
     ).then((result) => {
       if (!result.ok || !result.result) return
@@ -26,6 +27,7 @@ export default function PortalPreferencesWidget() {
       setPortal(result.result.portal?.consentPortal !== 'unsubscribed')
       setSnoozedUntil(result.result.portal?.snoozedUntil ?? null)
       if (result.result.portal?.preferredLocale) setLocale(result.result.portal.preferredLocale)
+      setBrands(result.result.brands ?? [])
     })
   }, [])
 
@@ -65,6 +67,17 @@ export default function PortalPreferencesWidget() {
               {t('marketing_automation.portal.preferences.snooze30d', 'Snooze for 30 days')}
             </Button>
           )}
+          {brands.length > 1 ? (
+            <div className="space-y-2 rounded-md border border-border p-3">
+              <p className="text-sm font-medium">{t('marketing_automation.brands.consents.title', 'Brand consents')}</p>
+              {brands.map((brand) => (
+                <SwitchField key={brand.salesChannelId} checked={email} onCheckedChange={(checked) => save({ salesChannelId: brand.salesChannelId, consentEmail: checked === true })} label={brand.name} />
+              ))}
+              <Button type="button" variant="outline" onClick={() => save({ unsubscribeAllBrands: true, consentEmail: false })}>
+                {t('marketing_automation.brands.consents.unsubscribe_all', 'Unsubscribe from all brands')}
+              </Button>
+            </div>
+          ) : null}
           <p className="text-xs text-muted-foreground">{t('marketing_automation.portal.preferences.transactional', 'Order confirmations, invoices and returns are always sent.')}</p>
           <Button type="button" onClick={() => save({ consentEmail: email, consentSms: sms, consentPortal: portal, preferredLocale: locale })}>
             {t('marketing_automation.portal.preferences.save', 'Save preferences')}

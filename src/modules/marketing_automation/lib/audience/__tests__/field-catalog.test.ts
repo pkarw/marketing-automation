@@ -46,6 +46,7 @@ const COMPLETE: SubjectDocument = {
   deals: { openCount: 1, openValue: 20, lastOutcome: 'won', daysSinceClosed: 4, stage: 'Won' },
   trigger: {},
   consent: { email: 'subscribed' },
+  predictive: { churnRisk: 'low', ltvTier: 'high', nextOrderDays: 7 },
   since: { orders: { count: 1, totalGross: 20 }, days: 3 },
 }
 

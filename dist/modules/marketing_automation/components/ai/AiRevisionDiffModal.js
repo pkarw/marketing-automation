@@ -4,6 +4,13 @@ import * as React from "react";
 import { Button } from "@open-mercato/ui/primitives/button";
 import { useT } from "@open-mercato/shared/lib/i18n/context";
 import { diffCampaignGraphs } from "../../lib/ai/revision-diff.js";
+export function RevisionDiffPanel({ before, after, }) {
+    const t = useT();
+    const lines = diffCampaignGraphs(before, after);
+    return (_jsxs("div", { className: "rounded-lg border border-border p-3 text-sm", children: [_jsx("div", { className: "mb-2 font-medium", children: t('marketing_automation.ai.diff.title', 'Differences') }), lines.length === 0
+                ? _jsx("p", { className: "text-muted-foreground", children: t('marketing_automation.ai.diff.empty', 'Nothing differs from the last saved version.') })
+                : _jsx("ul", { className: "space-y-1", children: lines.map((line, index) => _jsx("li", { children: labelFor(t, line) }, `${line.kind}-${line.label}-${index}`)) })] }));
+}
 export function AiRevisionDiffModal({ open, before, after, onClose, }) {
     const t = useT();
     const [tab, setTab] = React.useState('list');

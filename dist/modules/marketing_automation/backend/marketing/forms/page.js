@@ -12,6 +12,7 @@ import { apiCall, apiCallOrThrow } from "@open-mercato/ui/backend/utils/apiCall"
 import { useT } from "@open-mercato/shared/lib/i18n/context";
 import { ACQUISITION_TABS, MarketingSubNav } from "../../../components/MarketingSubNav.js";
 import { useMarketingMutation } from "../../../components/useMarketingMutation.js";
+import { BrandSwitcher, brandApiSuffix } from "../../../components/BrandSwitcher.js";
 export default function FormsPage() {
     const t = useT();
     const runMutation = useMarketingMutation('forms');
@@ -21,13 +22,13 @@ export default function FormsPage() {
     const [slug, setSlug] = React.useState('');
     const load = React.useCallback(async () => {
         setLoading(true);
-        const result = await apiCall('/api/marketing_automation/forms');
+        const result = await apiCall(`/api/marketing_automation/forms${brandApiSuffix()}`);
         if (result.ok && result.result)
             setRows(result.result.items);
         setLoading(false);
     }, []);
     React.useEffect(() => { void load(); }, [load]);
-    return (_jsx(Page, { children: _jsxs(PageBody, { children: [_jsx(MarketingSubNav, { items: ACQUISITION_TABS }), _jsxs("div", { className: "mb-4 flex flex-wrap items-end gap-2", children: [_jsxs("div", { children: [_jsx(Label, { htmlFor: "form-title", children: t('marketing_automation.forms.field.title', 'Title') }), _jsx(Input, { id: "form-title", value: title, onChange: (event) => setTitle(event.target.value) })] }), _jsxs("div", { children: [_jsx(Label, { htmlFor: "form-slug", children: t('marketing_automation.forms.field.slug', 'Slug') }), _jsx(Input, { id: "form-slug", value: slug, onChange: (event) => setSlug(event.target.value) })] }), _jsx(Button, { disabled: !title || !slug, onClick: () => {
+    return (_jsx(Page, { children: _jsxs(PageBody, { children: [_jsx(BrandSwitcher, { onChange: () => { void load(); } }), _jsx(MarketingSubNav, { items: ACQUISITION_TABS }), _jsxs("div", { className: "mb-4 flex flex-wrap items-end gap-2", children: [_jsxs("div", { children: [_jsx(Label, { htmlFor: "form-title", children: t('marketing_automation.forms.field.title', 'Title') }), _jsx(Input, { id: "form-title", value: title, onChange: (event) => setTitle(event.target.value) })] }), _jsxs("div", { children: [_jsx(Label, { htmlFor: "form-slug", children: t('marketing_automation.forms.field.slug', 'Slug') }), _jsx(Input, { id: "form-slug", value: slug, onChange: (event) => setSlug(event.target.value) })] }), _jsx(Button, { disabled: !title || !slug, onClick: () => {
                                 void runMutation(() => apiCallOrThrow('/api/marketing_automation/forms', {
                                     method: 'POST',
                                     headers: { 'content-type': 'application/json' },

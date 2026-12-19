@@ -5,6 +5,7 @@ import { organizationScopeRequiredResponse, resolveActiveOrganizationId } from "
 import { createRequestContainer } from "@open-mercato/shared/lib/di/container";
 import { MarketingForm } from "../../data/entities.js";
 import { buildRequestCommandContext, commandErrorResponse } from "../shared.js";
+import { parseSalesChannelFilter, salesChannelWhere } from "../../lib/channel-filter.js";
 export const metadata = {
     GET: { requireAuth: true, requireFeatures: ['marketing_automation.campaigns.view'] },
     POST: { requireAuth: true, requireFeatures: ['marketing_automation.campaigns.manage'] },
@@ -18,7 +19,8 @@ export async function GET(req) {
         return organizationScopeRequiredResponse();
     const container = await createRequestContainer();
     const em = container.resolve('em');
-    const rows = await em.find(MarketingForm, { tenantId: auth.tenantId, organizationId }, { orderBy: { updatedAt: 'DESC' } });
+    const channelFilter = parseSalesChannelFilter(new URL(req.url).searchParams.get('salesChannelId'));
+    const rows = await em.find(MarketingForm, { tenantId: auth.tenantId, organizationId, ...salesChannelWhere(channelFilter) }, { orderBy: { updatedAt: 'DESC' } });
     return NextResponse.json({
         items: rows.map((row) => ({
             id: row.id,

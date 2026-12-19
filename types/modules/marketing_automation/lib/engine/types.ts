@@ -304,6 +304,11 @@ export type SubjectDocument = {
     consent: {
         email: 'subscribed' | 'unsubscribed' | 'unrecorded';
     };
+    predictive?: {
+        churnRisk: string;
+        ltvTier: string;
+        nextOrderDays?: number;
+    };
     /**
      * Run-relative facts. Present only when an exit condition is being evaluated, counted from the
      * run's own `startedAt`. Zero is a real zero: a window with no orders is a count, not a missing
