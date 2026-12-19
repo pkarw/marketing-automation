@@ -69,3 +69,11 @@ export const MESSAGE_CHANNEL_LINKS = 'message_channel_links';
 export const EXTERNAL_MESSAGES = 'external_messages';
 /** Directory organizations, used to resolve a public landing-page slug to a scope. */
 export const ORGANIZATIONS = 'organizations';
+/** Optional commerce and service tables actually queried by this module. */
+export const PROMOTIONS = 'promotions';
+export const PROMOTION_GENERATED_CODES = 'promotion_generated_codes';
+export const PROMOTION_RULES = 'promotion_rules';
+export const SALES_RETURNS = 'sales_returns';
+export const WARRANTY_CLAIMS = 'warranty_claims';
+export const USER_DEVICES = 'user_devices';
+export const CUSTOMER_USERS = 'customer_users';

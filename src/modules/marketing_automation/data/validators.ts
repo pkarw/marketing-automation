@@ -57,6 +57,9 @@ export const campaignSendPolicySchema = z.object({
    */
   pauseOnOpenDeal: z.boolean().optional(),
   openDealHoldDays: z.number().int().positive().max(365).optional(),
+  serviceGuard: z.boolean().optional(),
+  serviceGuardHoldDays: z.number().int().positive().max(90).optional(),
+  serviceGuardBehavior: z.enum(['hold', 'skip', 'exit']).optional(),
 }).superRefine((policy, ctx) => {
   /**
    * An authored hour inside the campaign's OWN quiet window is refused at save time.

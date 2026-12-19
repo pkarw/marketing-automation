@@ -215,6 +215,8 @@ export type ContactPreference = {
   maxPerWeek: number | null
   /** "Not until then", chosen by the customer. Null when they are not paused. */
   pausedUntil: Date | null
+  /** Portal 30-day snooze. Treated as a pause for promotional Email/SMS. */
+  snoozedUntil?: Date | null
   /**
    * The language they asked to be emailed in. Null when they have not said.
    *
@@ -246,9 +248,22 @@ export function preferenceCap(preference: ContactPreference | null | undefined):
  * A pause DEFERS rather than drops: unlike an unsubscribe, which is "no", this is "not now" — and the engine
  * already parks a run for as long as an author's wait says, so honouring it needs no new machinery.
  */
+export function pauseUntil(preference: ContactPreference | null | undefined): Date | null {
+  const paused = preference?.pausedUntil ?? null
+  const snoozed = preference?.snoozedUntil ?? null
+  if (paused && snoozed) return paused.getTime() >= snoozed.getTime() ? paused : snoozed
+  return paused ?? snoozed
+}
+
 export function isPaused(preference: ContactPreference | null | undefined, at: Date): boolean {
-  if (!preference?.pausedUntil) return false
-  return preference.pausedUntil.getTime() > at.getTime()
+  const until = pauseUntil(preference)
+  if (!until) return false
+  return until.getTime() > at.getTime()
+}
+
+export function isSnoozed(preference: ContactPreference | null | undefined, at: Date): boolean {
+  if (!preference?.snoozedUntil) return false
+  return preference.snoozedUntil.getTime() > at.getTime()
 }
 
 /** The largest pause a customer may choose. Beyond a year, "pause" is an unsubscribe with extra steps. */

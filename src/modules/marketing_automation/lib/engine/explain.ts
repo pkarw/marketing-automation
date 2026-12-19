@@ -45,6 +45,7 @@ export type ExplainInput = {
     /** And inside the customer's own weekly window, which is evaluated separately and never merged. */
     sentInPreferenceWindow: number
     timeZone: string
+    serviceGuard?: { active: boolean; label?: string | null; kind?: string | null; openedAt?: string | null } | null
   }
   now: Date
   /**
@@ -105,9 +106,19 @@ export function explainDelivery(input: ExplainInput): Explanation {
   // Permission, then scheduling. A refused message is dropped; a deferred one is only later.
   record('consent', facts.suppressed ? 'drop' : 'pass', { suppressed: facts.suppressed })
 
+  const serviceActive = facts.serviceGuard?.active === true
+  record('serviceGuard', serviceActive ? 'drop' : 'pass', {
+    label: facts.serviceGuard?.label ?? null,
+    kind: facts.serviceGuard?.kind ?? null,
+    openedAt: facts.serviceGuard?.openedAt ?? null,
+  })
+
   const paused = isPaused(facts.preference, now)
+  const snoozed = Boolean(facts.preference?.snoozedUntil && facts.preference.snoozedUntil.getTime() > now.getTime())
   record('pause', paused ? 'defer' : 'pass', {
     pausedUntil: facts.preference?.pausedUntil ? facts.preference.pausedUntil.toISOString() : null,
+    snoozedUntil: facts.preference?.snoozedUntil ? facts.preference.snoozedUntil.toISOString() : null,
+    reason: snoozed ? 'snooze' : paused ? 'pause' : null,
   })
 
   const ownCap = preferenceCap(facts.preference)

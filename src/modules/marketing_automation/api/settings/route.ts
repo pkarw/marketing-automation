@@ -155,6 +155,13 @@ const bodySchema = z.object({
     formDays: z.coerce.number().int().min(1).max(180).optional(),
     revenueMode: z.enum(['net_paid', 'gross_placed']).optional(),
   }).optional(),
+  serviceGuardConfig: z.object({
+    enabled: z.boolean().optional(),
+    onOpenReturn: z.boolean().optional(),
+    onOpenWarranty: z.boolean().optional(),
+    behavior: z.enum(['hold', 'skip', 'exit']).optional(),
+    holdDays: z.coerce.number().int().min(1).max(90).optional(),
+  }).optional(),
   salesReplyAutoPauseConfig: z.object({
     enabled: z.boolean().optional(),
     scope: z.enum(['person', 'company']).optional(),
@@ -252,6 +259,14 @@ export async function GET(req: Request) {
     consentPolicyLegacyDefault: policy.legacyUpgrade,
     attributionConfig: readAttributionConfig(attributionConfig ?? DEFAULT_ATTRIBUTION_CONFIG),
     salesReplyAutoPauseConfig: readSalesReplyPauseConfig(salesReplyAutoPauseConfig ?? DEFAULT_SALES_REPLY_PAUSE_CONFIG),
+    serviceGuardConfig: {
+      enabled: true,
+      onOpenReturn: true,
+      onOpenWarranty: true,
+      behavior: 'hold',
+      holdDays: 14,
+      ...((await service.getValue<Record<string, unknown>>(MODULE_ID, 'serviceGuardConfig', { scope })) ?? {}),
+    },
   })
 }
 
@@ -305,6 +320,9 @@ export async function PUT(req: Request) {
   }
   if (parsed.data.salesReplyAutoPauseConfig !== undefined) {
     await service.setValue(MODULE_ID, SALES_REPLY_PAUSE_CONFIG_KEY, readSalesReplyPauseConfig(parsed.data.salesReplyAutoPauseConfig), scope)
+  }
+  if (parsed.data.serviceGuardConfig !== undefined) {
+    await service.setValue(MODULE_ID, 'serviceGuardConfig', parsed.data.serviceGuardConfig, scope)
   }
   if (parsed.data.unrecordedConsentAllowsSending !== undefined) {
     await service.setValue(MODULE_ID, UNRECORDED_CONSENT_CONFIG, parsed.data.unrecordedConsentAllowsSending, scope)

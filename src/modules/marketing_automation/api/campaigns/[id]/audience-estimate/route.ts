@@ -7,6 +7,7 @@ import { MarketingCampaign } from '../../../../data/entities.js'
 import { campaignDefinitionSchema } from '../../../../data/validators.js'
 import { estimateAudience } from '../../../../lib/audience/estimate.js'
 import { createSqlCandidateSource } from '../../../../lib/audience/set-resolver.js'
+import { countServiceGuardSubjects } from '../../../../lib/service-guard-read.js'
 import { readPathUuid } from '../../../shared.js'
 
 /**
@@ -63,7 +64,8 @@ export async function POST(req: Request) {
   const estimate = await estimateAudience(em, container, scope, parsed.data, new Date())
   const { sampleIds: _sampleIds, ...publicEstimate } = estimate
   const openDealIds = await createSqlCandidateSource(em, scope, new Date()).openDealMembers().catch(() => [])
-  return NextResponse.json({ ...publicEstimate, openDealCount: openDealIds.length })
+  const serviceGuardCount = await countServiceGuardSubjects(em, scope).catch(() => 0)
+  return NextResponse.json({ ...publicEstimate, openDealCount: openDealIds.length, serviceGuardCount })
 }
 
 export const openApi = {

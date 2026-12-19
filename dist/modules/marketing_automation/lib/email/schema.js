@@ -14,10 +14,22 @@ export const EMAIL_BLOCK_TYPES = [
     'image',
     'button',
     'product_card',
+    'coupon_code',
+    'cart_summary',
     'divider',
     'social',
     'footer',
 ];
+export const visibilityRuleSchema = z.object({
+    dimension: z.enum(['segment', 'customer_groups', 'rfm', 'locale']),
+    operator: z.enum(['in', 'not_in']),
+    values: z.array(z.string().trim().min(1).max(80)).max(20),
+});
+export const visibilityPolicySchema = z.object({
+    enabled: z.boolean(),
+    combinator: z.enum(['and', 'or']),
+    rules: z.array(visibilityRuleSchema).max(8),
+});
 export const SOCIAL_NETWORKS = ['website', 'instagram', 'linkedin', 'x', 'facebook', 'youtube'];
 const color = z.string().trim().min(1).max(40);
 const paddingY = z.enum(['none', 'sm', 'md', 'lg']);
@@ -34,6 +46,8 @@ export const emailStyleOverridesSchema = z.object({
 const blockBase = {
     id: z.string().trim().min(1).max(80),
     styleOverrides: emailStyleOverridesSchema.optional(),
+    visibilityRule: visibilityPolicySchema.optional(),
+    attachmentId: z.string().max(80).optional(),
 };
 export const emailBlockSchema = z.discriminatedUnion('type', [
     z.object({
@@ -84,6 +98,37 @@ export const emailBlockSchema = z.discriminatedUnion('type', [
                 label: z.string().max(80),
                 tone: z.enum(['warning', 'danger', 'neutral']),
             }).optional(),
+        }).optional(),
+    }),
+    z.object({
+        ...blockBase,
+        type: z.literal('coupon_code'),
+        source: z.enum(['journey_step', 'static_code']).default('journey_step'),
+        stepId: z.string().max(80).nullable().optional(),
+        staticCode: z.string().max(80).nullable().optional(),
+        frame: z.enum(['dashed', 'card', 'bar']).default('dashed'),
+        heading: z.string().max(200).default('Your personal discount code'),
+        showExpiry: z.boolean().default(true),
+        showCta: z.boolean().default(true),
+        ctaLabel: z.string().max(80).default('Use code in cart'),
+        ctaUrl: z.string().max(2000).default('/cart'),
+        autoApply: z.boolean().default(true),
+    }),
+    z.object({
+        ...blockBase,
+        type: z.literal('cart_summary'),
+        layout: z.enum(['list', 'grid']).default('list'),
+        maxItems: z.number().int().min(1).max(8).default(3),
+        showThumbnails: z.boolean().default(true),
+        showPrices: z.boolean().default(true),
+        showCta: z.boolean().default(true),
+        ctaLabel: z.string().max(80).default('Return to cart'),
+        ctaUrl: z.string().max(2000).default('/cart'),
+        stockGuardrail: z.object({
+            enabled: z.boolean(),
+            onOutOfStock: z.enum(['hide', 'mark', 'skip_email']),
+            lowStockBadge: z.boolean(),
+            lowStockThreshold: z.number().int().min(1).max(100),
         }).optional(),
     }),
     z.object({

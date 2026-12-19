@@ -190,10 +190,23 @@ export function preferenceCap(preference) {
  * A pause DEFERS rather than drops: unlike an unsubscribe, which is "no", this is "not now" — and the engine
  * already parks a run for as long as an author's wait says, so honouring it needs no new machinery.
  */
+export function pauseUntil(preference) {
+    const paused = preference?.pausedUntil ?? null;
+    const snoozed = preference?.snoozedUntil ?? null;
+    if (paused && snoozed)
+        return paused.getTime() >= snoozed.getTime() ? paused : snoozed;
+    return paused ?? snoozed;
+}
 export function isPaused(preference, at) {
-    if (!preference?.pausedUntil)
+    const until = pauseUntil(preference);
+    if (!until)
         return false;
-    return preference.pausedUntil.getTime() > at.getTime();
+    return until.getTime() > at.getTime();
+}
+export function isSnoozed(preference, at) {
+    if (!preference?.snoozedUntil)
+        return false;
+    return preference.snoozedUntil.getTime() > at.getTime();
 }
 /** The largest pause a customer may choose. Beyond a year, "pause" is an unsubscribe with extra steps. */
 export const MAX_PAUSE_DAYS = 365;

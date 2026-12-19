@@ -514,6 +514,10 @@ export async function compileStepDocument(em: EntityManager, scope: {
         sections: resolved.sections,
         bodyHtml: resolved.bodyHtml,
         preheader: resolved.preheader,
+        commerce: {
+            couponCode: null,
+            cartLines: undefined,
+        },
     });
     return {
         subject: resolved.subject || params.subject,

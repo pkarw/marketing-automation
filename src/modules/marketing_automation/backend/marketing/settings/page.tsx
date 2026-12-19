@@ -52,6 +52,13 @@ type Settings = {
     reaction: 'pause' | 'exit'
     pauseDays: number
   }
+  serviceGuardConfig?: {
+    enabled: boolean
+    onOpenReturn: boolean
+    onOpenWarranty: boolean
+    behavior: 'hold' | 'skip' | 'exit'
+    holdDays: number
+  }
 }
 
 /**
@@ -241,6 +248,8 @@ export default function MarketingSettingsPage() {
           <div className="text-xs text-muted-foreground">
             {t('marketing_automation.settings.unrecordedAllowsHelp', 'Off means strict opt-in: only people with a subscribed record receive email. On keeps the v0.1 behaviour.')}
           </div>
+          <div className="space-y-3 rounded-md border border-border p-3">
+            <div className="text-sm font-medium">{t('marketing_automation.guards.sectionTitle', 'Customer protection (Smart Guards)')}</div>
           <CheckboxField
             checked={settings.pauseOnOpenDeal === true}
             onCheckedChange={(checked) => setSettings({ ...settings, pauseOnOpenDeal: checked === true })}
@@ -248,6 +257,67 @@ export default function MarketingSettingsPage() {
           />
           <div className="text-xs text-muted-foreground">
             {t('marketing_automation.settings.pauseOnOpenDealHelp', 'Off by default. A journey or broadcast can override this. Double opt-in mail is never held.')}
+          </div>
+          <div className="space-y-2 rounded-md border border-border p-3">
+            <CheckboxField
+              checked={settings.salesReplyAutoPauseConfig?.enabled !== false}
+              onCheckedChange={(checked) => setSettings({ ...settings, salesReplyAutoPauseConfig: { ...(settings.salesReplyAutoPauseConfig ?? { enabled: true, scope: 'person', reaction: 'pause', pauseDays: 14 }), enabled: checked === true } })}
+              label={t('marketing_automation.salesReplyPause.enabled', 'Pause journeys when a customer replies to sales')}
+            />
+            <Select
+              value={settings.salesReplyAutoPauseConfig?.scope ?? 'person'}
+              onValueChange={(value) => setSettings({ ...settings, salesReplyAutoPauseConfig: { ...(settings.salesReplyAutoPauseConfig ?? { enabled: true, scope: 'person', reaction: 'pause', pauseDays: 14 }), scope: value as 'person' | 'company' } })}
+            >
+              <SelectTrigger aria-label={t('marketing_automation.salesReplyPause.scope', 'Pause scope')}><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="person">{t('marketing_automation.salesReplyPause.scope.person', 'This person')}</SelectItem>
+                <SelectItem value="company">{t('marketing_automation.salesReplyPause.scope.company', 'Everyone at the company')}</SelectItem>
+              </SelectContent>
+            </Select>
+            <Select
+              value={settings.salesReplyAutoPauseConfig?.reaction ?? 'pause'}
+              onValueChange={(value) => setSettings({ ...settings, salesReplyAutoPauseConfig: { ...(settings.salesReplyAutoPauseConfig ?? { enabled: true, scope: 'person', reaction: 'pause', pauseDays: 14 }), reaction: value as 'pause' | 'exit' } })}
+            >
+              <SelectTrigger aria-label={t('marketing_automation.salesReplyPause.reaction', 'Reaction')}><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="pause">{t('marketing_automation.salesReplyPause.reaction.pause', 'Pause the journey')}</SelectItem>
+                <SelectItem value="exit">{t('marketing_automation.salesReplyPause.reaction.exit', 'Exit the journey')}</SelectItem>
+              </SelectContent>
+            </Select>
+            <label className="block text-sm">{t('marketing_automation.salesReplyPause.pauseDays', 'Pause length (days)')}
+              <Input className="ml-2 w-20" type="number" min={1} max={90} value={settings.salesReplyAutoPauseConfig?.pauseDays ?? 14} onChange={(event) => setSettings({ ...settings, salesReplyAutoPauseConfig: { ...(settings.salesReplyAutoPauseConfig ?? { enabled: true, scope: 'person', reaction: 'pause', pauseDays: 14 }), pauseDays: Number(event.target.value) } })} />
+            </label>
+          </div>
+          <CheckboxField
+            checked={settings.serviceGuardConfig?.enabled !== false}
+            onCheckedChange={(checked) => setSettings({ ...settings, serviceGuardConfig: { ...(settings.serviceGuardConfig ?? { enabled: true, onOpenReturn: true, onOpenWarranty: true, behavior: 'hold', holdDays: 14 }), enabled: checked === true } })}
+            label={t('marketing_automation.guards.serviceGuard.title', 'Service Guard — returns and warranty claims')}
+          />
+          <CheckboxField
+            checked={settings.serviceGuardConfig?.onOpenReturn !== false}
+            onCheckedChange={(checked) => setSettings({ ...settings, serviceGuardConfig: { ...(settings.serviceGuardConfig ?? { enabled: true, onOpenReturn: true, onOpenWarranty: true, behavior: 'hold', holdDays: 14 }), onOpenReturn: checked === true } })}
+            label={t('marketing_automation.guards.serviceGuard.onOpenReturn', 'Hold while a return is open')}
+          />
+          <CheckboxField
+            checked={settings.serviceGuardConfig?.onOpenWarranty !== false}
+            onCheckedChange={(checked) => setSettings({ ...settings, serviceGuardConfig: { ...(settings.serviceGuardConfig ?? { enabled: true, onOpenReturn: true, onOpenWarranty: true, behavior: 'hold', holdDays: 14 }), onOpenWarranty: checked === true } })}
+            label={t('marketing_automation.guards.serviceGuard.onOpenWarranty', 'Hold while a warranty claim is open')}
+          />
+          <Select
+            value={settings.serviceGuardConfig?.behavior ?? 'hold'}
+            onValueChange={(value) => setSettings({ ...settings, serviceGuardConfig: { ...(settings.serviceGuardConfig ?? { enabled: true, onOpenReturn: true, onOpenWarranty: true, behavior: 'hold', holdDays: 14 }), behavior: value as 'hold' | 'skip' | 'exit' } })}
+          >
+            <SelectTrigger aria-label={t('marketing_automation.guards.serviceGuard.behavior', 'Service Guard behavior')}><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="hold">{t('marketing_automation.guards.serviceGuard.behaviorHold', 'Hold until the case closes')}</SelectItem>
+              <SelectItem value="skip">{t('marketing_automation.guards.serviceGuard.behaviorSkip', 'Skip the promotional message')}</SelectItem>
+              <SelectItem value="exit">{t('marketing_automation.guards.serviceGuard.behaviorExit', 'Exit the journey')}</SelectItem>
+            </SelectContent>
+          </Select>
+          <label className="block text-sm">{t('marketing_automation.guards.serviceGuard.holdDays', 'Maximum hold (days)')}
+            <Input className="ml-2 w-20" type="number" min={1} max={90} value={settings.serviceGuardConfig?.holdDays ?? 14} onChange={(event) => setSettings({ ...settings, serviceGuardConfig: { ...(settings.serviceGuardConfig ?? { enabled: true, onOpenReturn: true, onOpenWarranty: true, behavior: 'hold', holdDays: 14 }), holdDays: Number(event.target.value) } })} />
+          </label>
+          <p className="text-xs text-muted-foreground">{t('marketing_automation.guards.serviceGuard.help', 'Transactional, double opt-in and service messages are never held.')}</p>
           </div>
           <div className="space-y-2 rounded-md border border-border p-3">
             <div className="text-sm font-medium">{t('marketing_automation.revenue.settingsTitle', 'Revenue attribution')}</div>
@@ -292,36 +362,6 @@ export default function MarketingSettingsPage() {
                 <SelectItem value="gross_placed">{t('marketing_automation.revenue.mode.gross', 'Gross Placed')}</SelectItem>
               </SelectContent>
             </Select>
-          </div>
-          <div className="space-y-2 rounded-md border border-border p-3">
-            <CheckboxField
-              checked={settings.salesReplyAutoPauseConfig?.enabled !== false}
-              onCheckedChange={(checked) => setSettings({ ...settings, salesReplyAutoPauseConfig: { ...(settings.salesReplyAutoPauseConfig ?? { enabled: true, scope: 'person', reaction: 'pause', pauseDays: 14 }), enabled: checked === true } })}
-              label={t('marketing_automation.salesReplyPause.enabled', 'Pause journeys when a customer replies to sales')}
-            />
-            <Select
-              value={settings.salesReplyAutoPauseConfig?.scope ?? 'person'}
-              onValueChange={(value) => setSettings({ ...settings, salesReplyAutoPauseConfig: { ...(settings.salesReplyAutoPauseConfig ?? { enabled: true, scope: 'person', reaction: 'pause', pauseDays: 14 }), scope: value as 'person' | 'company' } })}
-            >
-              <SelectTrigger aria-label={t('marketing_automation.salesReplyPause.scope', 'Pause scope')}><SelectValue /></SelectTrigger>
-              <SelectContent>
-                <SelectItem value="person">{t('marketing_automation.salesReplyPause.scope.person', 'This person')}</SelectItem>
-                <SelectItem value="company">{t('marketing_automation.salesReplyPause.scope.company', 'Everyone at the company')}</SelectItem>
-              </SelectContent>
-            </Select>
-            <Select
-              value={settings.salesReplyAutoPauseConfig?.reaction ?? 'pause'}
-              onValueChange={(value) => setSettings({ ...settings, salesReplyAutoPauseConfig: { ...(settings.salesReplyAutoPauseConfig ?? { enabled: true, scope: 'person', reaction: 'pause', pauseDays: 14 }), reaction: value as 'pause' | 'exit' } })}
-            >
-              <SelectTrigger aria-label={t('marketing_automation.salesReplyPause.reaction', 'Reaction')}><SelectValue /></SelectTrigger>
-              <SelectContent>
-                <SelectItem value="pause">{t('marketing_automation.salesReplyPause.reaction.pause', 'Pause the journey')}</SelectItem>
-                <SelectItem value="exit">{t('marketing_automation.salesReplyPause.reaction.exit', 'Exit the journey')}</SelectItem>
-              </SelectContent>
-            </Select>
-            <label className="block text-sm">{t('marketing_automation.salesReplyPause.pauseDays', 'Pause length (days)')}
-              <Input className="ml-2 w-20" type="number" min={1} max={90} value={settings.salesReplyAutoPauseConfig?.pauseDays ?? 14} onChange={(event) => setSettings({ ...settings, salesReplyAutoPauseConfig: { ...(settings.salesReplyAutoPauseConfig ?? { enabled: true, scope: 'person', reaction: 'pause', pauseDays: 14 }), pauseDays: Number(event.target.value) } })} />
-            </label>
           </div>
           <SectionHeader
             title={t('marketing_automation.settings.title', 'Marketing settings')}

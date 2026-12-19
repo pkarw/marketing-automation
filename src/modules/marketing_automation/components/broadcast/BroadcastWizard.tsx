@@ -62,7 +62,7 @@ export function BroadcastWizard({ campaignId }: { campaignId: string }) {
   const [reviewedAt, setReviewedAt] = React.useState<string | null>(null)
   const [allSubscribed, setAllSubscribed] = React.useState(true)
   const [palette, setPalette] = React.useState<Palette | null>(null)
-  const [estimate, setEstimate] = React.useState<{ count: number; qualifier: string; total: number; openDealCount?: number } | null>(null)
+  const [estimate, setEstimate] = React.useState<{ count: number; qualifier: string; total: number; openDealCount?: number; serviceGuardCount?: number } | null>(null)
   const [pauseOnOpenDeal, setPauseOnOpenDeal] = React.useState(false)
   const [explainOpen, setExplainOpen] = React.useState(false)
   const [dirty, setDirty] = React.useState(false)
@@ -407,6 +407,9 @@ export function BroadcastWizard({ campaignId }: { campaignId: string }) {
               </label>
               <p className="mt-1 text-xs text-muted-foreground">
                 {t('marketing_automation.broadcast.smartGuardCount', 'Contacts with an open deal')}: {estimate?.openDealCount ?? 0}
+              </p>
+              <p className="mt-1 text-xs text-muted-foreground">
+                {t('marketing_automation.broadcast.serviceGuardCount', 'Service Guard: excluded recipients with an open return or warranty claim')}: {estimate?.serviceGuardCount ?? 0}
               </p>
               <button type="button" className="mt-1 text-xs underline" onClick={() => setExplainOpen((open) => !open)}>{t('marketing_automation.broadcast.explain', 'Why contacts are skipped')}</button>
               {explainOpen ? <p className="mt-1 text-xs">{t('marketing_automation.broadcast.explainBody', 'Smart Guard skips promotional sends while a linked deal is open. Transactional and DOI mail still go out.')}</p> : null}

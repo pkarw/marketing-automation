@@ -373,7 +373,7 @@ export class MarketingMessageSend {
     @Property({ name: 'subject_entity_id', type: 'uuid', nullable: true })
     subjectEntityId?: string | null;
     @Property({ type: 'text' })
-    channel!: 'email' | 'sms' | 'push';
+    channel!: 'email' | 'sms' | 'push' | 'portal';
     /** `suppressed` records a send the frequency cap or quiet hours refused, with a reason. */
     /**
      * `reserved` is a send that has been counted against the frequency caps and has not gone out yet.
@@ -546,7 +546,7 @@ export class MarketingConsent {
     @Property({ name: 'subject_entity_id', type: 'uuid' })
     subjectEntityId!: string;
     @Property({ type: 'text' })
-    channel!: 'email' | 'sms' | 'push';
+    channel!: 'email' | 'sms' | 'push' | 'portal';
     @Property({ type: 'text' })
     state!: 'subscribed' | 'unsubscribed';
     /** What the customer said, or what an operator recorded. Never interpreted. */
@@ -581,7 +581,7 @@ export class MarketingConsentEvent {
     @Property({ name: 'subject_entity_id', type: 'uuid' })
     subjectEntityId!: string;
     @Property({ type: 'text' })
-    channel!: 'email' | 'sms' | 'push';
+    channel!: 'email' | 'sms' | 'push' | 'portal';
     @Property({ type: 'text' })
     state!: 'subscribed' | 'unsubscribed';
     @Property({ type: 'text', nullable: true })
@@ -1155,6 +1155,14 @@ export class MarketingContactPreference {
     createdAt!: Date;
     @Property({ name: 'updated_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date(), onUpdate: () => new Date() })
     updatedAt!: Date;
+    @Property({ name: 'consent_portal', type: 'text', nullable: true })
+    consentPortal?: string | null;
+    @Property({ name: 'snoozed_until', type: Date, nullable: true })
+    snoozedUntil?: Date | null;
+    @Property({ name: 'preferred_locale', type: 'text', nullable: true })
+    preferredLocale?: string | null;
+    @Property({ name: 'subscribed_topic_list_ids', type: 'jsonb', nullable: true })
+    subscribedTopicListIds?: string[] | null;
 }
 /**
  * The quintile and percentile cut points RFM is scored against, one row per tenant and organization.
@@ -1626,4 +1634,102 @@ export class MarketingSalesReplyPause {
     explain?: string | null;
     @Property({ name: 'resumed_at', type: Date, nullable: true })
     resumedAt?: Date | null;
+}
+@Entity({ tableName: 'marketing_issued_coupons' })
+@Index({ name: 'marketing_issued_coupons_contact_idx', properties: ['tenantId', 'organizationId', 'contactId', 'campaignId'] })
+@Unique({ name: 'marketing_issued_coupons_code_uq', properties: ['tenantId', 'organizationId', 'code'] })
+export class MarketingIssuedCoupon {
+    [OptionalProps]?: 'createdAt' | 'redeemedAt' | 'orderId' | 'discountAmount' | 'currencyCode';
+    @PrimaryKey({ type: 'uuid', defaultRaw: 'gen_random_uuid()' })
+    id!: string;
+    @Property({ name: 'organization_id', type: 'uuid' })
+    organizationId!: string;
+    @Property({ name: 'tenant_id', type: 'uuid' })
+    tenantId!: string;
+    @Property({ name: 'campaign_id', type: 'uuid' })
+    campaignId!: string;
+    @Property({ name: 'run_id', type: 'uuid', nullable: true })
+    runId?: string | null;
+    @Property({ name: 'contact_id', type: 'uuid' })
+    contactId!: string;
+    @Property({ name: 'promotion_id', type: 'uuid', nullable: true })
+    promotionId?: string | null;
+    @Property({ type: 'text' })
+    code!: string;
+    @Property({ name: 'expires_at', type: Date, nullable: true })
+    expiresAt?: Date | null;
+    @Property({ name: 'redeemed_at', type: Date, nullable: true })
+    redeemedAt?: Date | null;
+    @Property({ name: 'order_id', type: 'uuid', nullable: true })
+    orderId?: string | null;
+    @Property({ name: 'discount_amount', type: 'numeric', nullable: true })
+    discountAmount?: string | null;
+    @Property({ name: 'currency_code', type: 'text', nullable: true })
+    currencyCode?: string | null;
+    @Property({ name: 'created_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() })
+    createdAt!: Date;
+}
+@Entity({ tableName: 'marketing_portal_messages' })
+@Index({ name: 'marketing_portal_messages_customer_idx', properties: ['tenantId', 'organizationId', 'customerId', 'placement'] })
+export class MarketingPortalMessage {
+    [OptionalProps]?: 'createdAt' | 'impressions' | 'clickedAt' | 'dismissedAt' | 'isServiceNotice';
+    @PrimaryKey({ type: 'uuid', defaultRaw: 'gen_random_uuid()' })
+    id!: string;
+    @Property({ name: 'organization_id', type: 'uuid' })
+    organizationId!: string;
+    @Property({ name: 'tenant_id', type: 'uuid' })
+    tenantId!: string;
+    @Property({ name: 'customer_id', type: 'uuid' })
+    customerId!: string;
+    @Property({ name: 'campaign_id', type: 'uuid', nullable: true })
+    campaignId?: string | null;
+    @Property({ name: 'run_id', type: 'uuid', nullable: true })
+    runId?: string | null;
+    @Property({ type: 'text' })
+    placement!: 'home' | 'dashboard' | 'both';
+    @Property({ type: 'text' })
+    variant!: 'banner' | 'card' | 'info';
+    @Property({ type: 'text' })
+    title!: string;
+    @Property({ type: 'text' })
+    body!: string;
+    @Property({ name: 'cta_label', type: 'text', nullable: true })
+    ctaLabel?: string | null;
+    @Property({ name: 'cta_url', type: 'text', nullable: true })
+    ctaUrl?: string | null;
+    @Property({ name: 'coupon_code', type: 'text', nullable: true })
+    couponCode?: string | null;
+    @Property({ type: 'int', default: 2 })
+    priority!: number;
+    @Property({ name: 'is_service_notice', type: 'boolean', default: false })
+    isServiceNotice: boolean = false;
+    @Property({ name: 'expires_at', type: Date, nullable: true })
+    expiresAt?: Date | null;
+    @Property({ type: 'int', default: 0 })
+    impressions: number = 0;
+    @Property({ name: 'clicked_at', type: Date, nullable: true })
+    clickedAt?: Date | null;
+    @Property({ name: 'dismissed_at', type: Date, nullable: true })
+    dismissedAt?: Date | null;
+    @Property({ name: 'created_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() })
+    createdAt!: Date;
+}
+@Entity({ tableName: 'marketing_staff_push_throttles' })
+@Unique({ name: 'marketing_staff_push_throttle_uq', properties: ['tenantId', 'organizationId', 'userId', 'contactId'] })
+export class MarketingStaffPushThrottle {
+    [OptionalProps]?: 'sentAt' | 'count';
+    @PrimaryKey({ type: 'uuid', defaultRaw: 'gen_random_uuid()' })
+    id!: string;
+    @Property({ name: 'organization_id', type: 'uuid' })
+    organizationId!: string;
+    @Property({ name: 'tenant_id', type: 'uuid' })
+    tenantId!: string;
+    @Property({ name: 'user_id', type: 'uuid' })
+    userId!: string;
+    @Property({ name: 'contact_id', type: 'uuid' })
+    contactId!: string;
+    @Property({ type: 'int', default: 1 })
+    count: number = 1;
+    @Property({ name: 'sent_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() })
+    sentAt!: Date;
 }

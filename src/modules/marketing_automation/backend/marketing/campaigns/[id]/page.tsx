@@ -31,6 +31,7 @@ import { CampaignTemplateGallery, type CampaignTemplateOption } from '../../../.
 import { RecordRow } from '../../../../components/RecordRow'
 import { EventSelect } from '@open-mercato/ui/backend/inputs/EventSelect'
 import { DurationInput } from '@open-mercato/ui/backend/inputs/DurationInput'
+import { IssuePromotionCodeInspector, NotifyStaffPushInspector, SendPortalMessageInspector } from '../../../../components/V060StepInspectors'
 import { ParamFields } from '../../../../components/ParamFields'
 import { HttpWebhookInspector, SmsInspector } from '../../../../components/StepSpecialInspectors'
 import type { UiFieldSpec } from '../../../../components/ParamFields'
@@ -1472,6 +1473,12 @@ export default function CampaignEditorPage({ params }: { params?: { id?: string 
                       <HttpWebhookInspector values={selectedStep.params} onChange={(params) => updateStep(selectedStep.id, params)} />
                     ) : selectedStep.type === 'send_sms' ? (
                       <SmsInspector values={selectedStep.params} onChange={(params) => updateStep(selectedStep.id, params)} />
+                    ) : selectedStep.type === 'issue_promotion_code' ? (
+                      <IssuePromotionCodeInspector values={selectedStep.params} onChange={(params) => updateStep(selectedStep.id, params)} />
+                    ) : selectedStep.type === 'send_portal_message' ? (
+                      <SendPortalMessageInspector values={selectedStep.params} onChange={(params) => updateStep(selectedStep.id, params)} />
+                    ) : selectedStep.type === 'notify_staff_push' ? (
+                      <NotifyStaffPushInspector values={selectedStep.params} onChange={(params) => updateStep(selectedStep.id, params)} />
                     ) : (
                     <ParamFields
                       fields={selectedStepMeta?.uiFields ?? []}

@@ -27,6 +27,7 @@ export async function loadContactPreference(
   return {
     maxPerWeek: row.maxPerWeek ?? null,
     pausedUntil: row.pausedUntil ?? null,
+    snoozedUntil: row.snoozedUntil ?? null,
     locale: row.locale ?? null,
   }
 }

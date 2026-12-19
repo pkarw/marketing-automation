@@ -30,6 +30,7 @@ import { CampaignTemplateGallery, type CampaignTemplateOption } from "../../../.
 import { RecordRow } from "../../../../components/RecordRow.js";
 import { EventSelect } from "@open-mercato/ui/backend/inputs/EventSelect";
 import { DurationInput } from "@open-mercato/ui/backend/inputs/DurationInput";
+import { IssuePromotionCodeInspector, NotifyStaffPushInspector, SendPortalMessageInspector } from "../../../../components/V060StepInspectors.js";
 import { ParamFields } from "../../../../components/ParamFields.js";
 import { HttpWebhookInspector, SmsInspector } from "../../../../components/StepSpecialInspectors.js";
 import type { UiFieldSpec } from "../../../../components/ParamFields.js";
@@ -1312,7 +1313,7 @@ export default function CampaignEditorPage({ params }: {
                     updateStep(selectedStep.id, { ...selectedStep.params, timeoutValue: Number(match[1]), timeoutUnit });
                 }}/>
                   </div>) : (<>
-                    {selectedStep.type === 'http_webhook' ? (<HttpWebhookInspector values={selectedStep.params} onChange={(params) => updateStep(selectedStep.id, params)}/>) : selectedStep.type === 'send_sms' ? (<SmsInspector values={selectedStep.params} onChange={(params) => updateStep(selectedStep.id, params)}/>) : (<ParamFields fields={selectedStepMeta?.uiFields ?? []} values={selectedStep.params} onChange={(params) => updateStep(selectedStep.id, params)}/>)}
+                    {selectedStep.type === 'http_webhook' ? (<HttpWebhookInspector values={selectedStep.params} onChange={(params) => updateStep(selectedStep.id, params)}/>) : selectedStep.type === 'send_sms' ? (<SmsInspector values={selectedStep.params} onChange={(params) => updateStep(selectedStep.id, params)}/>) : selectedStep.type === 'issue_promotion_code' ? (<IssuePromotionCodeInspector values={selectedStep.params} onChange={(params) => updateStep(selectedStep.id, params)}/>) : selectedStep.type === 'send_portal_message' ? (<SendPortalMessageInspector values={selectedStep.params} onChange={(params) => updateStep(selectedStep.id, params)}/>) : selectedStep.type === 'notify_staff_push' ? (<NotifyStaffPushInspector values={selectedStep.params} onChange={(params) => updateStep(selectedStep.id, params)}/>) : (<ParamFields fields={selectedStepMeta?.uiFields ?? []} values={selectedStep.params} onChange={(params) => updateStep(selectedStep.id, params)}/>)}
                     {/* The blank page is what stops a campaign being written at all, so the draft lives
                     beside the fields it fills — and it fills them only when the author says so. */}
                     {selectedStepMeta?.channel === 'email' ? (<div className="space-y-2 rounded-sm border border-border p-2">

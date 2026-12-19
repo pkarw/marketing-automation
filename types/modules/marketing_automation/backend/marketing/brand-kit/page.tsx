@@ -17,6 +17,7 @@ import { useUnsavedGuard } from "../../../components/useUnsavedGuard.js";
 import { useConfirmDialog } from "@open-mercato/ui/backend/confirm-dialog";
 import { useMarketingMutation } from "../../../components/useMarketingMutation.js";
 import { ImageUrlField } from "../../../components/email/ImageUrlField.js";
+import { MediaPickerDialog } from "../../../components/email/MediaPickerDialog.js";
 const COLOR_KEYS = ['primary', 'secondary', 'background', 'surface', 'text', 'mutedText', 'link'] as const;
 export default function BrandKitPage() {
     const t = useT();
@@ -25,6 +26,7 @@ export default function BrandKitPage() {
     const [loading, setLoading] = React.useState(true);
     const [saving, setSaving] = React.useState(false);
     const [frame, setFrame] = React.useState<600 | 375>(600);
+    const [picker, setPicker] = React.useState(false);
     const { confirm, ConfirmDialogElement } = useConfirmDialog();
     const runMutation = useMarketingMutation('brand-kit');
     const dirty = JSON.stringify(kit) !== saved;
@@ -67,6 +69,8 @@ export default function BrandKitPage() {
             <div className="space-y-3">
               <Card title={t('marketing_automation.studio.brand.logo', 'Logo and name')}>
                 <Input value={kit.logoAlt} aria-label={t('marketing_automation.studio.field.alt', 'Alt text')} onChange={(event) => setKit({ ...kit, logoAlt: event.target.value })}/>
+                <Button type="button" variant="outline" size="sm" onClick={() => setPicker(true)}>{t('marketing_automation.mediaPicker.open', 'Choose from library')}</Button>
+                <MediaPickerDialog open={picker} onOpenChange={setPicker} onPick={(item) => setKit({ ...kit, logoUrl: item.url, logoAlt: item.alt || kit.logoAlt })}/>
                 <ImageUrlField value={kit.logoUrl ?? ''} onChange={(url) => setKit({ ...kit, logoUrl: url || null })} allowUpload/>
               </Card>
               <Card title={t('marketing_automation.studio.brand.colors', 'Colors')}>

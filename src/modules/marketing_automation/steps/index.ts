@@ -17,6 +17,9 @@ import { createTaskStep } from './create-task.js'
 import { addNoteStep } from './add-note.js'
 import { httpWebhookStep } from './http-webhook.js'
 import { sendSmsStep } from './send-sms.js'
+import { issuePromotionCodeStep } from './issue-promotion-code.js'
+import { sendPortalMessageStep } from './send-portal-message.js'
+import { notifyStaffPushStep } from './notify-staff-push.js'
 
 /** Step types this module ships. Other modules add their own through the registry. */
 export const builtInSteps: StepHandler<StepDeps>[] = [
@@ -37,6 +40,9 @@ export const builtInSteps: StepHandler<StepDeps>[] = [
   addNoteStep,
   httpWebhookStep,
   sendSmsStep,
+  issuePromotionCodeStep,
+  sendPortalMessageStep,
+  notifyStaffPushStep,
 ]
 
 export {

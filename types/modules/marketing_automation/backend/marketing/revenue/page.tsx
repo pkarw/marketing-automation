@@ -71,6 +71,89 @@ function rangeFromPreset(preset: Exclude<RangePreset, 'custom'>): {
     const days = preset === '7d' ? 7 : preset === '90d' ? 90 : 30;
     return { from: new Date(to.getTime() - days * 86400000), to };
 }
+function CouponAttributionCard() {
+    const t = useT();
+    const [data, setData] = React.useState<{
+        available?: boolean;
+        baseCurrency?: string;
+        issued?: number;
+        redeemed?: number;
+        redemptionRate?: number;
+        trueNetRevenue?: number;
+        effectivePromoCost?: number;
+        aovWithCode?: number;
+        aovWithoutCode?: number;
+        averageRedeemHours?: number | null;
+        campaigns?: Array<{
+            campaignId: string;
+            campaignName: string;
+            issued: number;
+            redeemed: number;
+            redemptionRate: number;
+            trueNetRevenue: number;
+            aovWithCode: number;
+            aovWithoutCode: number;
+            averageRedeemHours: number | null;
+        }>;
+    } | null>(null);
+    const [error, setError] = React.useState(false);
+    React.useEffect(() => {
+        void apiCall<NonNullable<typeof data>>('/api/marketing_automation/revenue/coupons').then((result) => {
+            if (result.ok)
+                setData(result.result ?? null);
+            else
+                setError(true);
+        });
+    }, []);
+    if (error)
+        return <ErrorMessage label={t('marketing_automation.revenue.coupons.error', 'Could not load coupon attribution.')}/>;
+    if (!data || data.available === false)
+        return null;
+    if ((data.issued ?? 0) === 0) {
+        return <p className="mt-4 text-sm text-muted-foreground">{t('marketing_automation.revenue.coupons.empty', 'No one-to-one codes issued in this period.')}</p>;
+    }
+    const currency = data.baseCurrency ?? 'PLN';
+    const money = (value: number) => new Intl.NumberFormat(undefined, { style: 'currency', currency }).format(value);
+    return (<div className="mt-6 space-y-3">
+      <div className="grid gap-3 md:grid-cols-4">
+        <KpiCard title={t('marketing_automation.revenue.coupons.issued', 'Issued 1:1 codes')} value={data.issued ?? 0}/>
+        <KpiCard title={t('marketing_automation.revenue.coupons.redemptionRate', 'Redemption rate')} value={(data.redemptionRate ?? 0) * 100} formatValue={(value) => `${value.toFixed(1)}%`}/>
+        <KpiCard title={t('marketing_automation.revenue.coupons.net', 'True net revenue')} value={data.trueNetRevenue ?? 0} formatValue={money}/>
+        <KpiCard title={t('marketing_automation.revenue.coupons.effectivePromoCost', 'Effective promo cost')} value={(data.effectivePromoCost ?? 0) * 100} formatValue={(value) => `${value.toFixed(1)}%`}/>
+      </div>
+      <div className="grid gap-3 md:grid-cols-3">
+        <KpiCard title={t('marketing_automation.revenue.coupons.aovWith', 'AOV with code')} value={data.aovWithCode ?? 0} formatValue={money}/>
+        <KpiCard title={t('marketing_automation.revenue.coupons.aovWithout', 'AOV without code')} value={data.aovWithoutCode ?? 0} formatValue={money}/>
+        <KpiCard title={t('marketing_automation.revenue.coupons.redeemHours', 'Average redeem time (hours)')} value={data.averageRedeemHours ?? 0} formatValue={(value) => value.toFixed(1)}/>
+      </div>
+      <div className="overflow-auto rounded-md border border-border">
+        <table className="w-full text-sm">
+          <thead>
+            <tr className="border-b border-border text-left">
+              <th className="p-2">{t('marketing_automation.revenue.coupons.campaign', 'Campaign')}</th>
+              <th className="p-2">{t('marketing_automation.revenue.coupons.issued', 'Issued 1:1 codes')}</th>
+              <th className="p-2">{t('marketing_automation.revenue.coupons.redemptionRate', 'Redemption rate')}</th>
+              <th className="p-2">{t('marketing_automation.revenue.coupons.net', 'True net revenue')}</th>
+              <th className="p-2">{t('marketing_automation.revenue.coupons.aovWith', 'AOV with code')}</th>
+              <th className="p-2">{t('marketing_automation.revenue.coupons.aovWithout', 'AOV without code')}</th>
+              <th className="p-2">{t('marketing_automation.revenue.coupons.redeemHours', 'Average redeem time (hours)')}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {(data.campaigns ?? []).map((row) => (<tr key={row.campaignId} className="border-b border-border">
+                <td className="p-2">{row.campaignName}</td>
+                <td className="p-2">{row.issued}</td>
+                <td className="p-2">{(row.redemptionRate * 100).toFixed(1)}%</td>
+                <td className="p-2">{money(row.trueNetRevenue)}</td>
+                <td className="p-2">{money(row.aovWithCode)}</td>
+                <td className="p-2">{money(row.aovWithoutCode)}</td>
+                <td className="p-2">{row.averageRedeemHours == null ? '—' : row.averageRedeemHours.toFixed(1)}</td>
+              </tr>))}
+          </tbody>
+        </table>
+      </div>
+    </div>);
+}
 export default function MarketingRevenuePage() {
     const t = useT();
     const scopeVersion = useOrganizationScopeVersion();
@@ -192,6 +275,7 @@ export default function MarketingRevenuePage() {
                     : t('marketing_automation.revenue.kpi.orders', 'B2C Orders · True Net Paid')} value={revenueMode === 'gross_placed' ? data.orders.gross : data.orders.netPaid} formatValue={(value) => `${value.toFixed(2)} ${data.baseCurrency}`}/>) : null}
               {stream !== 'orders' ? (<KpiCard title={t('marketing_automation.revenue.kpi.deals', 'B2B Won Deals')} value={data.deals.attributed} formatValue={(value) => `${value.toFixed(2)} ${data.baseCurrency}`}/>) : null}
             </div>
+            <CouponAttributionCard />
             <p className="mt-2 text-sm text-muted-foreground">
               {t('marketing_automation.revenue.breakdown', 'Gross')} {data.orders.gross.toFixed(2)} → {t('marketing_automation.revenue.cancelled', 'Cancelled')} {data.orders.cancelled.toFixed(2)} → {t('marketing_automation.revenue.refunded', 'Refunds')} {data.orders.refunded.toFixed(2)} → {data.orders.netPaid.toFixed(2)}
             </p>

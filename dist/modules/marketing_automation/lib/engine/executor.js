@@ -1,6 +1,6 @@
 import { planSteps } from "./chain-planner.js";
 import { flattenSteps, resolveResumeIndex } from "./split.js";
-import { isPaused, isWithinQuietHours, nextAllowedSendTime, nextOccurrenceOfHour, preferenceCap, } from "./gates.js";
+import { isPaused, pauseUntil, isWithinQuietHours, nextAllowedSendTime, nextOccurrenceOfHour, preferenceCap, } from "./gates.js";
 import { redactEmails } from "../redact.js";
 function outcome(step, status, at, detail) {
     return { stepId: step.id, type: step.type, status, at: at.toISOString(), detail };
@@ -139,6 +139,60 @@ export async function executeRun(run, steps, policy, deps, effects) {
                 if (typeof context.openDealHeldSince === 'string')
                     delete context.openDealHeldSince;
             }
+            if (policy.serviceGuard && effects.hasOpenServiceCase) {
+                let open = false;
+                try {
+                    open = await effects.hasOpenServiceCase(run.subjectEntityId);
+                }
+                catch (error) {
+                    logger.warn('[internal] service guard could not be read, sending', {
+                        campaignId: run.campaignId,
+                        error: error instanceof Error ? error.message : String(error),
+                    });
+                }
+                if (open) {
+                    const behavior = policy.serviceGuardBehavior ?? 'hold';
+                    if (behavior === 'skip') {
+                        await effects.recordSend({
+                            channel: handler.channel,
+                            status: 'suppressed',
+                            stepId: step.id,
+                            suppressionReason: 'service_guard',
+                        });
+                        stepLog.push(outcome(step, 'skipped', now, 'service guard skipped promotional send'));
+                        continue;
+                    }
+                    if (behavior === 'exit') {
+                        return { kind: 'exited', stepLog, context, stepId: step.id };
+                    }
+                    const heldRaw = context.serviceGuardHeldSince;
+                    const heldSince = typeof heldRaw === 'string' ? new Date(heldRaw) : now;
+                    const maxDays = policy.serviceGuardHoldDays && policy.serviceGuardHoldDays > 0 ? policy.serviceGuardHoldDays : 14;
+                    if (Number.isFinite(heldSince.getTime()) && now.getTime() - heldSince.getTime() >= maxDays * 86400000) {
+                        await effects.recordSend({
+                            channel: handler.channel,
+                            status: 'suppressed',
+                            stepId: step.id,
+                            suppressionReason: 'service_guard_expired',
+                        });
+                        stepLog.push(outcome(step, 'skipped', now, 'service guard hold expired'));
+                        continue;
+                    }
+                    if (typeof context.serviceGuardHeldSince !== 'string')
+                        context.serviceGuardHeldSince = now.toISOString();
+                    return {
+                        kind: 'waiting',
+                        reason: 'service_guard',
+                        resumeAt: new Date(now.getTime() + 60 * 60000),
+                        nextStepIndex: index,
+                        nextStepId: step.id,
+                        stepLog,
+                        context,
+                    };
+                }
+                if (typeof context.serviceGuardHeldSince === 'string')
+                    delete context.serviceGuardHeldSince;
+            }
             if (await effects.isChannelSuppressed(run.subjectEntityId, handler.channel)) {
                 await effects.recordSend({
                     channel: handler.channel,
@@ -209,8 +263,9 @@ export async function executeRun(run, steps, policy, deps, effects) {
              * still must not arrive at 3am, and taking the later of the two instants is the only reading that keeps
              * both promises.
              */
-            if (isPaused(preference, sendAt) && preference?.pausedUntil) {
-                sendAt = new Date(Math.max(sendAt.getTime(), preference.pausedUntil.getTime()));
+            const pausedUntil = pauseUntil(preference);
+            if (isPaused(preference, sendAt) && pausedUntil) {
+                sendAt = new Date(Math.max(sendAt.getTime(), pausedUntil.getTime()));
                 sendAt = nextAllowedSendTime(policy.quietHours, timeZone, sendAt);
             }
             if (sendAt.getTime() > now.getTime()) {

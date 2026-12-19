@@ -51,6 +51,11 @@ const ALLOWED_TOOLS: readonly string[] = [
     'marketing_automation.list_rfm_segments',
     'marketing_automation.get_company_buying_group',
     'marketing_automation.get_sales_reply_pause_settings',
+    'marketing_automation.promotions.list',
+    'marketing_automation.revenue.coupons',
+    'marketing_automation.media.search',
+    'marketing_automation.portal_messages.list',
+    'marketing_automation.preferences.get_contact',
 ];
 const SYSTEM_PROMPT = [
     'ROLE',

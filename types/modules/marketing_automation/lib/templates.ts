@@ -489,6 +489,142 @@ const crossSell: CampaignTemplate = {
         triggers: [{ kind: 'event', eventId: 'sales.order.confirmed' }],
     },
 };
+const abandonedCart: CampaignTemplate = {
+    id: 'abandoned_cart',
+    labelKey: 'marketing_automation.template.abandoned_cart.label',
+    descriptionKey: 'marketing_automation.template.abandoned_cart.description',
+    requiresKey: 'marketing_automation.template.requires.cart',
+    document: {
+        formatVersion: PORTABLE_FORMAT_VERSION,
+        name: 'Abandoned Cart Recovery',
+        description: 'Reminds a shopper about an open cart, then offers a one-to-one code if it is still open.',
+        definition: {
+            version: 1,
+            audience: null,
+            steps: [
+                { id: 'cart-wait-1', type: 'wait', params: { minutes: 60 } },
+                { id: 'cart-email-1', type: 'send_email', params: { subject: 'Your cart is still waiting', bodyHtml: '<p>The items you chose are still in your cart.</p>' } },
+                { id: 'cart-wait-2', type: 'wait', params: { minutes: 1380 } },
+                {
+                    id: 'cart-issue',
+                    type: 'issue_promotion_code',
+                    params: { promotionId: null, prefix: 'SAVE', randomLength: 6, expiresInMinutes: 2880, maxUsesPerCustomer: 1, dedupe: true, exhaustedPolicy: 'skip' },
+                },
+                { id: 'cart-email-2', type: 'send_email', params: { subject: 'A personal code for your cart', bodyHtml: '<p>Use your personal code before it expires.</p>' } },
+                { id: 'cart-portal', type: 'send_portal_message', params: { title: 'Your cart is waiting', body: 'Use your personal code before it expires.', placement: 'dashboard', variant: 'card' } },
+            ],
+        },
+        triggers: [{ kind: 'event', eventId: 'cart.cart.abandoned' }],
+    },
+};
+const failedCheckout: CampaignTemplate = {
+    id: 'failed_checkout',
+    labelKey: 'marketing_automation.template.failed_checkout.label',
+    descriptionKey: 'marketing_automation.template.failed_checkout.description',
+    requiresKey: 'marketing_automation.template.requires.checkout',
+    document: {
+        formatVersion: PORTABLE_FORMAT_VERSION,
+        name: 'Failed Checkout Recovery',
+        description: 'Waits for a retry, then offers a calm payment reminder.',
+        definition: {
+            version: 1,
+            audience: null,
+            steps: [
+                { id: 'pay-wait', type: 'wait', params: { minutes: 15 } },
+                { id: 'pay-email', type: 'send_email', params: { subject: 'Your payment did not go through', bodyHtml: '<p>Your cart is still waiting. You can return to payment when you are ready.</p>' } },
+                { id: 'pay-push', type: 'notify_staff_push', params: { title: 'Failed checkout needs a look', body: 'A customer payment failed. Open the person card to help.', recipient: 'crm_owner', urgency: 'normal' } },
+            ],
+        },
+        triggers: [{ kind: 'event', eventId: 'checkout.transaction.failed' }],
+    },
+};
+const b2bCartApproval: CampaignTemplate = {
+    id: 'b2b_cart_approval',
+    labelKey: 'marketing_automation.template.b2b_cart_approval.label',
+    descriptionKey: 'marketing_automation.template.b2b_cart_approval.description',
+    requiresKey: 'marketing_automation.template.requires.cart',
+    document: {
+        formatVersion: PORTABLE_FORMAT_VERSION,
+        name: 'B2B Cart Approval Nudge',
+        description: 'Reminds a buyer that a cart is waiting for approval.',
+        definition: {
+            version: 1,
+            audience: null,
+            steps: [
+                { id: 'approve-wait', type: 'wait', params: { minutes: 1440 } },
+                { id: 'approve-portal', type: 'send_portal_message', params: { title: 'A cart is waiting for approval', body: 'Open the portal to review and approve the cart.', placement: 'dashboard', variant: 'info', isServiceNotice: true } },
+                { id: 'approve-email', type: 'send_email', params: { subject: 'A cart is waiting for approval', bodyHtml: '<p>A reserved cart is waiting for your approval.</p>' } },
+                { id: 'approve-wait-2', type: 'wait', params: { minutes: 2880 } },
+                { id: 'approve-push', type: 'notify_staff_push', params: { title: 'B2B cart still waiting', body: 'A cart approval is still open. Open the company card.', recipient: 'crm_owner' } },
+            ],
+        },
+        triggers: [{ kind: 'event', eventId: 'cart.approval.requested' }],
+    },
+};
+const postDeliveryReview: CampaignTemplate = {
+    id: 'post_delivery_review',
+    labelKey: 'marketing_automation.template.post_delivery_review.label',
+    descriptionKey: 'marketing_automation.template.post_delivery_review.description',
+    requiresKey: 'marketing_automation.template.requires.shipping',
+    document: {
+        formatVersion: PORTABLE_FORMAT_VERSION,
+        name: 'Post-Delivery Review & Care',
+        description: 'Asks for a review five days after delivery, unless a service case is open.',
+        definition: {
+            version: 1,
+            audience: null,
+            sendPolicy: { frequencyCap: null, quietHours: null, optimizeSendTime: false, sendHour: null, serviceGuard: true, serviceGuardHoldDays: 14, serviceGuardBehavior: 'hold' },
+            steps: [
+                { id: 'review-wait', type: 'wait', params: { minutes: 7200 } },
+                { id: 'review-email', type: 'send_email', params: { subject: 'How did your delivery go?', bodyHtml: '<p>We would like to hear how the order arrived and whether anything needs attention.</p>' } },
+                { id: 'review-portal', type: 'send_portal_message', params: { title: 'How did your delivery go?', body: 'Share a short note about your order.', placement: 'dashboard', variant: 'info', isServiceNotice: true } },
+            ],
+        },
+        triggers: [{ kind: 'event', eventId: 'shipping_carriers.shipment.delivered' }],
+    },
+};
+const expiringQuote: CampaignTemplate = {
+    id: 'expiring_quote',
+    labelKey: 'marketing_automation.template.expiring_quote.label',
+    descriptionKey: 'marketing_automation.template.expiring_quote.description',
+    requiresKey: 'marketing_automation.template.requires.sales',
+    document: {
+        formatVersion: PORTABLE_FORMAT_VERSION,
+        name: 'Expiring Quote Reminder',
+        description: 'Reminds a buyer and their owner that a quote is about to expire.',
+        definition: {
+            version: 1,
+            audience: null,
+            steps: [
+                { id: 'quote-email', type: 'send_email', params: { subject: 'Your quote expires soon', bodyHtml: '<p>Your quote is still open. You can review it in the customer portal.</p>' } },
+                { id: 'quote-portal', type: 'send_portal_message', params: { title: 'Your quote expires soon', body: 'Open the quote in the portal if you have questions.', placement: 'dashboard', variant: 'info', isServiceNotice: true } },
+                { id: 'quote-push', type: 'notify_staff_push', params: { title: 'Quote expiring', body: 'A quote is about to expire. Open the deal.', recipient: 'crm_owner', urgency: 'normal' } },
+            ],
+        },
+        triggers: [{ kind: 'event', eventId: 'sales.quote.expiring' }],
+    },
+};
+const creditLimitAlert: CampaignTemplate = {
+    id: 'credit_limit_alert',
+    labelKey: 'marketing_automation.template.credit_limit_alert.label',
+    descriptionKey: 'marketing_automation.template.credit_limit_alert.description',
+    requiresKey: 'marketing_automation.template.requires.customerGroups',
+    document: {
+        formatVersion: PORTABLE_FORMAT_VERSION,
+        name: 'Credit Limit Alert',
+        description: 'Alerts the owner and the customer when a credit limit is exceeded.',
+        definition: {
+            version: 1,
+            audience: null,
+            steps: [
+                { id: 'credit-push', type: 'notify_staff_push', params: { title: 'Credit limit exceeded', body: 'A company exceeded its credit limit. Open the company card.', recipient: 'crm_owner', urgency: 'urgent' } },
+                { id: 'credit-portal', type: 'send_portal_message', params: { title: 'Credit limit reached', body: 'Your account reached its credit limit. Your account owner can help.', placement: 'dashboard', variant: 'info', isServiceNotice: true } },
+                { id: 'credit-note', type: 'add_note', params: { body: 'Credit limit exceeded. Owner notified.' } },
+            ],
+        },
+        triggers: [{ kind: 'event', eventId: 'customer_groups.credit.limit_exceeded' }],
+    },
+};
 export const CAMPAIGN_TEMPLATES: CampaignTemplate[] = [
     welcome,
     winBack,
@@ -502,6 +638,12 @@ export const CAMPAIGN_TEMPLATES: CampaignTemplate[] = [
     closedWonOnboarding,
     replenishment,
     crossSell,
+    abandonedCart,
+    failedCheckout,
+    b2bCartApproval,
+    postDeliveryReview,
+    expiringQuote,
+    creditLimitAlert,
 ];
 export function findCampaignTemplate(id: string): CampaignTemplate | undefined {
     return CAMPAIGN_TEMPLATES.find((template) => template.id === id);
@@ -516,6 +658,9 @@ const TRANSLATABLE_PARAMS: Record<string, readonly string[]> = {
     send_email: ['subject', 'bodyHtml'],
     nps_survey: ['subject', 'question'],
     notify: ['message'],
+    send_portal_message: ['title', 'body'],
+    notify_staff_push: ['title', 'body'],
+    add_note: ['body'],
 };
 /** `marketing_automation.template.welcome.copy.welcome-email.subject` and friends. */
 function copyKey(templateId: string, ...parts: string[]): string {

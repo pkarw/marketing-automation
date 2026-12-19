@@ -40,11 +40,18 @@ function HitlDiff({ diff }: { diff?: Diff }) {
 
 export function CampaignPreviewCard({ payload }: AiUiPartProps) {
   const t = useT()
-  const data = (payload ?? {}) as { name?: string; triggerLabel?: string; estimatedAudience?: number; stepsPreview?: Array<{ index: number; label: string }>; diff?: Diff; reviewUrl?: string }
+  const data = (payload ?? {}) as { name?: string; triggerLabel?: string; estimatedAudience?: number; stepsPreview?: Array<{ index: number; label: string; type?: string }>; serviceGuard?: boolean; diff?: Diff; reviewUrl?: string }
+  const types = new Set((data.stepsPreview ?? []).map((step) => step.type ?? step.label))
   return (
     <CardShell title={data.name ?? t('marketing_automation.aiCards.campaign', 'Campaign draft')} badge={t('marketing_automation.aiCards.draft', 'Draft — a person must enable')} href={data.reviewUrl ?? '/backend/marketing/campaigns'} cta={t('marketing_automation.aiCards.openStudio', 'Open in Studio')}>
       <p className="text-muted-foreground">{data.triggerLabel} · {t('marketing_automation.aiCards.audience', 'Audience')}: {data.estimatedAudience ?? 0}</p>
       <ol className="mt-2 list-decimal pl-4">{(data.stepsPreview ?? []).map((step) => <li key={step.index}>{step.label}</li>)}</ol>
+      <div className="mt-2 flex flex-wrap gap-1 text-xs">
+        {types.has('issue_promotion_code') ? <StatusBadge variant="neutral">{t('marketing_automation.aiCards.coupon', '1:1 coupon')}</StatusBadge> : null}
+        {types.has('send_portal_message') ? <StatusBadge variant="neutral">{t('marketing_automation.aiCards.portal', 'Portal banner')}</StatusBadge> : null}
+        {types.has('notify_staff_push') ? <StatusBadge variant="neutral">{t('marketing_automation.aiCards.staffPush', 'Staff push')}</StatusBadge> : null}
+        {data.serviceGuard === true ? <StatusBadge variant="warning">{t('marketing_automation.aiCards.serviceGuard', 'Service Guard on')}</StatusBadge> : null}
+      </div>
       <HitlDiff diff={data.diff} />
     </CardShell>
   )
