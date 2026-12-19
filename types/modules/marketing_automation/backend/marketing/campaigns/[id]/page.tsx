@@ -31,6 +31,7 @@ import { RecordRow } from "../../../../components/RecordRow.js";
 import { EventSelect } from "@open-mercato/ui/backend/inputs/EventSelect";
 import { DurationInput } from "@open-mercato/ui/backend/inputs/DurationInput";
 import { ParamFields } from "../../../../components/ParamFields.js";
+import { HttpWebhookInspector, SmsInspector } from "../../../../components/StepSpecialInspectors.js";
 import type { UiFieldSpec } from "../../../../components/ParamFields.js";
 import { AUDIENCE_NODE_ID, TRIGGER_ENTRY_NODE_ID, definitionToGraph, autoArrange, triggerNodeId, slotNodeId } from "../../../../lib/canvas/graph-mapping.js";
 import type { InsertTarget } from "../../../../lib/canvas/graph-mapping.js";
@@ -1311,7 +1312,7 @@ export default function CampaignEditorPage({ params }: {
                     updateStep(selectedStep.id, { ...selectedStep.params, timeoutValue: Number(match[1]), timeoutUnit });
                 }}/>
                   </div>) : (<>
-                    <ParamFields fields={selectedStepMeta?.uiFields ?? []} values={selectedStep.params} onChange={(params) => updateStep(selectedStep.id, params)}/>
+                    {selectedStep.type === 'http_webhook' ? (<HttpWebhookInspector values={selectedStep.params} onChange={(params) => updateStep(selectedStep.id, params)}/>) : selectedStep.type === 'send_sms' ? (<SmsInspector values={selectedStep.params} onChange={(params) => updateStep(selectedStep.id, params)}/>) : (<ParamFields fields={selectedStepMeta?.uiFields ?? []} values={selectedStep.params} onChange={(params) => updateStep(selectedStep.id, params)}/>)}
                     {/* The blank page is what stops a campaign being written at all, so the draft lives
                     beside the fields it fills — and it fills them only when the author says so. */}
                     {selectedStepMeta?.channel === 'email' ? (<div className="space-y-2 rounded-sm border border-border p-2">

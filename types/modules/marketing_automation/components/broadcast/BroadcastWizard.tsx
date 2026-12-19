@@ -73,7 +73,10 @@ export function BroadcastWizard({ campaignId }: {
         count: number;
         qualifier: string;
         total: number;
+        openDealCount?: number;
     } | null>(null);
+    const [pauseOnOpenDeal, setPauseOnOpenDeal] = React.useState(false);
+    const [explainOpen, setExplainOpen] = React.useState(false);
     const [dirty, setDirty] = React.useState(false);
     const [saving, setSaving] = React.useState(false);
     const [confirmSend, setConfirmSend] = React.useState<'now' | 'schedule' | null>(null);
@@ -365,6 +368,17 @@ export function BroadcastWizard({ campaignId }: {
             <ChecklistRow ok={subject.trim().length > 0} label={subject.trim() ? t('marketing_automation.broadcast.check.subjectOk', 'Subject is set.') : t('marketing_automation.broadcast.check.subject', 'Subject is empty.')} onFix={() => setStep(1)} fixLabel={t('marketing_automation.broadcast.fix', 'Fix')}/>
             <ChecklistRow ok={!missingUnsubscribe} label={missingUnsubscribe ? t('marketing_automation.broadcast.check.unsubscribe', 'Blocked: {{unsubscribeUrl}} is missing.') : t('marketing_automation.broadcast.check.unsubscribeOk', 'Unsubscribe link is present.')} onFix={() => setStep(1)} fixLabel={t('marketing_automation.broadcast.fix', 'Fix')}/>
             <ChecklistRow ok={Boolean(config.fromName)} label={config.fromName ? t('marketing_automation.broadcast.check.fromOk', 'From name is set.') : t('marketing_automation.broadcast.check.from', 'From name is still the default.')} onFix={() => setStep(1)} fixLabel={t('marketing_automation.broadcast.fix', 'Fix')}/>
+            <li className="rounded-md border border-border px-3 py-2">
+              <label className="flex items-center gap-2">
+                <input type="checkbox" checked={pauseOnOpenDeal} onChange={(event) => { setPauseOnOpenDeal(event.target.checked); setConfig({ ...config, pauseOnOpenDeal: event.target.checked }); }}/>
+                {t('marketing_automation.broadcast.smartGuard', 'Skip recipients with an open deal')}
+              </label>
+              <p className="mt-1 text-xs text-muted-foreground">
+                {t('marketing_automation.broadcast.smartGuardCount', 'Contacts with an open deal')}: {estimate?.openDealCount ?? 0}
+              </p>
+              <button type="button" className="mt-1 text-xs underline" onClick={() => setExplainOpen((open) => !open)}>{t('marketing_automation.broadcast.explain', 'Why contacts are skipped')}</button>
+              {explainOpen ? <p className="mt-1 text-xs">{t('marketing_automation.broadcast.explainBody', 'Smart Guard skips promotional sends while a linked deal is open. Transactional and DOI mail still go out.')}</p> : null}
+            </li>
           </ul>
           <PreviewFrame title={t('marketing_automation.studio.livePreview', 'Live preview')} className="h-[480px] w-full rounded-md border border-border bg-card" html={substitutePreviewSamples(compileEmailDocument({ document, brandKit }).html)}/>
           <div className="flex gap-2 lg:col-span-2">

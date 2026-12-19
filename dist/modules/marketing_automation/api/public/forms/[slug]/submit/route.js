@@ -2,13 +2,14 @@ import { createHash, randomBytes } from "node:crypto";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { createRequestContainer } from "@open-mercato/shared/lib/di/container";
-import { MarketingDoiToken, MarketingForm, MarketingFormSubmission, MarketingStaticListMember } from "../../../../../data/entities.js";
+import { MarketingBrandKit, MarketingDoiToken, MarketingForm, MarketingFormSubmission, MarketingStaticListMember } from "../../../../../data/entities.js";
 import { ORGANIZATIONS } from "../../../../../lib/external/tables.js";
 import { emailHash } from "../../../../../lib/lists/import-plan.js";
 import { findSubjectByEmailWithIndex, upsertEmailIndex } from "../../../../../lib/email-index.js";
 import { enforceMarketingRateLimit, optOutRateLimitConfig } from "../../../../../lib/rate-limit.js";
 import { emitMarketingAutomationEvent } from "../../../../../events.js";
 import { buildCampaignCommandContext } from "../../../../../lib/command-context.js";
+import { sendDoiConfirmation } from "../../../../../lib/doi-mail.js";
 export const metadata = {
     GET: { requireAuth: false },
     POST: { requireAuth: false },
@@ -20,6 +21,8 @@ const submitSchema = z.object({
     phone: z.string().max(40).optional(),
     company: z.string().max(160).optional(),
     website: z.string().max(200).optional(),
+    consent: z.boolean().optional(),
+    fields: z.record(z.string(), z.unknown()).optional(),
 });
 function readSlug(req) {
     const parts = new URL(req.url).pathname.split('/').filter(Boolean);
@@ -44,6 +47,7 @@ export async function GET(req) {
     const form = await em.findOne(MarketingForm, { ...scope, slug, status: 'published' });
     if (!form)
         return NextResponse.json({ error: 'Not found' }, { status: 404 });
+    const kit = await em.findOne(MarketingBrandKit, scope);
     return NextResponse.json({
         title: form.title,
         description: form.description ?? null,
@@ -51,6 +55,8 @@ export async function GET(req) {
         consentText: form.consentText ?? null,
         doubleOptInEnabled: form.doubleOptInEnabled,
         thankYouMessage: form.thankYouMessage ?? null,
+        studio: form.confirmationEmailDocument ?? null,
+        brandKit: kit?.kit ?? null,
     });
 }
 export async function POST(req) {
@@ -69,16 +75,21 @@ export async function POST(req) {
         return limited;
     const orgSlug = new URL(req.url).searchParams.get('org') ?? '';
     const parsed = submitSchema.safeParse(await req.json().catch(() => null));
-    if (!parsed.success || parsed.data.website) {
+    if (parsed.success && parsed.data.website)
         return NextResponse.json({ ok: true });
+    if (!parsed.success) {
+        return NextResponse.json({ ok: false, error: 'Invalid submission' }, { status: 400 });
     }
     const em = container.resolve('em');
     const scope = await scopeFor(em, orgSlug);
     if (!scope)
-        return NextResponse.json({ ok: true });
+        return NextResponse.json({ ok: false, error: 'Not found' }, { status: 404 });
     const form = await em.findOne(MarketingForm, { ...scope, slug, status: 'published' });
     if (!form)
-        return NextResponse.json({ ok: true });
+        return NextResponse.json({ ok: false, error: 'Not found' }, { status: 404 });
+    if (form.consentText && parsed.data.consent !== true) {
+        return NextResponse.json({ ok: false, error: 'Consent is required' }, { status: 400 });
+    }
     const email = parsed.data.email.trim().toLowerCase();
     const submission = em.create(MarketingFormSubmission, {
         ...scope,
@@ -89,17 +100,25 @@ export async function POST(req) {
         status: form.doubleOptInEnabled ? 'pending_doi' : 'completed',
     });
     em.persist(submission);
+    await em.flush();
     if (form.doubleOptInEnabled) {
         const token = randomBytes(32).toString('base64url');
+        const expiresAt = new Date(Date.now() + 48 * 60 * 60 * 1000);
         em.persist(em.create(MarketingDoiToken, {
             ...scope,
             submissionId: submission.id,
             tokenHash: createHash('sha256').update(token).digest('hex'),
             email,
-            expiresAt: new Date(Date.now() + 48 * 60 * 60 * 1000),
+            expiresAt,
         }));
         await em.flush();
-        return NextResponse.json({ ok: true, pending: true, token });
+        try {
+            await sendDoiConfirmation({ form, email, token, expiresAt, ...scope });
+        }
+        catch {
+            return NextResponse.json({ ok: false, error: 'Could not send the confirmation email' }, { status: 502 });
+        }
+        return NextResponse.json({ ok: true, pending: true });
     }
     await completeSubmission(container, em, scope, form, submission, email, parsed.data);
     return NextResponse.json({ ok: true });
@@ -135,7 +154,7 @@ export async function completeSubmission(container, em, scope, form, submission,
                 contactId,
                 email,
                 normalizedEmailHash: hash,
-                consentStatus: form.doubleOptInEnabled ? 'subscribed' : 'pending',
+                consentStatus: 'subscribed',
                 consentSource: `form:${form.slug}`,
             }));
         }

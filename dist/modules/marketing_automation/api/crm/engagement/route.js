@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { getAuthFromRequest } from "@open-mercato/shared/lib/auth/server";
 import { organizationScopeRequiredResponse, resolveActiveOrganizationId } from "@open-mercato/shared/lib/auth/organizationScope";
 import { createRequestContainer } from "@open-mercato/shared/lib/di/container";
-import { MarketingCampaign, MarketingCampaignRun, MarketingConsent, MarketingMessageSend } from "../../../data/entities.js";
+import { MarketingCampaign, MarketingCampaignRun, MarketingConsent, MarketingCustomerScoreEntry, MarketingMessageSend } from "../../../data/entities.js";
 import { isMissingRelation, loadSubjectDealFacts, subjectHasOpenDeal } from "../../../lib/crm/deal-read.js";
 import { CUSTOMER_DEAL_PEOPLE, CUSTOMER_ENTITIES, CUSTOMER_PERSON_COMPANY_LINKS } from "../../../lib/external/tables.js";
 const routeMetadata = {
@@ -69,13 +69,15 @@ export async function GET(req) {
             openDeal: false,
         });
     }
-    const [runs, sends, consents, deals, openDeal] = await Promise.all([
+    const [runs, sends, consents, deals, openDeal, scores] = await Promise.all([
         em.find(MarketingCampaignRun, { ...scope, subjectEntityId: { $in: people } }, { orderBy: { startedAt: 'DESC' }, limit: 20 }),
         em.find(MarketingMessageSend, { ...scope, subjectEntityId: { $in: people } }, { orderBy: { sentAt: 'DESC' }, limit: 20 }),
         em.find(MarketingConsent, { ...scope, subjectEntityId: { $in: people } }),
         loadSubjectDealFacts(em, people[0], scope, new Date()),
         subjectHasOpenDeal(em, people[0], scope),
+        em.find(MarketingCustomerScoreEntry, { ...scope, subjectEntityId: { $in: people } }),
     ]);
+    const score = Math.max(0, Math.min(100, scores.reduce((sum, row) => sum + row.points, 0)));
     const campaignIds = [...new Set(runs.map((run) => run.campaignId))];
     const campaigns = campaignIds.length
         ? await em.find(MarketingCampaign, { ...scope, id: { $in: campaignIds } })
@@ -86,6 +88,7 @@ export async function GET(req) {
         entityId,
         people,
         openDeal,
+        score,
         deals,
         consent: consents.map((row) => ({
             subjectEntityId: row.subjectEntityId,

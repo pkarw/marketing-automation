@@ -92,6 +92,7 @@ const importSchema = z.object({
   consentMode: z.enum(['pending', 'subscribed']),
   consentSource: z.string().trim().max(300).optional(),
   dryRun: z.boolean().default(true),
+  mapping: z.record(z.string(), z.string()).optional(),
   tenantId: z.string().uuid().optional(),
   organizationId: z.string().uuid().optional(),
 })
@@ -113,7 +114,7 @@ const importCsv: CommandHandler<z.infer<typeof importSchema>, {
     const em = ctx.container.resolve<EntityManager>('em').fork()
     const list = await em.findOne(MarketingStaticList, { id: input.listId, ...scope, deletedAt: null })
     if (!list) throw new CrudHttpError(404, { error: 'List not found' })
-    const plan = planCsvImport(input.csv)
+    const plan = planCsvImport(input.csv, input.mapping)
     let imported = 0
     let updated = 0
     let skipped = 0

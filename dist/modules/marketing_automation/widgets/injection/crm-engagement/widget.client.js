@@ -1,12 +1,15 @@
 'use client';
 import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
 import * as React from "react";
+import Link from "next/link";
 import { apiCall } from "@open-mercato/ui/backend/utils/apiCall";
 import { useT } from "@open-mercato/shared/lib/i18n/context";
 import { Button } from "@open-mercato/ui/primitives/button";
 import { EmptyState } from "@open-mercato/ui/primitives/empty-state";
 import { StatusBadge } from "@open-mercato/ui/primitives/status-badge";
 import { Spinner } from "@open-mercato/ui/primitives/spinner";
+import { Progress } from "@open-mercato/ui/primitives/progress";
+import { Alert, AlertDescription } from "@open-mercato/ui/primitives/alert";
 function targetOf(context) {
     const kind = typeof context?.resourceKind === 'string' ? context.resourceKind : '';
     const entityId = typeof context?.resourceId === 'string' ? context.resourceId : '';
@@ -14,6 +17,15 @@ function targetOf(context) {
     if (!entityId || !['person', 'company', 'deal'].includes(entityType))
         return null;
     return { entityType, entityId };
+}
+function consentVariant(state) {
+    if (state === 'subscribed')
+        return 'success';
+    if (state === 'unsubscribed')
+        return 'error';
+    if (state === 'pending_confirmation' || state === 'pending')
+        return 'warning';
+    return 'neutral';
 }
 export default function CrmEngagementWidget({ context, }) {
     const t = useT();
@@ -44,8 +56,8 @@ export default function CrmEngagementWidget({ context, }) {
     if (failed || !data) {
         return (_jsxs("div", { className: "space-y-2", children: [_jsx("p", { className: "text-sm text-muted-foreground", children: t('marketing_automation.crmWidget.loadFailed', 'Could not load marketing activity.') }), _jsx(Button, { variant: "outline", size: "sm", onClick: () => { void load(); }, children: t('marketing_automation.runs.retry', 'Try again') })] }));
     }
-    if (data.journeys.length === 0 && data.messages.length === 0) {
-        return _jsx(EmptyState, { title: t('marketing_automation.crmWidget.empty', 'This contact has not been in a campaign yet.') });
-    }
-    return (_jsxs("div", { className: "space-y-4", children: [_jsxs("div", { className: "flex flex-wrap gap-2", children: [data.openDeal ? (_jsx(StatusBadge, { variant: "warning", children: t('marketing_automation.crmWidget.openDeal', 'Open deal') })) : null, data.consent.map((row) => (_jsxs(StatusBadge, { variant: row.state === 'subscribed' ? 'success' : 'neutral', children: [row.channel, ": ", row.state] }, `${row.subjectEntityId}-${row.channel}`)))] }), _jsx("ul", { className: "space-y-2 text-sm", children: data.journeys.map((run) => (_jsxs("li", { children: [run.campaignName ?? run.id, " \u2014 ", run.status] }, run.id))) }), _jsx("ul", { className: "space-y-1 text-sm text-muted-foreground", children: data.messages.map((message) => (_jsxs("li", { children: [message.channel, " \u00B7 ", message.status, message.suppressionReason ? ` · ${message.suppressionReason}` : '', " \u00B7 ", message.sentAt] }, message.id))) })] }));
+    const score = Math.max(0, Math.min(100, data.score ?? 0));
+    const email = data.consent.find((row) => row.channel === 'email');
+    const sms = data.consent.find((row) => row.channel === 'sms');
+    return (_jsxs("div", { className: "space-y-4", children: [data.entityType === 'deal' && data.openDeal ? (_jsx(Alert, { status: "warning", children: _jsx(AlertDescription, { children: t('marketing_automation.crmWidget.dealGuard', 'Smart Guard can pause promotional marketing for people on this deal.') }) })) : null, _jsxs("div", { className: "rounded-lg border p-4", children: [_jsx("p", { className: "text-sm text-muted-foreground", children: t('marketing_automation.crmWidget.score', 'Engagement score') }), _jsxs("div", { className: "mt-2 flex items-center gap-3", children: [_jsx(Progress, { value: score }), _jsxs("span", { className: "text-sm font-semibold", children: [score, " / 100"] }), _jsx(StatusBadge, { variant: score >= 70 ? 'success' : score >= 30 ? 'warning' : 'neutral', children: score >= 70 ? 'Gold' : score >= 30 ? 'Silver' : 'Bronze' })] }), _jsxs("div", { className: "mt-3 flex flex-wrap gap-2", children: [_jsxs(StatusBadge, { variant: consentVariant(email?.state ?? 'none'), children: [t('marketing_automation.crmWidget.emailConsent', 'Email'), ": ", email?.state ?? t('marketing_automation.crmWidget.noDecision', 'No decision')] }), _jsxs(StatusBadge, { variant: consentVariant(sms?.state ?? 'none'), children: [t('marketing_automation.crmWidget.smsConsent', 'SMS'), ": ", sms?.state ?? t('marketing_automation.crmWidget.noDecision', 'No decision')] }), data.openDeal ? _jsx(StatusBadge, { variant: "warning", children: t('marketing_automation.crmWidget.openDeal', 'Open deal') }) : null] }), _jsxs("div", { className: "mt-3 flex flex-wrap gap-2", children: [_jsx(Button, { size: "sm", asChild: true, children: _jsx(Link, { href: "/backend/marketing/campaigns", children: t('marketing_automation.crmWidget.addJourney', 'Add to journey') }) }), _jsx(Button, { size: "sm", variant: "outline", asChild: true, children: _jsx(Link, { href: "/backend/marketing/lists", children: t('marketing_automation.crmWidget.addList', 'Add to static list') }) })] }), data.entityType === 'company' ? _jsxs("p", { className: "mt-2 text-sm text-muted-foreground", children: [t('marketing_automation.crmWidget.companyPeople', 'People in this company'), ": ", data.people.length] }) : null] }), data.journeys.length === 0 && data.messages.length === 0 ? (_jsx(EmptyState, { title: t('marketing_automation.crmWidget.empty', 'This contact has not been in a campaign yet.') })) : (_jsxs("ul", { className: "space-y-2 text-sm", children: [data.messages.map((message) => (_jsxs("li", { className: "rounded-md border px-3 py-2", children: [_jsx(StatusBadge, { variant: "neutral", children: message.channel }), _jsx("span", { className: "ml-2", children: message.status }), message.suppressionReason ? _jsx("span", { className: "ml-2 text-muted-foreground", children: message.suppressionReason }) : null, _jsx("span", { className: "ml-2 text-muted-foreground", children: new Date(message.sentAt).toLocaleString() })] }, message.id))), data.journeys.map((run) => (_jsxs("li", { children: [run.campaignName ?? run.id, " \u2014 ", run.status] }, run.id)))] }))] }));
 }

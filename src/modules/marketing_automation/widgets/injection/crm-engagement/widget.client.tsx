@@ -1,12 +1,15 @@
 'use client'
 
 import * as React from 'react'
+import Link from 'next/link'
 import { apiCall } from '@open-mercato/ui/backend/utils/apiCall'
 import { useT } from '@open-mercato/shared/lib/i18n/context'
 import { Button } from '@open-mercato/ui/primitives/button'
 import { EmptyState } from '@open-mercato/ui/primitives/empty-state'
 import { StatusBadge } from '@open-mercato/ui/primitives/status-badge'
 import { Spinner } from '@open-mercato/ui/primitives/spinner'
+import { Progress } from '@open-mercato/ui/primitives/progress'
+import { Alert, AlertDescription } from '@open-mercato/ui/primitives/alert'
 import type { InjectionWidgetComponentProps } from '@open-mercato/shared/modules/widgets/injection'
 
 type RecordContext = {
@@ -17,7 +20,9 @@ type RecordContext = {
 type Engagement = {
   entityType: string
   entityId: string
+  people: string[]
   openDeal: boolean
+  score?: number
   journeys: Array<{ id: string; campaignName: string | null; status: string; subjectEntityId: string | null }>
   messages: Array<{ id: string; channel: string; status: string; suppressionReason: string | null; sentAt: string }>
   consent: Array<{ channel: string; state: string; subjectEntityId: string }>
@@ -29,6 +34,13 @@ function targetOf(context: RecordContext | null | undefined): { entityType: stri
   const entityType = kind.replace('customers.', '')
   if (!entityId || !['person', 'company', 'deal'].includes(entityType)) return null
   return { entityType, entityId }
+}
+
+function consentVariant(state: string): 'success' | 'error' | 'warning' | 'neutral' {
+  if (state === 'subscribed') return 'success'
+  if (state === 'unsubscribed') return 'error'
+  if (state === 'pending_confirmation' || state === 'pending') return 'warning'
+  return 'neutral'
 }
 
 export default function CrmEngagementWidget({
@@ -69,36 +81,51 @@ export default function CrmEngagementWidget({
       </div>
     )
   }
-  if (data.journeys.length === 0 && data.messages.length === 0) {
-    return <EmptyState title={t('marketing_automation.crmWidget.empty', 'This contact has not been in a campaign yet.')} />
-  }
+
+  const score = Math.max(0, Math.min(100, data.score ?? 0))
+  const email = data.consent.find((row) => row.channel === 'email')
+  const sms = data.consent.find((row) => row.channel === 'sms')
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap gap-2">
-        {data.openDeal ? (
-          <StatusBadge variant="warning">{t('marketing_automation.crmWidget.openDeal', 'Open deal')}</StatusBadge>
-        ) : null}
-        {data.consent.map((row) => (
-          <StatusBadge key={`${row.subjectEntityId}-${row.channel}`} variant={row.state === 'subscribed' ? 'success' : 'neutral'}>
-            {row.channel}: {row.state}
-          </StatusBadge>
-        ))}
+      {data.entityType === 'deal' && data.openDeal ? (
+        <Alert status="warning"><AlertDescription>{t('marketing_automation.crmWidget.dealGuard', 'Smart Guard can pause promotional marketing for people on this deal.')}</AlertDescription></Alert>
+      ) : null}
+      <div className="rounded-lg border p-4">
+        <p className="text-sm text-muted-foreground">{t('marketing_automation.crmWidget.score', 'Engagement score')}</p>
+        <div className="mt-2 flex items-center gap-3">
+          <Progress value={score} />
+          <span className="text-sm font-semibold">{score} / 100</span>
+          <StatusBadge variant={score >= 70 ? 'success' : score >= 30 ? 'warning' : 'neutral'}>{score >= 70 ? 'Gold' : score >= 30 ? 'Silver' : 'Bronze'}</StatusBadge>
+        </div>
+        <div className="mt-3 flex flex-wrap gap-2">
+          <StatusBadge variant={consentVariant(email?.state ?? 'none')}>{t('marketing_automation.crmWidget.emailConsent', 'Email')}: {email?.state ?? t('marketing_automation.crmWidget.noDecision', 'No decision')}</StatusBadge>
+          <StatusBadge variant={consentVariant(sms?.state ?? 'none')}>{t('marketing_automation.crmWidget.smsConsent', 'SMS')}: {sms?.state ?? t('marketing_automation.crmWidget.noDecision', 'No decision')}</StatusBadge>
+          {data.openDeal ? <StatusBadge variant="warning">{t('marketing_automation.crmWidget.openDeal', 'Open deal')}</StatusBadge> : null}
+        </div>
+        <div className="mt-3 flex flex-wrap gap-2">
+          <Button size="sm" asChild><Link href="/backend/marketing/campaigns">{t('marketing_automation.crmWidget.addJourney', 'Add to journey')}</Link></Button>
+          <Button size="sm" variant="outline" asChild><Link href="/backend/marketing/lists">{t('marketing_automation.crmWidget.addList', 'Add to static list')}</Link></Button>
+        </div>
+        {data.entityType === 'company' ? <p className="mt-2 text-sm text-muted-foreground">{t('marketing_automation.crmWidget.companyPeople', 'People in this company')}: {data.people.length}</p> : null}
       </div>
-      <ul className="space-y-2 text-sm">
-        {data.journeys.map((run) => (
-          <li key={run.id}>
-            {run.campaignName ?? run.id} — {run.status}
-          </li>
-        ))}
-      </ul>
-      <ul className="space-y-1 text-sm text-muted-foreground">
-        {data.messages.map((message) => (
-          <li key={message.id}>
-            {message.channel} · {message.status}{message.suppressionReason ? ` · ${message.suppressionReason}` : ''} · {message.sentAt}
-          </li>
-        ))}
-      </ul>
+      {data.journeys.length === 0 && data.messages.length === 0 ? (
+        <EmptyState title={t('marketing_automation.crmWidget.empty', 'This contact has not been in a campaign yet.')} />
+      ) : (
+        <ul className="space-y-2 text-sm">
+          {data.messages.map((message) => (
+            <li key={message.id} className="rounded-md border px-3 py-2">
+              <StatusBadge variant="neutral">{message.channel}</StatusBadge>
+              <span className="ml-2">{message.status}</span>
+              {message.suppressionReason ? <span className="ml-2 text-muted-foreground">{message.suppressionReason}</span> : null}
+              <span className="ml-2 text-muted-foreground">{new Date(message.sentAt).toLocaleString()}</span>
+            </li>
+          ))}
+          {data.journeys.map((run) => (
+            <li key={run.id}>{run.campaignName ?? run.id} — {run.status}</li>
+          ))}
+        </ul>
+      )}
     </div>
   )
 }

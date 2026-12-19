@@ -1,0 +1,80 @@
+import { NextResponse } from "next/server";
+import { getAuthFromRequest } from "@open-mercato/shared/lib/auth/server";
+import { organizationScopeRequiredResponse, resolveActiveOrganizationId } from "@open-mercato/shared/lib/auth/organizationScope";
+import { createRequestContainer } from "@open-mercato/shared/lib/di/container";
+import { MarketingEmailSuppression, MarketingEspEvent, MarketingMessageSend, MarketingMessageSendEvent, MarketingStaticListMember } from "../../data/entities.js";
+export const metadata = {
+    GET: { requireAuth: true, requireFeatures: ['marketing_automation.campaigns.view'] },
+    DELETE: { requireAuth: true, requireFeatures: ['marketing_automation.consent.manage'] },
+};
+export async function GET(req) {
+    const auth = await getAuthFromRequest(req);
+    if (!auth?.tenantId)
+        return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    const organizationId = resolveActiveOrganizationId(auth);
+    if (!organizationId)
+        return organizationScopeRequiredResponse();
+    const container = await createRequestContainer();
+    const em = container.resolve('em');
+    const scope = { tenantId: auth.tenantId, organizationId };
+    const since = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+    const [suppressions, events, delivered, bounced, sent] = await Promise.all([
+        em.find(MarketingEmailSuppression, scope, { orderBy: { createdAt: 'DESC' }, limit: 100 }),
+        em.find(MarketingEspEvent, scope, { orderBy: { createdAt: 'DESC' }, limit: 50 }),
+        em.count(MarketingMessageSendEvent, { ...scope, type: 'delivered', occurredAt: { $gte: since } }),
+        em.count(MarketingEspEvent, { ...scope, kind: 'hard_bounce', createdAt: { $gte: since } }),
+        em.count(MarketingMessageSend, { ...scope, channel: 'email', sentAt: { $gte: since } }),
+    ]);
+    const complaints = await em.count(MarketingEspEvent, { ...scope, kind: 'spam_complaint', createdAt: { $gte: since } });
+    const hashes = suppressions.map((row) => row.emailHash);
+    const members = hashes.length
+        ? await em.find(MarketingStaticListMember, { ...scope, normalizedEmailHash: { $in: hashes } })
+        : [];
+    const emails = new Map(members.map((row) => [row.normalizedEmailHash, row.email]));
+    const bounceRate = sent > 0 ? bounced / sent : 0;
+    const complaintRate = sent > 0 ? complaints / sent : 0;
+    return NextResponse.json({
+        bounceRate,
+        complaintRate,
+        complaintLevel: complaintRate >= 0.003 ? 'critical' : complaintRate >= 0.001 ? 'warning' : 'ok',
+        activeSuppressions: suppressions.length,
+        delivered30d: delivered,
+        suppressions: suppressions.map((row) => ({
+            id: row.id,
+            email: emails.get(row.emailHash) ?? row.emailHash.slice(0, 12),
+            reason: row.reason,
+            source: row.source,
+            createdAt: row.createdAt.toISOString(),
+        })),
+        events: events.map((row) => ({
+            id: row.id,
+            provider: row.provider,
+            kind: row.kind,
+            createdAt: row.createdAt.toISOString(),
+        })),
+        webhooks: {
+            resend: '/api/marketing_automation/webhooks/esp/resend',
+            postmark: '/api/marketing_automation/webhooks/esp/postmark',
+            ses: '/api/marketing_automation/webhooks/esp/ses',
+        },
+    });
+}
+export async function DELETE(req) {
+    const auth = await getAuthFromRequest(req);
+    if (!auth?.tenantId)
+        return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    const organizationId = resolveActiveOrganizationId(auth);
+    if (!organizationId)
+        return organizationScopeRequiredResponse();
+    const id = new URL(req.url).searchParams.get('id') ?? '';
+    if (!/^[0-9a-f-]{36}$/i.test(id))
+        return NextResponse.json({ error: 'Invalid id' }, { status: 400 });
+    const container = await createRequestContainer();
+    const em = container.resolve('em');
+    const row = await em.findOne(MarketingEmailSuppression, { id, tenantId: auth.tenantId, organizationId });
+    if (!row)
+        return NextResponse.json({ error: 'Not found' }, { status: 404 });
+    em.remove(row);
+    await em.flush();
+    return NextResponse.json({ ok: true });
+}

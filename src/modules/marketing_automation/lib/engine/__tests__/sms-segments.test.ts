@@ -10,4 +10,10 @@ describe('sms segments', () => {
     const folded = toGsm7('Cześć')
     expect(analyzeSms(folded).encoding).toBe('gsm-7')
   })
+
+  it('maps typographic punctuation so Convert to GSM-7 yields one GSM-7 segment', () => {
+    const folded = toGsm7('Hello — world… “Ada”')
+    expect(folded).toBe('Hello - world... "Ada"')
+    expect(analyzeSms(folded)).toMatchObject({ encoding: 'gsm-7', segments: 1 })
+  })
 })

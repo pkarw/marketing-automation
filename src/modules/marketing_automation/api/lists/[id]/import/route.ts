@@ -16,6 +16,7 @@ const body = z.object({
   consentMode: z.enum(['pending', 'subscribed']),
   consentSource: z.string().optional(),
   dryRun: z.boolean().default(true),
+  mapping: z.record(z.string(), z.string()).optional(),
 })
 
 export async function POST(req: Request) {
@@ -31,7 +32,7 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: 'Consent source is required', code: 'marketing_automation.validation.consentSourceRequired' }, { status: 400 })
   }
   if (parsed.data.dryRun) {
-    const plan = planCsvImport(parsed.data.csv)
+    const plan = planCsvImport(parsed.data.csv, parsed.data.mapping)
     return NextResponse.json({
       totalRows: plan.rows.length,
       imported: 0,

@@ -10,10 +10,12 @@ import { EmptyState } from "@open-mercato/ui/primitives/empty-state";
 import { Spinner } from "@open-mercato/ui/primitives/spinner";
 import { Alert, AlertDescription } from "@open-mercato/ui/primitives/alert";
 import { StepIndicator } from "@open-mercato/ui/primitives/step-indicator";
+import { FileUploadArea } from "@open-mercato/ui/primitives/file-upload";
 import { apiCall, apiCallOrThrow } from "@open-mercato/ui/backend/utils/apiCall";
 import { useT } from "@open-mercato/shared/lib/i18n/context";
 import { AUDIENCE_TABS, MarketingSubNav } from "../../../components/MarketingSubNav.js";
 import { useMarketingMutation } from "../../../components/useMarketingMutation.js";
+import { planCsvImport } from "../../../lib/lists/import-plan.js";
 type ListRow = {
     id: string;
     name: string;
@@ -21,6 +23,7 @@ type ListRow = {
     memberCount: number;
     source: string;
 };
+const TARGETS = ['email', 'firstName', 'lastName', 'company', 'phone', 'skip'] as const;
 export default function ListsPage() {
     const t = useT();
     const runMutation = useMarketingMutation('lists');
@@ -33,7 +36,9 @@ export default function ListsPage() {
     const [listId, setListId] = React.useState('');
     const [consentMode, setConsentMode] = React.useState<'pending' | 'subscribed'>('pending');
     const [consentSource, setConsentSource] = React.useState('');
-    const [preview, setPreview] = React.useState<string>('');
+    const [mapping, setMapping] = React.useState<Record<string, string>>({});
+    const [report, setReport] = React.useState<Record<string, unknown> | null>(null);
+    const plan = csv ? planCsvImport(csv, mapping) : null;
     const load = React.useCallback(async () => {
         setLoading(true);
         setFailed(false);
@@ -66,9 +71,9 @@ export default function ListsPage() {
         const result = await runMutation(() => apiCall<Record<string, unknown>>(`/api/marketing_automation/lists/${listId}/import`, {
             method: 'POST',
             headers: { 'content-type': 'application/json' },
-            body: JSON.stringify({ csv, consentMode, consentSource, dryRun }),
+            body: JSON.stringify({ csv, consentMode, consentSource, dryRun, mapping }),
         }));
-        setPreview(JSON.stringify(result.result ?? result, null, 2));
+        setReport(result.result ?? { error: 'Import failed' });
         if (!dryRun && result.ok)
             await load();
     };
@@ -95,25 +100,51 @@ export default function ListsPage() {
           {rows.map((row) => (<li key={row.id}>
               <Link className="text-sm underline" href={`/backend/marketing/lists/${row.id}`}>{row.name}</Link>
               <span className="ml-2 text-sm text-muted-foreground">{row.memberCount}</span>
+              <Button size="sm" variant="outline" className="ml-2" onClick={() => setListId(row.id)}>{t('marketing_automation.lists.importInto', 'Import into this list')}</Button>
             </li>))}
         </ul>
         <StepIndicator steps={steps}/>
         <Alert status="warning"><AlertDescription>{t('marketing_automation.lists.unsubscribedGuard', 'Import never changes Unsubscribed to Subscribed.')}</AlertDescription></Alert>
-        {step === 0 ? (<Textarea value={csv} onChange={(event) => setCsv(event.target.value)} placeholder="email,first_name"/>) : null}
-        {step === 2 ? (<div className="space-y-2">
+        {step === 0 ? (<div className="mt-3 space-y-3">
+            <FileUploadArea accept=".csv,text/csv" multiple={false} heading={t('marketing_automation.lists.drop', 'Drop a CSV file')} onFilesSelected={(files) => {
+                const file = files[0];
+                if (!file)
+                    return;
+                void file.text().then(setCsv);
+            }}/>
+            <Textarea value={csv} onChange={(event) => setCsv(event.target.value)} placeholder={t('marketing_automation.lists.paste', 'Or paste CSV')}/>
+          </div>) : null}
+        {step === 1 && plan ? (<div className="mt-3 space-y-2">
+            {plan.headers.map((header) => (<div key={header} className="flex items-center gap-2">
+                <span className="w-40 text-sm">{header}</span>
+                <select className="h-9 rounded-md border px-2 text-sm" value={mapping[header] ?? ''} onChange={(event) => setMapping({ ...mapping, [header]: event.target.value })}>
+                  <option value="">{t('marketing_automation.lists.autoMap', 'Auto')}</option>
+                  {TARGETS.map((target) => <option key={target} value={target}>{target}</option>)}
+                </select>
+              </div>))}
+            <p className="text-sm text-muted-foreground">{t('marketing_automation.lists.previewRows', 'First rows')}: {plan.rows.slice(0, 5).map((row) => row.email || row.error).join(', ')}</p>
+            {plan.errors > 0 ? <Alert status="error"><AlertDescription>{t('marketing_automation.lists.invalidRows', 'Some rows have an invalid email.')} {plan.errors}</AlertDescription></Alert> : null}
+          </div>) : null}
+        {step === 2 ? (<div className="mt-3 space-y-2">
             <Button type="button" variant={consentMode === 'pending' ? 'default' : 'outline'} onClick={() => setConsentMode('pending')}>{t('marketing_automation.lists.consent.pending', 'No recorded decision')}</Button>
             <Button type="button" variant={consentMode === 'subscribed' ? 'default' : 'outline'} onClick={() => setConsentMode('subscribed')}>{t('marketing_automation.lists.consent.subscribed', 'Subscribed — I have documented consent')}</Button>
-            {consentMode === 'subscribed' ? (<Input value={consentSource} onChange={(event) => setConsentSource(event.target.value)} placeholder={t('marketing_automation.lists.consent.source', 'Consent source')}/>) : null}
-            <Label htmlFor="import-list">{t('marketing_automation.lists.target', 'Target list')}</Label>
-            <Input id="import-list" value={listId} onChange={(event) => setListId(event.target.value)}/>
+            <Input value={consentSource} onChange={(event) => setConsentSource(event.target.value)} placeholder={t('marketing_automation.lists.consent.source', 'Consent source')}/>
+            <Alert status="error"><AlertDescription>{t('marketing_automation.lists.unsubscribedHardBlock', 'Unsubscribed contacts are never overwritten.')}</AlertDescription></Alert>
+          </div>) : null}
+        {step === 3 ? (<div className="mt-3 space-y-2">
+            <p className="text-sm">{t('marketing_automation.lists.summary', 'Ready to import')} · {plan?.rows.length ?? 0}</p>
+            {report ? (<ul className="text-sm">
+                <li>{t('marketing_automation.lists.imported', 'Imported')}: {String(report.imported ?? 0)}</li>
+                <li>{t('marketing_automation.lists.updated', 'Updated')}: {String(report.updated ?? 0)}</li>
+                <li>{t('marketing_automation.lists.skipped', 'Skipped')}: {String(report.skipped ?? 0)}</li>
+              </ul>) : null}
           </div>) : null}
         <div className="mt-3 flex gap-2">
           {step > 0 ? <Button variant="outline" onClick={() => setStep(step - 1)}>{t('marketing_automation.lists.back', 'Back')}</Button> : null}
-          {step < 3 ? <Button onClick={() => setStep(step + 1)}>{t('marketing_automation.lists.next', 'Next')}</Button> : null}
+          {step < 3 ? <Button onClick={() => setStep(step + 1)} disabled={step === 0 && !csv.trim()}>{t('marketing_automation.lists.next', 'Next')}</Button> : null}
           {step === 3 ? <Button variant="outline" onClick={() => { void runImport(true); }}>{t('marketing_automation.lists.preview', 'Preview')}</Button> : null}
-          {step === 3 ? <Button onClick={() => { void runImport(false); }}>{t('marketing_automation.lists.commit', 'Import')}</Button> : null}
+          {step === 3 ? <Button onClick={() => { void runImport(false); }} disabled={consentMode === 'subscribed' && !consentSource.trim()}>{t('marketing_automation.lists.commit', 'Import')}</Button> : null}
         </div>
-        {preview ? <pre className="mt-3 overflow-auto text-xs">{preview}</pre> : null}
       </PageBody>
     </Page>);
 }

@@ -37,9 +37,18 @@ const createForm: CommandHandler<z.infer<typeof createSchema>, { id: string }> =
       title: input.title,
       slug: input.slug,
       description: input.description ?? null,
-      fields: [{ key: 'email', type: 'email', required: true, label: 'Email' }],
+      fields: [
+        { key: 'email', type: 'email', required: true, label: 'Email' },
+        { key: 'firstName', type: 'text', required: false, label: 'First name' },
+        { key: 'consent', type: 'consent', required: true, label: 'Email consent' },
+      ],
       status: 'draft',
       doubleOptInEnabled: true,
+      confirmationEmailSubject: 'Confirm your subscription',
+      confirmationEmailDocument: {
+        html: '<p>Please confirm your subscription.</p><p><a href="{{doi.confirmUrl}}">{{doi.confirmUrl}}</a></p>',
+        mode: 'hosted',
+      },
       origin: input.origin ?? null,
     })
     await em.persist(row).flush()
@@ -55,7 +64,9 @@ const updateSchema = z.object({
   consentText: z.string().max(2000).nullable().optional(),
   doubleOptInEnabled: z.boolean().optional(),
   confirmationEmailSubject: z.string().max(200).nullable().optional(),
+  confirmationEmailDocument: z.record(z.string(), z.unknown()).nullable().optional(),
   thankYouMessage: z.string().max(2000).nullable().optional(),
+  slug: z.string().trim().min(1).max(80).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/).optional(),
   redirectUrl: z.string().max(500).nullable().optional(),
   staticListId: z.string().uuid().nullable().optional(),
   tenantId: z.string().uuid().optional(),
@@ -76,6 +87,8 @@ const updateForm: CommandHandler<z.infer<typeof updateSchema>, { id: string }> =
     if (input.consentText !== undefined) row.consentText = input.consentText
     if (input.doubleOptInEnabled !== undefined) row.doubleOptInEnabled = input.doubleOptInEnabled
     if (input.confirmationEmailSubject !== undefined) row.confirmationEmailSubject = input.confirmationEmailSubject
+    if (input.confirmationEmailDocument !== undefined) row.confirmationEmailDocument = input.confirmationEmailDocument
+    if (input.slug) row.slug = input.slug
     if (input.thankYouMessage !== undefined) row.thankYouMessage = input.thankYouMessage
     if (input.redirectUrl !== undefined) row.redirectUrl = input.redirectUrl
     if (input.staticListId !== undefined) row.staticListId = input.staticListId
@@ -106,6 +119,20 @@ const publishForm: CommandHandler<{ id: string }, { id: string; status: string }
   },
 }
 
+const unpublishForm: CommandHandler<{ id: string }, { id: string; status: string }> = {
+  id: 'marketing_automation.forms.unpublish',
+  async execute(raw, ctx) {
+    const scope = requireScope(ctx, raw)
+    const id = z.string().uuid().parse((raw as { id?: unknown }).id)
+    const em = ctx.container.resolve<EntityManager>('em').fork()
+    const row = await em.findOne(MarketingForm, { id, ...scope })
+    if (!row) throw new CrudHttpError(404, { error: 'Form not found' })
+    row.status = 'draft'
+    await em.flush()
+    return { id: row.id, status: row.status }
+  },
+}
+
 const archiveForm: CommandHandler<{ id: string }, { id: string }> = {
   id: 'marketing_automation.forms.archive',
   async execute(raw, ctx) {
@@ -123,4 +150,5 @@ const archiveForm: CommandHandler<{ id: string }, { id: string }> = {
 registerCommand(createForm)
 registerCommand(updateForm)
 registerCommand(publishForm)
+registerCommand(unpublishForm)
 registerCommand(archiveForm)
