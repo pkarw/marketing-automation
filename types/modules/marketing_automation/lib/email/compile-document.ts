@@ -25,6 +25,9 @@ export type UtmParams = {
     source: string;
     medium: string;
     campaign: string;
+    content?: string;
+    term?: string;
+    preserveManual?: boolean;
 };
 export type CompilePersona = {
     segments?: string[];
@@ -144,18 +147,31 @@ function padOf(value: string | undefined, fallback: number): number {
     return PAD[value] ?? fallback;
 }
 export function applyAutoUtm(html: string, utm: UtmParams, preserve: readonly string[] = []): string {
-    const query = `utm_source=${encodeURIComponent(utm.source)}&utm_medium=${encodeURIComponent(utm.medium)}&utm_campaign=${encodeURIComponent(utm.campaign)}`;
+    const parts = [
+        `utm_source=${encodeURIComponent(utm.source)}`,
+        `utm_medium=${encodeURIComponent(utm.medium)}`,
+        `utm_campaign=${encodeURIComponent(utm.campaign)}`,
+    ];
+    if (utm.content)
+        parts.push(`utm_content=${encodeURIComponent(utm.content)}`);
+    if (utm.term)
+        parts.push(`utm_term=${encodeURIComponent(utm.term)}`);
+    const query = parts.join('&');
     return html.replace(/href=(["'])(.*?)\1/g, (whole, quote: string, href: string) => {
         if (preserve.some((item) => item && href === item))
             return whole;
         if (href.includes('{{unsubscribeUrl}}') || href.includes('{{preferencesUrl}}'))
+            return whole;
+        if (/^(mailto:|tel:|#)/i.test(href))
+            return whole;
+        if (/unsubscribe|\/doi|one-click/i.test(href))
             return whole;
         if (!/^https?:\/\//i.test(href))
             return whole;
         const hash = href.indexOf('#');
         const base = hash >= 0 ? href.slice(0, hash) : href;
         const fragment = hash >= 0 ? href.slice(hash) : '';
-        if (/[?&]utm_/i.test(base))
+        if (utm.preserveManual !== false && /[?&]utm_/i.test(base))
             return whole;
         const joiner = base.includes('?') ? '&' : '?';
         return `href=${quote}${base}${joiner}${query}${fragment}${quote}`;
@@ -166,6 +182,10 @@ function buttonPadding(kit: BrandKit): string {
     return `${y}px 24px`;
 }
 function renderBlock(block: EmailBlock, kit: BrandKit, warnings: string[], input?: CompileInput): string {
+    if (typeof block.type === 'string' && block.type.startsWith('custom:')) {
+        warnings.push(`missing extension ${block.type}`);
+        return `<tr data-block-id="${escapeText(block.id)}"><td>${escapeText(block.type)}</td></tr>`;
+    }
     if (!blockVisibleFor(block.visibilityRule, input?.persona ?? null))
         return '';
     const align = alignOf(block, block.type === 'button' ? 'center' : 'left');

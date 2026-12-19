@@ -3610,3 +3610,288 @@ export class MarketingAdSyncRun {
   @Property({ name: 'created_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() })
   createdAt!: Date
 }
+
+@Entity({ tableName: 'marketing_channel_provider_configs' })
+@Index({ name: 'marketing_channel_provider_configs_scope_idx', properties: ['tenantId', 'organizationId', 'channelType'] })
+export class MarketingChannelProviderConfig {
+  [OptionalProps]?: 'createdAt' | 'updatedAt' | 'status' | 'isDefault' | 'salesChannelId' | 'senderConfigJson' | 'dnsLastCheckedAt' | 'dnsStatusJson' | 'credentialRefId' | 'apiKey' | 'webhookSecret' | 'smtpPassword' | 'keyMask' | 'lastError' | 'lastHealthAt' | 'adapterSource'
+
+  @PrimaryKey({ type: 'uuid', defaultRaw: 'gen_random_uuid()' })
+  id!: string
+
+  @Property({ name: 'tenant_id', type: 'uuid' })
+  tenantId!: string
+
+  @Property({ name: 'organization_id', type: 'uuid' })
+  organizationId!: string
+
+  @Property({ name: 'sales_channel_id', type: 'uuid', nullable: true })
+  salesChannelId?: string | null
+
+  @Property({ name: 'channel_type', type: 'text' })
+  channelType!: 'email' | 'sms'
+
+  @Property({ name: 'provider_key', type: 'text' })
+  providerKey!: string
+
+  @Property({ type: 'text', default: 'disconnected' })
+  status: 'disconnected' | 'connected' | 'error' = 'disconnected'
+
+  @Property({ name: 'is_default', type: 'boolean', default: false })
+  isDefault: boolean = false
+
+  @Property({ name: 'sender_config_json', type: 'jsonb', nullable: true })
+  senderConfigJson?: Record<string, unknown> | null
+
+  @Property({ name: 'dns_last_checked_at', type: Date, nullable: true })
+  dnsLastCheckedAt?: Date | null
+
+  @Property({ name: 'dns_status_json', type: 'jsonb', nullable: true })
+  dnsStatusJson?: Record<string, unknown> | null
+
+  @Property({ name: 'credential_ref_id', type: 'text', nullable: true })
+  credentialRefId?: string | null
+
+  @Property({ name: 'api_key', type: 'text', nullable: true })
+  apiKey?: string | null
+
+  @Property({ name: 'webhook_secret', type: 'text', nullable: true })
+  webhookSecret?: string | null
+
+  @Property({ name: 'smtp_password', type: 'text', nullable: true })
+  smtpPassword?: string | null
+
+  @Property({ name: 'key_mask', type: 'text', nullable: true })
+  keyMask?: string | null
+
+  @Property({ name: 'last_error', type: 'text', nullable: true })
+  lastError?: string | null
+
+  @Property({ name: 'last_health_at', type: Date, nullable: true })
+  lastHealthAt?: Date | null
+
+  @Property({ name: 'adapter_source', type: 'text', nullable: true })
+  adapterSource?: string | null
+
+  @Property({ name: 'created_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() })
+  createdAt!: Date
+
+  @Property({ name: 'updated_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date(), onUpdate: () => new Date() })
+  updatedAt!: Date
+}
+
+@Entity({ tableName: 'marketing_ecosystem_connector_configs' })
+@Index({ name: 'marketing_ecosystem_connector_configs_scope_idx', properties: ['tenantId', 'organizationId', 'connectorType'] })
+export class MarketingEcosystemConnectorConfig {
+  [OptionalProps]?: 'createdAt' | 'updatedAt' | 'status' | 'salesChannelId' | 'credentialRefId' | 'channelMetaJson' | 'inboundTokenHash' | 'webhookUrl' | 'botToken' | 'hmacSecret' | 'inboundToken' | 'secretMask' | 'lastError' | 'paused'
+
+  @PrimaryKey({ type: 'uuid', defaultRaw: 'gen_random_uuid()' })
+  id!: string
+
+  @Property({ name: 'tenant_id', type: 'uuid' })
+  tenantId!: string
+
+  @Property({ name: 'organization_id', type: 'uuid' })
+  organizationId!: string
+
+  @Property({ name: 'sales_channel_id', type: 'uuid', nullable: true })
+  salesChannelId?: string | null
+
+  @Property({ name: 'connector_type', type: 'text' })
+  connectorType!: 'slack' | 'teams' | 'n8n' | 'make' | 'zapier'
+
+  @Property({ type: 'text', default: 'disconnected' })
+  status: 'disconnected' | 'connected' | 'paused' | 'error' = 'disconnected'
+
+  @Property({ type: 'boolean', default: false })
+  paused: boolean = false
+
+  @Property({ name: 'credential_ref_id', type: 'text', nullable: true })
+  credentialRefId?: string | null
+
+  @Property({ name: 'channel_meta_json', type: 'jsonb', nullable: true })
+  channelMetaJson?: Record<string, unknown> | null
+
+  @Property({ name: 'inbound_token_hash', type: 'text', nullable: true })
+  inboundTokenHash?: string | null
+
+  @Property({ name: 'webhook_url', type: 'text', nullable: true })
+  webhookUrl?: string | null
+
+  @Property({ name: 'bot_token', type: 'text', nullable: true })
+  botToken?: string | null
+
+  @Property({ name: 'hmac_secret', type: 'text', nullable: true })
+  hmacSecret?: string | null
+
+  @Property({ name: 'inbound_token', type: 'text', nullable: true })
+  inboundToken?: string | null
+
+  @Property({ name: 'secret_mask', type: 'text', nullable: true })
+  secretMask?: string | null
+
+  @Property({ name: 'last_error', type: 'text', nullable: true })
+  lastError?: string | null
+
+  @Property({ name: 'created_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() })
+  createdAt!: Date
+
+  @Property({ name: 'updated_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date(), onUpdate: () => new Date() })
+  updatedAt!: Date
+}
+
+@Entity({ tableName: 'marketing_analytics_utm_configs' })
+@Index({ name: 'marketing_analytics_utm_configs_scope_idx', properties: ['tenantId', 'organizationId'] })
+export class MarketingAnalyticsUtmConfig {
+  [OptionalProps]?: 'createdAt' | 'updatedAt' | 'salesChannelId' | 'utmEnabled' | 'utmChannelsJson' | 'utmTemplateJson' | 'preserveManualUtm' | 'ga4Enabled' | 'posthogEnabled' | 'eventsJson' | 'credentialRefIdsJson' | 'ga4MeasurementId' | 'ga4ApiSecret' | 'posthogApiKey' | 'posthogRegion' | 'posthogHost' | 'ga4SecretMask' | 'posthogKeyMask' | 'ga4Sent24h' | 'posthogSent24h' | 'ga4Errors24h' | 'posthogErrors24h'
+
+  @PrimaryKey({ type: 'uuid', defaultRaw: 'gen_random_uuid()' })
+  id!: string
+
+  @Property({ name: 'tenant_id', type: 'uuid' })
+  tenantId!: string
+
+  @Property({ name: 'organization_id', type: 'uuid' })
+  organizationId!: string
+
+  @Property({ name: 'sales_channel_id', type: 'uuid', nullable: true })
+  salesChannelId?: string | null
+
+  @Property({ name: 'utm_enabled', type: 'boolean', default: false })
+  utmEnabled: boolean = false
+
+  @Property({ name: 'utm_channels_json', type: 'jsonb', nullable: true })
+  utmChannelsJson?: Record<string, unknown> | null
+
+  @Property({ name: 'utm_template_json', type: 'jsonb', nullable: true })
+  utmTemplateJson?: Record<string, unknown> | null
+
+  @Property({ name: 'preserve_manual_utm', type: 'boolean', default: true })
+  preserveManualUtm: boolean = true
+
+  @Property({ name: 'ga4_enabled', type: 'boolean', default: false })
+  ga4Enabled: boolean = false
+
+  @Property({ name: 'posthog_enabled', type: 'boolean', default: false })
+  posthogEnabled: boolean = false
+
+  @Property({ name: 'events_json', type: 'jsonb', nullable: true })
+  eventsJson?: Record<string, unknown> | null
+
+  @Property({ name: 'credential_ref_ids_json', type: 'jsonb', nullable: true })
+  credentialRefIdsJson?: Record<string, unknown> | null
+
+  @Property({ name: 'ga4_measurement_id', type: 'text', nullable: true })
+  ga4MeasurementId?: string | null
+
+  @Property({ name: 'ga4_api_secret', type: 'text', nullable: true })
+  ga4ApiSecret?: string | null
+
+  @Property({ name: 'posthog_api_key', type: 'text', nullable: true })
+  posthogApiKey?: string | null
+
+  @Property({ name: 'posthog_region', type: 'text', default: 'eu' })
+  posthogRegion: 'eu' | 'us' | 'self' = 'eu'
+
+  @Property({ name: 'posthog_host', type: 'text', nullable: true })
+  posthogHost?: string | null
+
+  @Property({ name: 'ga4_secret_mask', type: 'text', nullable: true })
+  ga4SecretMask?: string | null
+
+  @Property({ name: 'posthog_key_mask', type: 'text', nullable: true })
+  posthogKeyMask?: string | null
+
+  @Property({ name: 'ga4_sent_24h', type: 'int', default: 0 })
+  ga4Sent24h: number = 0
+
+  @Property({ name: 'posthog_sent_24h', type: 'int', default: 0 })
+  posthogSent24h: number = 0
+
+  @Property({ name: 'ga4_errors_24h', type: 'int', default: 0 })
+  ga4Errors24h: number = 0
+
+  @Property({ name: 'posthog_errors_24h', type: 'int', default: 0 })
+  posthogErrors24h: number = 0
+
+  @Property({ name: 'created_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() })
+  createdAt!: Date
+
+  @Property({ name: 'updated_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date(), onUpdate: () => new Date() })
+  updatedAt!: Date
+}
+
+@Entity({ tableName: 'marketing_ecosystem_deliveries' })
+@Index({ name: 'marketing_ecosystem_deliveries_scope_idx', properties: ['tenantId', 'organizationId', 'createdAt'] })
+export class MarketingEcosystemDelivery {
+  [OptionalProps]?: 'createdAt' | 'httpStatus' | 'durationMs' | 'attempts' | 'responseBody' | 'error' | 'signaturePreview' | 'eventLabel' | 'targetHost'
+
+  @PrimaryKey({ type: 'uuid', defaultRaw: 'gen_random_uuid()' })
+  id!: string
+
+  @Property({ name: 'tenant_id', type: 'uuid' })
+  tenantId!: string
+
+  @Property({ name: 'organization_id', type: 'uuid' })
+  organizationId!: string
+
+  @Property({ name: 'connector_id', type: 'uuid' })
+  connectorId!: string
+
+  @Property({ name: 'event_key', type: 'text' })
+  eventKey!: string
+
+  @Property({ name: 'event_label', type: 'text', nullable: true })
+  eventLabel?: string | null
+
+  @Property({ name: 'target_host', type: 'text', nullable: true })
+  targetHost?: string | null
+
+  @Property({ name: 'http_status', type: 'int', nullable: true })
+  httpStatus?: number | null
+
+  @Property({ name: 'duration_ms', type: 'int', nullable: true })
+  durationMs?: number | null
+
+  @Property({ type: 'int', default: 1 })
+  attempts: number = 1
+
+  @Property({ name: 'signature_preview', type: 'text', nullable: true })
+  signaturePreview?: string | null
+
+  @Property({ name: 'response_body', type: 'text', nullable: true })
+  responseBody?: string | null
+
+  @Property({ type: 'text', nullable: true })
+  error?: string | null
+
+  @Property({ name: 'created_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() })
+  createdAt!: Date
+}
+
+@Entity({ tableName: 'marketing_sdk_extension_overrides' })
+@Unique({ name: 'marketing_sdk_extension_overrides_key_uq', properties: ['tenantId', 'organizationId', 'extensionId'] })
+export class MarketingSdkExtensionOverride {
+  [OptionalProps]?: 'createdAt' | 'updatedAt' | 'enabled'
+
+  @PrimaryKey({ type: 'uuid', defaultRaw: 'gen_random_uuid()' })
+  id!: string
+
+  @Property({ name: 'tenant_id', type: 'uuid' })
+  tenantId!: string
+
+  @Property({ name: 'organization_id', type: 'uuid' })
+  organizationId!: string
+
+  @Property({ name: 'extension_id', type: 'text' })
+  extensionId!: string
+
+  @Property({ type: 'boolean', default: true })
+  enabled: boolean = true
+
+  @Property({ name: 'created_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() })
+  createdAt!: Date
+
+  @Property({ name: 'updated_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date(), onUpdate: () => new Date() })
+  updatedAt!: Date
+}

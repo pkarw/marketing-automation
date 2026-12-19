@@ -88,6 +88,17 @@ const ALLOWED_TOOLS = [
     'marketing_automation.generate_gdpr_audit_pack',
     'marketing_automation.list_ad_sync_pipelines',
     'marketing_automation.propose_ad_sync_rule',
+    'marketing_automation.list_channel_providers',
+    'marketing_automation.check_domain_dns',
+    'marketing_automation.test_channel_connection',
+    'marketing_automation.propose_default_channel_switch',
+    'marketing_automation.list_ecosystem_connectors',
+    'marketing_automation.generate_automation_blueprint',
+    'marketing_automation.probe_ecosystem_webhook',
+    'marketing_automation.list_sdk_extensions',
+    'marketing_automation.get_analytics_utm_config',
+    'marketing_automation.propose_utm_config',
+    'marketing_automation.test_analytics_bridge',
 ];
 const SYSTEM_PROMPT = [
     'ROLE',

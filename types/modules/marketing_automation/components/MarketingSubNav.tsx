@@ -71,7 +71,9 @@ export const CONTENT_TABS: SubNavItem[] = [
 export const SETTINGS_TABS: SubNavItem[] = [
     { href: '/backend/marketing/settings', labelKey: 'marketing_automation.nav.tab.general', fallback: 'General' },
     { href: '/backend/marketing/deliverability', labelKey: 'marketing_automation.nav.tab.deliverability', fallback: 'Deliverability' },
-    { href: '/backend/marketing/channels', labelKey: 'marketing_automation.nav.tab.channels', fallback: 'Channels (SMS)' },
+    { href: '/backend/marketing/channels', labelKey: 'marketing_automation.v10.channels.nav', fallback: 'Channels and integrations' },
+    { href: '/backend/marketing/analytics-integrations', labelKey: 'marketing_automation.v10.analytics.nav', fallback: 'Analytics and UTM' },
+    { href: '/backend/marketing/extensions', labelKey: 'marketing_automation.v10.extensions.nav', fallback: 'SDK extensions' },
     { href: '/backend/marketing/brands', labelKey: 'marketing_automation.nav.tab.brands', fallback: 'Brands and stores' },
     { href: '/backend/marketing/privacy-compliance', labelKey: 'marketing_automation.v09.privacy.nav', fallback: 'Privacy and compliance' },
     { href: '/backend/marketing/jobs', labelKey: 'marketing_automation.nav.tab.diagnostics', fallback: 'Diagnostics' },

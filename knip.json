@@ -2,6 +2,10 @@
   "$schema": "https://unpkg.com/knip@5/schema.json",
   "entry": [
     "src/modules/marketing_automation/index.ts",
+    "src/sdk.ts",
+    "src/sdk/server.ts",
+    "src/sdk/client.ts",
+    "src/modules/marketing_automation/sdk.ts",
     "src/modules/marketing_automation/**/route.ts",
     "src/modules/marketing_automation/**/page.tsx",
     "src/modules/marketing_automation/**/page.meta.ts",

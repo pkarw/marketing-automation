@@ -6,7 +6,7 @@ import { triggerCatalogFor } from "../../lib/trigger-catalog.js";
 import { sweepSourceCatalog } from "../../lib/sweep-sources.js";
 import { listContentBlockKeys } from "../../lib/content-blocks.js";
 import { loadSegmentDefinitions } from "../../lib/segments.js";
-import { AUDIENCE_FIELDS, CONSENT_EMAIL_STATES, fieldsForAudience, fieldsForExit } from "../../lib/audience/field-catalog.js";
+import { CONSENT_EMAIL_STATES, allAudienceFields, fieldsForAudience, fieldsForExit } from "../../lib/audience/field-catalog.js";
 import { loadCategoryOptions, loadChannelOptions, loadTagOptions } from "../../lib/audience/field-options.js";
 import { loadTierThresholds } from "../../lib/tiers.js";
 import { getSupportedLocales } from "@open-mercato/shared/lib/i18n/locale-set";
@@ -105,8 +105,8 @@ export async function GET(req: Request) {
          * that the screen renders and the tests can read, and it stays the single place a field becomes
          * targetable.
          */
-        audienceFields: fieldsForAudience(AUDIENCE_FIELDS),
-        exitFields: fieldsForExit(AUDIENCE_FIELDS),
+        audienceFields: fieldsForAudience(allAudienceFields()),
+        exitFields: fieldsForExit(allAudienceFields()),
         audienceOptions: {
             segments: segments.map((segment) => ({ value: segment.slug, label: segment.name })),
             tags,

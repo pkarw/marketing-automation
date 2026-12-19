@@ -38,6 +38,10 @@ export const dataExit: DataExitModuleDeclaration = {
         'marketing_automation:marketing_quiz_session': ['normalized_email_hash'],
         'marketing_automation:marketing_ad_sync_membership': ['identifier_hash'],
         'marketing_automation:marketing_ad_sync_connection': ['webhook_secret'],
+        'marketing_automation:marketing_channel_provider_config': ['api_key', 'webhook_secret', 'smtp_password'],
+        'marketing_automation:marketing_ecosystem_connector_config': ['webhook_url', 'bot_token', 'hmac_secret', 'inbound_token', 'inbound_token_hash'],
+        'marketing_automation:marketing_analytics_utm_config': ['ga4_api_secret', 'posthog_api_key'],
+        'marketing_automation:marketing_ecosystem_delivery': ['response_body'],
     },
     exclude: {
         'marketing_automation:marketing_email_index': { reason: 'Derived HMAC blind index; not part of a tenant offboarding package.' },
@@ -315,6 +319,27 @@ export const dataExit: DataExitModuleDeclaration = {
             },
             'marketing_automation:marketing_ad_sync_run': {
                 allowFields: ['id', 'tenant_id', 'organization_id', 'rule_id', 'status', 'added_count', 'removed_count', 'filtered_count', 'match_rate', 'error', 'created_at'],
+            },
+            'marketing_automation:marketing_channel_provider_config': {
+                allowFields: ['id', 'tenant_id', 'organization_id', 'sales_channel_id', 'channel_type', 'provider_key', 'status', 'is_default', 'dns_last_checked_at', 'credential_ref_id', 'key_mask', 'adapter_source', 'last_health_at', 'created_at', 'updated_at'],
+                dynamicNestedColumns: ['sender_config_json', 'dns_status_json'],
+                resolveDynamicNestedPaths: resolveRowNestedPaths,
+            },
+            'marketing_automation:marketing_ecosystem_connector_config': {
+                allowFields: ['id', 'tenant_id', 'organization_id', 'sales_channel_id', 'connector_type', 'status', 'paused', 'credential_ref_id', 'secret_mask', 'created_at', 'updated_at'],
+                dynamicNestedColumns: ['channel_meta_json'],
+                resolveDynamicNestedPaths: resolveRowNestedPaths,
+            },
+            'marketing_automation:marketing_analytics_utm_config': {
+                allowFields: ['id', 'tenant_id', 'organization_id', 'sales_channel_id', 'utm_enabled', 'preserve_manual_utm', 'ga4_enabled', 'posthog_enabled', 'ga4_measurement_id', 'posthog_region', 'posthog_host', 'ga4_secret_mask', 'posthog_key_mask', 'ga4_sent_24h', 'posthog_sent_24h', 'ga4_errors_24h', 'posthog_errors_24h', 'created_at', 'updated_at'],
+                dynamicNestedColumns: ['utm_channels_json', 'utm_template_json', 'events_json', 'credential_ref_ids_json'],
+                resolveDynamicNestedPaths: resolveRowNestedPaths,
+            },
+            'marketing_automation:marketing_ecosystem_delivery': {
+                allowFields: ['id', 'tenant_id', 'organization_id', 'connector_id', 'event_key', 'event_label', 'target_host', 'http_status', 'duration_ms', 'attempts', 'signature_preview', 'error', 'created_at'],
+            },
+            'marketing_automation:marketing_sdk_extension_override': {
+                allowFields: ['id', 'tenant_id', 'organization_id', 'extension_id', 'enabled', 'created_at', 'updated_at'],
             },
         },
     },
