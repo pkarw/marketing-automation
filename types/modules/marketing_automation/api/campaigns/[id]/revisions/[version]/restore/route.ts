@@ -9,6 +9,7 @@ import { buildRequestCommandContext, readPathUuid } from "../../../../../shared.
 import { MarketingCampaign } from "../../../../../../data/entities.js";
 import { readRevision } from "../../../../../../lib/revisions.js";
 import { findOneWithDecryption } from "@open-mercato/shared/lib/encryption/find";
+import { commandJsonResponse } from "../../../../../command-route.js";
 /**
  * Puts an earlier version back.
  *
@@ -143,7 +144,7 @@ export async function POST(req: Request) {
         return NextResponse.json({ error: 'No such version' }, { status: 404 });
     const commandBus = container.resolve<CommandBus>('commandBus');
     try {
-        const { result } = await commandBus.execute<Record<string, unknown>, {
+        const { result, logEntry } = await commandBus.execute<Record<string, unknown>, {
             id: string;
             updatedAt: string;
             waitingRuns: number;
@@ -160,7 +161,7 @@ export async function POST(req: Request) {
             },
             ctx: buildRequestCommandContext(container, auth, req),
         });
-        return NextResponse.json(result);
+        return commandJsonResponse(result, 200, logEntry);
     }
     catch (error) {
         // The save's own errors are already the right ones — a 409 for a concurrent edit, a 400 with a

@@ -10,7 +10,8 @@ import { MarketingScoreRule } from "../../../data/entities.js";
 import { scoreRuleUpdateSchema } from "../../../data/validators.js";
 import { isForbiddenRuleExpression } from "../../../lib/score-rules.js";
 import { readPathUuid } from "../../shared.js";
-import { forbiddenExpressionResponseBody, presentScoreRule, queueRecompute } from "../shared.js";
+import { forbiddenExpressionResponseBody, presentScoreRule } from "../shared.js";
+import { commandJsonResponse, executeMarketingCommand } from "../../command-route.js";
 import { findOneWithDecryption } from "@open-mercato/shared/lib/encryption/find";
 /**
  * One score rule: read, edit, remove.
@@ -87,40 +88,52 @@ export async function PUT(req: Request) {
     if (parsed.data.expression !== undefined && isForbiddenRuleExpression(parsed.data.expression)) {
         return NextResponse.json(forbiddenExpressionResponseBody, { status: 400 });
     }
-    const loaded = await load(req);
-    if ('error' in loaded)
-        return loaded.error;
-    const { em, rule, scope, container } = loaded;
-    const conflict = await lock(container, req, rule, parsed.data.updatedAt);
-    if (conflict)
-        return conflict;
-    if (parsed.data.name !== undefined)
-        rule.name = parsed.data.name;
-    if (parsed.data.description !== undefined)
-        rule.description = parsed.data.description;
-    if (parsed.data.expression !== undefined) {
-        rule.expression = (parsed.data.expression ?? null) as Record<string, unknown> | null;
-    }
-    if (parsed.data.points !== undefined)
-        rule.points = parsed.data.points;
-    if (parsed.data.isEnabled !== undefined)
-        rule.isEnabled = parsed.data.isEnabled;
-    await em.flush();
-    await queueRecompute(scope);
-    return NextResponse.json(presentScoreRule(rule));
+    const auth = await getAuthFromRequest(req);
+    if (!auth?.tenantId)
+        return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    const organizationId = resolveActiveOrganizationId(auth);
+    if (!organizationId)
+        return organizationScopeRequiredResponse();
+    const id = readPathUuid(req, 1);
+    if (!id)
+        return NextResponse.json({ error: 'Missing id' }, { status: 400 });
+    const container = await createRequestContainer();
+    const executed = await executeMarketingCommand<Record<string, unknown>>({
+        req, container, auth,
+        commandId: 'marketing_automation.score_rules.update',
+        input: { id, ...parsed.data },
+        resourceKind: 'marketing_automation.score_rule',
+        resourceId: id,
+        operation: 'update',
+    });
+    if ('response' in executed)
+        return executed.response;
+    return commandJsonResponse(executed.result, 200, executed.logEntry);
 }
 export async function DELETE(req: Request) {
-    const loaded = await load(req);
-    if ('error' in loaded)
-        return loaded.error;
-    const { em, rule, scope, container } = loaded;
-    const conflict = await lock(container, req, rule, undefined);
-    if (conflict)
-        return conflict;
-    rule.deletedAt = new Date();
-    await em.flush();
-    await queueRecompute(scope);
-    return NextResponse.json({ ok: true });
+    const auth = await getAuthFromRequest(req);
+    if (!auth?.tenantId)
+        return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    const organizationId = resolveActiveOrganizationId(auth);
+    if (!organizationId)
+        return organizationScopeRequiredResponse();
+    const id = readPathUuid(req, 1);
+    if (!id)
+        return NextResponse.json({ error: 'Missing id' }, { status: 400 });
+    const container = await createRequestContainer();
+    const executed = await executeMarketingCommand<{
+        ok: true;
+    }>({
+        req, container, auth,
+        commandId: 'marketing_automation.score_rules.delete',
+        input: { id },
+        resourceKind: 'marketing_automation.score_rule',
+        resourceId: id,
+        operation: 'delete',
+    });
+    if ('response' in executed)
+        return executed.response;
+    return commandJsonResponse(executed.result, 200, executed.logEntry);
 }
 export const openApi = {
     GET: { summary: 'Read a score rule', tags: ['Marketing Automation'], responses: { 200: { description: 'The rule' } } },

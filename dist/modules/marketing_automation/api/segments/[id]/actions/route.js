@@ -3,10 +3,8 @@ import { organizationScopeRequiredResponse, resolveActiveOrganizationId } from "
 import { z } from "zod";
 import { getAuthFromRequest } from "@open-mercato/shared/lib/auth/server";
 import { createRequestContainer } from "@open-mercato/shared/lib/di/container";
-import { MarketingSegment } from "../../../../data/entities.js";
-import { enqueueSegmentAction } from "../../../../lib/queue.js";
 import { readPathUuid } from "../../../shared.js";
-import { findOneWithDecryption } from "@open-mercato/shared/lib/encryption/find";
+import { commandJsonResponse, executeMarketingCommand } from "../../../command-route.js";
 /**
  * Starts a bulk action over everybody in a segment.
  *
@@ -79,39 +77,17 @@ export async function POST(req) {
             }, { status: 403 });
         }
     }
-    const segment = await findOneWithDecryption(em, MarketingSegment, { id: segmentId, ...scope, deletedAt: null }, undefined, scope);
-    if (!segment)
-        return NextResponse.json({ error: 'Not found' }, { status: 404 });
-    let progress;
-    try {
-        progress = container.resolve('progressService');
-    }
-    catch {
-        // Without the progress module there is nothing to track the work with, and starting untrackable bulk
-        // work is worse than declining it.
-        return NextResponse.json({ error: 'Progress tracking is not available in this installation', code: 'marketing_automation.errors.progressUnavailable' }, { status: 503 });
-    }
-    const actorId = typeof auth.sub === 'string' ? auth.sub : null;
-    const progressContext = { tenantId: scope.tenantId, organizationId: scope.organizationId, userId: actorId };
-    const job = await progress.createJob({
-        jobType: 'marketing_automation.segment_action',
-        name: parsed.data.kind === 'add_tag'
-            ? `Tag members of ${segment.name}`
-            : `Award points to members of ${segment.name}`,
-        description: `Segment ${segment.slug}`,
-        // Unknown until membership is resolved, which the worker does; it sets the total then.
-        totalCount: 0,
-        cancellable: true,
-        meta: { segmentId: segment.id, action: parsed.data.kind },
-    }, progressContext);
-    await enqueueSegmentAction({
-        scope,
-        segmentId: segment.id,
-        progressJobId: job.id,
-        actorId,
-        action: parsed.data,
+    const executed = await executeMarketingCommand({
+        req, container, auth,
+        commandId: 'marketing_automation.segments.run_action',
+        input: { segmentId, action: parsed.data },
+        resourceKind: 'marketing_automation.segment',
+        resourceId: segmentId,
+        operation: 'custom',
     });
-    return NextResponse.json({ ok: true, progressJobId: job.id }, { status: 202 });
+    if ('response' in executed)
+        return executed.response;
+    return commandJsonResponse(executed.result, 202, executed.logEntry);
 }
 export const openApi = {
     POST: {

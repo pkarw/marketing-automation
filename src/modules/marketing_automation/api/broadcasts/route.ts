@@ -8,6 +8,7 @@ import { CrudHttpError } from '@open-mercato/shared/lib/crud/errors'
 import { MarketingCampaign } from '../../data/entities.js'
 import { sqlIn } from '../../lib/sql-in.js'
 import { buildRequestCommandContext } from '../shared.js'
+import { commandJsonResponse } from '../command-route.js'
 import { findWithDecryption } from '@open-mercato/shared/lib/encryption/find'
 
 const routeMetadata = {
@@ -94,11 +95,11 @@ export async function POST(req: Request) {
   const container = await createRequestContainer()
   const commandBus = container.resolve<CommandBus>('commandBus')
   try {
-    const { result } = await commandBus.execute('marketing_automation.broadcasts.create', {
+    const { result, logEntry } = await commandBus.execute('marketing_automation.broadcasts.create', {
       input: body ?? {},
       ctx: buildRequestCommandContext(container, auth, req),
     })
-    return NextResponse.json(result)
+    return commandJsonResponse(result, 200, logEntry)
   } catch (error) {
     if (error instanceof CrudHttpError) return NextResponse.json(error.body, { status: error.status })
     throw error

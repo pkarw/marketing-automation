@@ -6,7 +6,8 @@ import { createRequestContainer } from "@open-mercato/shared/lib/di/container";
 import { MarketingScoreRule } from "../../data/entities.js";
 import { scoreRuleCreateSchema } from "../../data/validators.js";
 import { isForbiddenRuleExpression } from "../../lib/score-rules.js";
-import { forbiddenExpressionResponseBody, presentScoreRule, queueRecompute } from "./shared.js";
+import { forbiddenExpressionResponseBody, presentScoreRule } from "./shared.js";
+import { commandJsonResponse, executeMarketingCommand } from "../command-route.js";
 import { findAndCountWithDecryption } from "@open-mercato/shared/lib/encryption/find";
 /**
  * Score rules: list and create.
@@ -65,20 +66,18 @@ export async function POST(req: Request) {
         return NextResponse.json(forbiddenExpressionResponseBody, { status: 400 });
     }
     const container = await createRequestContainer();
-    const em = container.resolve<EntityManager>('em');
-    const scope = { tenantId: auth.tenantId, organizationId };
-    const rule = em.create(MarketingScoreRule, {
-        ...scope,
-        name: parsed.data.name,
-        description: parsed.data.description ?? null,
-        expression: (parsed.data.expression ?? null) as Record<string, unknown> | null,
-        points: parsed.data.points,
-        isEnabled: parsed.data.isEnabled ?? true,
+    const executed = await executeMarketingCommand<Record<string, unknown>>({
+        req,
+        container,
+        auth,
+        commandId: 'marketing_automation.score_rules.create',
+        input: parsed.data,
+        resourceKind: 'marketing_automation.score_rule',
+        operation: 'create',
     });
-    em.persist(rule);
-    await em.flush();
-    await queueRecompute(scope);
-    return NextResponse.json(presentScoreRule(rule));
+    if ('response' in executed)
+        return executed.response;
+    return commandJsonResponse(executed.result, 200, executed.logEntry);
 }
 export const openApi = {
     GET: {

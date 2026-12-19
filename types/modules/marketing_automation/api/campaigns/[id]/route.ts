@@ -8,6 +8,7 @@ import { MarketingCampaign, MarketingCampaignTrigger } from "../../../data/entit
 import { campaignDefinitionSchema } from "../../../data/validators.js";
 import { buildRequestCommandContext, commandErrorResponse, readPathUuid } from "../../shared.js";
 import { findOneWithDecryption, findWithDecryption } from "@open-mercato/shared/lib/encryption/find";
+import { commandJsonResponse } from "../../command-route.js";
 const routeMetadata = {
     GET: { requireAuth: true, requireFeatures: ['marketing_automation.campaigns.view'] },
     DELETE: { requireAuth: true, requireFeatures: ['marketing_automation.campaigns.manage'] },
@@ -87,16 +88,16 @@ export async function DELETE(req: Request) {
     const container = await createRequestContainer();
     const commandBus = container.resolve<CommandBus>('commandBus');
     try {
-        await commandBus.execute('marketing_automation.campaigns.delete', {
+        const { logEntry } = await commandBus.execute('marketing_automation.campaigns.delete', {
             input: { id },
             ctx: buildRequestCommandContext(container, auth, req),
         });
+        return commandJsonResponse({ ok: true }, 200, logEntry);
     }
     catch (error) {
         // A delete carries an expected version too, so 409 is a real outcome here and not a server fault.
         return commandErrorResponse(error);
     }
-    return NextResponse.json({ ok: true });
 }
 export const openApi = {
     GET: {

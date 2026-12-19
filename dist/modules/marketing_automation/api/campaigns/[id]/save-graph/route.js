@@ -5,6 +5,7 @@ import { getAuthFromRequest } from "@open-mercato/shared/lib/auth/server";
 import { createRequestContainer } from "@open-mercato/shared/lib/di/container";
 import { CrudHttpError } from "@open-mercato/shared/lib/crud/errors";
 import { buildRequestCommandContext, readPathUuid } from "../../../shared.js";
+import { commandJsonResponse } from "../../../command-route.js";
 const routeMetadata = {
     PUT: { requireAuth: true, requireFeatures: ['marketing_automation.campaigns.manage'] },
 };
@@ -52,7 +53,7 @@ export async function PUT(req) {
     const container = await createRequestContainer();
     const commandBus = container.resolve('commandBus');
     try {
-        const { result } = await commandBus.execute('marketing_automation.campaigns.save_graph', {
+        const { result, logEntry } = await commandBus.execute('marketing_automation.campaigns.save_graph', {
             /**
              * The fields the schema defines, named — never the body spread.
              *
@@ -74,7 +75,7 @@ export async function PUT(req) {
             },
             ctx: buildRequestCommandContext(container, auth, req),
         });
-        return NextResponse.json(result);
+        return commandJsonResponse(result, 200, logEntry);
     }
     catch (error) {
         // The 409 carries the current version so the client can show a conflict bar rather than a

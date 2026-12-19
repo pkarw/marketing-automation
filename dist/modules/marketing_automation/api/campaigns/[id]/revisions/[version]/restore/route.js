@@ -7,6 +7,7 @@ import { buildRequestCommandContext, readPathUuid } from "../../../../../shared.
 import { MarketingCampaign } from "../../../../../../data/entities.js";
 import { readRevision } from "../../../../../../lib/revisions.js";
 import { findOneWithDecryption } from "@open-mercato/shared/lib/encryption/find";
+import { commandJsonResponse } from "../../../../../command-route.js";
 /**
  * Puts an earlier version back.
  *
@@ -105,7 +106,7 @@ export async function POST(req) {
         return NextResponse.json({ error: 'No such version' }, { status: 404 });
     const commandBus = container.resolve('commandBus');
     try {
-        const { result } = await commandBus.execute('marketing_automation.campaigns.save_graph', {
+        const { result, logEntry } = await commandBus.execute('marketing_automation.campaigns.save_graph', {
             input: {
                 id: campaign.id,
                 // The version the CLIENT last read — not the snapshot's, and not a fresh one. A restore is a write
@@ -118,7 +119,7 @@ export async function POST(req) {
             },
             ctx: buildRequestCommandContext(container, auth, req),
         });
-        return NextResponse.json(result);
+        return commandJsonResponse(result, 200, logEntry);
     }
     catch (error) {
         // The save's own errors are already the right ones — a 409 for a concurrent edit, a 400 with a

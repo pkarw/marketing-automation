@@ -3,10 +3,8 @@ import { z } from "zod";
 import { getAuthFromRequest } from "@open-mercato/shared/lib/auth/server";
 import { organizationScopeRequiredResponse, resolveActiveOrganizationId } from "@open-mercato/shared/lib/auth/organizationScope";
 import { createRequestContainer } from "@open-mercato/shared/lib/di/container";
-import { MarketingFatiguePolicy } from "../../../data/entities.js";
 import { fatigueReport, loadFatiguePolicy, toEnginePolicy } from "../../../lib/fatigue.js";
-import { validateChannelCaps } from "../../../lib/engine/fatigue.js";
-import { findOneWithDecryption } from "@open-mercato/shared/lib/encryption/find";
+import { commandJsonResponse, executeMarketingCommand } from "../../command-route.js";
 export const metadata = {
     GET: { requireAuth: true, requireFeatures: ['marketing_automation.campaigns.view'] },
     PATCH: { requireAuth: true, requireFeatures: ['marketing_automation.settings.manage'] },
@@ -47,18 +45,15 @@ export async function PATCH(req) {
     const parsed = patchSchema.safeParse(await req.json().catch(() => null));
     if (!parsed.success)
         return NextResponse.json({ error: 'Invalid payload', code: 'marketing_automation.validation.invalidPayload' }, { status: 400 });
-    const em = (await createRequestContainer()).resolve('em');
-    const scope = { tenantId: auth.tenantId, organizationId };
-    const salesChannelId = parsed.data.scope === 'sales_channel' ? parsed.data.salesChannelId ?? null : null;
-    let row = await findOneWithDecryption(em, MarketingFatiguePolicy, { ...scope, salesChannelId }, undefined, scope);
-    if (!row) {
-        row = em.create(MarketingFatiguePolicy, { ...scope, salesChannelId });
-        em.persist(row);
-    }
-    Object.assign(row, parsed.data);
-    const invalid = validateChannelCaps({ max7d: row.max7d, channelCaps: row.channelCaps ?? {} });
-    if (invalid)
-        return NextResponse.json({ error: 'Channel cap exceeds shared budget', code: 'marketing_automation.fatigue.channelCap', channel: invalid }, { status: 400 });
-    await em.flush();
-    return NextResponse.json({ id: row.id, enabled: row.enabled });
+    const container = await createRequestContainer();
+    const executed = await executeMarketingCommand({
+        req, container, auth,
+        commandId: 'marketing_automation.fatigue_policy.upsert',
+        input: parsed.data,
+        resourceKind: 'marketing_automation.fatigue_policy',
+        operation: 'update',
+    });
+    if ('response' in executed)
+        return executed.response;
+    return commandJsonResponse(executed.result, 200, executed.logEntry);
 }

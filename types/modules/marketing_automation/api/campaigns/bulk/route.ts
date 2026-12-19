@@ -7,6 +7,7 @@ import type { CommandBus } from "@open-mercato/shared/lib/commands/command-bus";
 import type { RbacService } from "@open-mercato/core/modules/auth/services/rbacService";
 import { CrudHttpError } from "@open-mercato/shared/lib/crud/errors";
 import { buildRequestCommandContext } from "../../shared.js";
+import { commandJsonResponse } from "../../command-route.js";
 /**
  * Enable, disable or delete several campaigns at once.
  *

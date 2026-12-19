@@ -76,6 +76,7 @@ export function commandErrorResponse(error: unknown): NextResponse {
         return NextResponse.json(error.body, { status: error.status });
     throw error;
 }
+export { attachOperationHeader, commandJsonResponse, executeMarketingCommand } from "./command-route.js";
 /**
  * A uuid from a query parameter, or null — the counterpart to `readPathUuid`.
  *

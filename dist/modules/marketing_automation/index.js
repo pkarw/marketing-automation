@@ -4,6 +4,7 @@
  * Exposes module metadata and eagerly registers typed event declarations.
  */
 import "./events.js";
+import "./commands/index.js";
 export const metadata = {
     name: 'marketing_automation',
     title: 'Marketing Automation',

@@ -6,6 +6,7 @@ import { createRequestContainer } from '@open-mercato/shared/lib/di/container'
 import { CrudHttpError } from '@open-mercato/shared/lib/crud/errors'
 import type { CommandBus } from '@open-mercato/shared/lib/commands/command-bus'
 import { buildRequestCommandContext, readPathUuid } from '../../../shared.js'
+import { commandJsonResponse } from '../../../command-route.js'
 
 const routeMetadata = {
   PUT: { requireAuth: true, requireFeatures: ['marketing_automation.campaigns.manage'] },
@@ -61,7 +62,7 @@ export async function PUT(req: Request) {
   const commandBus = container.resolve<CommandBus>('commandBus')
 
   try {
-    const { result } = await commandBus.execute<Record<string, unknown>, { id: string; updatedAt: string; waitingRuns: number }>(
+    const { result, logEntry } = await commandBus.execute<Record<string, unknown>, { id: string; updatedAt: string; waitingRuns: number }>(
       'marketing_automation.campaigns.save_graph',
       {
         /**
@@ -86,7 +87,7 @@ export async function PUT(req: Request) {
         ctx: buildRequestCommandContext(container, auth, req),
       },
     )
-    return NextResponse.json(result)
+    return commandJsonResponse(result, 200, logEntry)
   } catch (error) {
     // The 409 carries the current version so the client can show a conflict bar rather than a
     // generic failure, and the author can see what they are up against.

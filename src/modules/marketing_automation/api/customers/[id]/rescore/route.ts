@@ -8,6 +8,7 @@ import { applyRuleScore, isScorableSubject } from '../../../../lib/score-rules.j
 import { loadScorePoints } from '../../../../lib/scores.js'
 import { mayReadSubjectPii, readPathUuid } from '../../../shared.js'
 import { findOneWithDecryption } from '@open-mercato/shared/lib/encryption/find'
+import { commandJsonResponse, executeMarketingCommand } from '../../../command-route.js'
 
 /**
  * Re-evaluates one customer's score rules now.
@@ -58,14 +59,16 @@ export async function POST(req: Request) {
     )
   }
 
-  const outcome = await applyRuleScore(em, scope, subjectEntityId, new Date())
-  const points = await loadScorePoints(em, subjectEntityId, scope)
-  return NextResponse.json({
-    changed: outcome.applied,
-    delta: outcome.delta,
-    points,
-    matched: outcome.matched,
+  const executed = await executeMarketingCommand<{ changed: boolean; delta: number; points: number; matched: unknown }>({
+    req, container, auth,
+    commandId: 'marketing_automation.customers.rescore',
+    input: { subjectEntityId },
+    resourceKind: 'marketing_automation.customer_score',
+    resourceId: subjectEntityId,
+    operation: 'custom',
   })
+  if ('response' in executed) return executed.response
+  return commandJsonResponse(executed.result, 200, executed.logEntry)
 }
 
 export const openApi = {

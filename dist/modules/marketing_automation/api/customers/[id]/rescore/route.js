@@ -3,10 +3,10 @@ import { organizationScopeRequiredResponse, resolveActiveOrganizationId } from "
 import { getAuthFromRequest } from "@open-mercato/shared/lib/auth/server";
 import { createRequestContainer } from "@open-mercato/shared/lib/di/container";
 import { CustomerEntity } from "@open-mercato/core/modules/customers/data/entities";
-import { applyRuleScore, isScorableSubject } from "../../../../lib/score-rules.js";
-import { loadScorePoints } from "../../../../lib/scores.js";
+import { isScorableSubject } from "../../../../lib/score-rules.js";
 import { mayReadSubjectPii, readPathUuid } from "../../../shared.js";
 import { findOneWithDecryption } from "@open-mercato/shared/lib/encryption/find";
+import { commandJsonResponse, executeMarketingCommand } from "../../../command-route.js";
 /**
  * Re-evaluates one customer's score rules now.
  *
@@ -49,14 +49,17 @@ export async function POST(req) {
     if (!(await isScorableSubject(em, subjectEntityId, scope))) {
         return NextResponse.json({ error: 'This customer\'s marketing data was erased, so rules no longer score them', code: 'marketing_automation.errors.subjectErased' }, { status: 409 });
     }
-    const outcome = await applyRuleScore(em, scope, subjectEntityId, new Date());
-    const points = await loadScorePoints(em, subjectEntityId, scope);
-    return NextResponse.json({
-        changed: outcome.applied,
-        delta: outcome.delta,
-        points,
-        matched: outcome.matched,
+    const executed = await executeMarketingCommand({
+        req, container, auth,
+        commandId: 'marketing_automation.customers.rescore',
+        input: { subjectEntityId },
+        resourceKind: 'marketing_automation.customer_score',
+        resourceId: subjectEntityId,
+        operation: 'custom',
     });
+    if ('response' in executed)
+        return executed.response;
+    return commandJsonResponse(executed.result, 200, executed.logEntry);
 }
 export const openApi = {
     POST: {

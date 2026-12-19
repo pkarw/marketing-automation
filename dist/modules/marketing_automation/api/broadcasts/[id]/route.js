@@ -4,6 +4,7 @@ import { organizationScopeRequiredResponse, resolveActiveOrganizationId } from "
 import { createRequestContainer } from "@open-mercato/shared/lib/di/container";
 import { CrudHttpError } from "@open-mercato/shared/lib/crud/errors";
 import { buildRequestCommandContext, readPathUuid } from "../../shared.js";
+import { commandJsonResponse } from "../../command-route.js";
 const routeMetadata = {
     PUT: { requireAuth: true, requireFeatures: ['marketing_automation.campaigns.manage'] },
 };
@@ -22,11 +23,11 @@ export async function PUT(req) {
     const container = await createRequestContainer();
     const commandBus = container.resolve('commandBus');
     try {
-        const { result } = await commandBus.execute('marketing_automation.broadcasts.update', {
+        const { result, logEntry } = await commandBus.execute('marketing_automation.broadcasts.update', {
             input: { ...(body ?? {}), id },
             ctx: buildRequestCommandContext(container, auth, req),
         });
-        return NextResponse.json(result);
+        return commandJsonResponse(result, 200, logEntry);
     }
     catch (error) {
         if (error instanceof CrudHttpError)

@@ -5,6 +5,7 @@ import { organizationScopeRequiredResponse, resolveActiveOrganizationId } from '
 import { createRequestContainer } from '@open-mercato/shared/lib/di/container'
 import { CrudHttpError } from '@open-mercato/shared/lib/crud/errors'
 import { buildRequestCommandContext, readPathUuid } from '../../../shared.js'
+import { commandJsonResponse } from '../../../command-route.js'
 
 const routeMetadata = {
   POST: { requireAuth: true, requireFeatures: ['marketing_automation.campaigns.manage'] },
@@ -23,11 +24,11 @@ export async function POST(req: Request) {
   const container = await createRequestContainer()
   const commandBus = container.resolve<CommandBus>('commandBus')
   try {
-    const { result } = await commandBus.execute('marketing_automation.broadcasts.duplicate', {
+    const { result, logEntry } = await commandBus.execute('marketing_automation.broadcasts.duplicate', {
       input: { id, name: body?.name },
       ctx: buildRequestCommandContext(container, auth, req),
     })
-    return NextResponse.json(result)
+    return commandJsonResponse(result, 200, logEntry)
   } catch (error) {
     if (error instanceof CrudHttpError) return NextResponse.json(error.body, { status: error.status })
     throw error

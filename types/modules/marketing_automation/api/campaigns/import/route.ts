@@ -9,6 +9,7 @@ import { MarketingCampaign } from "../../../data/entities.js";
 import { findUnportableReferences, portableCampaignSchema } from "../../../lib/portable.js";
 import { buildRequestCommandContext, commandErrorResponse } from "../../shared.js";
 import { findOneWithDecryption } from "@open-mercato/shared/lib/encryption/find";
+import { commandJsonResponse } from "../../command-route.js";
 /**
  * Creates a campaign from an exported document, or from a template.
  *
@@ -89,7 +90,7 @@ export async function POST(req: Request) {
         }, undefined, { tenantId: auth.tenantId, organizationId: organizationId });
         if (!fresh)
             return NextResponse.json({ error: 'Not found' }, { status: 404 });
-        const { result: saved } = await commandBus.execute<Record<string, unknown>, {
+        const { result: saved, logEntry } = await commandBus.execute<Record<string, unknown>, {
             id: string;
             updatedAt: string;
         }>('marketing_automation.campaigns.save_graph', {
@@ -103,7 +104,7 @@ export async function POST(req: Request) {
             },
             ctx,
         });
-        return NextResponse.json({
+        return commandJsonResponse({
             id: created.id,
             updatedAt: saved.updatedAt,
             /**
@@ -114,7 +115,7 @@ export async function POST(req: Request) {
              * silently dropping the parameter would leave a step that looks configured and does nothing.
              */
             warnings: findUnportableReferences(parsed.data.definition),
-        }, { status: 201 });
+        }, 201, logEntry);
     }
     catch (error) {
         /**

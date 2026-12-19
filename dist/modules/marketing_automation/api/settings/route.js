@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { organizationScopeRequiredResponse, resolveActiveOrganizationId } from "@open-mercato/shared/lib/auth/organizationScope";
 import { z } from "zod";
 import { getAuthFromRequest } from "@open-mercato/shared/lib/auth/server";
+import { commandJsonResponse, executeMarketingCommand } from "../command-route.js";
 import { createRequestContainer } from "@open-mercato/shared/lib/di/container";
 import { normalizeTierThresholds } from "../../lib/engine/tiers.js";
 import { TIER_CONFIG_NAME } from "../../lib/tiers.js";
@@ -14,7 +15,7 @@ import { VALUE_HORIZON_CONFIG_NAME } from "../../lib/value-horizon.js";
 import { DEFAULT_WINNER_METRIC, WINNER_METRIC_CONFIG_NAME } from "../../lib/winner-metric.js";
 import { PAUSE_ON_OPEN_DEAL_CONFIG } from "../../lib/deal-guard-policy.js";
 import { ATTRIBUTION_CONFIG_KEY, DEFAULT_ATTRIBUTION_CONFIG, DEFAULT_SALES_REPLY_PAUSE_CONFIG, SALES_REPLY_PAUSE_CONFIG_KEY, readAttributionConfig, readSalesReplyPauseConfig, } from "../../lib/attribution-config.js";
-import { CONSENT_POLICY_LEGACY_CONFIG, CONSENT_POLICY_VERSION, CONSENT_POLICY_VERSION_CONFIG, UNRECORDED_CONSENT_CONFIG, resolveConsentPolicy, } from "../../lib/consent-policy.js";
+import { resolveConsentPolicy, } from "../../lib/consent-policy.js";
 import { DEFAULT_VALUE_HORIZON_YEARS } from "../../lib/engine/rfm.js";
 import { DEFAULT_WINNER_MARGIN } from "../../lib/engine/auto-winner.js";
 /**
@@ -249,7 +250,6 @@ export async function PUT(req) {
     const resolved = await resolve(req);
     if ('error' in resolved)
         return resolved.error;
-    const { service, scope } = resolved;
     const parsed = bodySchema.safeParse(await req.json().catch(() => null));
     if (!parsed.success) {
         const issue = parsed.error.issues[0];
@@ -258,64 +258,22 @@ export async function PUT(req) {
             code: 'marketing_automation.validation.invalidPayload',
         }, { status: 400 });
     }
-    if (parsed.data.productUrlTemplate !== undefined) {
-        await service.setValue(MODULE_ID, PRODUCT_URL_TEMPLATE_CONFIG, parsed.data.productUrlTemplate, scope);
-    }
-    if (parsed.data.brandVoice !== undefined) {
-        await service.setValue(MODULE_ID, BRAND_VOICE_CONFIG, parsed.data.brandVoice, scope);
-    }
-    if (parsed.data.referralUrlTemplate !== undefined) {
-        await service.setValue(MODULE_ID, REFERRAL_URL_TEMPLATE_CONFIG, parsed.data.referralUrlTemplate, scope);
-    }
-    if (parsed.data.leadRoutingUserIds !== undefined) {
-        // De-duplicated on the way in: the same rep twice in the pool would halve everybody else's share.
-        await service.setValue(MODULE_ID, LEAD_ROUTING_CONFIG, [...new Set(parsed.data.leadRoutingUserIds)], scope);
-    }
-    if (parsed.data.autoApplySplitWinner !== undefined) {
-        await service.setValue(MODULE_ID, AUTO_APPLY_CONFIG_NAME, parsed.data.autoApplySplitWinner, scope);
-    }
-    if (parsed.data.autoApplySplitWinnerMargin !== undefined) {
-        await service.setValue(MODULE_ID, AUTO_APPLY_MARGIN_CONFIG_NAME, parsed.data.autoApplySplitWinnerMargin, scope);
-    }
-    if (parsed.data.splitWinnerMetric !== undefined) {
-        await service.setValue(MODULE_ID, WINNER_METRIC_CONFIG_NAME, parsed.data.splitWinnerMetric, scope);
-    }
-    if (parsed.data.valueHorizonYears !== undefined) {
-        await service.setValue(MODULE_ID, VALUE_HORIZON_CONFIG_NAME, parsed.data.valueHorizonYears, scope);
-    }
-    if (parsed.data.pauseOnOpenDeal !== undefined) {
-        await service.setValue(MODULE_ID, PAUSE_ON_OPEN_DEAL_CONFIG, parsed.data.pauseOnOpenDeal, scope);
-    }
-    if (parsed.data.attributionConfig !== undefined) {
-        await service.setValue(MODULE_ID, ATTRIBUTION_CONFIG_KEY, readAttributionConfig(parsed.data.attributionConfig), scope);
-    }
-    if (parsed.data.salesReplyAutoPauseConfig !== undefined) {
-        await service.setValue(MODULE_ID, SALES_REPLY_PAUSE_CONFIG_KEY, readSalesReplyPauseConfig(parsed.data.salesReplyAutoPauseConfig), scope);
-    }
-    if (parsed.data.serviceGuardConfig !== undefined) {
-        await service.setValue(MODULE_ID, 'serviceGuardConfig', parsed.data.serviceGuardConfig, scope);
-    }
-    if (parsed.data.enterpriseReview !== undefined) {
-        await service.setValue(MODULE_ID, 'enterpriseReview', parsed.data.enterpriseReview, scope);
-    }
-    if (parsed.data.requireDifferentReviewer !== undefined) {
-        await service.setValue(MODULE_ID, 'requireDifferentReviewer', parsed.data.requireDifferentReviewer, scope);
-    }
-    if (parsed.data.approvalsWorkflowBridge !== undefined) {
-        await service.setValue(MODULE_ID, 'approvalsWorkflowBridge', parsed.data.approvalsWorkflowBridge, scope);
-    }
-    if (parsed.data.unrecordedConsentAllowsSending !== undefined) {
-        await service.setValue(MODULE_ID, UNRECORDED_CONSENT_CONFIG, parsed.data.unrecordedConsentAllowsSending, scope);
-        await service.setValue(MODULE_ID, CONSENT_POLICY_VERSION_CONFIG, CONSENT_POLICY_VERSION, scope);
-        // Saving the answer retires the upgrade banner. The operator has now chosen.
-        await service.setValue(MODULE_ID, CONSENT_POLICY_LEGACY_CONFIG, false, scope);
-    }
-    if (parsed.data.loyaltyTiers !== undefined) {
-        // Stored normalised: the ladder is read on every profile and every tier comparison, and sorting it
-        // once here is cheaper than sorting it on every read — and it makes the stored value inspectable.
-        await service.setValue(MODULE_ID, TIER_CONFIG_NAME, normalizeTierThresholds(parsed.data.loyaltyTiers), scope);
-    }
-    return GET(req);
+    const auth = await getAuthFromRequest(req);
+    if (!auth?.tenantId)
+        return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    const executed = await executeMarketingCommand({
+        req,
+        container: resolved.container,
+        auth,
+        commandId: 'marketing_automation.settings.update',
+        input: parsed.data,
+        resourceKind: 'marketing_automation.settings',
+        operation: 'update',
+    });
+    if ('response' in executed)
+        return executed.response;
+    const response = await GET(req);
+    return commandJsonResponse(await response.json(), 200, executed.logEntry);
 }
 export const openApi = {
     GET: {

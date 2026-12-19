@@ -8,6 +8,7 @@ import { enforceCommandOptimisticLockWithGuards } from "@open-mercato/shared/lib
 import { MarketingProductWatch } from "../../../data/entities.js";
 import { readPathUuid } from "../../shared.js";
 import { findOneWithDecryption } from "@open-mercato/shared/lib/encryption/find";
+import { commandJsonResponse, executeMarketingCommand } from "../../command-route.js";
 /**
  * Stops a watch.
  *
@@ -38,28 +39,19 @@ export async function DELETE(req: Request) {
     if (!id)
         return NextResponse.json({ error: 'Missing id' }, { status: 400 });
     const container = await createRequestContainer();
-    const em = container.resolve<EntityManager>('em');
-    const scope = { tenantId: auth.tenantId, organizationId };
-    const watch = await findOneWithDecryption(em, MarketingProductWatch, { id, ...scope, deletedAt: null }, undefined, scope);
-    if (!watch)
-        return NextResponse.json({ error: 'Not found' }, { status: 404 });
-    try {
-        await enforceCommandOptimisticLockWithGuards(container, {
-            resourceKind: 'marketing_automation.product_watch',
-            resourceId: watch.id,
-            current: watch.updatedAt,
-            expected: undefined,
-            request: req,
-        });
-    }
-    catch (error) {
-        if (error instanceof CrudHttpError)
-            return NextResponse.json(error.body, { status: error.status });
-        throw error;
-    }
-    watch.deletedAt = new Date();
-    await em.flush();
-    return NextResponse.json({ ok: true });
+    const executed = await executeMarketingCommand<{
+        ok: true;
+    }>({
+        req, container, auth,
+        commandId: 'marketing_automation.watches.delete',
+        input: { id },
+        resourceKind: 'marketing_automation.product_watch',
+        resourceId: id,
+        operation: 'delete',
+    });
+    if ('response' in executed)
+        return executed.response;
+    return commandJsonResponse(executed.result, 200, executed.logEntry);
 }
 export const openApi = {
     DELETE: {

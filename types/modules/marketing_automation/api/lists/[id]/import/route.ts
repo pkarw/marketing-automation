@@ -6,6 +6,7 @@ import { organizationScopeRequiredResponse, resolveActiveOrganizationId } from "
 import { createRequestContainer } from "@open-mercato/shared/lib/di/container";
 import { buildRequestCommandContext, commandErrorResponse, readPathUuid } from "../../../shared.js";
 import { planCsvImport } from "../../../../lib/lists/import-plan.js";
+import { commandJsonResponse } from "../../../command-route.js";
 export const metadata = {
     POST: { requireAuth: true, requireFeatures: ['marketing_automation.campaigns.manage'] },
 };
@@ -47,11 +48,11 @@ export async function POST(req: Request) {
     const container = await createRequestContainer();
     const commandBus = container.resolve<CommandBus>('commandBus');
     try {
-        const { result } = await commandBus.execute('marketing_automation.lists.import_csv', {
+        const { result, logEntry } = await commandBus.execute('marketing_automation.lists.import_csv', {
             input: { listId: id, ...parsed.data },
             ctx: buildRequestCommandContext(container, auth, req),
         });
-        return NextResponse.json(result);
+        return commandJsonResponse(result, 200, logEntry);
     }
     catch (error) {
         return commandErrorResponse(error);
