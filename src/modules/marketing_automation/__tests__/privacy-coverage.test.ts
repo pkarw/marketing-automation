@@ -46,7 +46,7 @@ describe('privacy, data-exit and encryption coverage', () => {
     })
     expect(report.violations).toEqual([])
     expect(report.ok).toBe(true)
-    expect(TABLES).toHaveLength(56)
+    expect(TABLES).toHaveLength(69)
 
     const claimed = new Set(privacy.dataClasses.flatMap((entry) => entry.tables))
     const exempt = new Set(Object.keys(privacy.exemptTables ?? {}))
@@ -85,8 +85,10 @@ describe('privacy, data-exit and encryption coverage', () => {
       'marketing_sales_reply_pauses',
       'marketing_quiz_sessions',
       'marketing_loyalty_ledger',
+      'marketing_gdpr_audit_exports',
+      'marketing_ad_sync_connections',
     ])
-    expect(defaultEncryptionMaps).toHaveLength(12)
+    expect(defaultEncryptionMaps).toHaveLength(14)
     for (const table of TABLES) {
       expect(encrypted.has(table) || Boolean(ENCRYPTION_NON_PII_TABLES[table])).toBe(true)
     }

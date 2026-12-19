@@ -6,7 +6,7 @@ import { useT } from '@open-mercato/shared/lib/i18n/context'
 import { listStarterTemplates } from '../../lib/email/starter-templates'
 import type { ColumnLayoutPreset, EmailBlockType } from '../../lib/email/schema'
 
-const BLOCKS: EmailBlockType[] = ['heading', 'text', 'image', 'button', 'product_card', 'coupon_code', 'cart_summary', 'divider', 'social', 'footer']
+const BLOCKS: EmailBlockType[] = ['heading', 'text', 'image', 'button', 'product_card', 'coupon_code', 'cart_summary', 'erp_quote_summary', 'erp_invoice_status', 'erp_shipment_tracking', 'erp_recurring_order', 'erp_catalog_live_sku', 'divider', 'social', 'footer']
 const LAYOUTS: ColumnLayoutPreset[] = ['100', '50-50', '33-67', '67-33', '33-33-33']
 
 export function EmailBlockPalette({

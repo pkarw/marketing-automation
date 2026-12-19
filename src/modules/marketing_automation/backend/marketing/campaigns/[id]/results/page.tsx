@@ -17,6 +17,7 @@ import { useConfirmDialog } from '@open-mercato/ui/backend/confirm-dialog'
 import { useT } from '@open-mercato/shared/lib/i18n/context'
 import { useLockedMarketingMutation } from '../../../../../components/useMarketingMutation'
 import { FunnelChart } from '../../../../../components/FunnelChart.js'
+import { BanditPanel } from '../../../../../components/BanditPanel'
 
 type SplitResult = {
   stepId: string
@@ -757,6 +758,9 @@ export default function CampaignResultsPage({ params }: { params?: { id?: string
             })}
           </div>
         )}
+        <div className="mt-6">
+          <BanditPanel campaignId={campaignId} />
+        </div>
         {ConfirmDialogElement}
       </PageBody>
     </Page>

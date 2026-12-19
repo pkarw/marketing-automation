@@ -7,7 +7,7 @@ var __decorate = (this && this.__decorate) || function (decorators, target, key,
 var __metadata = (this && this.__metadata) || function (k, v) {
     if (typeof Reflect === "object" && typeof Reflect.metadata === "function") return Reflect.metadata(k, v);
 };
-var _a, _b, _c, _d, _e, _f, _g, _h, _j, _k, _l, _m, _o, _p, _q, _r, _s, _t, _u, _v, _w, _x, _y, _z, _0, _1, _2, _3, _4, _5, _6, _7, _8, _9, _10, _11, _12, _13, _14, _15, _16, _17, _18, _19, _20, _21, _22, _23, _24, _25, _26, _27, _28, _29, _30, _31, _32, _33, _34, _35, _36, _37, _38, _39, _40, _41, _42, _43, _44, _45, _46, _47, _48, _49, _50, _51, _52, _53, _54, _55, _56, _57, _58, _59, _60, _61, _62, _63, _64, _65, _66, _67, _68, _69, _70, _71, _72, _73, _74, _75, _76, _77, _78, _79, _80, _81, _82, _83, _84, _85, _86, _87, _88, _89, _90, _91, _92, _93, _94, _95, _96, _97, _98, _99, _100, _101, _102, _103, _104, _105, _106, _107, _108, _109, _110, _111, _112, _113, _114, _115, _116, _117, _118, _119, _120, _121, _122, _123, _124, _125, _126, _127, _128, _129, _130, _131, _132, _133, _134, _135, _136, _137, _138, _139, _140, _141, _142, _143, _144, _145, _146, _147, _148, _149, _150, _151;
+var _a, _b, _c, _d, _e, _f, _g, _h, _j, _k, _l, _m, _o, _p, _q, _r, _s, _t, _u, _v, _w, _x, _y, _z, _0, _1, _2, _3, _4, _5, _6, _7, _8, _9, _10, _11, _12, _13, _14, _15, _16, _17, _18, _19, _20, _21, _22, _23, _24, _25, _26, _27, _28, _29, _30, _31, _32, _33, _34, _35, _36, _37, _38, _39, _40, _41, _42, _43, _44, _45, _46, _47, _48, _49, _50, _51, _52, _53, _54, _55, _56, _57, _58, _59, _60, _61, _62, _63, _64, _65, _66, _67, _68, _69, _70, _71, _72, _73, _74, _75, _76, _77, _78, _79, _80, _81, _82, _83, _84, _85, _86, _87, _88, _89, _90, _91, _92, _93, _94, _95, _96, _97, _98, _99, _100, _101, _102, _103, _104, _105, _106, _107, _108, _109, _110, _111, _112, _113, _114, _115, _116, _117, _118, _119, _120, _121, _122, _123, _124, _125, _126, _127, _128, _129, _130, _131, _132, _133, _134, _135, _136, _137, _138, _139, _140, _141, _142, _143, _144, _145, _146, _147, _148, _149, _150, _151, _152, _153, _154, _155, _156, _157, _158, _159, _160, _161, _162, _163, _164, _165, _166, _167, _168, _169, _170, _171, _172, _173, _174, _175, _176, _177, _178, _179, _180, _181, _182, _183, _184, _185, _186, _187, _188, _189;
 import { OptionalProps } from "@mikro-orm/core";
 import { Entity, Index, PrimaryKey, Property, Unique } from "@mikro-orm/decorators/legacy";
 /**
@@ -3614,3 +3614,874 @@ MarketingFatigueDecision = __decorate([
     Index({ name: 'marketing_fatigue_decisions_subject_idx', properties: ['tenantId', 'organizationId', 'subjectEntityId', 'createdAt'] })
 ], MarketingFatigueDecision);
 export { MarketingFatigueDecision };
+let MarketingInvoiceGuardPolicy = class MarketingInvoiceGuardPolicy {
+    constructor() {
+        this.enabled = false;
+        this.graceDays = 7;
+        this.minAmount = '100';
+        this.entityScope = 'company_and_contacts';
+        this.action = 'pause_until_paid';
+        this.allowQuoteFollowup = false;
+        this.lastSweepCustomers = 0;
+        this.skippedUnlinkedInvoices = 0;
+    }
+};
+__decorate([
+    PrimaryKey({ type: 'uuid', defaultRaw: 'gen_random_uuid()' }),
+    __metadata("design:type", String)
+], MarketingInvoiceGuardPolicy.prototype, "id", void 0);
+__decorate([
+    Property({ name: 'tenant_id', type: 'uuid' }),
+    __metadata("design:type", String)
+], MarketingInvoiceGuardPolicy.prototype, "tenantId", void 0);
+__decorate([
+    Property({ name: 'organization_id', type: 'uuid' }),
+    __metadata("design:type", String)
+], MarketingInvoiceGuardPolicy.prototype, "organizationId", void 0);
+__decorate([
+    Property({ name: 'sales_channel_id', type: 'uuid', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingInvoiceGuardPolicy.prototype, "salesChannelId", void 0);
+__decorate([
+    Property({ type: 'boolean', default: false }),
+    __metadata("design:type", Boolean)
+], MarketingInvoiceGuardPolicy.prototype, "enabled", void 0);
+__decorate([
+    Property({ name: 'grace_days', type: 'int', default: 7 }),
+    __metadata("design:type", Number)
+], MarketingInvoiceGuardPolicy.prototype, "graceDays", void 0);
+__decorate([
+    Property({ name: 'min_amount', type: 'numeric', default: '100' }),
+    __metadata("design:type", String)
+], MarketingInvoiceGuardPolicy.prototype, "minAmount", void 0);
+__decorate([
+    Property({ name: 'entity_scope', type: 'text', default: 'company_and_contacts' }),
+    __metadata("design:type", String)
+], MarketingInvoiceGuardPolicy.prototype, "entityScope", void 0);
+__decorate([
+    Property({ type: 'text', default: 'pause_until_paid' }),
+    __metadata("design:type", String)
+], MarketingInvoiceGuardPolicy.prototype, "action", void 0);
+__decorate([
+    Property({ name: 'allow_quote_followup', type: 'boolean', default: false }),
+    __metadata("design:type", Boolean)
+], MarketingInvoiceGuardPolicy.prototype, "allowQuoteFollowup", void 0);
+__decorate([
+    Property({ name: 'last_swept_at', type: Date, nullable: true }),
+    __metadata("design:type", Object)
+], MarketingInvoiceGuardPolicy.prototype, "lastSweptAt", void 0);
+__decorate([
+    Property({ name: 'last_sweep_customers', type: 'int', default: 0 }),
+    __metadata("design:type", Number)
+], MarketingInvoiceGuardPolicy.prototype, "lastSweepCustomers", void 0);
+__decorate([
+    Property({ name: 'skipped_unlinked_invoices', type: 'int', default: 0 }),
+    __metadata("design:type", Number)
+], MarketingInvoiceGuardPolicy.prototype, "skippedUnlinkedInvoices", void 0);
+__decorate([
+    Property({ name: 'last_sweep_error', type: 'text', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingInvoiceGuardPolicy.prototype, "lastSweepError", void 0);
+__decorate([
+    Property({ name: 'created_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() }),
+    __metadata("design:type", typeof (_153 = typeof Date !== "undefined" && Date) === "function" ? _153 : Object)
+], MarketingInvoiceGuardPolicy.prototype, "createdAt", void 0);
+__decorate([
+    Property({ name: 'updated_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date(), onUpdate: () => new Date() }),
+    __metadata("design:type", typeof (_154 = typeof Date !== "undefined" && Date) === "function" ? _154 : Object)
+], MarketingInvoiceGuardPolicy.prototype, "updatedAt", void 0);
+MarketingInvoiceGuardPolicy = __decorate([
+    Entity({ tableName: 'marketing_invoice_guard_policies' }),
+    Index({ name: 'marketing_invoice_guard_policies_scope_idx', properties: ['tenantId', 'organizationId'] })
+], MarketingInvoiceGuardPolicy);
+export { MarketingInvoiceGuardPolicy };
+let MarketingInvoiceGuardState = class MarketingInvoiceGuardState {
+    constructor() {
+        this.active = false;
+        this.overdueInvoiceCount = 0;
+        this.totalOverdueBaseAmount = '0';
+    }
+};
+__decorate([
+    PrimaryKey({ type: 'uuid', defaultRaw: 'gen_random_uuid()' }),
+    __metadata("design:type", String)
+], MarketingInvoiceGuardState.prototype, "id", void 0);
+__decorate([
+    Property({ name: 'tenant_id', type: 'uuid' }),
+    __metadata("design:type", String)
+], MarketingInvoiceGuardState.prototype, "tenantId", void 0);
+__decorate([
+    Property({ name: 'organization_id', type: 'uuid' }),
+    __metadata("design:type", String)
+], MarketingInvoiceGuardState.prototype, "organizationId", void 0);
+__decorate([
+    Property({ name: 'subject_entity_id', type: 'uuid' }),
+    __metadata("design:type", String)
+], MarketingInvoiceGuardState.prototype, "subjectEntityId", void 0);
+__decorate([
+    Property({ name: 'company_entity_id', type: 'uuid', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingInvoiceGuardState.prototype, "companyEntityId", void 0);
+__decorate([
+    Property({ name: 'sales_channel_id', type: 'uuid', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingInvoiceGuardState.prototype, "salesChannelId", void 0);
+__decorate([
+    Property({ type: 'boolean', default: false }),
+    __metadata("design:type", Boolean)
+], MarketingInvoiceGuardState.prototype, "active", void 0);
+__decorate([
+    Property({ name: 'overdue_invoice_count', type: 'int', default: 0 }),
+    __metadata("design:type", Number)
+], MarketingInvoiceGuardState.prototype, "overdueInvoiceCount", void 0);
+__decorate([
+    Property({ name: 'total_overdue_base_amount', type: 'numeric', default: '0' }),
+    __metadata("design:type", String)
+], MarketingInvoiceGuardState.prototype, "totalOverdueBaseAmount", void 0);
+__decorate([
+    Property({ name: 'invoice_summary', type: 'jsonb', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingInvoiceGuardState.prototype, "invoiceSummary", void 0);
+__decorate([
+    Property({ name: 'last_swept_at', type: Date, nullable: true }),
+    __metadata("design:type", Object)
+], MarketingInvoiceGuardState.prototype, "lastSweptAt", void 0);
+__decorate([
+    Property({ name: 'created_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() }),
+    __metadata("design:type", typeof (_157 = typeof Date !== "undefined" && Date) === "function" ? _157 : Object)
+], MarketingInvoiceGuardState.prototype, "createdAt", void 0);
+__decorate([
+    Property({ name: 'updated_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date(), onUpdate: () => new Date() }),
+    __metadata("design:type", typeof (_158 = typeof Date !== "undefined" && Date) === "function" ? _158 : Object)
+], MarketingInvoiceGuardState.prototype, "updatedAt", void 0);
+MarketingInvoiceGuardState = __decorate([
+    Entity({ tableName: 'marketing_invoice_guard_states' }),
+    Unique({ name: 'marketing_invoice_guard_states_subject_uq', properties: ['tenantId', 'organizationId', 'subjectEntityId'] }),
+    Index({ name: 'marketing_invoice_guard_states_active_idx', properties: ['tenantId', 'organizationId', 'active'] })
+], MarketingInvoiceGuardState);
+export { MarketingInvoiceGuardState };
+let MarketingBanditState = class MarketingBanditState {
+    constructor() {
+        this.goal = 'net_revenue';
+        this.explorationFloor = '0.10';
+        this.minSampleSize = 100;
+        this.minConversions = 15;
+        this.coldStart = true;
+        this.weights = {};
+        this.stats = {};
+    }
+};
+__decorate([
+    PrimaryKey({ type: 'uuid', defaultRaw: 'gen_random_uuid()' }),
+    __metadata("design:type", String)
+], MarketingBanditState.prototype, "id", void 0);
+__decorate([
+    Property({ name: 'tenant_id', type: 'uuid' }),
+    __metadata("design:type", String)
+], MarketingBanditState.prototype, "tenantId", void 0);
+__decorate([
+    Property({ name: 'organization_id', type: 'uuid' }),
+    __metadata("design:type", String)
+], MarketingBanditState.prototype, "organizationId", void 0);
+__decorate([
+    Property({ name: 'campaign_id', type: 'uuid' }),
+    __metadata("design:type", String)
+], MarketingBanditState.prototype, "campaignId", void 0);
+__decorate([
+    Property({ name: 'step_id', type: 'text' }),
+    __metadata("design:type", String)
+], MarketingBanditState.prototype, "stepId", void 0);
+__decorate([
+    Property({ type: 'text', default: 'net_revenue' }),
+    __metadata("design:type", String)
+], MarketingBanditState.prototype, "goal", void 0);
+__decorate([
+    Property({ name: 'exploration_floor', type: 'numeric', default: '0.10' }),
+    __metadata("design:type", String)
+], MarketingBanditState.prototype, "explorationFloor", void 0);
+__decorate([
+    Property({ name: 'min_sample_size', type: 'int', default: 100 }),
+    __metadata("design:type", Number)
+], MarketingBanditState.prototype, "minSampleSize", void 0);
+__decorate([
+    Property({ name: 'min_conversions', type: 'int', default: 15 }),
+    __metadata("design:type", Number)
+], MarketingBanditState.prototype, "minConversions", void 0);
+__decorate([
+    Property({ name: 'locked_winner', type: 'text', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingBanditState.prototype, "lockedWinner", void 0);
+__decorate([
+    Property({ name: 'cold_start', type: 'boolean', default: true }),
+    __metadata("design:type", Boolean)
+], MarketingBanditState.prototype, "coldStart", void 0);
+__decorate([
+    Property({ type: 'jsonb' }),
+    __metadata("design:type", typeof (_159 = typeof Record !== "undefined" && Record) === "function" ? _159 : Object)
+], MarketingBanditState.prototype, "weights", void 0);
+__decorate([
+    Property({ type: 'jsonb' }),
+    __metadata("design:type", typeof (_160 = typeof Record !== "undefined" && Record) === "function" ? _160 : Object)
+], MarketingBanditState.prototype, "stats", void 0);
+__decorate([
+    Property({ name: 'last_recalculated_at', type: Date, nullable: true }),
+    __metadata("design:type", Object)
+], MarketingBanditState.prototype, "lastRecalculatedAt", void 0);
+__decorate([
+    Property({ name: 'created_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() }),
+    __metadata("design:type", typeof (_162 = typeof Date !== "undefined" && Date) === "function" ? _162 : Object)
+], MarketingBanditState.prototype, "createdAt", void 0);
+__decorate([
+    Property({ name: 'updated_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date(), onUpdate: () => new Date() }),
+    __metadata("design:type", typeof (_163 = typeof Date !== "undefined" && Date) === "function" ? _163 : Object)
+], MarketingBanditState.prototype, "updatedAt", void 0);
+MarketingBanditState = __decorate([
+    Entity({ tableName: 'marketing_bandit_states' }),
+    Unique({ name: 'marketing_bandit_states_step_uq', properties: ['tenantId', 'organizationId', 'campaignId', 'stepId'] })
+], MarketingBanditState);
+export { MarketingBanditState };
+let MarketingBanditWeightLog = class MarketingBanditWeightLog {
+    constructor() {
+        this.previousWeights = {};
+        this.nextWeights = {};
+        this.stats = {};
+    }
+};
+__decorate([
+    PrimaryKey({ type: 'uuid', defaultRaw: 'gen_random_uuid()' }),
+    __metadata("design:type", String)
+], MarketingBanditWeightLog.prototype, "id", void 0);
+__decorate([
+    Property({ name: 'tenant_id', type: 'uuid' }),
+    __metadata("design:type", String)
+], MarketingBanditWeightLog.prototype, "tenantId", void 0);
+__decorate([
+    Property({ name: 'organization_id', type: 'uuid' }),
+    __metadata("design:type", String)
+], MarketingBanditWeightLog.prototype, "organizationId", void 0);
+__decorate([
+    Property({ name: 'campaign_id', type: 'uuid' }),
+    __metadata("design:type", String)
+], MarketingBanditWeightLog.prototype, "campaignId", void 0);
+__decorate([
+    Property({ name: 'step_id', type: 'text' }),
+    __metadata("design:type", String)
+], MarketingBanditWeightLog.prototype, "stepId", void 0);
+__decorate([
+    Property({ name: 'previous_weights', type: 'jsonb' }),
+    __metadata("design:type", typeof (_164 = typeof Record !== "undefined" && Record) === "function" ? _164 : Object)
+], MarketingBanditWeightLog.prototype, "previousWeights", void 0);
+__decorate([
+    Property({ name: 'next_weights', type: 'jsonb' }),
+    __metadata("design:type", typeof (_165 = typeof Record !== "undefined" && Record) === "function" ? _165 : Object)
+], MarketingBanditWeightLog.prototype, "nextWeights", void 0);
+__decorate([
+    Property({ type: 'jsonb' }),
+    __metadata("design:type", typeof (_166 = typeof Record !== "undefined" && Record) === "function" ? _166 : Object)
+], MarketingBanditWeightLog.prototype, "stats", void 0);
+__decorate([
+    Property({ name: 'created_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() }),
+    __metadata("design:type", typeof (_167 = typeof Date !== "undefined" && Date) === "function" ? _167 : Object)
+], MarketingBanditWeightLog.prototype, "createdAt", void 0);
+MarketingBanditWeightLog = __decorate([
+    Entity({ tableName: 'marketing_bandit_weight_logs' }),
+    Index({ name: 'marketing_bandit_weight_logs_step_idx', properties: ['tenantId', 'organizationId', 'campaignId', 'stepId', 'createdAt'] })
+], MarketingBanditWeightLog);
+export { MarketingBanditWeightLog };
+let MarketingDomainWarmupPlan = class MarketingDomainWarmupPlan {
+    constructor() {
+        this.status = 'draft';
+        this.dayIndex = 0;
+        this.startPerDay = 200;
+        this.targetPerDay = 20000;
+        this.profile = 'standard';
+        this.bounceBrake = '0.02';
+        this.spamBrake = '0.001';
+        this.prioritizeEngaged = true;
+    }
+};
+__decorate([
+    PrimaryKey({ type: 'uuid', defaultRaw: 'gen_random_uuid()' }),
+    __metadata("design:type", String)
+], MarketingDomainWarmupPlan.prototype, "id", void 0);
+__decorate([
+    Property({ name: 'tenant_id', type: 'uuid' }),
+    __metadata("design:type", String)
+], MarketingDomainWarmupPlan.prototype, "tenantId", void 0);
+__decorate([
+    Property({ name: 'organization_id', type: 'uuid' }),
+    __metadata("design:type", String)
+], MarketingDomainWarmupPlan.prototype, "organizationId", void 0);
+__decorate([
+    Property({ name: 'sales_channel_id', type: 'uuid', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingDomainWarmupPlan.prototype, "salesChannelId", void 0);
+__decorate([
+    Property({ name: 'communication_channel_id', type: 'uuid' }),
+    __metadata("design:type", String)
+], MarketingDomainWarmupPlan.prototype, "communicationChannelId", void 0);
+__decorate([
+    Property({ name: 'channel_label', type: 'text' }),
+    __metadata("design:type", String)
+], MarketingDomainWarmupPlan.prototype, "channelLabel", void 0);
+__decorate([
+    Property({ type: 'text', default: 'draft' }),
+    __metadata("design:type", String)
+], MarketingDomainWarmupPlan.prototype, "status", void 0);
+__decorate([
+    Property({ name: 'day_index', type: 'int', default: 0 }),
+    __metadata("design:type", Number)
+], MarketingDomainWarmupPlan.prototype, "dayIndex", void 0);
+__decorate([
+    Property({ name: 'start_per_day', type: 'int', default: 200 }),
+    __metadata("design:type", Number)
+], MarketingDomainWarmupPlan.prototype, "startPerDay", void 0);
+__decorate([
+    Property({ name: 'target_per_day', type: 'int', default: 20000 }),
+    __metadata("design:type", Number)
+], MarketingDomainWarmupPlan.prototype, "targetPerDay", void 0);
+__decorate([
+    Property({ type: 'text', default: 'standard' }),
+    __metadata("design:type", String)
+], MarketingDomainWarmupPlan.prototype, "profile", void 0);
+__decorate([
+    Property({ name: 'custom_rate', type: 'numeric', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingDomainWarmupPlan.prototype, "customRate", void 0);
+__decorate([
+    Property({ name: 'bounce_brake', type: 'numeric', default: '0.02' }),
+    __metadata("design:type", String)
+], MarketingDomainWarmupPlan.prototype, "bounceBrake", void 0);
+__decorate([
+    Property({ name: 'spam_brake', type: 'numeric', default: '0.001' }),
+    __metadata("design:type", String)
+], MarketingDomainWarmupPlan.prototype, "spamBrake", void 0);
+__decorate([
+    Property({ name: 'prioritize_engaged', type: 'boolean', default: true }),
+    __metadata("design:type", Boolean)
+], MarketingDomainWarmupPlan.prototype, "prioritizeEngaged", void 0);
+__decorate([
+    Property({ name: 'brake_reason', type: 'text', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingDomainWarmupPlan.prototype, "brakeReason", void 0);
+__decorate([
+    Property({ name: 'paused_at', type: Date, nullable: true }),
+    __metadata("design:type", Object)
+], MarketingDomainWarmupPlan.prototype, "pausedAt", void 0);
+__decorate([
+    Property({ name: 'created_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() }),
+    __metadata("design:type", typeof (_169 = typeof Date !== "undefined" && Date) === "function" ? _169 : Object)
+], MarketingDomainWarmupPlan.prototype, "createdAt", void 0);
+__decorate([
+    Property({ name: 'updated_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date(), onUpdate: () => new Date() }),
+    __metadata("design:type", typeof (_170 = typeof Date !== "undefined" && Date) === "function" ? _170 : Object)
+], MarketingDomainWarmupPlan.prototype, "updatedAt", void 0);
+MarketingDomainWarmupPlan = __decorate([
+    Entity({ tableName: 'marketing_domain_warmup_plans' }),
+    Index({ name: 'marketing_domain_warmup_plans_scope_idx', properties: ['tenantId', 'organizationId', 'status'] })
+], MarketingDomainWarmupPlan);
+export { MarketingDomainWarmupPlan };
+let MarketingDomainWarmupDailyLog = class MarketingDomainWarmupDailyLog {
+    constructor() {
+        this.sent = 0;
+        this.hardBounces = 0;
+        this.complaints = 0;
+        this.queued = 0;
+    }
+};
+__decorate([
+    PrimaryKey({ type: 'uuid', defaultRaw: 'gen_random_uuid()' }),
+    __metadata("design:type", String)
+], MarketingDomainWarmupDailyLog.prototype, "id", void 0);
+__decorate([
+    Property({ name: 'tenant_id', type: 'uuid' }),
+    __metadata("design:type", String)
+], MarketingDomainWarmupDailyLog.prototype, "tenantId", void 0);
+__decorate([
+    Property({ name: 'organization_id', type: 'uuid' }),
+    __metadata("design:type", String)
+], MarketingDomainWarmupDailyLog.prototype, "organizationId", void 0);
+__decorate([
+    Property({ name: 'plan_id', type: 'uuid' }),
+    __metadata("design:type", String)
+], MarketingDomainWarmupDailyLog.prototype, "planId", void 0);
+__decorate([
+    Property({ type: 'date' }),
+    __metadata("design:type", String)
+], MarketingDomainWarmupDailyLog.prototype, "day", void 0);
+__decorate([
+    Property({ name: 'daily_limit', type: 'int' }),
+    __metadata("design:type", Number)
+], MarketingDomainWarmupDailyLog.prototype, "dailyLimit", void 0);
+__decorate([
+    Property({ type: 'int', default: 0 }),
+    __metadata("design:type", Number)
+], MarketingDomainWarmupDailyLog.prototype, "sent", void 0);
+__decorate([
+    Property({ name: 'hard_bounces', type: 'int', default: 0 }),
+    __metadata("design:type", Number)
+], MarketingDomainWarmupDailyLog.prototype, "hardBounces", void 0);
+__decorate([
+    Property({ type: 'int', default: 0 }),
+    __metadata("design:type", Number)
+], MarketingDomainWarmupDailyLog.prototype, "complaints", void 0);
+__decorate([
+    Property({ type: 'int', default: 0 }),
+    __metadata("design:type", Number)
+], MarketingDomainWarmupDailyLog.prototype, "queued", void 0);
+__decorate([
+    Property({ name: 'created_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() }),
+    __metadata("design:type", typeof (_171 = typeof Date !== "undefined" && Date) === "function" ? _171 : Object)
+], MarketingDomainWarmupDailyLog.prototype, "createdAt", void 0);
+MarketingDomainWarmupDailyLog = __decorate([
+    Entity({ tableName: 'marketing_domain_warmup_daily_logs' }),
+    Unique({ name: 'marketing_domain_warmup_daily_logs_day_uq', properties: ['planId', 'day'] })
+], MarketingDomainWarmupDailyLog);
+export { MarketingDomainWarmupDailyLog };
+let MarketingSunsetPolicy = class MarketingSunsetPolicy {
+    constructor() {
+        this.enabled = false;
+        this.inactiveDays = 120;
+        this.minCampaigns = 6;
+        this.ignoreAppleMpp = true;
+        this.excludeRecentBuyersDays = 180;
+        this.excludeVip = true;
+        this.excludeOpenDeal = true;
+        this.winbackDays = 14;
+        this.afterWinback = 'suppress';
+        this.lastPreviewCount = 0;
+    }
+};
+__decorate([
+    PrimaryKey({ type: 'uuid', defaultRaw: 'gen_random_uuid()' }),
+    __metadata("design:type", String)
+], MarketingSunsetPolicy.prototype, "id", void 0);
+__decorate([
+    Property({ name: 'tenant_id', type: 'uuid' }),
+    __metadata("design:type", String)
+], MarketingSunsetPolicy.prototype, "tenantId", void 0);
+__decorate([
+    Property({ name: 'organization_id', type: 'uuid' }),
+    __metadata("design:type", String)
+], MarketingSunsetPolicy.prototype, "organizationId", void 0);
+__decorate([
+    Property({ name: 'sales_channel_id', type: 'uuid', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingSunsetPolicy.prototype, "salesChannelId", void 0);
+__decorate([
+    Property({ type: 'boolean', default: false }),
+    __metadata("design:type", Boolean)
+], MarketingSunsetPolicy.prototype, "enabled", void 0);
+__decorate([
+    Property({ name: 'inactive_days', type: 'int', default: 120 }),
+    __metadata("design:type", Number)
+], MarketingSunsetPolicy.prototype, "inactiveDays", void 0);
+__decorate([
+    Property({ name: 'min_campaigns', type: 'int', default: 6 }),
+    __metadata("design:type", Number)
+], MarketingSunsetPolicy.prototype, "minCampaigns", void 0);
+__decorate([
+    Property({ name: 'ignore_apple_mpp', type: 'boolean', default: true }),
+    __metadata("design:type", Boolean)
+], MarketingSunsetPolicy.prototype, "ignoreAppleMpp", void 0);
+__decorate([
+    Property({ name: 'exclude_recent_buyers_days', type: 'int', default: 180 }),
+    __metadata("design:type", Number)
+], MarketingSunsetPolicy.prototype, "excludeRecentBuyersDays", void 0);
+__decorate([
+    Property({ name: 'exclude_vip', type: 'boolean', default: true }),
+    __metadata("design:type", Boolean)
+], MarketingSunsetPolicy.prototype, "excludeVip", void 0);
+__decorate([
+    Property({ name: 'exclude_open_deal', type: 'boolean', default: true }),
+    __metadata("design:type", Boolean)
+], MarketingSunsetPolicy.prototype, "excludeOpenDeal", void 0);
+__decorate([
+    Property({ name: 'winback_campaign_id', type: 'uuid', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingSunsetPolicy.prototype, "winbackCampaignId", void 0);
+__decorate([
+    Property({ name: 'winback_days', type: 'int', default: 14 }),
+    __metadata("design:type", Number)
+], MarketingSunsetPolicy.prototype, "winbackDays", void 0);
+__decorate([
+    Property({ name: 'after_winback', type: 'text', default: 'suppress' }),
+    __metadata("design:type", String)
+], MarketingSunsetPolicy.prototype, "afterWinback", void 0);
+__decorate([
+    Property({ name: 'last_preview_count', type: 'int', default: 0 }),
+    __metadata("design:type", Number)
+], MarketingSunsetPolicy.prototype, "lastPreviewCount", void 0);
+__decorate([
+    Property({ name: 'created_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() }),
+    __metadata("design:type", typeof (_172 = typeof Date !== "undefined" && Date) === "function" ? _172 : Object)
+], MarketingSunsetPolicy.prototype, "createdAt", void 0);
+__decorate([
+    Property({ name: 'updated_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date(), onUpdate: () => new Date() }),
+    __metadata("design:type", typeof (_173 = typeof Date !== "undefined" && Date) === "function" ? _173 : Object)
+], MarketingSunsetPolicy.prototype, "updatedAt", void 0);
+MarketingSunsetPolicy = __decorate([
+    Entity({ tableName: 'marketing_sunset_policies' }),
+    Index({ name: 'marketing_sunset_policies_scope_idx', properties: ['tenantId', 'organizationId'] })
+], MarketingSunsetPolicy);
+export { MarketingSunsetPolicy };
+let MarketingSunsetState = class MarketingSunsetState {
+    constructor() {
+        this.status = 'watching';
+    }
+};
+__decorate([
+    PrimaryKey({ type: 'uuid', defaultRaw: 'gen_random_uuid()' }),
+    __metadata("design:type", String)
+], MarketingSunsetState.prototype, "id", void 0);
+__decorate([
+    Property({ name: 'tenant_id', type: 'uuid' }),
+    __metadata("design:type", String)
+], MarketingSunsetState.prototype, "tenantId", void 0);
+__decorate([
+    Property({ name: 'organization_id', type: 'uuid' }),
+    __metadata("design:type", String)
+], MarketingSunsetState.prototype, "organizationId", void 0);
+__decorate([
+    Property({ name: 'subject_entity_id', type: 'uuid' }),
+    __metadata("design:type", String)
+], MarketingSunsetState.prototype, "subjectEntityId", void 0);
+__decorate([
+    Property({ type: 'text', default: 'watching' }),
+    __metadata("design:type", String)
+], MarketingSunsetState.prototype, "status", void 0);
+__decorate([
+    Property({ name: 'winback_started_at', type: Date, nullable: true }),
+    __metadata("design:type", Object)
+], MarketingSunsetState.prototype, "winbackStartedAt", void 0);
+__decorate([
+    Property({ name: 'created_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() }),
+    __metadata("design:type", typeof (_175 = typeof Date !== "undefined" && Date) === "function" ? _175 : Object)
+], MarketingSunsetState.prototype, "createdAt", void 0);
+__decorate([
+    Property({ name: 'updated_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date(), onUpdate: () => new Date() }),
+    __metadata("design:type", typeof (_176 = typeof Date !== "undefined" && Date) === "function" ? _176 : Object)
+], MarketingSunsetState.prototype, "updatedAt", void 0);
+MarketingSunsetState = __decorate([
+    Entity({ tableName: 'marketing_sunset_states' }),
+    Unique({ name: 'marketing_sunset_states_subject_uq', properties: ['tenantId', 'organizationId', 'subjectEntityId'] })
+], MarketingSunsetState);
+export { MarketingSunsetState };
+let MarketingGdprAuditExport = class MarketingGdprAuditExport {
+    constructor() {
+        this.scopeKind = 'subject';
+        this.format = 'zip';
+        this.payload = {};
+    }
+};
+__decorate([
+    PrimaryKey({ type: 'uuid', defaultRaw: 'gen_random_uuid()' }),
+    __metadata("design:type", String)
+], MarketingGdprAuditExport.prototype, "id", void 0);
+__decorate([
+    Property({ name: 'tenant_id', type: 'uuid' }),
+    __metadata("design:type", String)
+], MarketingGdprAuditExport.prototype, "tenantId", void 0);
+__decorate([
+    Property({ name: 'organization_id', type: 'uuid' }),
+    __metadata("design:type", String)
+], MarketingGdprAuditExport.prototype, "organizationId", void 0);
+__decorate([
+    Property({ name: 'scope_kind', type: 'text' }),
+    __metadata("design:type", String)
+], MarketingGdprAuditExport.prototype, "scopeKind", void 0);
+__decorate([
+    Property({ name: 'subject_entity_id', type: 'uuid', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingGdprAuditExport.prototype, "subjectEntityId", void 0);
+__decorate([
+    Property({ name: 'period_from', type: Date, nullable: true }),
+    __metadata("design:type", Object)
+], MarketingGdprAuditExport.prototype, "periodFrom", void 0);
+__decorate([
+    Property({ name: 'period_to', type: Date, nullable: true }),
+    __metadata("design:type", Object)
+], MarketingGdprAuditExport.prototype, "periodTo", void 0);
+__decorate([
+    Property({ type: 'text' }),
+    __metadata("design:type", String)
+], MarketingGdprAuditExport.prototype, "format", void 0);
+__decorate([
+    Property({ name: 'file_sha256', type: 'text' }),
+    __metadata("design:type", String)
+], MarketingGdprAuditExport.prototype, "fileSha256", void 0);
+__decorate([
+    Property({ type: 'jsonb' }),
+    __metadata("design:type", typeof (_179 = typeof Record !== "undefined" && Record) === "function" ? _179 : Object)
+], MarketingGdprAuditExport.prototype, "payload", void 0);
+__decorate([
+    Property({ name: 'generated_by', type: 'uuid', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingGdprAuditExport.prototype, "generatedBy", void 0);
+__decorate([
+    Property({ name: 'created_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() }),
+    __metadata("design:type", typeof (_180 = typeof Date !== "undefined" && Date) === "function" ? _180 : Object)
+], MarketingGdprAuditExport.prototype, "createdAt", void 0);
+MarketingGdprAuditExport = __decorate([
+    Entity({ tableName: 'marketing_gdpr_audit_exports' }),
+    Index({ name: 'marketing_gdpr_audit_exports_scope_idx', properties: ['tenantId', 'organizationId', 'createdAt'] })
+], MarketingGdprAuditExport);
+export { MarketingGdprAuditExport };
+let MarketingAdSyncConnection = class MarketingAdSyncConnection {
+    constructor() {
+        this.status = 'disconnected';
+    }
+};
+__decorate([
+    PrimaryKey({ type: 'uuid', defaultRaw: 'gen_random_uuid()' }),
+    __metadata("design:type", String)
+], MarketingAdSyncConnection.prototype, "id", void 0);
+__decorate([
+    Property({ name: 'tenant_id', type: 'uuid' }),
+    __metadata("design:type", String)
+], MarketingAdSyncConnection.prototype, "tenantId", void 0);
+__decorate([
+    Property({ name: 'organization_id', type: 'uuid' }),
+    __metadata("design:type", String)
+], MarketingAdSyncConnection.prototype, "organizationId", void 0);
+__decorate([
+    Property({ type: 'text' }),
+    __metadata("design:type", String)
+], MarketingAdSyncConnection.prototype, "platform", void 0);
+__decorate([
+    Property({ type: 'text', default: 'disconnected' }),
+    __metadata("design:type", String)
+], MarketingAdSyncConnection.prototype, "status", void 0);
+__decorate([
+    Property({ name: 'account_label', type: 'text', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingAdSyncConnection.prototype, "accountLabel", void 0);
+__decorate([
+    Property({ name: 'account_external_id', type: 'text', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingAdSyncConnection.prototype, "accountExternalId", void 0);
+__decorate([
+    Property({ name: 'token_expires_at', type: Date, nullable: true }),
+    __metadata("design:type", Object)
+], MarketingAdSyncConnection.prototype, "tokenExpiresAt", void 0);
+__decorate([
+    Property({ name: 'last_error', type: 'text', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingAdSyncConnection.prototype, "lastError", void 0);
+__decorate([
+    Property({ name: 'webhook_url', type: 'text', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingAdSyncConnection.prototype, "webhookUrl", void 0);
+__decorate([
+    Property({ name: 'webhook_secret', type: 'text', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingAdSyncConnection.prototype, "webhookSecret", void 0);
+__decorate([
+    Property({ name: 'created_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() }),
+    __metadata("design:type", typeof (_182 = typeof Date !== "undefined" && Date) === "function" ? _182 : Object)
+], MarketingAdSyncConnection.prototype, "createdAt", void 0);
+__decorate([
+    Property({ name: 'updated_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date(), onUpdate: () => new Date() }),
+    __metadata("design:type", typeof (_183 = typeof Date !== "undefined" && Date) === "function" ? _183 : Object)
+], MarketingAdSyncConnection.prototype, "updatedAt", void 0);
+MarketingAdSyncConnection = __decorate([
+    Entity({ tableName: 'marketing_ad_sync_connections' }),
+    Unique({ name: 'marketing_ad_sync_connections_platform_uq', properties: ['tenantId', 'organizationId', 'platform'] })
+], MarketingAdSyncConnection);
+export { MarketingAdSyncConnection };
+let MarketingAdSyncRule = class MarketingAdSyncRule {
+    constructor() {
+        this.status = 'draft';
+        this.excludeRecentBuyers = true;
+        this.excludeRecentBuyerDays = 14;
+        this.excludeHoldout = true;
+        this.excludeDebtors = false;
+        this.frequency = '6h';
+    }
+};
+__decorate([
+    PrimaryKey({ type: 'uuid', defaultRaw: 'gen_random_uuid()' }),
+    __metadata("design:type", String)
+], MarketingAdSyncRule.prototype, "id", void 0);
+__decorate([
+    Property({ name: 'tenant_id', type: 'uuid' }),
+    __metadata("design:type", String)
+], MarketingAdSyncRule.prototype, "tenantId", void 0);
+__decorate([
+    Property({ name: 'organization_id', type: 'uuid' }),
+    __metadata("design:type", String)
+], MarketingAdSyncRule.prototype, "organizationId", void 0);
+__decorate([
+    Property({ name: 'sales_channel_id', type: 'uuid', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingAdSyncRule.prototype, "salesChannelId", void 0);
+__decorate([
+    Property({ name: 'segment_id', type: 'uuid', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingAdSyncRule.prototype, "segmentId", void 0);
+__decorate([
+    Property({ name: 'static_list_id', type: 'uuid', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingAdSyncRule.prototype, "staticListId", void 0);
+__decorate([
+    Property({ name: 'holdout_group_id', type: 'uuid', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingAdSyncRule.prototype, "holdoutGroupId", void 0);
+__decorate([
+    Property({ type: 'text' }),
+    __metadata("design:type", String)
+], MarketingAdSyncRule.prototype, "platform", void 0);
+__decorate([
+    Property({ type: 'text' }),
+    __metadata("design:type", String)
+], MarketingAdSyncRule.prototype, "mode", void 0);
+__decorate([
+    Property({ name: 'audience_external_id', type: 'text', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingAdSyncRule.prototype, "audienceExternalId", void 0);
+__decorate([
+    Property({ name: 'audience_label', type: 'text', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingAdSyncRule.prototype, "audienceLabel", void 0);
+__decorate([
+    Property({ type: 'text', default: 'draft' }),
+    __metadata("design:type", String)
+], MarketingAdSyncRule.prototype, "status", void 0);
+__decorate([
+    Property({ name: 'exclude_recent_buyers', type: 'boolean', default: true }),
+    __metadata("design:type", Boolean)
+], MarketingAdSyncRule.prototype, "excludeRecentBuyers", void 0);
+__decorate([
+    Property({ name: 'exclude_recent_buyer_days', type: 'int', default: 14 }),
+    __metadata("design:type", Number)
+], MarketingAdSyncRule.prototype, "excludeRecentBuyerDays", void 0);
+__decorate([
+    Property({ name: 'exclude_holdout', type: 'boolean', default: true }),
+    __metadata("design:type", Boolean)
+], MarketingAdSyncRule.prototype, "excludeHoldout", void 0);
+__decorate([
+    Property({ name: 'exclude_debtors', type: 'boolean', default: false }),
+    __metadata("design:type", Boolean)
+], MarketingAdSyncRule.prototype, "excludeDebtors", void 0);
+__decorate([
+    Property({ type: 'text', default: '6h' }),
+    __metadata("design:type", String)
+], MarketingAdSyncRule.prototype, "frequency", void 0);
+__decorate([
+    Property({ name: 'last_run_at', type: Date, nullable: true }),
+    __metadata("design:type", Object)
+], MarketingAdSyncRule.prototype, "lastRunAt", void 0);
+__decorate([
+    Property({ name: 'last_match_rate', type: 'numeric', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingAdSyncRule.prototype, "lastMatchRate", void 0);
+__decorate([
+    Property({ name: 'created_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() }),
+    __metadata("design:type", typeof (_185 = typeof Date !== "undefined" && Date) === "function" ? _185 : Object)
+], MarketingAdSyncRule.prototype, "createdAt", void 0);
+__decorate([
+    Property({ name: 'updated_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date(), onUpdate: () => new Date() }),
+    __metadata("design:type", typeof (_186 = typeof Date !== "undefined" && Date) === "function" ? _186 : Object)
+], MarketingAdSyncRule.prototype, "updatedAt", void 0);
+MarketingAdSyncRule = __decorate([
+    Entity({ tableName: 'marketing_ad_sync_rules' }),
+    Index({ name: 'marketing_ad_sync_rules_scope_idx', properties: ['tenantId', 'organizationId', 'status'] })
+], MarketingAdSyncRule);
+export { MarketingAdSyncRule };
+let MarketingAdSyncMembership = class MarketingAdSyncMembership {
+};
+__decorate([
+    PrimaryKey({ type: 'uuid', defaultRaw: 'gen_random_uuid()' }),
+    __metadata("design:type", String)
+], MarketingAdSyncMembership.prototype, "id", void 0);
+__decorate([
+    Property({ name: 'tenant_id', type: 'uuid' }),
+    __metadata("design:type", String)
+], MarketingAdSyncMembership.prototype, "tenantId", void 0);
+__decorate([
+    Property({ name: 'organization_id', type: 'uuid' }),
+    __metadata("design:type", String)
+], MarketingAdSyncMembership.prototype, "organizationId", void 0);
+__decorate([
+    Property({ name: 'rule_id', type: 'uuid' }),
+    __metadata("design:type", String)
+], MarketingAdSyncMembership.prototype, "ruleId", void 0);
+__decorate([
+    Property({ name: 'subject_entity_id', type: 'uuid', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingAdSyncMembership.prototype, "subjectEntityId", void 0);
+__decorate([
+    Property({ name: 'identifier_hash', type: 'text' }),
+    __metadata("design:type", String)
+], MarketingAdSyncMembership.prototype, "identifierHash", void 0);
+__decorate([
+    Property({ name: 'created_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() }),
+    __metadata("design:type", typeof (_187 = typeof Date !== "undefined" && Date) === "function" ? _187 : Object)
+], MarketingAdSyncMembership.prototype, "createdAt", void 0);
+__decorate([
+    Property({ name: 'updated_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date(), onUpdate: () => new Date() }),
+    __metadata("design:type", typeof (_188 = typeof Date !== "undefined" && Date) === "function" ? _188 : Object)
+], MarketingAdSyncMembership.prototype, "updatedAt", void 0);
+MarketingAdSyncMembership = __decorate([
+    Entity({ tableName: 'marketing_ad_sync_memberships' }),
+    Unique({ name: 'marketing_ad_sync_memberships_hash_uq', properties: ['ruleId', 'identifierHash'] }),
+    Index({ name: 'marketing_ad_sync_memberships_subject_idx', properties: ['tenantId', 'organizationId', 'subjectEntityId'] })
+], MarketingAdSyncMembership);
+export { MarketingAdSyncMembership };
+let MarketingAdSyncRun = class MarketingAdSyncRun {
+    constructor() {
+        this.status = 'ok';
+        this.addedCount = 0;
+        this.removedCount = 0;
+        this.filteredCount = 0;
+    }
+};
+__decorate([
+    PrimaryKey({ type: 'uuid', defaultRaw: 'gen_random_uuid()' }),
+    __metadata("design:type", String)
+], MarketingAdSyncRun.prototype, "id", void 0);
+__decorate([
+    Property({ name: 'tenant_id', type: 'uuid' }),
+    __metadata("design:type", String)
+], MarketingAdSyncRun.prototype, "tenantId", void 0);
+__decorate([
+    Property({ name: 'organization_id', type: 'uuid' }),
+    __metadata("design:type", String)
+], MarketingAdSyncRun.prototype, "organizationId", void 0);
+__decorate([
+    Property({ name: 'rule_id', type: 'uuid' }),
+    __metadata("design:type", String)
+], MarketingAdSyncRun.prototype, "ruleId", void 0);
+__decorate([
+    Property({ type: 'text', default: 'ok' }),
+    __metadata("design:type", String)
+], MarketingAdSyncRun.prototype, "status", void 0);
+__decorate([
+    Property({ name: 'added_count', type: 'int', default: 0 }),
+    __metadata("design:type", Number)
+], MarketingAdSyncRun.prototype, "addedCount", void 0);
+__decorate([
+    Property({ name: 'removed_count', type: 'int', default: 0 }),
+    __metadata("design:type", Number)
+], MarketingAdSyncRun.prototype, "removedCount", void 0);
+__decorate([
+    Property({ name: 'filtered_count', type: 'int', default: 0 }),
+    __metadata("design:type", Number)
+], MarketingAdSyncRun.prototype, "filteredCount", void 0);
+__decorate([
+    Property({ name: 'match_rate', type: 'numeric', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingAdSyncRun.prototype, "matchRate", void 0);
+__decorate([
+    Property({ type: 'text', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingAdSyncRun.prototype, "error", void 0);
+__decorate([
+    Property({ name: 'created_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() }),
+    __metadata("design:type", typeof (_189 = typeof Date !== "undefined" && Date) === "function" ? _189 : Object)
+], MarketingAdSyncRun.prototype, "createdAt", void 0);
+MarketingAdSyncRun = __decorate([
+    Entity({ tableName: 'marketing_ad_sync_runs' }),
+    Index({ name: 'marketing_ad_sync_runs_rule_idx', properties: ['tenantId', 'organizationId', 'ruleId', 'createdAt'] })
+], MarketingAdSyncRun);
+export { MarketingAdSyncRun };

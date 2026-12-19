@@ -38,6 +38,11 @@ export const SALES_ORDER_LINES = 'sales_order_lines';
 export const SALES_CHANNELS = 'sales_channels';
 export const SALES_INVOICES = 'sales_invoices';
 export const SALES_PAYMENTS = 'sales_payments';
+export const SALES_QUOTES = 'sales_quotes';
+export const SALES_QUOTE_LINES = 'sales_quote_lines';
+export const SALES_SHIPMENTS = 'sales_shipments';
+export const SALES_ORDER_RECURRENCES = 'sales_order_recurrences';
+export const SALES_CREDIT_MEMOS = 'sales_credit_memos';
 /**
  * `catalog` — the only purchase fact read live rather than from the order's snapshot.
  *

@@ -4,7 +4,7 @@ import * as React from "react";
 import { Button } from "@open-mercato/ui/primitives/button";
 import { useT } from "@open-mercato/shared/lib/i18n/context";
 import { listStarterTemplates } from "../../lib/email/starter-templates.js";
-const BLOCKS = ['heading', 'text', 'image', 'button', 'product_card', 'coupon_code', 'cart_summary', 'divider', 'social', 'footer'];
+const BLOCKS = ['heading', 'text', 'image', 'button', 'product_card', 'coupon_code', 'cart_summary', 'erp_quote_summary', 'erp_invoice_status', 'erp_shipment_tracking', 'erp_recurring_order', 'erp_catalog_live_sku', 'divider', 'social', 'footer'];
 const LAYOUTS = ['100', '50-50', '33-67', '67-33', '33-33-33'];
 export function EmailBlockPalette({ onAddBlock, onAddSection, onUseStarter, }) {
     const t = useT();

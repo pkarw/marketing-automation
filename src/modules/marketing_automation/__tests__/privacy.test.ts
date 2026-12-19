@@ -192,7 +192,7 @@ describe('marketing_automation privacy', () => {
     expect(send.subjectEntityId).toBeNull()
     expect(send.suppressionReason).toBeNull()
     expect(sendEvent.linkUrl).toBeNull()
-    expect(em.nativeDelete).toHaveBeenCalledTimes(6)
+    expect(em.nativeDelete).toHaveBeenCalledTimes(10)
     expect(em.flush).toHaveBeenCalledTimes(1)
   })
 })

@@ -66,6 +66,14 @@ export const defaultEncryptionMaps = [
         entityId: 'marketing_automation:marketing_loyalty_ledger',
         fields: [{ field: 'reason' }],
     },
+    {
+        entityId: 'marketing_automation:marketing_gdpr_audit_export',
+        fields: [{ field: 'payload' }],
+    },
+    {
+        entityId: 'marketing_automation:marketing_ad_sync_connection',
+        fields: [{ field: 'webhook_secret' }, { field: 'last_error' }],
+    },
 ];
 export const ENCRYPTION_NON_PII_TABLES = {
     marketing_campaigns: 'Authored campaign definitions; no customer free text.',
@@ -112,5 +120,16 @@ export const ENCRYPTION_NON_PII_TABLES = {
     marketing_growth_recommendations: 'Organization-level anomaly briefings.',
     marketing_fatigue_policies: 'Frequency governance configuration.',
     marketing_fatigue_decisions: 'Cap decisions keyed to a subject UUID.',
+    marketing_invoice_guard_policies: 'Invoice guard configuration.',
+    marketing_invoice_guard_states: 'Overdue flags keyed to a subject UUID.',
+    marketing_bandit_states: 'Aggregate Thompson Sampling weights.',
+    marketing_bandit_weight_logs: 'Aggregate weight reallocation history.',
+    marketing_domain_warmup_plans: 'Warmup configuration and channel labels.',
+    marketing_domain_warmup_daily_logs: 'Daily warmup counters.',
+    marketing_sunset_policies: 'Sunset policy configuration.',
+    marketing_sunset_states: 'Sunset progress keyed to a subject UUID.',
+    marketing_ad_sync_rules: 'Audience sync rule configuration.',
+    marketing_ad_sync_memberships: 'SHA-256 identifier hashes used for delta sync.',
+    marketing_ad_sync_runs: 'Delta-sync run counters.',
 };
 export default defaultEncryptionMaps;

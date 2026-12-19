@@ -53,6 +53,11 @@ export const campaignSendPolicySchema = z.object({
     serviceGuard: z.boolean().optional(),
     serviceGuardHoldDays: z.number().int().positive().max(90).optional(),
     serviceGuardBehavior: z.enum(['hold', 'skip', 'exit']).optional(),
+    invoiceGuard: z.boolean().optional(),
+    invoiceGuardBypass: z.boolean().optional(),
+    invoiceGuardHoldDays: z.number().int().positive().max(90).optional(),
+    invoiceGuardBehavior: z.enum(['hold', 'skip', 'exit']).optional(),
+    invoiceGuardAction: z.enum(['pause_until_paid', 'skip_step', 'exit_journey']).optional(),
 }).superRefine((policy, ctx) => {
     /**
      * An authored hour inside the campaign's OWN quiet window is refused at save time.

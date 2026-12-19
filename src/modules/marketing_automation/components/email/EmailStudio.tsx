@@ -34,6 +34,9 @@ import { useMarketingCapabilities } from './useMarketingCapabilities'
 import { PreviewFrame } from './PreviewFrame'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@open-mercato/ui/primitives/select'
 import type { VisibilityPersona } from '../../lib/engine/visibility'
+import type { ErpPreviewResult } from './ErpBlockPreview'
+
+const ERP_KINDS = ['erp_quote_summary', 'erp_invoice_status', 'erp_shipment_tracking', 'erp_recurring_order', 'erp_catalog_live_sku'] as const
 
 export function EmailStudio({
   document,
@@ -71,6 +74,8 @@ export function EmailStudio({
   const [customerId, setCustomerId] = React.useState('')
   const [personaKey, setPersonaKey] = React.useState('all')
   const [showHidden, setShowHidden] = React.useState(false)
+  const [erpMode, setErpMode] = React.useState<'sample' | 'fallback' | 'live'>('sample')
+  const [erpPreviewByKind, setErpPreviewByKind] = React.useState<Record<string, ErpPreviewResult | null>>({})
   const persona: VisibilityPersona | null = personaKey === 'all' ? null : personaKey === 'vip-pl'
     ? { customerGroups: ['Hurtownicy VIP'], locale: 'pl', rfm: 'Champions' }
     : { locale: personaKey }
@@ -137,6 +142,23 @@ export function EmailStudio({
     }, 400)
     return () => window.clearTimeout(handle)
   }, [document, locale, customerId, campaignId, variantId, copy.preheader])
+
+  React.useEffect(() => {
+    let cancelled = false
+    const simulator = erpMode
+    const customer = erpMode === 'live' ? (customerId || null) : null
+    void Promise.all(ERP_KINDS.map(async (kind) => {
+      const result = await apiCall<ErpPreviewResult>('/api/marketing_automation/erp/preview', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ kind, customerId: customer, simulator }),
+      })
+      return [kind, result.ok && result.result ? result.result : { data: null, fallback: true }] as const
+    })).then((entries) => {
+      if (!cancelled) setErpPreviewByKind(Object.fromEntries(entries))
+    })
+    return () => { cancelled = true }
+  }, [erpMode, customerId])
 
   const confirmMode = () => {
     if (!pendingMode) return
@@ -253,6 +275,9 @@ export function EmailStudio({
             onRemoveSection={(sectionId) => writeSections(copy.sections.filter((section) => section.id !== sectionId))}
             persona={persona}
             showHidden={showHidden}
+            erpMode={erpMode}
+            onErpMode={setErpMode}
+            erpPreviewByKind={erpPreviewByKind}
           />
           <EmailBlockInspector
             block={selected}

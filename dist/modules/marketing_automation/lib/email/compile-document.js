@@ -2,6 +2,7 @@ import { escapeText } from "../html-escape.js";
 import { DEFAULT_BRAND_KIT } from "./schema.js";
 import { blockVisibleFor } from "../engine/visibility.js";
 import { SAMPLE_CART_LINES } from "../engine/cart-summary.js";
+import { SAMPLE_ERP_CATALOG, SAMPLE_ERP_INVOICE, SAMPLE_ERP_QUOTE, SAMPLE_ERP_RECURRING, SAMPLE_ERP_SHIPMENT, } from "../engine/erp-content.js";
 /**
  * Table HTML for one block document.
  *
@@ -203,6 +204,39 @@ function renderBlock(block, kit, warnings, input) {
             const href = safeHref(block.ctaUrl);
             const cta = block.showCta && href ? `<p style="margin:12px 0 0;text-align:center;"><a href="${escapeText(href)}" style="display:inline-block;background:${safeColor(kit.colors.primary, '#111827')};color:#ffffff;text-decoration:none;border-radius:${kit.buttonStyle.borderRadiusPx}px;padding:${buttonPadding(kit)};">${escapePreservingPlaceholders(block.ctaLabel)}</a></p>` : '';
             return wrap(`<p style="margin:0 0 8px;font-weight:700;">Your cart is waiting</p><table role="presentation" width="100%" cellpadding="0" cellspacing="0">${rows}</table>${moreLine}${total}${cta}`);
+        }
+        case 'erp_quote_summary': {
+            const quote = input?.erp?.simulator === 'fallback' ? null : (input?.erp?.quote ?? SAMPLE_ERP_QUOTE);
+            if (!quote)
+                return block.fallbackMode === 'fallback' && block.fallbackText ? wrap(`<p>${escapeText(block.fallbackText)}</p>`) : '';
+            const lines = block.showLines ? quote.lines.slice(0, block.maxLines).map((line) => `<tr><td>${escapeText(line.title)}</td><td>${line.quantity}</td><td>${escapeText(line.amount)}</td></tr>`).join('') : '';
+            const totals = block.showTotals ? `<p>Net ${escapeText(quote.netTotal)} ${escapeText(quote.currencyCode)}</p>` : '';
+            const cta = block.showAcceptCta && quote.acceptUrl ? `<p><a href="${escapeText(quote.acceptUrl)}">Accept quote</a></p>` : '';
+            return wrap(`<p><strong>${escapeText(quote.quoteNumber)}</strong>${quote.validUntil ? ` · ${escapeText(quote.validUntil)}` : ''}</p>${lines ? `<table>${lines}</table>` : ''}${totals}${cta}`);
+        }
+        case 'erp_invoice_status': {
+            const invoice = input?.erp?.simulator === 'fallback' ? null : (input?.erp?.invoice ?? SAMPLE_ERP_INVOICE);
+            if (!invoice)
+                return block.fallbackMode === 'fallback' && block.fallbackText ? wrap(`<p>${escapeText(block.fallbackText)}</p>`) : '';
+            return wrap(`<p><strong>${escapeText(invoice.invoiceNumber)}</strong></p><p>${escapeText(invoice.outstanding)} ${escapeText(invoice.currencyCode)}</p><p>${invoice.overdue ? 'Overdue' : 'Due'} ${escapeText(invoice.dueDate ?? '')}</p>`);
+        }
+        case 'erp_shipment_tracking': {
+            const shipment = input?.erp?.simulator === 'fallback' ? null : (input?.erp?.shipment ?? SAMPLE_ERP_SHIPMENT);
+            if (!shipment)
+                return block.fallbackMode === 'fallback' && block.fallbackText ? wrap(`<p>${escapeText(block.fallbackText)}</p>`) : '';
+            return wrap(`<p>${escapeText(shipment.carrier)} · ${escapeText(shipment.status)}</p><p>${escapeText(shipment.trackingNumber ?? '')}</p>`);
+        }
+        case 'erp_recurring_order': {
+            const recurring = input?.erp?.simulator === 'fallback' ? null : (input?.erp?.recurring ?? SAMPLE_ERP_RECURRING);
+            if (!recurring)
+                return block.fallbackMode === 'fallback' && block.fallbackText ? wrap(`<p>${escapeText(block.fallbackText)}</p>`) : '';
+            return wrap(`<p>${escapeText(recurring.nextInvoiceOn)} · ${escapeText(recurring.frequency)}</p><p>${escapeText(recurring.amount)} ${escapeText(recurring.currencyCode)}</p>`);
+        }
+        case 'erp_catalog_live_sku': {
+            const catalog = input?.erp?.simulator === 'fallback' ? null : (input?.erp?.catalog ?? SAMPLE_ERP_CATALOG);
+            if (!catalog)
+                return block.fallbackMode === 'fallback' && block.fallbackText ? wrap(`<p>${escapeText(block.fallbackText)}</p>`) : '';
+            return wrap(`<p><strong>${escapeText(catalog.title)}</strong></p><p>${escapeText(catalog.price)}</p><p>${escapeText(catalog.availability)}</p>`);
         }
         case 'divider':
             return wrap(`<hr style="border:0;border-top:1px solid ${safeColor(kit.colors.secondary, '#e5e7eb')};margin:0;">`);

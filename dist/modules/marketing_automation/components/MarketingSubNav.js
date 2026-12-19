@@ -40,6 +40,7 @@ export const AUDIENCE_TABS = [
     { href: '/backend/marketing/lists', labelKey: 'marketing_automation.nav.tab.lists', fallback: 'Static lists', match: ['/backend/marketing/lists'] },
     { href: '/backend/marketing/score-rules', labelKey: 'marketing_automation.nav.tab.scoring', fallback: 'Scoring and tiers' },
     { href: '/backend/marketing/consents', labelKey: 'marketing_automation.nav.tab.consents', fallback: 'Consent and suppression' },
+    { href: '/backend/marketing/ad-sync', labelKey: 'marketing_automation.v09.adSync.nav', fallback: 'Ad audience sync' },
 ];
 export const ACQUISITION_TABS = [
     { href: '/backend/marketing/forms', labelKey: 'marketing_automation.nav.tab.forms', fallback: 'Forms and quizzes', match: ['/backend/marketing/forms', '/backend/marketing/quizzes'] },
@@ -60,6 +61,7 @@ export const SETTINGS_TABS = [
     { href: '/backend/marketing/deliverability', labelKey: 'marketing_automation.nav.tab.deliverability', fallback: 'Deliverability' },
     { href: '/backend/marketing/channels', labelKey: 'marketing_automation.nav.tab.channels', fallback: 'Channels (SMS)' },
     { href: '/backend/marketing/brands', labelKey: 'marketing_automation.nav.tab.brands', fallback: 'Brands and stores' },
+    { href: '/backend/marketing/privacy-compliance', labelKey: 'marketing_automation.v09.privacy.nav', fallback: 'Privacy and compliance' },
     { href: '/backend/marketing/jobs', labelKey: 'marketing_automation.nav.tab.diagnostics', fallback: 'Diagnostics' },
 ];
 export function campaignTabs(campaignId) {

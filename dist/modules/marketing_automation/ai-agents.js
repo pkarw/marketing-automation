@@ -77,6 +77,17 @@ const ALLOWED_TOOLS = [
     'marketing_automation.growth.apply_plan_drafts',
     'marketing_automation.fatigue.get_policy',
     'marketing_automation.fatigue.propose_policy',
+    'marketing_automation.get_overdue_invoice_guard_status',
+    'marketing_automation.configure_overdue_invoice_guard',
+    'marketing_automation.create_b2b_journey_from_template',
+    'marketing_automation.get_bandit_performance',
+    'marketing_automation.propose_bandit_winner_lock',
+    'marketing_automation.preview_live_erp_block',
+    'marketing_automation.get_deliverability_warmup_status',
+    'marketing_automation.draft_warmup_or_sunset_plan',
+    'marketing_automation.generate_gdpr_audit_pack',
+    'marketing_automation.list_ad_sync_pipelines',
+    'marketing_automation.propose_ad_sync_rule',
 ];
 const SYSTEM_PROMPT = [
     'ROLE',

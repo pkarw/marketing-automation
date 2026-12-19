@@ -11,6 +11,7 @@ import { useConfirmDialog } from "@open-mercato/ui/backend/confirm-dialog";
 import { useT } from "@open-mercato/shared/lib/i18n/context";
 import { useMarketingMutation } from "../../../../../components/useMarketingMutation.js";
 import { canApplyBroadcastWinner, winningBroadcastVariant } from "../../../../../lib/broadcast/apply-winner.js";
+import { BanditPanel } from "../../../../../components/BanditPanel.js";
 export default function BroadcastResultsPage({ params }) {
     const t = useT();
     const { confirm, ConfirmDialogElement } = useConfirmDialog();
@@ -58,5 +59,5 @@ export default function BroadcastResultsPage({ params }) {
                                                 body: JSON.stringify({ variantKey: winner.variantId }),
                                             }));
                                         }, children: t('marketing_automation.revenue.applyWinnerCta', 'Apply winner') })] }));
-                        })()] })) : null, ConfirmDialogElement] }) }));
+                        })()] })) : null, _jsx("div", { className: "mt-6", children: _jsx(BanditPanel, { campaignId: id }) }), ConfirmDialogElement] }) }));
 }

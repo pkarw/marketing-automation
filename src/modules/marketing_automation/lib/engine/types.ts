@@ -53,6 +53,11 @@ export type CampaignDefinition = {
     serviceGuard?: boolean
     serviceGuardHoldDays?: number
     serviceGuardBehavior?: 'hold' | 'skip' | 'exit'
+    invoiceGuard?: boolean
+    invoiceGuardBypass?: boolean
+    invoiceGuardHoldDays?: number
+    invoiceGuardBehavior?: 'hold' | 'skip' | 'exit'
+    invoiceGuardAction?: 'pause_until_paid' | 'skip_step' | 'exit_journey'
   }
   exitCriteria?: {
     pauseOnOpenDeal?: boolean

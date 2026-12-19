@@ -44,6 +44,10 @@ import {
   MarketingStaticListMember,
   MarketingSubjectErasure,
   MarketingSurveyPrompt,
+  MarketingInvoiceGuardState,
+  MarketingSunsetState,
+  MarketingAdSyncMembership,
+  MarketingGdprAuditExport,
 } from '../data/entities'
 import { marketingEmailHash, marketingEmailHashCandidates, normalizeMarketingEmail } from './email-lookup'
 import { findSubjectByEmailWithIndex } from './email-index'
@@ -698,6 +702,13 @@ export function createMarketingAutomationPrivacyHandler(em: EntityManager): Priv
         await deleteIds(MarketingPortalMessage, records.portalMessages)
         await deleteIds(MarketingHoldoutAssignment, records.holdoutAssignments)
         await deleteIds(MarketingDispatchDeadLetter, records.deadLetters)
+        if (records.personIds.length > 0) {
+          const eraseScope = scopeWhere(request.scope)
+          await ownerEm.nativeDelete(MarketingInvoiceGuardState, { ...eraseScope, subjectEntityId: { $in: records.personIds } })
+          await ownerEm.nativeDelete(MarketingSunsetState, { ...eraseScope, subjectEntityId: { $in: records.personIds } })
+          await ownerEm.nativeDelete(MarketingAdSyncMembership, { ...eraseScope, subjectEntityId: { $in: records.personIds } })
+          await ownerEm.nativeDelete(MarketingGdprAuditExport, { ...eraseScope, subjectEntityId: { $in: records.personIds } })
+        }
         const unusedCoupons = records.issuedCoupons.filter((row) => !row.orderId && !row.redeemedAt)
         await deleteIds(MarketingIssuedCoupon, unusedCoupons)
         for (const coupon of records.issuedCoupons) {
@@ -821,6 +832,17 @@ export function createMarketingAutomationPostEraseHandler(em: EntityManager): Pr
         })
         if (unused.length > 0) {
           await em.nativeDelete(MarketingIssuedCoupon, { id: { $in: unused.map((row) => row.id) } })
+        }
+        if (context.scope.tenantId && context.scope.organizationId) {
+          const { removeAdMembershipsForSubject } = await import('./ad-sync.js')
+          for (const subject of context.subjects ?? []) {
+            if (subject.kind === 'customers:person' && subject.id) {
+              await removeAdMembershipsForSubject(em, {
+                tenantId: context.scope.tenantId,
+                organizationId: context.scope.organizationId,
+              }, subject.id)
+            }
+          }
         }
         await em.flush()
       }

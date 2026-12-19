@@ -18,6 +18,7 @@ import { useBrandKit } from "./useBrandKit.js";
 import { useMarketingCapabilities } from "./useMarketingCapabilities.js";
 import { PreviewFrame } from "./PreviewFrame.js";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@open-mercato/ui/primitives/select";
+const ERP_KINDS = ['erp_quote_summary', 'erp_invoice_status', 'erp_shipment_tracking', 'erp_recurring_order', 'erp_catalog_live_sku'];
 export function EmailStudio({ document, onChange, brandKit, hasCatalog, hasAttachments, campaignId, variantId, onTestSend, testSending = false, }) {
     const t = useT();
     const loadedKit = useBrandKit();
@@ -34,6 +35,8 @@ export function EmailStudio({ document, onChange, brandKit, hasCatalog, hasAttac
     const [customerId, setCustomerId] = React.useState('');
     const [personaKey, setPersonaKey] = React.useState('all');
     const [showHidden, setShowHidden] = React.useState(false);
+    const [erpMode, setErpMode] = React.useState('sample');
+    const [erpPreviewByKind, setErpPreviewByKind] = React.useState({});
     const persona = personaKey === 'all' ? null : personaKey === 'vip-pl'
         ? { customerGroups: ['Hurtownicy VIP'], locale: 'pl', rfm: 'Champions' }
         : { locale: personaKey };
@@ -105,6 +108,23 @@ export function EmailStudio({ document, onChange, brandKit, hasCatalog, hasAttac
         }, 400);
         return () => window.clearTimeout(handle);
     }, [document, locale, customerId, campaignId, variantId, copy.preheader]);
+    React.useEffect(() => {
+        let cancelled = false;
+        const simulator = erpMode;
+        const customer = erpMode === 'live' ? (customerId || null) : null;
+        void Promise.all(ERP_KINDS.map(async (kind) => {
+            const result = await apiCall('/api/marketing_automation/erp/preview', {
+                method: 'POST',
+                headers: { 'content-type': 'application/json' },
+                body: JSON.stringify({ kind, customerId: customer, simulator }),
+            });
+            return [kind, result.ok && result.result ? result.result : { data: null, fallback: true }];
+        })).then((entries) => {
+            if (!cancelled)
+                setErpPreviewByKind(Object.fromEntries(entries));
+        });
+        return () => { cancelled = true; };
+    }, [erpMode, customerId]);
     const confirmMode = () => {
         if (!pendingMode)
             return;
@@ -125,7 +145,7 @@ export function EmailStudio({ document, onChange, brandKit, hasCatalog, hasAttac
                                 return;
                             }
                             writeSections(insertBlock(copy.sections, sectionId, columnIndex, emptyBlock(type), null));
-                        }, onMove: (blockId, direction) => writeSections(moveBlock(copy.sections, blockId, direction)), onDuplicate: (blockId) => writeSections(duplicateBlock(copy.sections, blockId)), onRemoveBlock: (blockId) => writeSections(removeBlock(copy.sections, blockId)), onRemoveSection: (sectionId) => writeSections(copy.sections.filter((section) => section.id !== sectionId)), persona: persona, showHidden: showHidden }), _jsx(EmailBlockInspector, { block: selected, brandKit: activeKit, hasCatalog: catalogOn, hasAttachments: attachmentsOn, onChange: (patch) => selected && writeSections(updateBlock(copy.sections, selected.id, patch)), onRemove: () => selected && writeSections(removeBlock(copy.sections, selected.id)) })] })), drawer ? (_jsx("div", { className: "fixed inset-0 z-50 flex justify-end bg-background/40", children: _jsxs("div", { className: "flex h-full w-[640px] max-w-full flex-col bg-card p-4 shadow-xl", children: [_jsxs("div", { className: "mb-2 flex items-center justify-between", children: [_jsx("div", { className: "text-sm font-medium", children: t('marketing_automation.studio.previewHtml', 'Preview HTML') }), _jsx(Button, { type: "button", variant: "outline", onClick: () => setDrawer(false), children: t('marketing_automation.composer.done', 'Done') })] }), _jsx(PreviewFrame, { title: t('marketing_automation.studio.previewHtml', 'Preview HTML'), className: "min-h-0 flex-1 rounded-md border border-border", html: substitutePreviewSamples(previewHtml) })] }) })) : null, pendingMode ? (_jsx("div", { className: "fixed inset-0 z-50 flex items-center justify-center bg-background/50 p-4", children: _jsxs("div", { className: "max-w-md rounded-xl border border-border bg-card p-4 shadow-xl", children: [_jsx("p", { className: "text-sm text-foreground", children: pendingMode === 'blocks'
+                        }, onMove: (blockId, direction) => writeSections(moveBlock(copy.sections, blockId, direction)), onDuplicate: (blockId) => writeSections(duplicateBlock(copy.sections, blockId)), onRemoveBlock: (blockId) => writeSections(removeBlock(copy.sections, blockId)), onRemoveSection: (sectionId) => writeSections(copy.sections.filter((section) => section.id !== sectionId)), persona: persona, showHidden: showHidden, erpMode: erpMode, onErpMode: setErpMode, erpPreviewByKind: erpPreviewByKind }), _jsx(EmailBlockInspector, { block: selected, brandKit: activeKit, hasCatalog: catalogOn, hasAttachments: attachmentsOn, onChange: (patch) => selected && writeSections(updateBlock(copy.sections, selected.id, patch)), onRemove: () => selected && writeSections(removeBlock(copy.sections, selected.id)) })] })), drawer ? (_jsx("div", { className: "fixed inset-0 z-50 flex justify-end bg-background/40", children: _jsxs("div", { className: "flex h-full w-[640px] max-w-full flex-col bg-card p-4 shadow-xl", children: [_jsxs("div", { className: "mb-2 flex items-center justify-between", children: [_jsx("div", { className: "text-sm font-medium", children: t('marketing_automation.studio.previewHtml', 'Preview HTML') }), _jsx(Button, { type: "button", variant: "outline", onClick: () => setDrawer(false), children: t('marketing_automation.composer.done', 'Done') })] }), _jsx(PreviewFrame, { title: t('marketing_automation.studio.previewHtml', 'Preview HTML'), className: "min-h-0 flex-1 rounded-md border border-border", html: substitutePreviewSamples(previewHtml) })] }) })) : null, pendingMode ? (_jsx("div", { className: "fixed inset-0 z-50 flex items-center justify-center bg-background/50 p-4", children: _jsxs("div", { className: "max-w-md rounded-xl border border-border bg-card p-4 shadow-xl", children: [_jsx("p", { className: "text-sm text-foreground", children: pendingMode === 'blocks'
                                 ? t('marketing_automation.studio.mode.confirmToBlocks', 'Your HTML stays saved. Visual mode starts a separate block layout and does not convert the HTML into blocks.')
                                 : t('marketing_automation.studio.mode.confirmToHtml', 'Your blocks stay saved. The HTML editor will not try to read that HTML back into blocks.') }), _jsxs("div", { className: "mt-3 flex justify-end gap-2", children: [_jsx(Button, { type: "button", variant: "outline", onClick: () => setPendingMode(null), children: t('marketing_automation.action.cancel', 'Cancel') }), _jsx(Button, { type: "button", onClick: confirmMode, children: t('marketing_automation.studio.mode.switch', 'Switch') })] })] }) })) : null] }));
 }
