@@ -1686,5 +1686,7 @@
   "marketing_automation.broadcast.smartGuard": "Pomiń odbiorców z otwartym dealem",
   "marketing_automation.broadcast.smartGuardCount": "Kontakty z otwartym dealem",
   "marketing_automation.broadcast.explain": "Dlaczego kontakty są pomijane",
-  "marketing_automation.broadcast.explainBody": "Smart Guard pomija wysyłki promocyjne, gdy powiązany deal jest otwarty. Maile transakcyjne i DOI nadal wychodzą."
+  "marketing_automation.broadcast.explainBody": "Smart Guard pomija wysyłki promocyjne, gdy powiązany deal jest otwarty. Maile transakcyjne i DOI nadal wychodzą.",
+  "marketing_automation.forms.brandFallback": "Marka",
+  "marketing_automation.lists.csvHint": "Pliki CSV (.csv), do 10 MB."
 }

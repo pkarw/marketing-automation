@@ -14,6 +14,7 @@ import { Spinner } from "@open-mercato/ui/primitives/spinner";
 import { apiCall, apiCallOrThrow } from "@open-mercato/ui/backend/utils/apiCall";
 import { useT } from "@open-mercato/shared/lib/i18n/context";
 import { useBrandKit } from "../../../../components/email/useBrandKit.js";
+import { BrandKitLogo } from "../../../../components/BrandKitLogo.js";
 import { ACQUISITION_TABS, MarketingSubNav } from "../../../../components/MarketingSubNav.js";
 import { useMarketingMutation } from "../../../../components/useMarketingMutation.js";
 type Field = {
@@ -127,7 +128,7 @@ export default function FormStudioPage({ params }: {
             </div>
           </div>
           <div className="rounded-lg border p-6" style={{ background: kit.colors.background, color: kit.colors.text, fontFamily: kit.typography.bodyFont }}>
-            {kit.logoUrl ? <img src={kit.logoUrl} alt={kit.logoAlt} className="mb-4 h-10"/> : null}
+            <BrandKitLogo logoUrl={kit.logoUrl} logoAlt={kit.logoAlt} fallback={t('marketing_automation.forms.brandFallback', 'Brand')} className="mb-4 h-10"/>
             <h2 className="text-lg font-semibold">{form.title}</h2>
             {form.description ? <p className="mt-2 text-sm">{form.description}</p> : null}
             {form.fields.filter((field) => field.key !== 'consent').map((field) => (<Input key={field.key} className="mt-3" placeholder={field.label || field.key}/>))}

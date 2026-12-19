@@ -1686,5 +1686,7 @@
   "marketing_automation.broadcast.smartGuard": "Omitir destinatarios con un deal abierto",
   "marketing_automation.broadcast.smartGuardCount": "Contactos con un deal abierto",
   "marketing_automation.broadcast.explain": "Por qué se omiten contactos",
-  "marketing_automation.broadcast.explainBody": "Smart Guard omite envíos promocionales mientras un deal vinculado está abierto. El correo transaccional y DOI sigue saliendo."
+  "marketing_automation.broadcast.explainBody": "Smart Guard omite envíos promocionales mientras un deal vinculado está abierto. El correo transaccional y DOI sigue saliendo.",
+  "marketing_automation.forms.brandFallback": "Marca",
+  "marketing_automation.lists.csvHint": "Archivos CSV (.csv), hasta 10 MB."
 }

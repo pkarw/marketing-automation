@@ -8,6 +8,7 @@ import { CheckboxField } from '@open-mercato/ui/primitives/checkbox-field'
 import { useT } from '@open-mercato/shared/lib/i18n/context'
 import { apiCall } from '@open-mercato/ui/backend/utils/apiCall'
 import { DEFAULT_BRAND_KIT, type BrandKit } from '../../../../lib/email/schema'
+import { BrandKitLogo } from '../../../../components/BrandKitLogo'
 
 type Field = { key: string; type?: string; required?: boolean; label?: string }
 type FormView = {
@@ -75,7 +76,12 @@ export default function LandingPage({ params }: { params: { orgSlug: string; slu
         setDone(true)
       })
     }}>
-      {kit.logoUrl ? <img src={kit.logoUrl} alt={kit.logoAlt} className="h-10" /> : null}
+      <BrandKitLogo
+        logoUrl={kit.logoUrl}
+        logoAlt={kit.logoAlt}
+        fallback={t('marketing_automation.forms.brandFallback', 'Brand')}
+        className="h-10"
+      />
       <h1 className="text-xl font-semibold">{form.title}</h1>
       {form.description ? <p>{form.description}</p> : null}
       {fields.map((field) => (

@@ -106,7 +106,7 @@ export default function ListsPage() {
         <StepIndicator steps={steps}/>
         <Alert status="warning"><AlertDescription>{t('marketing_automation.lists.unsubscribedGuard', 'Import never changes Unsubscribed to Subscribed.')}</AlertDescription></Alert>
         {step === 0 ? (<div className="mt-3 space-y-3">
-            <FileUploadArea accept=".csv,text/csv" multiple={false} heading={t('marketing_automation.lists.drop', 'Drop a CSV file')} onFilesSelected={(files) => {
+            <FileUploadArea accept=".csv,text/csv" multiple={false} maxSizeBytes={10 * 1024 * 1024} heading={t('marketing_automation.lists.drop', 'Drop a CSV file')} description={t('marketing_automation.lists.csvHint', 'CSV files (.csv), up to 10 MB.')} onFilesSelected={(files) => {
                 const file = files[0];
                 if (!file)
                     return;

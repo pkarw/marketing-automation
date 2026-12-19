@@ -109,7 +109,9 @@ export default function ListsPage() {
             <FileUploadArea
               accept=".csv,text/csv"
               multiple={false}
+              maxSizeBytes={10 * 1024 * 1024}
               heading={t('marketing_automation.lists.drop', 'Drop a CSV file')}
+              description={t('marketing_automation.lists.csvHint', 'CSV files (.csv), up to 10 MB.')}
               onFilesSelected={(files) => {
                 const file = files[0]
                 if (!file) return

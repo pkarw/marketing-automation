@@ -1686,5 +1686,7 @@
   "marketing_automation.broadcast.smartGuard": "Skip recipients with an open deal",
   "marketing_automation.broadcast.smartGuardCount": "Contacts with an open deal",
   "marketing_automation.broadcast.explain": "Why contacts are skipped",
-  "marketing_automation.broadcast.explainBody": "Smart Guard skips promotional sends while a linked deal is open. Transactional and DOI mail still go out."
+  "marketing_automation.broadcast.explainBody": "Smart Guard skips promotional sends while a linked deal is open. Transactional and DOI mail still go out.",
+  "marketing_automation.forms.brandFallback": "Brand",
+  "marketing_automation.lists.csvHint": "CSV files (.csv), up to 10 MB."
 }

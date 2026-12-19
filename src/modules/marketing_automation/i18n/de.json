@@ -1686,5 +1686,7 @@
   "marketing_automation.broadcast.smartGuard": "Empfänger mit offenem Deal überspringen",
   "marketing_automation.broadcast.smartGuardCount": "Kontakte mit offenem Deal",
   "marketing_automation.broadcast.explain": "Warum Kontakte übersprungen werden",
-  "marketing_automation.broadcast.explainBody": "Smart Guard überspringt Werbemails, solange ein verknüpfter Deal offen ist. Transaktions- und DOI-Mails gehen weiter raus."
+  "marketing_automation.broadcast.explainBody": "Smart Guard überspringt Werbemails, solange ein verknüpfter Deal offen ist. Transaktions- und DOI-Mails gehen weiter raus.",
+  "marketing_automation.forms.brandFallback": "Marke",
+  "marketing_automation.lists.csvHint": "CSV-Dateien (.csv), bis 10 MB."
 }

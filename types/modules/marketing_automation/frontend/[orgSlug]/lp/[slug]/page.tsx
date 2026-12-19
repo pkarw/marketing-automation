@@ -7,6 +7,7 @@ import { CheckboxField } from "@open-mercato/ui/primitives/checkbox-field";
 import { useT } from "@open-mercato/shared/lib/i18n/context";
 import { apiCall } from "@open-mercato/ui/backend/utils/apiCall";
 import { DEFAULT_BRAND_KIT, type BrandKit } from "../../../../lib/email/schema.js";
+import { BrandKitLogo } from "../../../../components/BrandKitLogo.js";
 type Field = {
     key: string;
     type?: string;
@@ -81,7 +82,7 @@ export default function LandingPage({ params }: {
                 setDone(true);
             });
         }}>
-      {kit.logoUrl ? <img src={kit.logoUrl} alt={kit.logoAlt} className="h-10"/> : null}
+      <BrandKitLogo logoUrl={kit.logoUrl} logoAlt={kit.logoAlt} fallback={t('marketing_automation.forms.brandFallback', 'Brand')} className="h-10"/>
       <h1 className="text-xl font-semibold">{form.title}</h1>
       {form.description ? <p>{form.description}</p> : null}
       {fields.map((field) => (<Input key={field.key} type={field.key === 'email' ? 'email' : 'text'} required={field.required !== false && field.key === 'email'} value={values[field.key] ?? ''} onChange={(event) => setValues({ ...values, [field.key]: event.target.value })} placeholder={field.label || field.key}/>))}

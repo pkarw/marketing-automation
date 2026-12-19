@@ -1686,5 +1686,7 @@
   "marketing_automation.broadcast.smartGuard": "열린 딜이 있는 수신자 건너뛰기",
   "marketing_automation.broadcast.smartGuardCount": "열린 딜이 있는 연락처",
   "marketing_automation.broadcast.explain": "연락처를 건너뛰는 이유",
-  "marketing_automation.broadcast.explainBody": "연결된 딜이 열려 있으면 스마트 가드가 프로모션 발송을 건너뜁니다. 거래 메일과 DOI는 그대로 발송됩니다."
+  "marketing_automation.broadcast.explainBody": "연결된 딜이 열려 있으면 스마트 가드가 프로모션 발송을 건너뜁니다. 거래 메일과 DOI는 그대로 발송됩니다.",
+  "marketing_automation.forms.brandFallback": "브랜드",
+  "marketing_automation.lists.csvHint": "CSV 파일(.csv), 최대 10MB."
 }
