@@ -13,6 +13,7 @@ import { computeEmailHmac, emailIndexSecrets } from "../../../../lib/email-index
 import { enforceMarketingRateLimit, optOutRateLimitConfig } from "../../../../lib/rate-limit.js";
 import { readBoundedText } from "../../../../lib/bounded-json.js";
 import { confirmSnsSubscription, SnsVerifyError, verifySnsMessage } from "../../../../lib/sns-verify.js";
+import { findOneWithDecryption } from "@open-mercato/shared/lib/encryption/find";
 export const metadata = { POST: { requireAuth: false } };
 function readProvider(req) {
     const parts = new URL(req.url).pathname.split('/').filter(Boolean);
@@ -30,7 +31,8 @@ async function resolveScope(em, email) {
     const secrets = emailIndexSecrets();
     for (const secret of secrets) {
         const hmac = computeEmailHmac(email, secret);
-        const row = await em.findOne(MarketingEmailIndex, { emailHmac: hmac });
+        // Cross-tenant email-index resolution: the webhook payload is untrusted for tenant/org.
+        const row = await findOneWithDecryption(em, MarketingEmailIndex, { emailHmac: hmac }, undefined, { tenantId: null, organizationId: null });
         if (row)
             return { tenantId: row.tenantId, organizationId: row.organizationId };
     }
@@ -98,13 +100,13 @@ export async function POST(req) {
     const eventKey = parsed.eventKey ?? createHash('sha256').update(raw).digest('hex');
     try {
         const duplicate = await em.transactional(async (tx) => {
-            const seen = await tx.findOne(MarketingEspEvent, { ...scope, provider, eventKey });
+            const seen = await findOneWithDecryption(tx, MarketingEspEvent, { ...scope, provider, eventKey }, undefined, scope);
             if (seen)
                 return true;
             tx.persist(tx.create(MarketingEspEvent, { ...scope, provider, eventKey, kind: parsed.kind }));
             if ((parsed.kind === 'hard_bounce' || parsed.kind === 'spam_complaint') && parsed.email) {
                 const hash = emailHash(parsed.email);
-                const existing = await tx.findOne(MarketingEmailSuppression, { ...scope, emailHash: { $in: marketingEmailHashCandidates(parsed.email) } });
+                const existing = await findOneWithDecryption(tx, MarketingEmailSuppression, { ...scope, emailHash: { $in: marketingEmailHashCandidates(parsed.email) } }, undefined, scope);
                 if (!existing) {
                     tx.persist(tx.create(MarketingEmailSuppression, { ...scope, emailHash: hash, reason: parsed.kind, source: provider }));
                 }

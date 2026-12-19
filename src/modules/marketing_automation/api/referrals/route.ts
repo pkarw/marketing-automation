@@ -4,7 +4,7 @@ import { z } from 'zod'
 import type { EntityManager } from '@mikro-orm/postgresql'
 import { getAuthFromRequest } from '@open-mercato/shared/lib/auth/server'
 import { createRequestContainer } from '@open-mercato/shared/lib/di/container'
-import { findWithDecryption } from '@open-mercato/shared/lib/encryption/find'
+import { findOneWithDecryption, findWithDecryption } from '@open-mercato/shared/lib/encryption/find'
 import { CustomerEntity } from '@open-mercato/core/modules/customers/data/entities'
 import type { RbacService } from '@open-mercato/core/modules/auth/services/rbacService'
 import { MarketingReferralCode } from '../../data/entities.js'
@@ -75,7 +75,7 @@ export async function GET(req: Request) {
   )
   if (liveIds.length === 0) return NextResponse.json({ items: [] })
   const order = new Map(liveIds.map((row, index) => [row.id, index]))
-  const codes = (await em.find(MarketingReferralCode, { ...scope, id: { $in: liveIds.map((row) => row.id) } }))
+  const codes = (await findWithDecryption(em, MarketingReferralCode, { ...scope, id: { $in: liveIds.map((row) => row.id) } }, undefined, scope))
     .sort((left, right) => (order.get(left.id) ?? 0) - (order.get(right.id) ?? 0))
 
   /**
@@ -159,7 +159,7 @@ export async function POST(req: Request) {
   const em = container.resolve<EntityManager>('em')
   const scope = { tenantId: auth.tenantId, organizationId }
 
-  const customer = await em.findOne(CustomerEntity, { id: parsed.data.customerId, ...scope, deletedAt: null })
+  const customer = await findOneWithDecryption(em, CustomerEntity, { id: parsed.data.customerId, ...scope, deletedAt: null }, undefined, scope)
   if (!customer) return NextResponse.json({ error: 'Not found' }, { status: 404 })
 
   // Idempotent: a customer has one code, and asking twice returns it rather than replacing it. A replaced

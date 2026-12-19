@@ -5,6 +5,7 @@ import { organizationScopeRequiredResponse, resolveActiveOrganizationId } from "
 import { createRequestContainer } from "@open-mercato/shared/lib/di/container";
 import { MarketingCampaign } from "../../../data/entities.js";
 import { buildCampaignPreflight, maybeCreateWorkflowTask, notifyReviewer, readReviewSettings, submitForReview, writeApprovalAudit } from "../../../lib/approvals.js";
+import { findOneWithDecryption } from "@open-mercato/shared/lib/encryption/find";
 const routeMetadata = {
     POST: { requireAuth: true, requireFeatures: ['marketing_automation.campaigns.manage'] },
 };
@@ -29,7 +30,7 @@ export async function POST(req) {
     const em = container.resolve('em');
     const scope = { tenantId: auth.tenantId, organizationId };
     if (parsed.data.resourceType === 'campaign') {
-        const campaign = await em.findOne(MarketingCampaign, { id: parsed.data.resourceId, ...scope, deletedAt: null });
+        const campaign = await findOneWithDecryption(em, MarketingCampaign, { id: parsed.data.resourceId, ...scope, deletedAt: null }, undefined, scope);
         if (!campaign)
             return NextResponse.json({ error: 'Not found' }, { status: 404 });
         const guardrails = await buildCampaignPreflight(em, scope, campaign, new Date());

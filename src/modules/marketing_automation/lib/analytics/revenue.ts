@@ -8,6 +8,7 @@ import { DEFAULT_ATTRIBUTION_CONFIG, type AttributionConfig } from '../attributi
 import { MarketingCampaign } from '../../data/entities.js'
 import { accumulateFxOnce, bucketRevenueSeries, type ConversionMoney } from './revenue-aggregate.js'
 import { matchesSalesChannel, parseSalesChannelFilter } from '../channel-filter.js'
+import { findWithDecryption } from '@open-mercato/shared/lib/encryption/find'
 
 export type RevenueStream = 'split' | 'orders' | 'deals'
 
@@ -293,7 +294,7 @@ export async function loadRevenueAttribution(
 
   const sourceIds = [...new Set([...sourceMap.values()].map((row) => row.sourceId))]
   if (sourceIds.length > 0) {
-    const campaigns = await em.find(MarketingCampaign, { ...scope, id: { $in: sourceIds }, deletedAt: null })
+    const campaigns = await findWithDecryption(em, MarketingCampaign, { ...scope, id: { $in: sourceIds }, deletedAt: null }, undefined, scope)
     const names = new Map(campaigns.map((campaign) => [campaign.id, campaign.name]))
     for (const row of sourceMap.values()) {
       row.sourceName = names.get(row.sourceId) ?? row.sourceId

@@ -1,4 +1,5 @@
 import { MarketingCampaignRevision, MarketingCampaignTrigger } from "../data/entities.js";
+import { findOneWithDecryption, findWithDecryption } from "@open-mercato/shared/lib/encryption/find";
 /**
  * How many versions to keep per campaign.
  *
@@ -33,8 +34,8 @@ function serializeTriggers(triggers) {
  */
 export async function recordRevision(em, scope, input, onError) {
     try {
-        const triggers = await em.find(MarketingCampaignTrigger, { campaignId: input.campaignId, ...scope });
-        const latest = await em.find(MarketingCampaignRevision, { campaignId: input.campaignId, ...scope }, { orderBy: { version: 'DESC' }, limit: 1 });
+        const triggers = await findWithDecryption(em, MarketingCampaignTrigger, { campaignId: input.campaignId, ...scope }, undefined, scope);
+        const latest = await findWithDecryption(em, MarketingCampaignRevision, { campaignId: input.campaignId, ...scope }, { orderBy: { version: 'DESC' }, limit: 1 }, scope);
         const version = (latest[0]?.version ?? 0) + 1;
         const revision = em.create(MarketingCampaignRevision, {
             ...scope,
@@ -48,7 +49,7 @@ export async function recordRevision(em, scope, input, onError) {
         });
         em.persist(revision);
         // Pruned in the same flush, so the cap holds even if nothing else ever runs.
-        const surplus = await em.find(MarketingCampaignRevision, { campaignId: input.campaignId, ...scope }, { orderBy: { version: 'DESC' }, offset: MAX_REVISIONS_PER_CAMPAIGN - 1 });
+        const surplus = await findWithDecryption(em, MarketingCampaignRevision, { campaignId: input.campaignId, ...scope }, { orderBy: { version: 'DESC' }, offset: MAX_REVISIONS_PER_CAMPAIGN - 1 }, scope);
         for (const old of surplus)
             em.remove(old);
         await em.flush();
@@ -66,7 +67,7 @@ function countSteps(definition) {
     return Array.isArray(steps) ? steps.length : 0;
 }
 export async function listRevisions(em, scope, campaignId, limit = MAX_REVISIONS_PER_CAMPAIGN) {
-    const rows = await em.find(MarketingCampaignRevision, { campaignId, ...scope }, { orderBy: { version: 'DESC' }, limit });
+    const rows = await findWithDecryption(em, MarketingCampaignRevision, { campaignId, ...scope }, { orderBy: { version: 'DESC' }, limit }, scope);
     return rows.map((row) => ({
         version: row.version,
         name: row.name,
@@ -80,5 +81,5 @@ export async function listRevisions(em, scope, campaignId, limit = MAX_REVISIONS
     }));
 }
 export async function readRevision(em, scope, campaignId, version) {
-    return em.findOne(MarketingCampaignRevision, { campaignId, version, ...scope });
+    return findOneWithDecryption(em, MarketingCampaignRevision, { campaignId, version, ...scope }, undefined, scope);
 }

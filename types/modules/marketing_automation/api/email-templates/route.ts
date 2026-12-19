@@ -8,6 +8,7 @@ import { CrudHttpError } from "@open-mercato/shared/lib/crud/errors";
 import { MarketingEmailTemplate } from "../../data/entities.js";
 import { listStarterTemplates } from "../../lib/email/starter-templates.js";
 import { buildRequestCommandContext } from "../shared.js";
+import { findWithDecryption } from "@open-mercato/shared/lib/encryption/find";
 const routeMetadata = {
     GET: { requireAuth: true, requireFeatures: ['marketing_automation.campaigns.view'] },
     POST: { requireAuth: true, requireFeatures: ['marketing_automation.campaigns.manage'] },
@@ -22,11 +23,11 @@ export async function GET(req: Request) {
         return organizationScopeRequiredResponse();
     const container = await createRequestContainer();
     const em = container.resolve<EntityManager>('em');
-    const rows = await em.find(MarketingEmailTemplate, {
+    const rows = await findWithDecryption(em, MarketingEmailTemplate, {
         tenantId: auth.tenantId,
         organizationId,
         deletedAt: null,
-    }, { orderBy: { updatedAt: 'DESC' }, limit: 100 });
+    }, { orderBy: { updatedAt: 'DESC' }, limit: 100 }, { tenantId: auth.tenantId, organizationId: organizationId });
     return NextResponse.json({
         starters: listStarterTemplates().map((entry) => ({ key: entry.key, document: entry.document })),
         items: rows.map((row) => ({

@@ -3,6 +3,7 @@ import type { EntityManager } from '@mikro-orm/postgresql'
 import { MarketingRunWait } from '../data/entities.js'
 import { claimWaitStatus } from './engine/wait-claim.js'
 import type { WaitStatus } from './engine/wait-claim.js'
+import { findOneWithDecryption, findWithDecryption } from '@open-mercato/shared/lib/encryption/find'
 
 export type WaitScope = { tenantId: string; organizationId: string }
 
@@ -18,7 +19,7 @@ export async function armRunWait(
     timeoutAt: Date
   },
 ): Promise<void> {
-  const existing = await em.findOne(MarketingRunWait, { ...scope, runId: input.runId, stepId: input.stepId })
+  const existing = await findOneWithDecryption(em, MarketingRunWait, { ...scope, runId: input.runId, stepId: input.stepId }, undefined, scope)
   if (existing) return
   const row = em.create(MarketingRunWait, {
     ...scope,
@@ -46,18 +47,19 @@ export async function decideRunWait(
   stepId: string,
   now: Date,
 ): Promise<'pending' | 'matched' | 'timeout'> {
-  const row = await em.findOne(MarketingRunWait, { ...scope, runId, stepId })
+  const row = await findOneWithDecryption(em, MarketingRunWait, { ...scope, runId, stepId }, undefined, scope)
   if (!row) return 'pending'
   if (row.status === 'matched') return 'matched'
   if (row.status === 'timed_out') return 'timeout'
   if (row.timeoutAt.getTime() > now.getTime()) return 'pending'
+  // om-decryption-exempt: non-PII atomic write on a non-encrypted table
   const affected = await em.nativeUpdate(
     MarketingRunWait,
     { id: row.id, ...scope, status: 'waiting' },
     { status: 'timed_out' },
   )
   if (affected === 1) return 'timeout'
-  const latest = await em.findOne(MarketingRunWait, { id: row.id, ...scope })
+  const latest = await findOneWithDecryption(em, MarketingRunWait, { id: row.id, ...scope }, undefined, scope)
   return latest?.status === 'matched' ? 'matched' : 'timeout'
 }
 
@@ -74,17 +76,18 @@ export async function matchWaitingRuns(
   subjectEntityId: string,
   now: Date,
 ): Promise<string[]> {
-  const rows = await em.find(MarketingRunWait, {
+  const rows = await findWithDecryption(em, MarketingRunWait, {
     ...scope,
     eventId,
     subjectEntityId,
     status: 'waiting',
     timeoutAt: { $gt: now },
-  })
+  }, undefined, scope)
   const runIds: string[] = []
   for (const row of rows) {
     const next = claimWaitStatus(row.status as WaitStatus, 'matched')
     if (next !== 'matched') continue
+    // om-decryption-exempt: non-PII atomic write on a non-encrypted table
     const affected = await em.nativeUpdate(
       MarketingRunWait,
       { id: row.id, ...scope, status: 'waiting' },
@@ -102,6 +105,7 @@ export async function matchWaitingRunById(
   eventId: string,
   now: Date,
 ): Promise<boolean> {
+  // om-decryption-exempt: non-PII atomic write on a non-encrypted table
   const affected = await em.nativeUpdate(
     MarketingRunWait,
     { ...scope, runId, eventId, status: 'waiting', timeoutAt: { $gt: now } },

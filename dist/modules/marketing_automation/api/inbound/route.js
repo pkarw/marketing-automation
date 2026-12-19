@@ -11,6 +11,7 @@ import { isErasedSubject } from "../../lib/gdpr.js";
 import { emitMarketingAutomationEvent } from "../../events.js";
 import { resolveTrackingSecret, resolveTrackingSecrets } from "../../lib/tracking/secret.js";
 import { INBOUND_TOKEN_PARAM, MAX_INBOUND_BODY_BYTES, readBoundedBody, readInboundPayload, verifyInboundTokenWithAny, } from "../../lib/inbound.js";
+import { findOneWithDecryption } from "@open-mercato/shared/lib/encryption/find";
 /**
  * The inbound hook receiver.
  *
@@ -90,7 +91,7 @@ export async function POST(req) {
         const container = await createRequestContainer();
         const em = container.resolve('em');
         const scope = { tenantId: claims.tenantId, organizationId: claims.organizationId };
-        const hook = await em.findOne(MarketingInboundHook, { id: claims.hookId, ...scope, deletedAt: null });
+        const hook = await findOneWithDecryption(em, MarketingInboundHook, { id: claims.hookId, ...scope, deletedAt: null }, undefined, scope);
         // A revoked hook answers exactly like an unknown one: a caller whose URL was withdrawn learns only
         // that it no longer works, which is all they are owed.
         if (!hook || hook.revokedAt)
@@ -202,7 +203,7 @@ async function resolveSubject(em, scope, customerId, email) {
          * recorded outcome say nobody matched.
          */
         if (UUID_PATTERN.test(customerId)) {
-            const found = await em.findOne(CustomerEntity, { id: customerId, ...scope, deletedAt: null });
+            const found = await findOneWithDecryption(em, CustomerEntity, { id: customerId, ...scope, deletedAt: null }, undefined, scope);
             if (found && !(await isErasedSubject(em, found.id, scope)))
                 return found.id;
         }

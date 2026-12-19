@@ -14,7 +14,8 @@ export default async function handle(payload: Record<string, unknown>, ctx: Subs
   const organizationId = typeof payload.organizationId === 'string' ? payload.organizationId : ''
   const returnId = typeof payload.id === 'string' ? payload.id : ''
   if (!tenantId || !organizationId || !returnId) return
-  const em = ctx.resolve<EntityManager>('em')
+  const rootEm = ctx.resolve<EntityManager>('em')
+  const em = typeof rootEm.fork === 'function' ? rootEm.fork() : rootEm
   try {
     const rows = await em.execute<Array<{ order_id: string; customer_entity_id: string | null; paid: string; returned: string }>>(
       `select r.order_id, o.customer_entity_id, o.grand_total_gross_amount::text as paid,

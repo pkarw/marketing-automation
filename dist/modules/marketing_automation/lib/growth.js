@@ -3,12 +3,13 @@ import { MarketingCampaign, MarketingGrowthRecommendation, MarketingPredictiveDa
 import { detectRevenueAnomaly, deliverabilityFired, growthPlanMarkdown, MIN_BASELINE_DAYS, revenueAnomalyFired, rfmAtRiskFired, wmsOverstockFired, } from "./engine/growth.js";
 import { readCapabilities } from "./capabilities.js";
 import { SALES_ORDERS, USERS, WMS_INVENTORY_BALANCES } from "./external/tables.js";
+import { findOneWithDecryption, findWithDecryption } from "@open-mercato/shared/lib/encryption/find";
 export async function listGrowthSignals(em, scope, status) {
     const where = { ...scope };
     if (status)
         where.status = status;
-    const rows = await em.find(MarketingGrowthRecommendation, where, { orderBy: { detectedAt: 'DESC' }, limit: 50 });
-    const oldest = await em.find(MarketingPredictiveDailySnapshot, scope, { orderBy: { day: 'ASC' }, limit: 1 });
+    const rows = await findWithDecryption(em, MarketingGrowthRecommendation, where, { orderBy: { detectedAt: 'DESC' }, limit: 50 }, scope);
+    const oldest = await findWithDecryption(em, MarketingPredictiveDailySnapshot, scope, { orderBy: { day: 'ASC' }, limit: 1 }, scope);
     const days = oldest[0] ? Math.max(1, Math.round((Date.now() - new Date(oldest[0].day).getTime()) / 86400000)) : 0;
     return {
         collecting: days < MIN_BASELINE_DAYS,
@@ -92,11 +93,11 @@ export async function runGrowthScan(em, scope, now, container) {
     return { created: created.map(serializeSignal) };
 }
 async function upsertSignal(em, scope, input) {
-    const existing = await em.findOne(MarketingGrowthRecommendation, {
+    const existing = await findOneWithDecryption(em, MarketingGrowthRecommendation, {
         ...scope,
         kind: input.kind,
         status: { $in: ['open', 'snoozed'] },
-    });
+    }, undefined, scope);
     if (existing) {
         if (existing.status === 'snoozed' && existing.snoozedUntil && existing.snoozedUntil.getTime() > input.now.getTime()) {
             return existing;
@@ -193,7 +194,7 @@ async function loadOverstock(em, scope) {
     }
 }
 export async function actOnSignal(em, scope, id, action, now) {
-    const row = await em.findOne(MarketingGrowthRecommendation, { id, ...scope });
+    const row = await findOneWithDecryption(em, MarketingGrowthRecommendation, { id, ...scope }, undefined, scope);
     if (!row)
         return null;
     if (action === 'snooze') {

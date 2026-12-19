@@ -6,7 +6,8 @@ import { createRequestContainer } from "@open-mercato/shared/lib/di/container";
 import { createLogger } from "@open-mercato/shared/lib/logger";
 import { CustomerEntity } from "@open-mercato/core/modules/customers/data/entities";
 import { loadConsentState, recordConsent } from "../../../../lib/consent.js";
-import { readPathUuid } from "../../../shared.js";
+import { mayReadSubjectPii, readPathUuid } from "../../../shared.js";
+import { findOneWithDecryption } from "@open-mercato/shared/lib/encryption/find";
 /**
  * Records a marketing consent decision a customer gave to a PERSON.
  *
@@ -68,11 +69,14 @@ export async function PUT(req) {
         }, { status: 400 });
     }
     const container = await createRequestContainer();
+    if (!await mayReadSubjectPii(container, auth)) {
+        return NextResponse.json({ error: 'Reading this customer needs the customers.people.view permission', code: 'marketing_automation.errors.subjectReadForbidden' }, { status: 403 });
+    }
     const em = container.resolve('em');
     const scope = { tenantId: auth.tenantId, organizationId };
     // Scoped through the customer, so an id from another organization answers 404 rather than writing a consent
     // row for somebody this caller cannot see.
-    const customer = await em.findOne(CustomerEntity, { id: customerId, ...scope, deletedAt: null });
+    const customer = await findOneWithDecryption(em, CustomerEntity, { id: customerId, ...scope, deletedAt: null }, undefined, scope);
     if (!customer)
         return NextResponse.json({ error: 'Not found' }, { status: 404 });
     await recordConsent(em, {

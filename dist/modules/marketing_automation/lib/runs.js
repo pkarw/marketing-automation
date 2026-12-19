@@ -1,11 +1,20 @@
 import { randomUUID } from "node:crypto";
-import { UniqueConstraintViolationException } from "@mikro-orm/core";
-import { findWithDecryption } from "@open-mercato/shared/lib/encryption/find";
+import { LockMode, UniqueConstraintViolationException } from "@mikro-orm/core";
+import { findOneWithDecryption, findWithDecryption } from "@open-mercato/shared/lib/encryption/find";
 import { MarketingCampaignRun, MarketingMessageSend } from "../data/entities.js";
 import { splitRunContext } from "./run-context.js";
 import { computeClaimLeaseCutoff, computeNextRetryAt, hasExhaustedAttempts, } from "./engine/scheduling.js";
 import { SWEEP_CLAIM_PREFIX } from "./occurrence.js";
 import { redactForStorage } from "./redact.js";
+async function withOptionalTransaction(em, fn) {
+    if (typeof em.transactional === 'function') {
+        return em.transactional((tx) => fn(tx));
+    }
+    return fn(em);
+}
+function assignRun(run, data) {
+    Object.assign(run, data);
+}
 /**
  * Starts a run, or returns null when this event occurrence already started one.
  *
@@ -70,13 +79,19 @@ export async function expireOccurrenceKeys(em, scope, now, windowHours) {
      * It was invisible because nothing depends on it in the happy path: a wait normally resumes from its own
      * delayed job, and this pass exists only for when that job is gone.
      */
-    return em.nativeUpdate(MarketingCampaignRun, {
+    const where = {
         tenantId: scope.tenantId,
         organizationId: scope.organizationId,
         occurrenceKey: { $ne: null },
         $not: { occurrenceKey: { $like: `${SWEEP_CLAIM_PREFIX}%` } },
         startedAt: { $lt: cutoff },
-    }, { occurrenceKey: null });
+    };
+    const rows = await findWithDecryption(em, MarketingCampaignRun, where, undefined, scope);
+    for (const run of rows)
+        run.occurrenceKey = null;
+    if (rows.length > 0)
+        await em.flush();
+    return rows.length;
 }
 /**
  * Takes exclusive ownership of a run, or returns null.
@@ -94,22 +109,22 @@ export async function expireOccurrenceKeys(em, scope, now, windowHours) {
  * increments it, and it is reset whenever the run makes progress.
  */
 export async function claimRun(em, runId, scope, now) {
-    const claimToken = randomUUID();
-    const affected = await em.nativeUpdate(MarketingCampaignRun, {
-        id: runId,
-        tenantId: scope.tenantId,
-        organizationId: scope.organizationId,
-        $or: [
-            { status: 'running' },
-            { status: 'waiting', resumeAt: { $lte: now } },
-            { status: 'claimed', claimedAt: { $lt: computeClaimLeaseCutoff(now) } },
-        ],
-    }, {
-        status: 'claimed',
-        claimedAt: now,
-        claimToken,
+    return withOptionalTransaction(em, async (tx) => {
+        const run = await findOneWithDecryption(tx, MarketingCampaignRun, { id: runId, tenantId: scope.tenantId, organizationId: scope.organizationId }, { lockMode: LockMode.PESSIMISTIC_WRITE }, scope);
+        if (!run)
+            return null;
+        const leaseCutoff = computeClaimLeaseCutoff(now);
+        const waitingDue = run.status === 'waiting' && run.resumeAt != null && run.resumeAt.getTime() <= now.getTime();
+        const leaseExpired = run.status === 'claimed' && run.claimedAt != null && run.claimedAt.getTime() < leaseCutoff.getTime();
+        if (run.status !== 'running' && !waitingDue && !leaseExpired)
+            return null;
+        const claimToken = randomUUID();
+        run.status = 'claimed';
+        run.claimedAt = now;
+        run.claimToken = claimToken;
+        await tx.flush();
+        return claimToken;
     });
-    return affected === 1 ? claimToken : null;
 }
 /**
  * Writes the executor's verdict.
@@ -149,34 +164,46 @@ transition, now) {
             claimToken: null,
             claimedAt: null,
         };
-    const affected = await em.nativeUpdate(MarketingCampaignRun, { id: runId, tenantId: scope.tenantId, organizationId: scope.organizationId, claimToken }, data);
-    return affected === 1;
+    return withOptionalTransaction(em, async (tx) => {
+        const run = await findOneWithDecryption(tx, MarketingCampaignRun, { id: runId, tenantId: scope.tenantId, organizationId: scope.organizationId, claimToken }, { lockMode: LockMode.PESSIMISTIC_WRITE }, scope);
+        if (!run)
+            return false;
+        assignRun(run, data);
+        await tx.flush();
+        return true;
+    });
 }
 export async function failRun(em, runId, scope, claimToken, input, now) {
     const message = input.error instanceof Error ? input.error.message : String(input.error);
     const attempts = input.attempts + 1;
     const dead = hasExhaustedAttempts(attempts);
     const nextRetryAt = dead ? null : computeNextRetryAt(attempts, now);
-    await em.nativeUpdate(MarketingCampaignRun, { id: runId, tenantId: scope.tenantId, organizationId: scope.organizationId, claimToken }, {
-        status: dead ? 'dead' : 'waiting',
-        lastError: redactForStorage(message, 2000),
-        attempts,
-        nextRetryAt,
-        resumeAt: nextRetryAt,
-        claimToken: null,
-        claimedAt: null,
-        currentStepIndex: input.resumeStepIndex,
-        currentStepId: input.resumeStepId ?? null,
-        stepLog: input.stepLog,
-        ...splitRunContext(input.context),
+    await withOptionalTransaction(em, async (tx) => {
+        const run = await findOneWithDecryption(tx, MarketingCampaignRun, { id: runId, tenantId: scope.tenantId, organizationId: scope.organizationId, claimToken }, { lockMode: LockMode.PESSIMISTIC_WRITE }, scope);
+        if (!run)
+            return;
+        assignRun(run, {
+            status: dead ? 'dead' : 'waiting',
+            lastError: redactForStorage(message, 2000),
+            attempts,
+            nextRetryAt,
+            resumeAt: nextRetryAt,
+            claimToken: null,
+            claimedAt: null,
+            currentStepIndex: input.resumeStepIndex,
+            currentStepId: input.resumeStepId ?? null,
+            stepLog: input.stepLog,
+            ...splitRunContext(input.context),
+        });
+        await tx.flush();
     });
     /**
      * The retry instant is RETURNED rather than left to be read back.
      *
-     * The caller used to re-read it with `em.findOne(run, { id })`, which MikroORM serves from the identity map for
-     * a primary-key lookup — and this function writes with `nativeUpdate`, which never updates that map. So the
-     * caller got the OLD instant, computed a delay of zero, enqueued an immediate retry that `claimRun` then
-     * refused, and the exponential backoff was silently discarded: retries only ever happened at the sweep's
+     * The caller used to re-read it with a primary-key lookup, which MikroORM serves from the identity map.
+     * A write that skipped the identity map left the OLD instant in memory, computed a delay of zero, enqueued
+     * an immediate retry that `claimRun` then refused, and the exponential backoff was silently discarded:
+     * retries only ever happened at the sweep's
      * cadence. Handing the value back removes both the stale read and the query.
      */
     return { status: dead ? 'dead' : 'retrying', resumeAt: nextRetryAt };
@@ -289,14 +316,20 @@ export async function recordSend(em, entry) {
  * against, and it applies here too.
  */
 export async function retryDeadRun(em, scope, runId, now) {
-    const changed = await em.nativeUpdate(MarketingCampaignRun, { id: runId, tenantId: scope.tenantId, organizationId: scope.organizationId, status: 'dead' }, {
-        status: 'waiting',
-        attempts: 0,
-        resumeAt: now,
-        nextRetryAt: now,
-        // Cleared so the scan can claim it: a dead run has no claim, and leaving a stale one would strand it again.
-        claimToken: null,
-        claimedAt: null,
+    return withOptionalTransaction(em, async (tx) => {
+        const run = await findOneWithDecryption(tx, MarketingCampaignRun, { id: runId, tenantId: scope.tenantId, organizationId: scope.organizationId, status: 'dead' }, { lockMode: LockMode.PESSIMISTIC_WRITE }, scope);
+        if (!run)
+            return false;
+        assignRun(run, {
+            status: 'waiting',
+            attempts: 0,
+            resumeAt: now,
+            nextRetryAt: now,
+            // Cleared so the scan can claim it: a dead run has no claim, and leaving a stale one would strand it again.
+            claimToken: null,
+            claimedAt: null,
+        });
+        await tx.flush();
+        return true;
     });
-    return changed > 0;
 }

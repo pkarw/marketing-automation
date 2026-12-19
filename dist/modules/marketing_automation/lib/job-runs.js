@@ -1,4 +1,5 @@
 import { MarketingJobRun } from "../data/entities.js";
+import { findWithDecryption } from "@open-mercato/shared/lib/encryption/find";
 /**
  * Records one execution around the work it describes.
  *
@@ -36,6 +37,7 @@ export async function recordJobRun(em, scope, input, work) {
         if (!rowId)
             return;
         try {
+            // om-decryption-exempt: non-PII atomic write on a non-encrypted table
             await em.nativeUpdate(MarketingJobRun, { id: rowId, ...scope }, data);
         }
         catch {
@@ -57,7 +59,7 @@ export async function recordJobRun(em, scope, input, work) {
     }
 }
 export async function listJobRuns(em, scope, options = {}) {
-    const rows = await em.find(MarketingJobRun, { ...scope, ...(options.kind ? { kind: options.kind } : {}) }, { orderBy: { startedAt: 'DESC' }, limit: Math.min(Math.max(options.limit ?? 50, 1), 200) });
+    const rows = await findWithDecryption(em, MarketingJobRun, { ...scope, ...(options.kind ? { kind: options.kind } : {}) }, { orderBy: { startedAt: 'DESC' }, limit: Math.min(Math.max(options.limit ?? 50, 1), 200) }, scope);
     return rows.map((row) => ({
         id: row.id,
         kind: row.kind,
@@ -78,6 +80,7 @@ export async function listJobRuns(em, scope, options = {}) {
 export const JOB_RUN_RETENTION_DAYS = 30;
 export async function pruneJobRuns(em, scope, now, retentionDays = JOB_RUN_RETENTION_DAYS) {
     const cutoff = new Date(now.getTime() - retentionDays * 86400000);
+    // om-decryption-exempt: non-PII atomic write on a non-encrypted table
     return em.nativeDelete(MarketingJobRun, {
         ...scope,
         startedAt: { $lt: cutoff },

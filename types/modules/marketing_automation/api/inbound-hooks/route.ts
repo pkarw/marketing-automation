@@ -9,6 +9,7 @@ import { inboundHookCreateSchema } from "../../data/validators.js";
 import { inboundHookUrl } from "../../lib/inbound.js";
 import { resolveTrackingBaseUrl, resolveTrackingSecret } from "../../lib/tracking/secret.js";
 import { readQueryUuid } from "../shared.js";
+import { findAndCountWithDecryption, findOneWithDecryption, findWithDecryption } from "@open-mercato/shared/lib/encryption/find";
 /**
  * Inbound hooks: list and create.
  *
@@ -89,11 +90,11 @@ export async function GET(req: Request) {
     const container = await createRequestContainer();
     const em = container.resolve<EntityManager>('em');
     const scope = { tenantId: auth.tenantId, organizationId };
-    const [items, total] = await em.findAndCount(MarketingInboundHook, { ...scope, deletedAt: null, ...(campaignId ? { campaignId } : {}) }, { orderBy: { createdAt: 'DESC' }, limit: pageSize, offset: (page - 1) * pageSize });
+    const [items, total] = await findAndCountWithDecryption(em, MarketingInboundHook, { ...scope, deletedAt: null, ...(campaignId ? { campaignId } : {}) }, { orderBy: { createdAt: 'DESC' }, limit: pageSize, offset: (page - 1) * pageSize }, scope);
     // One query for the names, so a list of twenty hooks is two statements rather than twenty-one.
     const campaignIds = [...new Set(items.map((hook) => hook.campaignId))];
     const campaigns = campaignIds.length
-        ? await em.find(MarketingCampaign, { id: { $in: campaignIds }, ...scope })
+        ? await findWithDecryption(em, MarketingCampaign, { id: { $in: campaignIds }, ...scope }, undefined, scope)
         : [];
     const namesById = new Map(campaigns.map((campaign) => [campaign.id, campaign.name]));
     const secret = resolveTrackingSecret();
@@ -141,7 +142,7 @@ export async function POST(req: Request) {
     const scope = { tenantId: auth.tenantId, organizationId };
     // The campaign is checked in THIS tenant before a hook can point at it: the id comes from a request, and
     // a hook naming somebody else's campaign would enrol their customers.
-    const campaign = await em.findOne(MarketingCampaign, { id: parsed.data.campaignId, ...scope, deletedAt: null });
+    const campaign = await findOneWithDecryption(em, MarketingCampaign, { id: parsed.data.campaignId, ...scope, deletedAt: null }, undefined, scope);
     if (!campaign) {
         return NextResponse.json({ error: 'Campaign not found', code: 'marketing_automation.errors.campaignNotFound' }, { status: 404 });
     }

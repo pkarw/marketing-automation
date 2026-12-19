@@ -1,6 +1,7 @@
 import type { EntityManager } from "@mikro-orm/postgresql";
 import { MarketingContentBlock } from "../data/entities.js";
 import type { SubjectScope } from "./subject-document.js";
+import { findWithDecryption } from "@open-mercato/shared/lib/encryption/find";
 /**
  * Reusable HTML fragments, referenced from a message as `{{block:key}}`.
  *
@@ -41,12 +42,12 @@ export function applyContentBlocks(html: string, blocks: Record<string, string>)
 export async function loadContentBlocks(em: EntityManager, scope: SubjectScope, keys: string[]): Promise<Record<string, string>> {
     if (keys.length === 0)
         return {};
-    const rows = await em.find(MarketingContentBlock, {
+    const rows = await findWithDecryption(em, MarketingContentBlock, {
         tenantId: scope.tenantId,
         organizationId: scope.organizationId,
         deletedAt: null,
         key: { $in: keys },
-    });
+    }, undefined, { tenantId: scope.tenantId, organizationId: scope.organizationId });
     const blocks: Record<string, string> = {};
     for (const row of rows)
         blocks[row.key.toLowerCase()] = row.html;
@@ -58,6 +59,6 @@ export async function listContentBlockKeys(em: EntityManager, scope: SubjectScop
     name: string;
     html: string;
 }>> {
-    const rows = await em.find(MarketingContentBlock, { tenantId: scope.tenantId, organizationId: scope.organizationId, deletedAt: null }, { orderBy: { key: 'ASC' } });
+    const rows = await findWithDecryption(em, MarketingContentBlock, { tenantId: scope.tenantId, organizationId: scope.organizationId, deletedAt: null }, { orderBy: { key: 'ASC' } }, { tenantId: scope.tenantId, organizationId: scope.organizationId });
     return rows.map((row) => ({ key: row.key, name: row.name, html: row.html }));
 }

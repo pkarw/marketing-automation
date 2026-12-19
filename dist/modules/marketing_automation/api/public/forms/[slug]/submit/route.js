@@ -46,10 +46,10 @@ export async function GET(req) {
     const scope = await scopeFor(em, orgSlug);
     if (!scope)
         return NextResponse.json({ error: 'Not found' }, { status: 404 });
-    const form = await em.findOne(MarketingForm, { ...scope, slug, status: 'published' });
+    const form = await findOneWithDecryption(em, MarketingForm, { ...scope, slug, status: 'published' }, undefined, scope);
     if (!form)
         return NextResponse.json({ error: 'Not found' }, { status: 404 });
-    const kit = await em.findOne(MarketingBrandKit, scope);
+    const kit = await findOneWithDecryption(em, MarketingBrandKit, scope, undefined, scope);
     return NextResponse.json({
         title: form.title,
         description: form.description ?? null,
@@ -89,7 +89,7 @@ export async function POST(req) {
     const scope = await scopeFor(em, orgSlug);
     if (!scope)
         return NextResponse.json({ ok: false, error: 'Not found' }, { status: 404 });
-    const form = await em.findOne(MarketingForm, { ...scope, slug, status: 'published' });
+    const form = await findOneWithDecryption(em, MarketingForm, { ...scope, slug, status: 'published' }, undefined, scope);
     if (!form)
         return NextResponse.json({ ok: false, error: 'Not found' }, { status: 404 });
     if (form.consentText && parsed.data.consent !== true) {

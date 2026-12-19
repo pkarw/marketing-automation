@@ -29,7 +29,8 @@ export async function forwardEventToCampaigns(eventId, payload, ctx) {
         return;
     }
     try {
-        const em = ctx.resolve('em');
+        const rootEm = ctx.resolve('em');
+        const em = typeof rootEm.fork === 'function' ? rootEm.fork() : rootEm;
         try {
             await wakeRunsForEvent(em, scope, eventId, payload);
         }

@@ -5,6 +5,7 @@ import { organizationScopeRequiredResponse, resolveActiveOrganizationId } from "
 import { createRequestContainer } from "@open-mercato/shared/lib/di/container";
 import { MarketingStaticList } from "../../data/entities.js";
 import { buildRequestCommandContext, commandErrorResponse } from "../shared.js";
+import { findWithDecryption } from "@open-mercato/shared/lib/encryption/find";
 export const metadata = {
     GET: { requireAuth: true, requireFeatures: ['marketing_automation.campaigns.view'] },
     POST: { requireAuth: true, requireFeatures: ['marketing_automation.campaigns.manage'] },
@@ -18,7 +19,7 @@ export async function GET(req) {
         return organizationScopeRequiredResponse();
     const container = await createRequestContainer();
     const em = container.resolve('em');
-    const rows = await em.find(MarketingStaticList, { tenantId: auth.tenantId, organizationId, deletedAt: null }, { orderBy: { updatedAt: 'DESC' } });
+    const rows = await findWithDecryption(em, MarketingStaticList, { tenantId: auth.tenantId, organizationId, deletedAt: null }, { orderBy: { updatedAt: 'DESC' } }, { tenantId: auth.tenantId, organizationId: organizationId });
     return NextResponse.json({
         items: rows.map((row) => ({
             id: row.id,

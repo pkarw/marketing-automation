@@ -9,6 +9,7 @@ import { estimateAudience } from "../../../../lib/audience/estimate.js";
 import { createSqlCandidateSource } from "../../../../lib/audience/set-resolver.js";
 import { countServiceGuardSubjects } from "../../../../lib/service-guard-read.js";
 import { readPathUuid } from "../../../shared.js";
+import { findOneWithDecryption } from "@open-mercato/shared/lib/encryption/find";
 /**
  * How many customers an audience would reach.
  *
@@ -56,7 +57,7 @@ export async function POST(req: Request) {
     const container = await createRequestContainer();
     const em = container.resolve<EntityManager>('em');
     const scope = { tenantId: auth.tenantId, organizationId };
-    const campaign = await em.findOne(MarketingCampaign, { id: campaignId, ...scope, deletedAt: null });
+    const campaign = await findOneWithDecryption(em, MarketingCampaign, { id: campaignId, ...scope, deletedAt: null }, undefined, scope);
     if (!campaign)
         return NextResponse.json({ error: 'Not found' }, { status: 404 });
     const estimate = await estimateAudience(em, container, scope, parsed.data, new Date());

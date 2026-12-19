@@ -6,6 +6,7 @@ import { buildCampaignCommandContext } from "../lib/command-context.js";
 import { requireToolScope } from "./types.js";
 import { enqueuePreview, markdownFallback } from "../lib/ai/enqueue-preview.js";
 import { diffNamedFields } from "../lib/ai/preview-diff.js";
+import { findOneWithDecryption } from "@open-mercato/shared/lib/encryption/find";
 /**
  * Studio tools. Drafts only: nothing here enables a campaign or schedules a broadcast.
  * Scheduling is `broadcasts.schedule` and it is not in this pack.
@@ -32,7 +33,7 @@ const getBrandKit = {
     async handler(_input, context) {
         const scope = requireToolScope(context);
         const em = context.container.resolve('em');
-        const row = await em.findOne(MarketingBrandKit, scope);
+        const row = await findOneWithDecryption(em, MarketingBrandKit, scope, undefined, scope);
         const parsed = brandKitSchema.safeParse(row?.kit);
         return { kit: parsed.success ? parsed.data : DEFAULT_BRAND_KIT, saved: Boolean(row) };
     },
@@ -48,7 +49,7 @@ const upsertBrandKit = {
     async loadBeforeRecord(input, context) {
         const scope = requireToolScope(context);
         const em = context.container.resolve('em');
-        const row = await em.findOne(MarketingBrandKit, scope);
+        const row = await findOneWithDecryption(em, MarketingBrandKit, scope, undefined, scope);
         return {
             recordId: row?.id ?? `${scope.tenantId}:${scope.organizationId}`,
             entityType: 'marketing_automation.brand_kit',
@@ -135,7 +136,7 @@ const updateBroadcast = {
         const scope = requireToolScope(context);
         const typed = input;
         const em = context.container.resolve('em');
-        const row = await em.findOne(MarketingCampaign, { id: typed.id, ...scope, deletedAt: null });
+        const row = await findOneWithDecryption(em, MarketingCampaign, { id: typed.id, ...scope, deletedAt: null }, undefined, scope);
         if (!row)
             return null;
         return {
@@ -149,7 +150,7 @@ const updateBroadcast = {
         const scope = requireToolScope(context);
         const commandBus = context.container.resolve('commandBus');
         const typed = input;
-        const before = await context.container.resolve('em').findOne(MarketingCampaign, { id: typed.id, ...scope, deletedAt: null });
+        const before = await findOneWithDecryption(context.container.resolve('em'), MarketingCampaign, { id: typed.id, ...scope, deletedAt: null }, undefined, scope);
         const { result } = await commandBus.execute('marketing_automation.broadcasts.update', { input: { ...typed, ...scope, origin: 'ai' }, ctx: buildCampaignCommandContext(context.container, scope) });
         const reviewUrl = `/backend/marketing/broadcasts/${typed.id}`;
         enqueuePreview(context, 'marketing_automation:broadcast-preview-card', {
@@ -191,7 +192,7 @@ const updateTemplate = {
         const scope = requireToolScope(context);
         const typed = input;
         const em = context.container.resolve('em');
-        const row = await em.findOne(MarketingEmailTemplate, { id: typed.id, ...scope, deletedAt: null });
+        const row = await findOneWithDecryption(em, MarketingEmailTemplate, { id: typed.id, ...scope, deletedAt: null }, undefined, scope);
         if (!row)
             return null;
         return {

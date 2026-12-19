@@ -5,6 +5,7 @@ import { getAuthFromRequest } from "@open-mercato/shared/lib/auth/server";
 import { organizationScopeRequiredResponse, resolveActiveOrganizationId } from "@open-mercato/shared/lib/auth/organizationScope";
 import { createRequestContainer } from "@open-mercato/shared/lib/di/container";
 import { MarketingCampaign, MarketingEmailTemplate, MarketingSegment } from "../../../data/entities.js";
+import { findOneWithDecryption } from "@open-mercato/shared/lib/encryption/find";
 const routeMetadata = {
     POST: { requireAuth: true, requireFeatures: ['marketing_automation.campaigns.manage'] },
 };
@@ -34,10 +35,10 @@ export async function POST(req: Request) {
     const scope = { tenantId: auth.tenantId, organizationId, id: parsed.data.id, deletedAt: null };
     const now = new Date();
     const row = parsed.data.kind === 'template'
-        ? await em.findOne(MarketingEmailTemplate, scope)
+        ? await findOneWithDecryption(em, MarketingEmailTemplate, scope, undefined, scope)
         : parsed.data.kind === 'segment'
-            ? await em.findOne(MarketingSegment, scope)
-            : await em.findOne(MarketingCampaign, scope);
+            ? await findOneWithDecryption(em, MarketingSegment, scope, undefined, scope)
+            : await findOneWithDecryption(em, MarketingCampaign, scope, undefined, scope);
     if (!row)
         return NextResponse.json({ error: 'Not found' }, { status: 404 });
     row.reviewedAt = now;

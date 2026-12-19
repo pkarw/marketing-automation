@@ -7,6 +7,7 @@ import { MarketingScoreRule } from '../../data/entities.js'
 import { scoreRuleCreateSchema } from '../../data/validators.js'
 import { isForbiddenRuleExpression } from '../../lib/score-rules.js'
 import { forbiddenExpressionResponseBody, presentScoreRule, queueRecompute } from './shared.js'
+import { findAndCountWithDecryption } from '@open-mercato/shared/lib/encryption/find'
 
 /**
  * Score rules: list and create.
@@ -45,11 +46,7 @@ export async function GET(req: Request) {
   const em = container.resolve<EntityManager>('em')
   const scope = { tenantId: auth.tenantId, organizationId }
 
-  const [items, total] = await em.findAndCount(
-    MarketingScoreRule,
-    { ...scope, deletedAt: null },
-    { orderBy: { name: 'ASC', id: 'ASC' }, limit: pageSize, offset: (page - 1) * pageSize },
-  )
+  const [items, total] = await findAndCountWithDecryption(em, MarketingScoreRule, { ...scope, deletedAt: null }, { orderBy: { name: 'ASC', id: 'ASC' }, limit: pageSize, offset: (page - 1) * pageSize }, scope)
   return NextResponse.json({ items: items.map(presentScoreRule), total, page, pageSize })
 }
 

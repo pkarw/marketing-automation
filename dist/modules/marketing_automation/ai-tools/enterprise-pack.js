@@ -9,6 +9,7 @@ import { buildCampaignPreflight, submitForReview } from "../lib/approvals.js";
 import { MarketingCampaign } from "../data/entities.js";
 import { clampHoldoutPercent } from "../lib/engine/holdout.js";
 import { requireToolScope } from "./types.js";
+import { findOneWithDecryption, findWithDecryption } from "@open-mercato/shared/lib/encryption/find";
 export const marketingEnterpriseAiTools = [
     {
         name: 'marketing_automation.create_holdout_draft',
@@ -112,7 +113,7 @@ export const marketingEnterpriseAiTools = [
         async handler(input, context) {
             const scope = requireToolScope(context);
             const em = context.container.resolve('em');
-            const campaign = await em.findOne(MarketingCampaign, { id: input.campaignId, ...scope, deletedAt: null });
+            const campaign = await findOneWithDecryption(em, MarketingCampaign, { id: input.campaignId, ...scope, deletedAt: null }, undefined, scope);
             if (!campaign)
                 return { error: 'not_found' };
             return buildCampaignPreflight(em, scope, campaign, new Date());
@@ -151,9 +152,9 @@ export const marketingEnterpriseAiTools = [
             const em = context.container.resolve('em');
             const typed = input;
             if (typed.approvalId) {
-                return em.findOne(MarketingCampaignApproval, { id: typed.approvalId, ...scope });
+                return findOneWithDecryption(em, MarketingCampaignApproval, { id: typed.approvalId, ...scope }, undefined, scope);
             }
-            const rows = await em.find(MarketingCampaignApproval, { ...scope, status: 'in_review' }, { limit: 50 });
+            const rows = await findWithDecryption(em, MarketingCampaignApproval, { ...scope, status: 'in_review' }, { limit: 50 }, scope);
             return { pending: rows.map((row) => ({ id: row.id, resourceId: row.resourceId, status: row.status })) };
         },
     },

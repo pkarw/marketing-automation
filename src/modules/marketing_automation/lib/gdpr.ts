@@ -1,5 +1,5 @@
 import type { EntityManager } from '@mikro-orm/postgresql'
-import { findWithDecryption } from '@open-mercato/shared/lib/encryption/find'
+import { findOneWithDecryption, findWithDecryption } from '@open-mercato/shared/lib/encryption/find'
 import {
   MarketingCampaignRun,
   MarketingConsent,
@@ -116,31 +116,31 @@ export async function exportSubjectData(
     deadLetters,
     inboundRequests,
   ] = await Promise.all([
-    em.find(MarketingConsent, where),
-    em.find(MarketingConsentEvent, where, { orderBy: { occurredAt: 'DESC' } }),
-    em.find(MarketingCustomerScoreEntry, where, { orderBy: { occurredAt: 'DESC' } }),
+    findWithDecryption(em, MarketingConsent, where, undefined, scope),
+    findWithDecryption(em, MarketingConsentEvent, where, { orderBy: { occurredAt: 'DESC' } }, scope),
+    findWithDecryption(em, MarketingCustomerScoreEntry, where, { orderBy: { occurredAt: 'DESC' } }, scope),
     findWithDecryption(em, MarketingCampaignRun, where, { orderBy: { startedAt: 'DESC' } }, scope),
-    em.find(MarketingMessageSend, where, { orderBy: { sentAt: 'DESC' } }),
+    findWithDecryption(em, MarketingMessageSend, where, { orderBy: { sentAt: 'DESC' } }, scope),
     findWithDecryption(em, MarketingSurveyPrompt, where, { orderBy: { askedAt: 'DESC' } }, scope),
-    em.findOne(MarketingContactPreference, where),
-    em.find(MarketingProductWatch, { ...where, deletedAt: null }, { orderBy: { createdAt: 'DESC' } }),
-    em.findOne(MarketingReferralCode, {
+    findOneWithDecryption(em, MarketingContactPreference, where, undefined, scope),
+    findWithDecryption(em, MarketingProductWatch, { ...where, deletedAt: null }, { orderBy: { createdAt: 'DESC' } }, scope),
+    findOneWithDecryption(em, MarketingReferralCode, {
       tenantId: scope.tenantId,
       organizationId: scope.organizationId,
       referrerEntityId: subjectEntityId,
       deletedAt: null,
-    }),
-    em.find(MarketingReferralRedemption, {
+    }, undefined, { tenantId: scope.tenantId, organizationId: scope.organizationId }),
+    findWithDecryption(em, MarketingReferralRedemption, {
       tenantId: scope.tenantId,
       organizationId: scope.organizationId,
       referrerEntityId: subjectEntityId,
-    }, { orderBy: { createdAt: 'DESC' } }),
-    em.findOne(MarketingReferralRedemption, {
+    }, { orderBy: { createdAt: 'DESC' } }, { tenantId: scope.tenantId, organizationId: scope.organizationId }),
+    findOneWithDecryption(em, MarketingReferralRedemption, {
       tenantId: scope.tenantId,
       organizationId: scope.organizationId,
       referredEntityId: subjectEntityId,
-    }),
-    em.findOne(MarketingSubjectErasure, where),
+    }, undefined, { tenantId: scope.tenantId, organizationId: scope.organizationId }),
+    findOneWithDecryption(em, MarketingSubjectErasure, where, undefined, scope),
     /**
      * Matched on the uuid appearing anywhere in the payload, for the same reason erasure is.
      *
@@ -170,11 +170,11 @@ export async function exportSubjectData(
   // same indirection the event table was designed around.
   const runIds = runs.map((run) => run.id)
   const engagement = runIds.length
-    ? await em.find(MarketingMessageSendEvent, {
+    ? await findWithDecryption(em, MarketingMessageSendEvent, {
         tenantId: scope.tenantId,
         organizationId: scope.organizationId,
         runId: { $in: runIds },
-      }, { orderBy: { occurredAt: 'DESC' } })
+      }, { orderBy: { occurredAt: 'DESC' } }, { tenantId: scope.tenantId, organizationId: scope.organizationId })
     : []
 
   return {
@@ -436,7 +436,9 @@ async function eraseWithin(
     }
   }
   const runs = runRows.length
+  // om-decryption-exempt: non-PII atomic write on a non-encrypted table
   const messages = await em.nativeUpdate(MarketingMessageSend, scoped, { subjectEntityId: null })
+  // om-decryption-exempt: non-PII atomic write on a non-encrypted table
   const scoreEntries = await em.nativeUpdate(MarketingCustomerScoreEntry, scoped, { subjectEntityId: null })
 
   /**
@@ -486,7 +488,9 @@ async function eraseWithin(
   }
   const surveyAnswers = surveyRows.length
 
+  // om-decryption-exempt: non-PII atomic write on a non-encrypted table
   const preferencesDeleted = await em.nativeDelete(MarketingContactPreference, scoped)
+  // om-decryption-exempt: non-PII atomic write on a non-encrypted table
   const productWatchesDeleted = await em.nativeDelete(MarketingProductWatch, scoped)
 
   /**
@@ -497,22 +501,26 @@ async function eraseWithin(
    * stay so that the OTHER party's counts — the referrals they made, the rewards they were paid on — do not
    * silently drop by one.
    */
+  // om-decryption-exempt: non-PII atomic write on a non-encrypted table
   const referralCodes = await em.nativeUpdate(
     MarketingReferralCode,
     { tenantId: scope.tenantId, organizationId: scope.organizationId, referrerEntityId: subjectEntityId },
     { referrerEntityId: null, deletedAt: now },
   )
+  // om-decryption-exempt: non-PII atomic write on a non-encrypted table
   const referralsMade = await em.nativeUpdate(
     MarketingReferralRedemption,
     { tenantId: scope.tenantId, organizationId: scope.organizationId, referrerEntityId: subjectEntityId },
     { referrerEntityId: null },
   )
+  // om-decryption-exempt: non-PII atomic write on a non-encrypted table
   const referralsReceived = await em.nativeUpdate(
     MarketingReferralRedemption,
     { tenantId: scope.tenantId, organizationId: scope.organizationId, referredEntityId: subjectEntityId },
     { referredEntityId: null },
   )
 
+  // om-decryption-exempt: non-PII atomic write on a non-encrypted table
   const emailIndex = await em.nativeUpdate(MarketingEmailIndex, scoped, { subjectEntityId: null })
   const listMembers = await findWithDecryption(
     em,
@@ -526,6 +534,7 @@ async function eraseWithin(
     member.email = ''
     member.normalizedEmailHash = `erased:${member.id}`
   }
+  // om-decryption-exempt: non-PII atomic write on a non-encrypted table
   const runWaits = await em.nativeUpdate(MarketingRunWait, scoped, { subjectEntityId: null })
   await em.flush()
 

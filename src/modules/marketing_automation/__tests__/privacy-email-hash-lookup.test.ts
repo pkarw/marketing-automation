@@ -100,6 +100,10 @@ describe('privacy lookup against host context-free email hashes', () => {
         }
         return ids.length
       }),
+      remove: jest.fn((row: { id?: string }) => {
+        store.members = store.members.filter((member) => member.id !== row.id)
+        store.submissions = store.submissions.filter((submission) => submission.id !== row.id)
+      }),
       nativeUpdate: jest.fn(async () => 0),
       persist: jest.fn(),
       create: jest.fn((_entity: unknown, data: unknown) => data),

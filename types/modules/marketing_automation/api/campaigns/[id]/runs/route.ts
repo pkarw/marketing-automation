@@ -90,7 +90,7 @@ export async function GET(req: Request) {
     const scope = { tenantId: auth.tenantId, organizationId };
     // Scoped through the campaign so a run id from another organization cannot be reached by
     // guessing a campaign id.
-    const campaign = await em.findOne(MarketingCampaign, { id: campaignId, ...scope, deletedAt: null });
+    const campaign = await findOneWithDecryption(em, MarketingCampaign, { id: campaignId, ...scope, deletedAt: null }, undefined, scope);
     if (!campaign)
         return NextResponse.json({ error: 'Not found' }, { status: 404 });
     /**

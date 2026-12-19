@@ -13,6 +13,7 @@ import { getMarketingStep } from '../../../../lib/engine/registry.js'
 import { loadTierThresholds } from '../../../../lib/tiers.js'
 import { buildSubjectDocument } from '../../../../lib/subject-document.js'
 import { mayReadSubjectPii, readPathUuid } from '../../../shared.js'
+import { findOneWithDecryption } from '@open-mercato/shared/lib/encryption/find'
 
 const logger = createLogger('marketing_automation')
 
@@ -63,7 +64,7 @@ export async function POST(req: Request) {
   const em = container.resolve<EntityManager>('em')
   const scope = { tenantId: auth.tenantId, organizationId }
 
-  const campaign = await em.findOne(MarketingCampaign, { id, ...scope, deletedAt: null })
+  const campaign = await findOneWithDecryption(em, MarketingCampaign, { id, ...scope, deletedAt: null }, undefined, scope)
   if (!campaign) return NextResponse.json({ error: 'Not found' }, { status: 404 })
 
   const definition = campaignDefinitionSchema.parse(campaign.definition)

@@ -7,6 +7,7 @@ import { createRequestContainer } from '@open-mercato/shared/lib/di/container'
 import { MarketingHoldoutGroup } from '../../../data/entities.js'
 import { readPathUuid } from '../../shared.js'
 import { clampHoldoutPercent } from '../../../lib/engine/holdout.js'
+import { findOneWithDecryption } from '@open-mercato/shared/lib/encryption/find'
 
 const routeMetadata = {
   PATCH: { requireAuth: true, requireFeatures: ['marketing_automation.holdout.manage'] },
@@ -33,7 +34,7 @@ export async function PATCH(req: Request) {
     return NextResponse.json({ error: 'Invalid payload', code: 'marketing_automation.validation.invalidPayload' }, { status: 400 })
   }
   const em = (await createRequestContainer()).resolve<EntityManager>('em')
-  const row = await em.findOne(MarketingHoldoutGroup, { id, tenantId: auth.tenantId, organizationId })
+  const row = await findOneWithDecryption(em, MarketingHoldoutGroup, { id, tenantId: auth.tenantId, organizationId }, undefined, { tenantId: auth.tenantId, organizationId: organizationId })
   if (!row) return NextResponse.json({ error: 'Not found' }, { status: 404 })
   if (parsed.data.name) row.name = parsed.data.name
   if (parsed.data.holdoutPercent != null) row.holdoutPercent = clampHoldoutPercent(parsed.data.holdoutPercent)

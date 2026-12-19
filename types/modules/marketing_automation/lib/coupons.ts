@@ -6,6 +6,7 @@ import { MarketingIssuedCoupon } from "../data/entities.js";
 import { readCapabilities } from "./capabilities.js";
 import { couponExpiresAt, generateCouponCode, ISSUE_PROMOTION_CODE_DEFAULTS, } from "./engine/coupon-code.js";
 import { PROMOTION_GENERATED_CODES, PROMOTION_RULES, PROMOTIONS, } from "./external/tables.js";
+import { findOneWithDecryption, findWithDecryption } from "@open-mercato/shared/lib/encryption/find";
 export type CouponScope = {
     tenantId: string;
     organizationId: string;
@@ -55,12 +56,12 @@ async function linkedCodeId(em: EntityManager, scope: CouponScope, promotionId: 
     return typeof parsed.codeId === 'string' ? parsed.codeId : null;
 }
 export async function findReusableCoupon(em: EntityManager, scope: CouponScope, contactId: string, campaignId: string, promotionId: string | null, now: Date): Promise<MarketingIssuedCoupon | null> {
-    const existing = await em.find(MarketingIssuedCoupon, {
+    const existing = await findWithDecryption(em, MarketingIssuedCoupon, {
         ...scope,
         contactId,
         campaignId,
         redeemedAt: null,
-    }, { orderBy: { createdAt: 'DESC' }, limit: 5 });
+    }, { orderBy: { createdAt: 'DESC' }, limit: 5 }, scope);
     return existing.find((row) => ((!promotionId || row.promotionId === promotionId)
         && (!row.expiresAt || row.expiresAt.getTime() > now.getTime()))) ?? null;
 }
@@ -153,7 +154,7 @@ export async function issuePromotionCoupon(em: EntityManager, scope: CouponScope
     return { code, expiresAt, reused: false, promotionId: input.promotionId };
 }
 export async function markCouponRedeemed(em: EntityManager, scope: CouponScope, code: string, orderId: string | null, discountAmount: string | null, currencyCode: string | null, now: Date): Promise<void> {
-    const row = await em.findOne(MarketingIssuedCoupon, { ...scope, code });
+    const row = await findOneWithDecryption(em, MarketingIssuedCoupon, { ...scope, code }, undefined, scope);
     if (!row || row.redeemedAt)
         return;
     row.redeemedAt = now;

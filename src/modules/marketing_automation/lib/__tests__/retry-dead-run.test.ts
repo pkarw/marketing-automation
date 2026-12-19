@@ -12,23 +12,26 @@ const scope = { tenantId: 't1', organizationId: 'o1' }
 const now = new Date('2026-10-02T12:00:00.000Z')
 
 function fakeEm(changed: number) {
+  const run: Record<string, unknown> | null = changed > 0
+    ? { id: 'run-1', tenantId: 't1', organizationId: 'o1', status: 'dead', lastError: 'boom', attempts: 5 }
+    : null
   const updates: Array<{ where: Record<string, unknown>; data: Record<string, unknown> }> = []
   const em = {
-    nativeUpdate: async (_entity: unknown, where: Record<string, unknown>, data: Record<string, unknown>) => {
-      updates.push({ where, data })
-      return changed
+    findOne: async (_entity: unknown, where: Record<string, unknown>) => {
+      updates.push({ where, data: {} })
+      if (!run) return null
+      if (where.status && where.status !== run.status) return null
+      return run
+    },
+    flush: async () => {
+      if (run) updates[updates.length - 1].data = { ...run }
     },
   }
-  return { em: em as unknown as EntityManager, updates }
+  return { em: em as unknown as EntityManager, updates, run }
 }
 
 describe('retryDeadRun', () => {
   it('only ever touches a run that is DEAD', async () => {
-    /**
-     * The condition is the whole concurrency story. Two operators pressing the button together, or one pressing
-     * it on a stale list, must produce one revival — and the route turns the losing call into a 409 rather than
-     * telling somebody something happened that did not.
-     */
     const { em, updates } = fakeEm(1)
     await retryDeadRun(em, scope, 'run-1', now)
     expect(updates[0].where).toMatchObject({ id: 'run-1', status: 'dead', tenantId: 't1', organizationId: 'o1' })
@@ -36,31 +39,24 @@ describe('retryDeadRun', () => {
 
   it('reports whether THIS call was the one that revived it', async () => {
     expect(await retryDeadRun(fakeEm(1).em, scope, 'run-1', now)).toBe(true)
-    // Nothing matched: already revived by somebody else, or never dead.
     expect(await retryDeadRun(fakeEm(0).em, scope, 'run-1', now)).toBe(false)
   })
 
   it('resets the attempt budget rather than continuing it', async () => {
-    /**
-     * The point of requiring a person is that they have read `lastError` and dealt with the cause. Handing the
-     * retry one attempt before it dies again would make the button a formality.
-     */
-    const { em, updates } = fakeEm(1)
+    const { em, run } = fakeEm(1)
     await retryDeadRun(em, scope, 'run-1', now)
-    expect(updates[0].data.attempts).toBe(0)
+    expect(run?.attempts).toBe(0)
   })
 
   it('puts it where the resume scan looks, and leaves no stale claim', async () => {
-    const { em, updates } = fakeEm(1)
+    const { em, run } = fakeEm(1)
     await retryDeadRun(em, scope, 'run-1', now)
-    // The scan claims `waiting` rows whose `resumeAt` is due; a leftover claim token would strand it again.
-    expect(updates[0].data).toMatchObject({ status: 'waiting', resumeAt: now, claimToken: null, claimedAt: null })
+    expect(run).toMatchObject({ status: 'waiting', resumeAt: now, claimToken: null, claimedAt: null })
   })
 
   it('keeps the error that explains why it died', async () => {
-    // The operator may want it after the retry as much as before, and nothing else records it.
-    const { em, updates } = fakeEm(1)
+    const { em, run } = fakeEm(1)
     await retryDeadRun(em, scope, 'run-1', now)
-    expect(Object.keys(updates[0].data)).not.toContain('lastError')
+    expect(run?.lastError).toBe('boom')
   })
 })

@@ -91,13 +91,20 @@ export async function pruneDeadLetters(
   retentionDays = DEAD_LETTER_RETENTION_DAYS,
 ): Promise<number> {
   const cutoff = new Date(now.getTime() - retentionDays * 86_400_000)
-  return source.nativeDelete(MarketingDispatchDeadLetter, {
+  const where = {
     $and: [
       { $or: [{ tenantId: scope.tenantId }, { tenantId: null }] },
       { $or: [{ organizationId: scope.organizationId }, { organizationId: null }] },
       { createdAt: { $lt: cutoff } },
     ],
+  }
+  const rows = await findWithDecryption(source, MarketingDispatchDeadLetter, where, undefined, {
+    tenantId: scope.tenantId,
+    organizationId: scope.organizationId,
   })
+  for (const row of rows) source.remove(row)
+  if (rows.length > 0) await source.flush()
+  return rows.length
 }
 
 export type DeadLetterSummary = {

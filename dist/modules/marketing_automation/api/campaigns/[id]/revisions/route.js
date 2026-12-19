@@ -5,6 +5,7 @@ import { createRequestContainer } from "@open-mercato/shared/lib/di/container";
 import { MarketingCampaign } from "../../../../data/entities.js";
 import { listRevisions } from "../../../../lib/revisions.js";
 import { readPathUuid } from "../../../shared.js";
+import { findOneWithDecryption } from "@open-mercato/shared/lib/encryption/find";
 /**
  * The campaign's history: who saved it, when, and what to go back to.
  *
@@ -37,7 +38,7 @@ export async function GET(req) {
     const container = await createRequestContainer();
     const em = container.resolve('em');
     const scope = { tenantId: auth.tenantId, organizationId };
-    const campaign = await em.findOne(MarketingCampaign, { id: campaignId, ...scope, deletedAt: null });
+    const campaign = await findOneWithDecryption(em, MarketingCampaign, { id: campaignId, ...scope, deletedAt: null }, undefined, scope);
     if (!campaign)
         return NextResponse.json({ error: 'Not found' }, { status: 404 });
     return NextResponse.json({ items: await listRevisions(em, scope, campaign.id) });

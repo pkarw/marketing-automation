@@ -153,11 +153,7 @@ export async function GET(req: Request) {
   )
 
   const [scoreEntries, runs, sent, suppressed] = await Promise.all([
-    em.find(
-      MarketingCustomerScoreEntry,
-      { ...scope, subjectEntityId: customerId },
-      { orderBy: { occurredAt: 'DESC' }, limit: RECENT_LIMIT },
-    ),
+    findWithDecryption(em, MarketingCustomerScoreEntry, { ...scope, subjectEntityId: customerId }, { orderBy: { occurredAt: 'DESC' }, limit: RECENT_LIMIT }, scope),
     findWithDecryption(
       em,
       MarketingCampaignRun,

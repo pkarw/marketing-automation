@@ -4,6 +4,7 @@ import { registerCommand } from '@open-mercato/shared/lib/commands'
 import type { CommandHandler, CommandRuntimeContext } from '@open-mercato/shared/lib/commands'
 import { CrudHttpError } from '@open-mercato/shared/lib/crud/errors'
 import { MarketingForm } from '../data/entities.js'
+import { findOneWithDecryption } from '@open-mercato/shared/lib/encryption/find'
 
 function requireScope(ctx: CommandRuntimeContext, raw?: unknown) {
   let tenantId = ctx.auth?.tenantId ?? null
@@ -79,7 +80,7 @@ const updateForm: CommandHandler<z.infer<typeof updateSchema>, { id: string }> =
     const scope = requireScope(ctx, raw)
     const input = updateSchema.parse(raw)
     const em = ctx.container.resolve<EntityManager>('em').fork()
-    const row = await em.findOne(MarketingForm, { id: input.id, ...scope })
+    const row = await findOneWithDecryption(em, MarketingForm, { id: input.id, ...scope }, undefined, scope)
     if (!row || row.status === 'archived') throw new CrudHttpError(404, { error: 'Form not found' })
     if (input.title) row.title = input.title
     if (input.description !== undefined) row.description = input.description
@@ -105,7 +106,7 @@ const publishForm: CommandHandler<{ id: string }, { id: string; status: string }
     const scope = requireScope(ctx, raw)
     const id = z.string().uuid().parse((raw as { id?: unknown }).id)
     const em = ctx.container.resolve<EntityManager>('em').fork()
-    const row = await em.findOne(MarketingForm, { id, ...scope })
+    const row = await findOneWithDecryption(em, MarketingForm, { id, ...scope }, undefined, scope)
     if (!row) throw new CrudHttpError(404, { error: 'Form not found' })
     if (row.doubleOptInEnabled) {
       const subject = row.confirmationEmailSubject ?? ''
@@ -136,7 +137,7 @@ const unpublishForm: CommandHandler<{ id: string }, { id: string; status: string
     const scope = requireScope(ctx, raw)
     const id = z.string().uuid().parse((raw as { id?: unknown }).id)
     const em = ctx.container.resolve<EntityManager>('em').fork()
-    const row = await em.findOne(MarketingForm, { id, ...scope })
+    const row = await findOneWithDecryption(em, MarketingForm, { id, ...scope }, undefined, scope)
     if (!row) throw new CrudHttpError(404, { error: 'Form not found' })
     row.status = 'draft'
     await em.flush()
@@ -150,7 +151,7 @@ const archiveForm: CommandHandler<{ id: string }, { id: string }> = {
     const scope = requireScope(ctx, raw)
     const id = z.string().uuid().parse((raw as { id?: unknown }).id)
     const em = ctx.container.resolve<EntityManager>('em').fork()
-    const row = await em.findOne(MarketingForm, { id, ...scope })
+    const row = await findOneWithDecryption(em, MarketingForm, { id, ...scope }, undefined, scope)
     if (!row) throw new CrudHttpError(404, { error: 'Form not found' })
     row.status = 'archived'
     await em.flush()

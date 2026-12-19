@@ -14,11 +14,14 @@ const now = new Date('2026-10-02T12:00:00.000Z')
 describe('pruneDeadLetters', () => {
   function fakeEm() {
     const deletes: Array<Record<string, unknown>> = []
+    const rows = [{ id: 'a' }, { id: 'b' }, { id: 'c' }]
     const em = {
-      nativeDelete: async (_entity: unknown, where: Record<string, unknown>) => {
+      find: async (_entity: unknown, where: Record<string, unknown>) => {
         deletes.push(where)
-        return 3
+        return rows
       },
+      remove: () => undefined,
+      flush: async () => undefined,
     }
     return { em: em as unknown as EntityManager, deletes }
   }
@@ -32,14 +35,9 @@ describe('pruneDeadLetters', () => {
   })
 
   test('matches the job log, so the two sides of the same question share a window', () => {
-    // A reader comparing "what ran" with "what could not" should not hold two windows in their head.
     expect(DEAD_LETTER_RETENTION_DAYS).toBe(30)
   })
 
-  /**
-   * The dispatcher records a dead letter even when it could not resolve a tenant, so those rows belong to
-   * nobody — and scoping the prune strictly would make them the only ones that never expire.
-   */
   test('includes the rows that carry no scope', async () => {
     const { em, deletes } = fakeEm()
     await pruneDeadLetters(em, scope, now)

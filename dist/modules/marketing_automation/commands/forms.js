@@ -2,6 +2,7 @@ import { z } from "zod";
 import { registerCommand } from "@open-mercato/shared/lib/commands";
 import { CrudHttpError } from "@open-mercato/shared/lib/crud/errors";
 import { MarketingForm } from "../data/entities.js";
+import { findOneWithDecryption } from "@open-mercato/shared/lib/encryption/find";
 function requireScope(ctx, raw) {
     let tenantId = ctx.auth?.tenantId ?? null;
     let organizationId = ctx.auth?.orgId ?? null;
@@ -75,7 +76,7 @@ const updateForm = {
         const scope = requireScope(ctx, raw);
         const input = updateSchema.parse(raw);
         const em = ctx.container.resolve('em').fork();
-        const row = await em.findOne(MarketingForm, { id: input.id, ...scope });
+        const row = await findOneWithDecryption(em, MarketingForm, { id: input.id, ...scope }, undefined, scope);
         if (!row || row.status === 'archived')
             throw new CrudHttpError(404, { error: 'Form not found' });
         if (input.title)
@@ -112,7 +113,7 @@ const publishForm = {
         const scope = requireScope(ctx, raw);
         const id = z.string().uuid().parse(raw.id);
         const em = ctx.container.resolve('em').fork();
-        const row = await em.findOne(MarketingForm, { id, ...scope });
+        const row = await findOneWithDecryption(em, MarketingForm, { id, ...scope }, undefined, scope);
         if (!row)
             throw new CrudHttpError(404, { error: 'Form not found' });
         if (row.doubleOptInEnabled) {
@@ -144,7 +145,7 @@ const unpublishForm = {
         const scope = requireScope(ctx, raw);
         const id = z.string().uuid().parse(raw.id);
         const em = ctx.container.resolve('em').fork();
-        const row = await em.findOne(MarketingForm, { id, ...scope });
+        const row = await findOneWithDecryption(em, MarketingForm, { id, ...scope }, undefined, scope);
         if (!row)
             throw new CrudHttpError(404, { error: 'Form not found' });
         row.status = 'draft';
@@ -158,7 +159,7 @@ const archiveForm = {
         const scope = requireScope(ctx, raw);
         const id = z.string().uuid().parse(raw.id);
         const em = ctx.container.resolve('em').fork();
-        const row = await em.findOne(MarketingForm, { id, ...scope });
+        const row = await findOneWithDecryption(em, MarketingForm, { id, ...scope }, undefined, scope);
         if (!row)
             throw new CrudHttpError(404, { error: 'Form not found' });
         row.status = 'archived';

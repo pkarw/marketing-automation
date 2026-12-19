@@ -1,6 +1,7 @@
 import { MarketingJobRun } from "../data/entities.js";
 import { buildRepDigests, loadRoutingPool } from "./lead-routing.js";
 import { digestIsWorthSending } from "./engine/lead-routing.js";
+import { findWithDecryption } from "@open-mercato/shared/lib/encryption/find";
 /** A week, as the digest's window and its interval. */
 export const DIGEST_INTERVAL_DAYS = 7;
 /** The job kind recorded for a digest pass, which is also how "have I sent one this week" is answered. */
@@ -14,7 +15,7 @@ export const DIGEST_JOB_KIND = 'lead_digest';
  */
 export async function leadDigestIsDue(em, scope, now) {
     const since = new Date(now.getTime() - DIGEST_INTERVAL_DAYS * 86400000);
-    const recent = await em.find(MarketingJobRun, { ...scope, kind: DIGEST_JOB_KIND, startedAt: { $gte: since } }, { limit: 1 });
+    const recent = await findWithDecryption(em, MarketingJobRun, { ...scope, kind: DIGEST_JOB_KIND, startedAt: { $gte: since } }, { limit: 1 }, scope);
     return recent.length === 0;
 }
 /**

@@ -77,10 +77,10 @@ export async function POST(req: Request) {
   const scope = { tenantId: auth.tenantId, organizationId }
   const now = new Date()
 
-  const campaign = await em.findOne(MarketingCampaign, { id: campaignId, ...scope, deletedAt: null })
+  const campaign = await findOneWithDecryption(em, MarketingCampaign, { id: campaignId, ...scope, deletedAt: null }, undefined, scope)
   if (!campaign) return NextResponse.json({ error: 'Not found' }, { status: 404 })
 
-  const customer = await em.findOne(CustomerEntity, { id: parsed.data.subjectEntityId, ...scope, deletedAt: null })
+  const customer = await findOneWithDecryption(em, CustomerEntity, { id: parsed.data.subjectEntityId, ...scope, deletedAt: null }, undefined, scope)
   if (!customer) return NextResponse.json({ error: 'No such customer' }, { status: 404 })
 
   const definition = readDefinition(campaign)

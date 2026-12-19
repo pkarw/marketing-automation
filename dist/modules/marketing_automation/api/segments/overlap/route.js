@@ -5,6 +5,7 @@ import { createRequestContainer } from "@open-mercato/shared/lib/di/container";
 import { MarketingSegment } from "../../../data/entities.js";
 import { resolveSegmentMembers, SCREEN_MAX_CHECKED } from "../../../lib/segment-members.js";
 import { readQueryUuid } from "../../shared.js";
+import { findWithDecryption } from "@open-mercato/shared/lib/encryption/find";
 /**
  * How much two segments share.
  *
@@ -47,7 +48,7 @@ export async function GET(req) {
     const container = await createRequestContainer();
     const em = container.resolve('em');
     const scope = { tenantId: auth.tenantId, organizationId };
-    const segments = await em.find(MarketingSegment, { id: { $in: [first, second] }, ...scope, deletedAt: null });
+    const segments = await findWithDecryption(em, MarketingSegment, { id: { $in: [first, second] }, ...scope, deletedAt: null }, undefined, scope);
     const a = segments.find((segment) => segment.id === first);
     const b = segments.find((segment) => segment.id === second);
     if (!a || !b)

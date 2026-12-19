@@ -1,6 +1,7 @@
 import { MarketingSegment } from "../data/entities.js";
 import { matchesAudience } from "./engine/audience.js";
 import { SEGMENTS_FIELD } from "./engine/segment-expression.js";
+import { findWithDecryption } from "@open-mercato/shared/lib/encryption/find";
 /**
  * How many segments are evaluated per subject.
  *
@@ -10,7 +11,7 @@ import { SEGMENTS_FIELD } from "./engine/segment-expression.js";
  */
 export const MAX_EVALUATED_SEGMENTS = 200;
 export async function loadSegmentDefinitions(em, scope) {
-    const rows = await em.find(MarketingSegment, { ...scope, deletedAt: null }, { orderBy: { slug: 'ASC' }, limit: MAX_EVALUATED_SEGMENTS });
+    const rows = await findWithDecryption(em, MarketingSegment, { ...scope, deletedAt: null }, { orderBy: { slug: 'ASC' }, limit: MAX_EVALUATED_SEGMENTS }, scope);
     return rows.map((row) => ({
         id: row.id,
         slug: row.slug,

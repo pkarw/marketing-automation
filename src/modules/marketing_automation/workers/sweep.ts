@@ -42,6 +42,7 @@ import { reportError } from '@open-mercato/telemetry'
 import { readCapabilities } from '../lib/capabilities.js'
 import { takePredictiveDailySnapshot } from '../lib/predictive-snapshots.js'
 import { runGrowthScan } from '../lib/growth.js'
+import { findWithDecryption } from '@open-mercato/shared/lib/encryption/find'
 
 // See the note in dispatch.ts: this string must stay a literal.
 export const metadata: WorkerMeta = {
@@ -197,11 +198,7 @@ if (candidates.ids) {
     // A tag assignment or an order can point at a customer who has since been deleted, or at a
     // company rather than a person, so the candidate list is still filtered to live people —
     // the same predicate the unnarrowed scan applies.
-    const live: { id: string }[] = await em.find(
-      CustomerEntity,
-      { id: { $in: chunk }, tenantId: scope.tenantId, organizationId: scope.organizationId, ...LIVE_PERSON_FIELDS },
-      { fields: ['id'], orderBy: { id: 'ASC' } },
-    )
+    const live: { id: string }[] = await findWithDecryption(em, CustomerEntity, { id: { $in: chunk }, tenantId: scope.tenantId, organizationId: scope.organizationId, ...LIVE_PERSON_FIELDS }, { fields: ['id'], orderBy: { id: 'ASC' } }, { tenantId: scope.tenantId, organizationId: scope.organizationId })
     for (const candidate of live) {
       if (await startForCandidate(campaign, candidate.id, policy, deps, scope, projection, started)) started += 1
     }
@@ -223,11 +220,7 @@ for (;;) {
   // whole entities here would decrypt every customer in the organization for nothing.
   // Annotated because the keyset cursor is derived from this page, which would otherwise make
   // the inferred type circular.
-  const page: { id: string }[] = await em.find(
-    CustomerEntity,
-    where,
-    { fields: ['id'], orderBy: { id: 'ASC' }, limit: PAGE_SIZE },
-  )
+  const page: { id: string }[] = await findWithDecryption(em, CustomerEntity, where, { fields: ['id'], orderBy: { id: 'ASC' }, limit: PAGE_SIZE }, scope)
   if (!page.length) break
 
   for (const candidate of page) {
@@ -486,6 +479,7 @@ export default async function handle(job: QueuedJob<SweepJob>, ctx: HandlerConte
        * message, and the handler at the bottom reports it — it is deferred to the next interval, which is
        * the cheaper of the two mistakes.
        */
+      // om-decryption-exempt: non-PII atomic write on a non-encrypted table
       await deps.em.nativeUpdate(
         TriggerEntity,
         { id: trigger.id, tenantId: scope.tenantId, organizationId: scope.organizationId },

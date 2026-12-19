@@ -4,6 +4,7 @@ import type { RunScope } from "./runs.js";
 import { CUSTOMER_USERS, SALES_INVOICES, SALES_ORDERS, SALES_PAYMENTS, } from "./external/tables.js";
 import { dealTriggerContext, loadDealSnapshot } from "./crm/deal-read.js";
 import type { MarketingCapabilities } from "./capabilities.js";
+import { findOneWithDecryption } from "@open-mercato/shared/lib/encryption/find";
 /**
  * What a trigger hands the engine: who the run is about, and the scalars an audience
  * expression can compare against under `trigger.*`.
@@ -79,12 +80,12 @@ const orderCreated: TriggerCatalogEntry = {
             return { subjectEntityId: null, trigger: {} };
         // The order event carries only { id, organizationId, tenantId, userId } — no customer and
         // no total — so anything an audience wants to compare has to be loaded here.
-        const order = await em.findOne(SalesOrder, {
+        const order = await findOneWithDecryption(em, SalesOrder, {
             id: orderId,
             tenantId: scope.tenantId,
             organizationId: scope.organizationId,
             deletedAt: null,
-        });
+        }, undefined, { tenantId: scope.tenantId, organizationId: scope.organizationId });
         if (!order)
             return { subjectEntityId: null, trigger: { orderId } };
         return {
@@ -117,12 +118,12 @@ const expiringQuote: TriggerCatalogEntry = {
         const quoteId = readString(payload.quoteId);
         if (!quoteId)
             return { subjectEntityId: null, trigger: {} };
-        const quote = await em.findOne(SalesQuote, {
+        const quote = await findOneWithDecryption(em, SalesQuote, {
             id: quoteId,
             tenantId: scope.tenantId,
             organizationId: scope.organizationId,
             deletedAt: null,
-        });
+        }, undefined, { tenantId: scope.tenantId, organizationId: scope.organizationId });
         if (!quote)
             return { subjectEntityId: null, trigger: { quoteId } };
         return {
@@ -497,12 +498,12 @@ const orderConfirmed: TriggerCatalogEntry = {
         const orderId = readString(payload.orderId) ?? readString(payload.id);
         if (!orderId)
             return { subjectEntityId: null, trigger: {} };
-        const order = await em.findOne(SalesOrder, {
+        const order = await findOneWithDecryption(em, SalesOrder, {
             id: orderId,
             tenantId: scope.tenantId,
             organizationId: scope.organizationId,
             deletedAt: null,
-        });
+        }, undefined, { tenantId: scope.tenantId, organizationId: scope.organizationId });
         if (!order)
             return { subjectEntityId: null, trigger: { orderId } };
         return {

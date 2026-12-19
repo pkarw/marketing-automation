@@ -21,8 +21,9 @@ export function readScope(payload: { scope?: { tenantId?: unknown; organizationI
 
 export function buildDispatchDeps(ctx: HandlerContext, scope: JobScope): DispatchDeps {
   const container = (ctx.container ?? { resolve: ctx.resolve }) as unknown as AwilixContainer
+  const rootEm = ctx.resolve<EntityManager>('em')
   return {
-    em: ctx.resolve<EntityManager>('em'),
+    em: typeof rootEm.fork === 'function' ? rootEm.fork() : rootEm,
     container,
     logger,
     now: new Date(),

@@ -12,6 +12,7 @@ import { getMarketingStep } from "../../../../lib/engine/registry.js";
 import { loadTierThresholds } from "../../../../lib/tiers.js";
 import { buildSubjectDocument } from "../../../../lib/subject-document.js";
 import { mayReadSubjectPii, readPathUuid } from "../../../shared.js";
+import { findOneWithDecryption } from "@open-mercato/shared/lib/encryption/find";
 const logger = createLogger('marketing_automation');
 /**
  * Dry run: answers "would this subject enter, and what would happen to them" without sending.
@@ -55,7 +56,7 @@ export async function POST(req) {
     const container = await createRequestContainer();
     const em = container.resolve('em');
     const scope = { tenantId: auth.tenantId, organizationId };
-    const campaign = await em.findOne(MarketingCampaign, { id, ...scope, deletedAt: null });
+    const campaign = await findOneWithDecryption(em, MarketingCampaign, { id, ...scope, deletedAt: null }, undefined, scope);
     if (!campaign)
         return NextResponse.json({ error: 'Not found' }, { status: 404 });
     const definition = campaignDefinitionSchema.parse(campaign.definition);

@@ -8,6 +8,7 @@ import { enqueuePreview, markdownFallback } from "../lib/ai/enqueue-preview.js";
 import { MarketingProductWatch } from "../data/entities.js";
 import { loadBuyingGroup } from "../lib/buying-group.js";
 import { DEFAULT_SALES_REPLY_PAUSE_CONFIG, readSalesReplyPauseConfig, SALES_REPLY_PAUSE_CONFIG_KEY } from "../lib/attribution-config.js";
+import { findOneWithDecryption, findWithDecryption } from "@open-mercato/shared/lib/encryption/find";
 const scopeInput = z.object({});
 export const marketingGrowthAiTools = [
     {
@@ -18,7 +19,7 @@ export const marketingGrowthAiTools = [
         async handler(_input, context) {
             const scope = requireToolScope(context);
             const em = context.container.resolve('em');
-            const rows = await em.find(MarketingForm, scope, { limit: 50 });
+            const rows = await findWithDecryption(em, MarketingForm, scope, { limit: 50 }, scope);
             return { items: rows.map((row) => ({ id: row.id, title: row.title, slug: row.slug, status: row.status })) };
         },
     },
@@ -48,7 +49,7 @@ export const marketingGrowthAiTools = [
             const scope = requireToolScope(context);
             const id = input.id;
             const em = context.container.resolve('em');
-            const row = await em.findOne(MarketingForm, { id, ...scope });
+            const row = await findOneWithDecryption(em, MarketingForm, { id, ...scope }, undefined, scope);
             if (!row)
                 return null;
             return {
@@ -84,7 +85,7 @@ export const marketingGrowthAiTools = [
         async handler(_input, context) {
             const scope = requireToolScope(context);
             const em = context.container.resolve('em');
-            const rows = await em.find(MarketingStaticList, { ...scope, deletedAt: null }, { limit: 50 });
+            const rows = await findWithDecryption(em, MarketingStaticList, { ...scope, deletedAt: null }, { limit: 50 }, scope);
             return { items: rows.map((row) => ({ id: row.id, name: row.name, memberCount: row.memberCount })) };
         },
     },
@@ -164,7 +165,7 @@ export const marketingGrowthAiTools = [
         async handler(_input, context) {
             const scope = requireToolScope(context);
             const em = context.container.resolve('em');
-            const rows = await em.find(MarketingProductWatch, { ...scope, deletedAt: null }, { limit: 100 });
+            const rows = await findWithDecryption(em, MarketingProductWatch, { ...scope, deletedAt: null }, { limit: 100 }, scope);
             return { items: rows.map((row) => ({ sku: row.sku, watchKind: row.watchKind, batchStatus: row.batchStatus, watchers: 1 })) };
         },
     },

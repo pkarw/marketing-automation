@@ -1,6 +1,7 @@
 import { MarketingBrandKit } from "../data/entities.js";
 import { readCapabilities } from "./capabilities.js";
 import { COMMUNICATION_CHANNELS, SALES_CHANNELS } from "./external/tables.js";
+import { findWithDecryption } from "@open-mercato/shared/lib/encryption/find";
 export async function listBrandMappings(em, scope) {
     const capabilities = await readCapabilities(em);
     if (!capabilities.sales_channels) {
@@ -20,7 +21,7 @@ export async function listBrandMappings(em, scope) {
             providerKey: row.provider_key,
         }));
     }
-    const kits = await em.find(MarketingBrandKit, scope);
+    const kits = await findWithDecryption(em, MarketingBrandKit, scope, undefined, scope);
     const kitByChannel = new Map(kits.map((kit) => [kit.salesChannelId ?? '', kit]));
     const kitName = (kit, fallback) => {
         const footer = kit?.kit?.footer?.companyLine;

@@ -1,5 +1,6 @@
 import { MarketingBrandKit } from "../../data/entities.js";
 import { DEFAULT_BRAND_KIT, brandKitSchema } from "./schema.js";
+import { findOneWithDecryption } from "@open-mercato/shared/lib/encryption/find";
 /**
  * The brand kit a live send and a preview both read.
  *
@@ -8,10 +9,10 @@ import { DEFAULT_BRAND_KIT, brandKitSchema } from "./schema.js";
  * screens cannot drift from the message that actually goes out.
  */
 export async function loadScopedBrandKit(em, scope) {
-    const row = await em.findOne(MarketingBrandKit, {
+    const row = await findOneWithDecryption(em, MarketingBrandKit, {
         tenantId: scope.tenantId,
         organizationId: scope.organizationId,
-    });
+    }, undefined, { tenantId: scope.tenantId, organizationId: scope.organizationId });
     const parsed = brandKitSchema.safeParse(row?.kit);
     return parsed.success ? parsed.data : DEFAULT_BRAND_KIT;
 }

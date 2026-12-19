@@ -10,12 +10,12 @@ export async function listQuizzes(em, scope, salesChannelId) {
     const where = { ...scope };
     if (salesChannelId)
         where.salesChannelId = salesChannelId;
-    return em.find(MarketingQuizConfig, where, { orderBy: { updatedAt: 'DESC' } });
+    return findWithDecryption(em, MarketingQuizConfig, where, { orderBy: { updatedAt: 'DESC' } }, scope);
 }
 export async function upsertQuizDraft(em, scope, input) {
     const existing = input.id
-        ? await em.findOne(MarketingQuizConfig, { id: input.id, ...scope })
-        : await em.findOne(MarketingQuizConfig, { ...scope, slug: input.slug });
+        ? await findOneWithDecryption(em, MarketingQuizConfig, { id: input.id, ...scope }, undefined, scope)
+        : await findOneWithDecryption(em, MarketingQuizConfig, { ...scope, slug: input.slug }, undefined, scope);
     const created = !existing;
     const row = existing ?? em.create(MarketingQuizConfig, {
         ...scope,
@@ -57,7 +57,7 @@ export async function upsertQuizDraft(em, scope, input) {
     return row;
 }
 export async function completeQuizSession(em, scope, input) {
-    const quiz = await em.findOne(MarketingQuizConfig, { id: input.quizId, ...scope });
+    const quiz = await findOneWithDecryption(em, MarketingQuizConfig, { id: input.quizId, ...scope }, undefined, scope);
     if (!quiz)
         return null;
     const writeCrm = shouldWriteCrm({ email: input.email, consent: input.consent === true });
@@ -321,10 +321,10 @@ export async function loadPublicQuiz(em, slug, orgSlug) {
         scope = { tenantId: org.tenant_id, organizationId: org.id };
     }
     const quiz = scope
-        ? await em.findOne(MarketingQuizConfig, { ...scope, slug, status: 'published' })
-            ?? await em.findOne(MarketingQuizConfig, { ...scope, slug })
-        : await em.findOne(MarketingQuizConfig, { slug, status: 'published' })
-            ?? await em.findOne(MarketingQuizConfig, { slug });
+        ? await findOneWithDecryption(em, MarketingQuizConfig, { ...scope, slug, status: 'published' }, undefined, scope)
+            ?? await findOneWithDecryption(em, MarketingQuizConfig, { ...scope, slug }, undefined, scope)
+        : await findOneWithDecryption(em, MarketingQuizConfig, { slug, status: 'published' }, undefined, { tenantId: null, organizationId: null })
+            ?? await findOneWithDecryption(em, MarketingQuizConfig, { slug }, undefined, { tenantId: null, organizationId: null });
     if (!quiz)
         return null;
     if (!resolvedOrgSlug) {

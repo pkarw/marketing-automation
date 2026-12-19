@@ -5,6 +5,7 @@ import { organizationScopeRequiredResponse, resolveActiveOrganizationId } from '
 import { createRequestContainer } from '@open-mercato/shared/lib/di/container'
 import { listAdSyncConnections, listAdSyncRules, listAdSyncRuns } from '../../lib/ad-sync.js'
 import { MarketingSegment } from '../../data/entities.js'
+import { findWithDecryption } from '@open-mercato/shared/lib/encryption/find'
 
 export const metadata = {
   GET: { requireAuth: true, requireFeatures: ['marketing_automation.ads.view'] },
@@ -21,7 +22,7 @@ export async function GET(req: Request) {
     listAdSyncConnections(em, scope),
     listAdSyncRules(em, scope),
     listAdSyncRuns(em, scope),
-    em.find(MarketingSegment, { ...scope, deletedAt: null }, { orderBy: { name: 'ASC' }, limit: 100 }),
+    findWithDecryption(em, MarketingSegment, { ...scope, deletedAt: null }, { orderBy: { name: 'ASC' }, limit: 100 }, scope),
   ])
   const names = new Map(segments.map((segment) => [segment.id, segment.name]))
   return NextResponse.json({

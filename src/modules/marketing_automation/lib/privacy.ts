@@ -1,5 +1,5 @@
 import type { EntityManager } from '@mikro-orm/postgresql'
-import { findWithDecryption } from '@open-mercato/shared/lib/encryption/find'
+import { findOneWithDecryption, findWithDecryption } from '@open-mercato/shared/lib/encryption/find'
 import {
   getLookupValuesByKind,
   normalizePrivacyIdentifierValue,
@@ -231,28 +231,28 @@ export function createMarketingAutomationPrivacyHandler(em: EntityManager): Priv
     ] = ids.length === 0
       ? [[], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], []]
       : await Promise.all([
-        targetEm.find(MarketingConsent, { ...base, subjectEntityId: { $in: ids } }),
-        targetEm.find(MarketingConsentEvent, { ...base, subjectEntityId: { $in: ids } }),
-        targetEm.find(MarketingContactPreference, { ...base, subjectEntityId: { $in: ids } }),
-        targetEm.find(MarketingCustomerScoreEntry, { ...base, subjectEntityId: { $in: ids } }),
-        targetEm.find(MarketingMessageSend, { ...base, subjectEntityId: { $in: ids } }),
-        targetEm.find(MarketingProductWatch, { ...base, subjectEntityId: { $in: ids } }),
-        targetEm.find(MarketingReferralCode, { ...base, referrerEntityId: { $in: ids } }),
-        targetEm.find(MarketingReferralRedemption, {
+        findWithDecryption(targetEm, MarketingConsent, { ...base, subjectEntityId: { $in: ids } }, undefined, decryptScope(request.scope)),
+        findWithDecryption(targetEm, MarketingConsentEvent, { ...base, subjectEntityId: { $in: ids } }, undefined, decryptScope(request.scope)),
+        findWithDecryption(targetEm, MarketingContactPreference, { ...base, subjectEntityId: { $in: ids } }, undefined, decryptScope(request.scope)),
+        findWithDecryption(targetEm, MarketingCustomerScoreEntry, { ...base, subjectEntityId: { $in: ids } }, undefined, decryptScope(request.scope)),
+        findWithDecryption(targetEm, MarketingMessageSend, { ...base, subjectEntityId: { $in: ids } }, undefined, decryptScope(request.scope)),
+        findWithDecryption(targetEm, MarketingProductWatch, { ...base, subjectEntityId: { $in: ids } }, undefined, decryptScope(request.scope)),
+        findWithDecryption(targetEm, MarketingReferralCode, { ...base, referrerEntityId: { $in: ids } }, undefined, decryptScope(request.scope)),
+        findWithDecryption(targetEm, MarketingReferralRedemption, {
           ...base,
           $or: [{ referrerEntityId: { $in: ids } }, { referredEntityId: { $in: ids } }],
-        }),
+        }, undefined, decryptScope(request.scope)),
         findWithDecryption(targetEm, MarketingSurveyPrompt, { ...base, subjectEntityId: { $in: ids } }, undefined, scope),
-        targetEm.find(MarketingSubjectErasure, { ...base, subjectEntityId: { $in: ids } }),
+        findWithDecryption(targetEm, MarketingSubjectErasure, { ...base, subjectEntityId: { $in: ids } }, undefined, decryptScope(request.scope)),
         findWithDecryption(targetEm, MarketingInboundRequest, { ...base, subjectEntityId: { $in: ids } }, undefined, scope),
-        targetEm.find(MarketingEmailIndex, { ...base, subjectEntityId: { $in: ids } }),
-        targetEm.find(MarketingRunWait, { ...base, subjectEntityId: { $in: ids } }),
+        findWithDecryption(targetEm, MarketingEmailIndex, { ...base, subjectEntityId: { $in: ids } }, undefined, decryptScope(request.scope)),
+        findWithDecryption(targetEm, MarketingRunWait, { ...base, subjectEntityId: { $in: ids } }, undefined, decryptScope(request.scope)),
         findWithDecryption(targetEm, MarketingCampaignRun, { ...base, subjectEntityId: { $in: ids } }, undefined, scope),
-        targetEm.find(MarketingRfmSnapshot, { ...base, subjectEntityId: { $in: ids } }),
+        findWithDecryption(targetEm, MarketingRfmSnapshot, { ...base, subjectEntityId: { $in: ids } }, undefined, decryptScope(request.scope)),
         findWithDecryption(targetEm, MarketingSalesReplyPause, { ...base, subjectEntityId: { $in: ids } }, undefined, scope),
-        targetEm.find(MarketingIssuedCoupon, { ...base, contactId: { $in: ids } }),
+        findWithDecryption(targetEm, MarketingIssuedCoupon, { ...base, contactId: { $in: ids } }, undefined, decryptScope(request.scope)),
         findWithDecryption(targetEm, MarketingPortalMessage, { ...base, customerId: { $in: ids } }, undefined, scope),
-        targetEm.find(MarketingHoldoutAssignment, { ...base, subjectId: { $in: ids } }),
+        findWithDecryption(targetEm, MarketingHoldoutAssignment, { ...base, subjectId: { $in: ids } }, undefined, decryptScope(request.scope)),
       ])
 
     const listMembers = hashCandidates.length > 0 || ids.length > 0
@@ -325,12 +325,12 @@ export function createMarketingAutomationPrivacyHandler(em: EntityManager): Priv
       : []
 
     const suppressions = hashCandidates.length > 0
-      ? await targetEm.find(MarketingEmailSuppression, { ...base, emailHash: { $in: hashCandidates } })
+      ? await findWithDecryption(targetEm, MarketingEmailSuppression, { ...base, emailHash: { $in: hashCandidates } }, undefined, decryptScope(request.scope))
       : []
 
     const sendIds = messageSends.map((s) => s.id)
     const messageSendEvents = sendIds.length > 0
-      ? await targetEm.find(MarketingMessageSendEvent, { ...base, sendId: { $in: sendIds } })
+      ? await findWithDecryption(targetEm, MarketingMessageSendEvent, { ...base, sendId: { $in: sendIds } }, undefined, decryptScope(request.scope))
       : []
 
     const deadLetters = ids.length > 0
@@ -532,6 +532,7 @@ export function createMarketingAutomationPrivacyHandler(em: EntityManager): Priv
           await ownerEm.flush()
         }
         if (records.runWaits.length > 0) {
+          // om-decryption-exempt: non-PII atomic write on a non-encrypted table
           await ownerEm.nativeUpdate(
             MarketingRunWait,
             { id: { $in: records.runWaits.map((row) => row.id) }, status: 'waiting' },
@@ -539,6 +540,7 @@ export function createMarketingAutomationPrivacyHandler(em: EntityManager): Priv
           )
         }
         if (records.messageSends.length > 0) {
+          // om-decryption-exempt: non-PII atomic write on a non-encrypted table
           await ownerEm.nativeUpdate(
             MarketingMessageSend,
             { id: { $in: records.messageSends.map((row) => row.id) }, status: 'reserved' },
@@ -548,11 +550,11 @@ export function createMarketingAutomationPrivacyHandler(em: EntityManager): Priv
         if (request.scope.organizationId) {
           for (const email of records.emails) {
             const hash = marketingEmailHash(email)
-            const existing = await ownerEm.findOne(MarketingEmailSuppression, {
+            const existing = await findOneWithDecryption(ownerEm, MarketingEmailSuppression, {
               tenantId: request.scope.tenantId,
               organizationId: request.scope.organizationId,
               emailHash: { $in: marketingEmailHashCandidates(email) },
-            })
+            }, undefined, { tenantId: request.scope.tenantId, organizationId: request.scope.organizationId })
             if (!existing) {
               ownerEm.persist(ownerEm.create(MarketingEmailSuppression, {
                 tenantId: request.scope.tenantId,
@@ -678,8 +680,10 @@ export function createMarketingAutomationPrivacyHandler(em: EntityManager): Priv
           }
         }
 
-        const deleteIds = async <T extends { id: string }>(entity: unknown, rows: T[]) => {
-          if (rows.length > 0) await ownerEm.nativeDelete(entity as never, { id: { $in: rows.map((row) => row.id) } })
+        const deleteIds = async <T extends { id: string }>(_entity: unknown, rows: T[]) => {
+          if (rows.length === 0) return
+          for (const row of rows) ownerEm.remove(row as never)
+          await ownerEm.flush()
         }
         await deleteIds(MarketingContactPreference, records.preferences)
         await deleteIds(MarketingCustomerScoreEntry, records.scoreEntries)
@@ -707,10 +711,15 @@ export function createMarketingAutomationPrivacyHandler(em: EntityManager): Priv
         await deleteIds(MarketingDispatchDeadLetter, records.deadLetters)
         if (records.personIds.length > 0) {
           const eraseScope = scopeWhere(request.scope)
+          // om-decryption-exempt: non-PII atomic write on a non-encrypted table
           await ownerEm.nativeDelete(MarketingInvoiceGuardState, { ...eraseScope, subjectEntityId: { $in: records.personIds } })
+          // om-decryption-exempt: non-PII atomic write on a non-encrypted table
           await ownerEm.nativeDelete(MarketingSunsetState, { ...eraseScope, subjectEntityId: { $in: records.personIds } })
+          // om-decryption-exempt: non-PII atomic write on a non-encrypted table
           await ownerEm.nativeDelete(MarketingAdSyncMembership, { ...eraseScope, subjectEntityId: { $in: records.personIds } })
-          await ownerEm.nativeDelete(MarketingGdprAuditExport, { ...eraseScope, subjectEntityId: { $in: records.personIds } })
+          const exports = await findWithDecryption(ownerEm, MarketingGdprAuditExport, { ...eraseScope, subjectEntityId: { $in: records.personIds } }, undefined, decryptScope(request.scope))
+          for (const row of exports) ownerEm.remove(row)
+          if (exports.length > 0) await ownerEm.flush()
         }
         const unusedCoupons = records.issuedCoupons.filter((row) => !row.orderId && !row.redeemedAt)
         await deleteIds(MarketingIssuedCoupon, unusedCoupons)
@@ -734,11 +743,11 @@ export function createMarketingAutomationPrivacyHandler(em: EntityManager): Priv
 
         if (request.scope.organizationId) {
           for (const email of records.emails) {
-            const existing = await ownerEm.findOne(MarketingEmailSuppression, {
+            const existing = await findOneWithDecryption(ownerEm, MarketingEmailSuppression, {
               tenantId: request.scope.tenantId,
               organizationId: request.scope.organizationId,
               emailHash: { $in: marketingEmailHashCandidates(email) },
-            })
+            }, undefined, { tenantId: request.scope.tenantId, organizationId: request.scope.organizationId })
             if (!existing) {
               ownerEm.persist(ownerEm.create(MarketingEmailSuppression, {
                 tenantId: request.scope.tenantId,
@@ -783,21 +792,24 @@ export function createMarketingAutomationPrivacyHandler(em: EntityManager): Priv
     async pruneExpired(scope, olderThan, opts) {
       if (!scope.tenantId || opts.limit <= 0) return { deleted: 0, anonymized: 0, done: true }
       const base = scopeWhere(scope)
-      const sends = await em.find(MarketingMessageSend, { ...base, sentAt: { $lt: olderThan } }, { limit: opts.limit + 1 })
+      const sends = await findWithDecryption(em, MarketingMessageSend, { ...base, sentAt: { $lt: olderThan } }, { limit: opts.limit + 1 }, decryptScope(scope))
       const inbound = await findWithDecryption(em, MarketingInboundRequest, { ...base, receivedAt: { $lt: olderThan } }, { limit: opts.limit + 1 }, decryptScope(scope))
-      const scores = await em.find(MarketingCustomerScoreEntry, { ...base, occurredAt: { $lt: olderThan } }, { limit: opts.limit + 1 })
+      const scores = await findWithDecryption(em, MarketingCustomerScoreEntry, { ...base, occurredAt: { $lt: olderThan } }, { limit: opts.limit + 1 }, decryptScope(scope))
       const done = sends.length <= opts.limit && inbound.length <= opts.limit && scores.length <= opts.limit
       const sendBatch = sends.slice(0, opts.limit)
       const inboundBatch = inbound.slice(0, opts.limit)
       const scoreBatch = scores.slice(0, opts.limit)
       if (!opts.dryRun) {
         if (sendBatch.length > 0) {
+          // om-decryption-exempt: non-PII atomic write on a non-encrypted table
           await em.nativeUpdate(MarketingMessageSend, { id: { $in: sendBatch.map((row) => row.id) } }, { subjectEntityId: null, suppressionReason: null })
         }
         if (inboundBatch.length > 0) {
-          await em.nativeDelete(MarketingInboundRequest, { id: { $in: inboundBatch.map((row) => row.id) } })
+          for (const row of inboundBatch) em.remove(row)
+          await em.flush()
         }
         if (scoreBatch.length > 0) {
+          // om-decryption-exempt: non-PII atomic write on a non-encrypted table
           await em.nativeDelete(MarketingCustomerScoreEntry, { id: { $in: scoreBatch.map((row) => row.id) } })
         }
       }
@@ -817,7 +829,7 @@ export function createMarketingAutomationPostEraseHandler(em: EntityManager): Pr
     },
     async postErase(context: PrivacyPostEraseContext, opts: PrivacyEraseOptions): Promise<PrivacyEraseResult> {
       const base = scopeWhere(context.scope)
-      const lists = await em.find(MarketingStaticList, { ...base, deletedAt: null })
+      const lists = await findWithDecryption(em, MarketingStaticList, { ...base, deletedAt: null }, undefined, decryptScope(context.scope))
       let updated = 0
       if (!opts.dryRun) {
         for (const list of lists) {
@@ -827,13 +839,14 @@ export function createMarketingAutomationPostEraseHandler(em: EntityManager): Pr
             updated += 1
           }
         }
-        const unused = await em.find(MarketingIssuedCoupon, {
+        const unused = await findWithDecryption(em, MarketingIssuedCoupon, {
           ...base,
           redeemedAt: null,
           orderId: null,
           expiresAt: { $lt: new Date() },
-        })
+        }, undefined, decryptScope(context.scope))
         if (unused.length > 0) {
+          // om-decryption-exempt: non-PII atomic write on a non-encrypted table
           await em.nativeDelete(MarketingIssuedCoupon, { id: { $in: unused.map((row) => row.id) } })
         }
         if (context.scope.tenantId && context.scope.organizationId) {

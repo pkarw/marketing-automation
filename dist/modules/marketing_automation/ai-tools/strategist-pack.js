@@ -5,6 +5,7 @@ import { loadLoyaltyBundle, customerLoyaltySummary } from "../lib/loyalty.js";
 import { listGrowthSignals, runGrowthScan, actOnSignal, planForSignal } from "../lib/growth.js";
 import { loadFatiguePolicy, toEnginePolicy, fatigueReport } from "../lib/fatigue.js";
 import { requireToolScope } from "./types.js";
+import { findOneWithDecryption } from "@open-mercato/shared/lib/encryption/find";
 export const marketingStrategistAiTools = [
     {
         name: 'marketing_automation.quizzes.list',
@@ -140,7 +141,7 @@ export const marketingStrategistAiTools = [
         async handler(input, context) {
             const scope = requireToolScope(context);
             const em = context.container.resolve('em');
-            const row = await em.findOne(MarketingGrowthRecommendation, { id: input.signalId, ...scope });
+            const row = await findOneWithDecryption(em, MarketingGrowthRecommendation, { id: input.signalId, ...scope }, undefined, scope);
             if (!row)
                 return { error: 'not_found' };
             const plan = planForSignal(row);

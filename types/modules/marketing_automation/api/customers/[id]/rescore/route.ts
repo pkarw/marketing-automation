@@ -6,7 +6,8 @@ import { createRequestContainer } from "@open-mercato/shared/lib/di/container";
 import { CustomerEntity } from "@open-mercato/core/modules/customers/data/entities";
 import { applyRuleScore, isScorableSubject } from "../../../../lib/score-rules.js";
 import { loadScorePoints } from "../../../../lib/scores.js";
-import { readPathUuid } from "../../../shared.js";
+import { mayReadSubjectPii, readPathUuid } from "../../../shared.js";
+import { findOneWithDecryption } from "@open-mercato/shared/lib/encryption/find";
 /**
  * Re-evaluates one customer's score rules now.
  *
@@ -37,9 +38,12 @@ export async function POST(req: Request) {
     if (!subjectEntityId)
         return NextResponse.json({ error: 'Missing id' }, { status: 400 });
     const container = await createRequestContainer();
+    if (!await mayReadSubjectPii(container, auth)) {
+        return NextResponse.json({ error: 'Reading this customer needs the customers.people.view permission', code: 'marketing_automation.errors.subjectReadForbidden' }, { status: 403 });
+    }
     const em = container.resolve<EntityManager>('em');
     const scope = { tenantId: auth.tenantId, organizationId };
-    const customer = await em.findOne(CustomerEntity, { id: subjectEntityId, ...scope, kind: 'person', deletedAt: null }, { fields: ['id'] });
+    const customer = await findOneWithDecryption(em, CustomerEntity, { id: subjectEntityId, ...scope, kind: 'person', deletedAt: null }, { fields: ['id'] }, scope);
     if (!customer)
         return NextResponse.json({ error: 'Not found' }, { status: 404 });
     // Said out loud rather than answered with "nothing changed", which would read as "the rules do not match".

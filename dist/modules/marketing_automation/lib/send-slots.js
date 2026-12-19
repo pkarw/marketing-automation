@@ -69,6 +69,7 @@ export async function reserveSendSlot(em, input) {
 }
 /** Turns a taken slot into what actually happened. */
 export async function settleSendSlot(em, scope, id, status) {
+    // om-decryption-exempt: non-PII atomic write on a non-encrypted table
     await em.nativeUpdate(MarketingMessageSend, { id, tenantId: scope.tenantId, organizationId: scope.organizationId, status: 'reserved' }, { status });
 }
 /**
@@ -79,6 +80,7 @@ export async function settleSendSlot(em, scope, id, status) {
  * rejected something it never saw.
  */
 export async function releaseSendSlot(em, scope, id) {
+    // om-decryption-exempt: non-PII atomic write on a non-encrypted table
     await em.nativeDelete(MarketingMessageSend, {
         id,
         tenantId: scope.tenantId,
@@ -95,6 +97,7 @@ export async function releaseSendSlot(em, scope, id) {
  * would be worse than either.
  */
 export async function expireStaleSendReservations(em, scope, now, leaseMinutes = SEND_RESERVATION_LEASE_MINUTES) {
+    // om-decryption-exempt: non-PII atomic write on a non-encrypted table
     return em.nativeDelete(MarketingMessageSend, {
         tenantId: scope.tenantId,
         organizationId: scope.organizationId,

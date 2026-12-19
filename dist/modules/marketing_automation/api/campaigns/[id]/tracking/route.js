@@ -15,6 +15,7 @@ import { loadWinnerMetric } from "../../../../lib/winner-metric.js";
 import { hasSales } from "../../../../lib/capabilities.js";
 import { loadBroadcastVariantStats } from "../../../../lib/analytics/broadcast-variants.js";
 import { readPathUuid } from "../../../shared.js";
+import { findOneWithDecryption } from "@open-mercato/shared/lib/encryption/find";
 /**
  * What happened to this campaign's messages: how many were sent, and how many were opened, clicked,
  * delivered or bounced.
@@ -69,7 +70,7 @@ export async function GET(req) {
     const scope = { tenantId: auth.tenantId, organizationId };
     // Scoped through the campaign, so a campaign id from another organization answers 404 rather than
     // zeroes that look like a campaign nobody engaged with.
-    const campaign = await em.findOne(MarketingCampaign, { id: campaignId, ...scope, deletedAt: null });
+    const campaign = await findOneWithDecryption(em, MarketingCampaign, { id: campaignId, ...scope, deletedAt: null }, undefined, scope);
     if (!campaign)
         return NextResponse.json({ error: 'Not found' }, { status: 404 });
     const [sent, suppressed] = await Promise.all([

@@ -8,6 +8,7 @@ import { enforceCommandOptimisticLockWithGuards } from "@open-mercato/shared/lib
 import { MarketingInboundHook } from "../../../data/entities.js";
 import { inboundHookUpdateSchema } from "../../../data/validators.js";
 import { readPathUuid } from "../../shared.js";
+import { findOneWithDecryption } from "@open-mercato/shared/lib/encryption/find";
 /**
  * One inbound hook: rename, revoke, restore, remove.
  *
@@ -39,12 +40,12 @@ async function load(req: Request) {
         return { error: NextResponse.json({ error: 'Missing id' }, { status: 400 }) };
     const container = await createRequestContainer();
     const em = container.resolve<EntityManager>('em');
-    const hook = await em.findOne(MarketingInboundHook, {
+    const hook = await findOneWithDecryption(em, MarketingInboundHook, {
         id,
         tenantId: auth.tenantId,
         organizationId,
         deletedAt: null,
-    });
+    }, undefined, { tenantId: auth.tenantId, organizationId: organizationId });
     if (!hook)
         return { error: NextResponse.json({ error: 'Not found' }, { status: 404 }) };
     // The container travels with the loaded record so the guarded lock seam can reach the optional enterprise

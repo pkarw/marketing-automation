@@ -21,7 +21,8 @@ export default async function handle(payload: Record<string, unknown>, ctx: Subs
     const organizationId = typeof payload.organizationId === 'string' ? payload.organizationId : '';
     if (!dealId || !tenantId || !organizationId)
         return;
-    const em = ctx.resolve<EntityManager>('em');
+    const rootEm = ctx.resolve<EntityManager>('em');
+    const em = typeof rootEm.fork === 'function' ? rootEm.fork() : rootEm;
     const deal = await loadDealSnapshot(em, dealId, { tenantId, organizationId });
     if (!deal?.stageChanged || deal.outcome !== 'open')
         return;

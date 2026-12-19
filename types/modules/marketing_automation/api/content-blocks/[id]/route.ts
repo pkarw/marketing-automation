@@ -8,6 +8,7 @@ import { enforceCommandOptimisticLockWithGuards } from "@open-mercato/shared/lib
 import { MarketingContentBlock } from "../../../data/entities.js";
 import { contentBlockUpdateSchema } from "../../../data/validators.js";
 import { readPathUuid } from "../../shared.js";
+import { findOneWithDecryption } from "@open-mercato/shared/lib/encryption/find";
 /**
  * One content block: read, edit, remove.
  *
@@ -45,7 +46,7 @@ async function load(req: Request) {
     const container = await createRequestContainer();
     const em = container.resolve<EntityManager>('em');
     const scope = { tenantId: auth.tenantId, organizationId };
-    const block = await em.findOne(MarketingContentBlock, { id, ...scope, deletedAt: null });
+    const block = await findOneWithDecryption(em, MarketingContentBlock, { id, ...scope, deletedAt: null }, undefined, scope);
     if (!block)
         return { error: NextResponse.json({ error: 'Not found' }, { status: 404 }) };
     // The container travels with the loaded record so the guarded lock seam can reach the optional enterprise

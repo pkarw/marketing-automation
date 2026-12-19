@@ -1,8 +1,9 @@
 import { UniqueConstraintViolationException } from "@mikro-orm/core";
 import { MarketingRunWait } from "../data/entities.js";
 import { claimWaitStatus } from "./engine/wait-claim.js";
+import { findOneWithDecryption, findWithDecryption } from "@open-mercato/shared/lib/encryption/find";
 export async function armRunWait(em, scope, input) {
-    const existing = await em.findOne(MarketingRunWait, { ...scope, runId: input.runId, stepId: input.stepId });
+    const existing = await findOneWithDecryption(em, MarketingRunWait, { ...scope, runId: input.runId, stepId: input.stepId }, undefined, scope);
     if (existing)
         return;
     const row = em.create(MarketingRunWait, {
@@ -26,7 +27,7 @@ export async function armRunWait(em, scope, input) {
     }
 }
 export async function decideRunWait(em, scope, runId, stepId, now) {
-    const row = await em.findOne(MarketingRunWait, { ...scope, runId, stepId });
+    const row = await findOneWithDecryption(em, MarketingRunWait, { ...scope, runId, stepId }, undefined, scope);
     if (!row)
         return 'pending';
     if (row.status === 'matched')
@@ -35,10 +36,11 @@ export async function decideRunWait(em, scope, runId, stepId, now) {
         return 'timeout';
     if (row.timeoutAt.getTime() > now.getTime())
         return 'pending';
+    // om-decryption-exempt: non-PII atomic write on a non-encrypted table
     const affected = await em.nativeUpdate(MarketingRunWait, { id: row.id, ...scope, status: 'waiting' }, { status: 'timed_out' });
     if (affected === 1)
         return 'timeout';
-    const latest = await em.findOne(MarketingRunWait, { id: row.id, ...scope });
+    const latest = await findOneWithDecryption(em, MarketingRunWait, { id: row.id, ...scope }, undefined, scope);
     return latest?.status === 'matched' ? 'matched' : 'timeout';
 }
 /**
@@ -48,18 +50,19 @@ export async function decideRunWait(em, scope, runId, stepId, now) {
  * landed first keeps the row, and this update changes nothing.
  */
 export async function matchWaitingRuns(em, scope, eventId, subjectEntityId, now) {
-    const rows = await em.find(MarketingRunWait, {
+    const rows = await findWithDecryption(em, MarketingRunWait, {
         ...scope,
         eventId,
         subjectEntityId,
         status: 'waiting',
         timeoutAt: { $gt: now },
-    });
+    }, undefined, scope);
     const runIds = [];
     for (const row of rows) {
         const next = claimWaitStatus(row.status, 'matched');
         if (next !== 'matched')
             continue;
+        // om-decryption-exempt: non-PII atomic write on a non-encrypted table
         const affected = await em.nativeUpdate(MarketingRunWait, { id: row.id, ...scope, status: 'waiting' }, { status: 'matched' });
         if (affected === 1)
             runIds.push(row.runId);
@@ -67,6 +70,7 @@ export async function matchWaitingRuns(em, scope, eventId, subjectEntityId, now)
     return runIds;
 }
 export async function matchWaitingRunById(em, scope, runId, eventId, now) {
+    // om-decryption-exempt: non-PII atomic write on a non-encrypted table
     const affected = await em.nativeUpdate(MarketingRunWait, { ...scope, runId, eventId, status: 'waiting', timeoutAt: { $gt: now } }, { status: 'matched' });
     return affected > 0;
 }

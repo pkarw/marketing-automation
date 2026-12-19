@@ -1,6 +1,7 @@
 import type { EntityManager } from '@mikro-orm/postgresql'
 import { MarketingMessageSend, MarketingMessageSendEvent } from '../../data/entities.js'
 import type { TrackingClaims } from './token.js'
+import { findOneWithDecryption } from '@open-mercato/shared/lib/encryption/find'
 
 /** Author-authored URLs can be arbitrarily long; the column is for attribution, not for archival. */
 const MAX_LINK_LENGTH = 2_000
@@ -24,11 +25,11 @@ export async function recordTrackingEvent(
 ): Promise<void> {
   const scope = { tenantId: claims.tenantId, organizationId: claims.organizationId }
 
-  const send = await em.findOne(MarketingMessageSend, {
+  const send = await findOneWithDecryption(em, MarketingMessageSend, {
     ...scope,
     runId: claims.runId,
     stepId: claims.stepId,
-  })
+  }, undefined, scope)
 
   /**
    * One OPEN per message, however many times the pixel is fetched.
@@ -41,12 +42,12 @@ export async function recordTrackingEvent(
    * open is not — a mail client re-rendering a message tells us nothing we did not already know.
    */
   if (input.type === 'opened') {
-    const alreadyOpened = await em.findOne(MarketingMessageSendEvent, {
+    const alreadyOpened = await findOneWithDecryption(em, MarketingMessageSendEvent, {
       ...scope,
       runId: claims.runId,
       stepId: claims.stepId,
       type: 'opened',
-    })
+    }, undefined, scope)
     if (alreadyOpened) return
   }
 

@@ -1,5 +1,6 @@
 import { UniqueConstraintViolationException } from "@mikro-orm/core";
 import { MarketingConsent, MarketingConsentEvent } from "../data/entities.js";
+import { findOneWithDecryption } from "@open-mercato/shared/lib/encryption/find";
 /**
  * What an absent record meant on v0.1.0, and what an upgraded tenant keeps until they change it.
  *
@@ -11,12 +12,12 @@ import { MarketingConsent, MarketingConsentEvent } from "../data/entities.js";
  */
 export const UNRECORDED_CONSENT_ALLOWS_SENDING = true;
 export async function loadConsentState(em, subjectEntityId, scope, channel) {
-    const record = await em.findOne(MarketingConsent, {
+    const record = await findOneWithDecryption(em, MarketingConsent, {
         tenantId: scope.tenantId,
         organizationId: scope.organizationId,
         subjectEntityId,
         channel,
-    });
+    }, undefined, { tenantId: scope.tenantId, organizationId: scope.organizationId });
     return record?.state ?? null;
 }
 /** True when a message on this channel must NOT go out. */
@@ -40,12 +41,12 @@ policy) {
  * drops repeats cannot answer when a customer actually acted.
  */
 export async function recordConsent(em, change) {
-    const existing = await em.findOne(MarketingConsent, {
+    const existing = await findOneWithDecryption(em, MarketingConsent, {
         tenantId: change.scope.tenantId,
         organizationId: change.scope.organizationId,
         subjectEntityId: change.subjectEntityId,
         channel: change.channel,
-    });
+    }, undefined, { tenantId: change.scope.tenantId, organizationId: change.scope.organizationId });
     if (existing) {
         existing.state = change.state;
         existing.reason = change.reason ?? null;
@@ -96,12 +97,12 @@ export async function recordConsent(em, change) {
         if (!(error instanceof UniqueConstraintViolationException))
             throw error;
         em.clear();
-        const winner = await em.findOne(MarketingConsent, {
+        const winner = await findOneWithDecryption(em, MarketingConsent, {
             tenantId: change.scope.tenantId,
             organizationId: change.scope.organizationId,
             subjectEntityId: change.subjectEntityId,
             channel: change.channel,
-        });
+        }, undefined, { tenantId: change.scope.tenantId, organizationId: change.scope.organizationId });
         // Gone between the violation and this read: nothing to update, and re-inserting would race again.
         if (!winner)
             throw error;

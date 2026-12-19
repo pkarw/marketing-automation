@@ -5,6 +5,7 @@ import { MINIMUM_OPENS_FOR_PATTERN, pickPreferredHour } from "./send-time.js";
 import { usableTimeZone } from "../engine/gates.js";
 import { loadSubjectTimeZone } from "../subject-document.js";
 import type { SubjectScope } from "../scope.js";
+import { findWithDecryption } from "@open-mercato/shared/lib/encryption/find";
 export type ExplainableSto = {
     hour: number | null;
     timeZone: string;
@@ -27,13 +28,13 @@ export async function loadOrgHourlyEngagement(em: EntityManager, scope: SubjectS
     clicks: number;
 }> {
     const zone = usableTimeZone(timeZone);
-    const events = await em.find(MarketingMessageSendEvent, {
+    const events = await findWithDecryption(em, MarketingMessageSendEvent, {
         ...scope,
         type: { $in: ['opened', 'clicked'] },
-    }, { limit: 20000 });
+    }, { limit: 20000 }, scope);
     const sendIds = [...new Set(events.map((event) => event.sendId).filter((id): id is string => Boolean(id)))];
     const sends = sendIds.length
-        ? await em.find(MarketingMessageSend, { ...scope, id: { $in: sendIds } })
+        ? await findWithDecryption(em, MarketingMessageSend, { ...scope, id: { $in: sendIds } }, undefined, scope)
         : [];
     const sentAt = new Map(sends.map((send) => [send.id, send.sentAt]));
     const signals: EngagementSignal[] = events.map((event) => ({
@@ -71,19 +72,19 @@ export async function loadExplainableSto(em: EntityManager, scope: SubjectScope,
     const timeZone = options.subjectEntityId
         ? await loadSubjectTimeZone(em, options.subjectEntityId, scope)
         : (options.timeZone ?? 'UTC');
-    const events = await em.find(MarketingMessageSendEvent, {
+    const events = await findWithDecryption(em, MarketingMessageSendEvent, {
         ...scope,
         ...(options.campaignId ? { campaignId: options.campaignId } : {}),
         type: { $in: ['opened', 'clicked'] },
-    }, { limit: 5000 });
+    }, { limit: 5000 }, scope);
     let scoped = events;
     if (options.subjectEntityId) {
-        const sends = await em.find(MarketingMessageSend, { ...scope, subjectEntityId: options.subjectEntityId });
+        const sends = await findWithDecryption(em, MarketingMessageSend, { ...scope, subjectEntityId: options.subjectEntityId }, undefined, scope);
         const sendIds = new Set(sends.map((send) => send.id));
         const runIds = new Set(sends.map((send) => send.runId).filter((id): id is string => Boolean(id)));
         scoped = events.filter((event) => (event.sendId && sendIds.has(event.sendId)) || runIds.has(event.runId));
     }
-    const sendRows = await em.find(MarketingMessageSend, { ...scope }, { limit: 5000 });
+    const sendRows = await findWithDecryption(em, MarketingMessageSend, { ...scope }, { limit: 5000 }, scope);
     const sentAt = new Map(sendRows.map((send) => [send.id, send.sentAt]));
     const filtered = filterMppOpens(scoped.map((event) => ({
         type: event.type,

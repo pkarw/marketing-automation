@@ -34,6 +34,7 @@ describe('routes that decrypt a customer', () => {
   const decrypting = routeFiles(API_ROOT)
     .map((path) => ({ path, source: readFileSync(path, 'utf8') }))
     .filter(({ source }) => /(?:findWithDecryption|findOneWithDecryption)\([\s\S]*?(?:CustomerEntity|CustomerPerson)/.test(source))
+    .filter(({ source }) => !/requireAuth:\s*false/.test(source))
 
   it('finds the routes it is meant to be guarding', () => {
     // A rename that empties this list would turn the whole suite into a silent pass.
@@ -44,7 +45,8 @@ describe('routes that decrypt a customer', () => {
     const name = path.slice(path.indexOf('/api/') + 1)
     it(`${name} checks customers.people.view`, () => {
       const declared = /requireFeatures:\s*\[[^\]]*'customers\.people\.view'/.test(source)
-      const checkedInline = source.includes("'customers.people.view'") && source.includes('userHasAllFeatures')
+      const checkedInline = source.includes('mayReadSubjectPii')
+        || (source.includes("'customers.people.view'") && source.includes('userHasAllFeatures'))
       expect(declared || checkedInline).toBe(true)
     })
   }

@@ -2,12 +2,13 @@ import type { EntityManager } from "@mikro-orm/postgresql";
 import { MarketingHoldoutAssignment, MarketingHoldoutGroup, } from "../data/entities.js";
 import { assignHoldoutBucket, HOLDOUT_SUPPRESSION_REASON, shouldSuppressForHoldout, type HoldoutBucket, } from "./engine/holdout.js";
 import type { SubjectScope } from "./scope.js";
+import { findOneWithDecryption, findWithDecryption } from "@open-mercato/shared/lib/encryption/find";
 export { HOLDOUT_SUPPRESSION_REASON };
 export async function loadActiveHoldouts(em: EntityManager, scope: SubjectScope, now: Date, campaignId?: string | null): Promise<MarketingHoldoutGroup[]> {
-    const rows = await em.find(MarketingHoldoutGroup, {
+    const rows = await findWithDecryption(em, MarketingHoldoutGroup, {
         ...scope,
         status: 'active',
-    });
+    }, undefined, scope);
     return rows.filter((row) => {
         if (row.startsAt && row.startsAt.getTime() > now.getTime())
             return false;
@@ -19,11 +20,11 @@ export async function loadActiveHoldouts(em: EntityManager, scope: SubjectScope,
     });
 }
 export async function ensureHoldoutAssignment(em: EntityManager, scope: SubjectScope, holdout: MarketingHoldoutGroup, subjectId: string, now: Date): Promise<HoldoutBucket> {
-    const existing = await em.findOne(MarketingHoldoutAssignment, {
+    const existing = await findOneWithDecryption(em, MarketingHoldoutAssignment, {
         ...scope,
         holdoutGroupId: holdout.id,
         subjectId,
-    });
+    }, undefined, scope);
     if (existing)
         return existing.bucket;
     const bucket = assignHoldoutBucket(scope.tenantId, holdout.id, subjectId, holdout.holdoutPercent);
@@ -61,7 +62,7 @@ export async function countHoldoutShare(em: EntityManager, scope: SubjectScope, 
     treated: number;
     holdout: number;
 }> {
-    const rows = await em.find(MarketingHoldoutAssignment, { ...scope, holdoutGroupId: holdoutId });
+    const rows = await findWithDecryption(em, MarketingHoldoutAssignment, { ...scope, holdoutGroupId: holdoutId }, undefined, scope);
     return {
         treated: rows.filter((row) => row.bucket === 'treated').length,
         holdout: rows.filter((row) => row.bucket === 'holdout').length,

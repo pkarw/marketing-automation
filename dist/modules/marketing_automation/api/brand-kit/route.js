@@ -7,6 +7,7 @@ import { MarketingBrandKit } from "../../data/entities.js";
 import { DEFAULT_BRAND_KIT, brandKitSchema } from "../../lib/email/schema.js";
 import { buildRequestCommandContext } from "../shared.js";
 import { parseSalesChannelFilter } from "../../lib/channel-filter.js";
+import { findOneWithDecryption } from "@open-mercato/shared/lib/encryption/find";
 const routeMetadata = {
     GET: { requireAuth: true, requireFeatures: ['marketing_automation.campaigns.view'] },
     PUT: { requireAuth: true, requireFeatures: ['marketing_automation.campaigns.manage'] },
@@ -22,11 +23,11 @@ export async function GET(req) {
     const container = await createRequestContainer();
     const em = container.resolve('em');
     const channelFilter = parseSalesChannelFilter(new URL(req.url).searchParams.get('salesChannelId'));
-    const row = await em.findOne(MarketingBrandKit, {
+    const row = await findOneWithDecryption(em, MarketingBrandKit, {
         tenantId: auth.tenantId,
         organizationId,
         salesChannelId: channelFilter.mode === 'channel' ? channelFilter.salesChannelId : null,
-    });
+    }, undefined, { tenantId: auth.tenantId, organizationId: organizationId });
     const parsed = brandKitSchema.safeParse(row?.kit);
     return NextResponse.json({ kit: parsed.success ? parsed.data : DEFAULT_BRAND_KIT, updatedAt: row?.updatedAt.toISOString() ?? null });
 }

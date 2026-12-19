@@ -6,6 +6,7 @@ import { createRequestContainer } from "@open-mercato/shared/lib/di/container";
 import { MarketingSegment } from "../../../../data/entities.js";
 import { enqueueSegmentAction } from "../../../../lib/queue.js";
 import { readPathUuid } from "../../../shared.js";
+import { findOneWithDecryption } from "@open-mercato/shared/lib/encryption/find";
 /**
  * Starts a bulk action over everybody in a segment.
  *
@@ -78,7 +79,7 @@ export async function POST(req) {
             }, { status: 403 });
         }
     }
-    const segment = await em.findOne(MarketingSegment, { id: segmentId, ...scope, deletedAt: null });
+    const segment = await findOneWithDecryption(em, MarketingSegment, { id: segmentId, ...scope, deletedAt: null }, undefined, scope);
     if (!segment)
         return NextResponse.json({ error: 'Not found' }, { status: 404 });
     let progress;

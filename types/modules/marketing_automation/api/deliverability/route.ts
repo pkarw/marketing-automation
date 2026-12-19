@@ -3,7 +3,7 @@ import type { EntityManager } from "@mikro-orm/postgresql";
 import { getAuthFromRequest } from "@open-mercato/shared/lib/auth/server";
 import { organizationScopeRequiredResponse, resolveActiveOrganizationId } from "@open-mercato/shared/lib/auth/organizationScope";
 import { createRequestContainer } from "@open-mercato/shared/lib/di/container";
-import { findWithDecryption } from "@open-mercato/shared/lib/encryption/find";
+import { findOneWithDecryption, findWithDecryption } from "@open-mercato/shared/lib/encryption/find";
 import { MarketingEmailSuppression, MarketingEspEvent, MarketingMessageSend, MarketingMessageSendEvent, MarketingStaticListMember } from "../../data/entities.js";
 import { marketingEmailHashCandidates } from "../../lib/email-lookup.js";
 export const metadata = {
@@ -22,8 +22,8 @@ export async function GET(req: Request) {
     const scope = { tenantId: auth.tenantId, organizationId };
     const since = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
     const [suppressions, events, delivered, bounced, sent] = await Promise.all([
-        em.find(MarketingEmailSuppression, scope, { orderBy: { createdAt: 'DESC' }, limit: 100 }),
-        em.find(MarketingEspEvent, scope, { orderBy: { createdAt: 'DESC' }, limit: 50 }),
+        findWithDecryption(em, MarketingEmailSuppression, scope, { orderBy: { createdAt: 'DESC' }, limit: 100 }, scope),
+        findWithDecryption(em, MarketingEspEvent, scope, { orderBy: { createdAt: 'DESC' }, limit: 50 }, scope),
         em.count(MarketingMessageSendEvent, { ...scope, type: 'delivered', occurredAt: { $gte: since } }),
         em.count(MarketingEspEvent, { ...scope, kind: 'hard_bounce', createdAt: { $gte: since } }),
         em.count(MarketingMessageSend, { ...scope, channel: 'email', sentAt: { $gte: since } }),
@@ -79,7 +79,7 @@ export async function DELETE(req: Request) {
         return NextResponse.json({ error: 'Invalid id' }, { status: 400 });
     const container = await createRequestContainer();
     const em = container.resolve<EntityManager>('em');
-    const row = await em.findOne(MarketingEmailSuppression, { id, tenantId: auth.tenantId, organizationId });
+    const row = await findOneWithDecryption(em, MarketingEmailSuppression, { id, tenantId: auth.tenantId, organizationId }, undefined, { tenantId: auth.tenantId, organizationId: organizationId });
     if (!row)
         return NextResponse.json({ error: 'Not found' }, { status: 404 });
     em.remove(row);

@@ -22,6 +22,7 @@ import { applyContentBlocks, loadContentBlocks, referencedBlockKeys } from "../.
 import { broadcastConfigSchema } from "../../../../lib/email/schema.js";
 import { formatBroadcastFrom } from "../../../../lib/broadcast/from-address.js";
 import { mayReadSubjectPii, readPathUuid } from "../../../shared.js";
+import { findOneWithDecryption } from "@open-mercato/shared/lib/encryption/find";
 /**
  * Sends one real message, to the author, so they can see what they wrote.
  *
@@ -88,7 +89,7 @@ export async function POST(req) {
     const em = container.resolve('em');
     const scope = { tenantId: auth.tenantId, organizationId };
     const now = new Date();
-    const campaign = await em.findOne(MarketingCampaign, { id: campaignId, ...scope, deletedAt: null });
+    const campaign = await findOneWithDecryption(em, MarketingCampaign, { id: campaignId, ...scope, deletedAt: null }, undefined, scope);
     if (!campaign)
         return NextResponse.json({ error: 'Not found' }, { status: 404 });
     const definition = readDefinition(campaign);

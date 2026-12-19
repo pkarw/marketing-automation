@@ -54,6 +54,8 @@
     "test:atomicity": "jest --config jest.config.cjs --ci src/modules/marketing_automation/__tests__/atomicity",
     "check:privacy": "jest --config jest.config.cjs --ci src/modules/marketing_automation/__tests__/privacy-coverage.test.ts",
     "check:encryption-backfill": "jest --config jest.config.cjs --ci src/modules/marketing_automation/__tests__/encryption-backfill.test.ts",
+    "check:decryption": "node scripts/check-decryption.cjs",
+    "check:concurrency": "node scripts/check-concurrency.cjs",
     "check:boundaries": "npx --yes dependency-cruiser@16 --config .dependency-cruiser.cjs \"src/**/*.ts\" \"src/**/*.tsx\"",
     "check:unused": "npx --yes knip@5 --config knip.json",
     "check:quality": "npm run check:boundaries && npm run check:unused",

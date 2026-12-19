@@ -72,7 +72,7 @@ const updateList: CommandHandler<z.infer<typeof updateSchema>, {
         const scope = requireScope(ctx, raw);
         const input = updateSchema.parse(raw);
         const em = ctx.container.resolve<EntityManager>('em').fork();
-        const row = await em.findOne(MarketingStaticList, { id: input.id, ...scope, deletedAt: null });
+        const row = await findOneWithDecryption(em, MarketingStaticList, { id: input.id, ...scope, deletedAt: null }, undefined, scope);
         if (!row)
             throw new CrudHttpError(404, { error: 'List not found' });
         if (input.name)
@@ -95,7 +95,7 @@ const deleteList: CommandHandler<{
             id?: unknown;
         }).id);
         const em = ctx.container.resolve<EntityManager>('em').fork();
-        const row = await em.findOne(MarketingStaticList, { id, ...scope, deletedAt: null });
+        const row = await findOneWithDecryption(em, MarketingStaticList, { id, ...scope, deletedAt: null }, undefined, scope);
         if (!row)
             throw new CrudHttpError(404, { error: 'List not found' });
         row.deletedAt = new Date();
@@ -128,7 +128,7 @@ const importCsv: CommandHandler<z.infer<typeof importSchema>, {
             throw new CrudHttpError(400, { error: 'A documented consent source is required', code: 'marketing_automation.validation.consentSourceRequired' });
         }
         const em = ctx.container.resolve<EntityManager>('em').fork();
-        const list = await em.findOne(MarketingStaticList, { id: input.listId, ...scope, deletedAt: null });
+        const list = await findOneWithDecryption(em, MarketingStaticList, { id: input.listId, ...scope, deletedAt: null }, undefined, scope);
         if (!list)
             throw new CrudHttpError(404, { error: 'List not found' });
         const plan = planCsvImport(input.csv, input.mapping);
@@ -165,7 +165,7 @@ const importCsv: CommandHandler<z.infer<typeof importSchema>, {
 async function upsertMember(em: EntityManager, scope: Scope, listId: string, email: string, hash: string, mode: ImportConsentMode, consentSource: string | null): Promise<'imported' | 'updated' | 'skipped'> {
     const contactId = await findSubjectByEmailWithIndex(em, scope, email).catch(() => null);
     if (contactId) {
-        const consent = await em.findOne(MarketingConsent, { ...scope, subjectEntityId: contactId, channel: 'email' });
+        const consent = await findOneWithDecryption(em, MarketingConsent, { ...scope, subjectEntityId: contactId, channel: 'email' }, undefined, scope);
         if (consent?.state === 'unsubscribed') {
             const existing = await findOneWithDecryption(em, MarketingStaticListMember, { ...scope, listId, normalizedEmailHash: { $in: marketingEmailHashCandidates(email) } }, undefined, scope);
             if (!existing) {

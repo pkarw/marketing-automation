@@ -10,8 +10,9 @@ export function readScope(payload) {
 }
 export function buildDispatchDeps(ctx, scope) {
     const container = (ctx.container ?? { resolve: ctx.resolve });
+    const rootEm = ctx.resolve('em');
     return {
-        em: ctx.resolve('em'),
+        em: typeof rootEm.fork === 'function' ? rootEm.fork() : rootEm,
         container,
         logger,
         now: new Date(),

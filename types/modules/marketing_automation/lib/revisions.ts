@@ -1,5 +1,6 @@
 import type { EntityManager } from "@mikro-orm/postgresql";
 import { MarketingCampaignRevision, MarketingCampaignTrigger } from "../data/entities.js";
+import { findOneWithDecryption, findWithDecryption } from "@open-mercato/shared/lib/encryption/find";
 /**
  * Campaign history: an audit trail and a set of versions to go back to, from one table.
  *
@@ -60,8 +61,8 @@ function serializeTriggers(triggers: MarketingCampaignTrigger[]): unknown[] {
  */
 export async function recordRevision(em: EntityManager, scope: RevisionScope, input: RevisionInput, onError?: (error: unknown) => void): Promise<number | null> {
     try {
-        const triggers = await em.find(MarketingCampaignTrigger, { campaignId: input.campaignId, ...scope });
-        const latest = await em.find(MarketingCampaignRevision, { campaignId: input.campaignId, ...scope }, { orderBy: { version: 'DESC' }, limit: 1 });
+        const triggers = await findWithDecryption(em, MarketingCampaignTrigger, { campaignId: input.campaignId, ...scope }, undefined, scope);
+        const latest = await findWithDecryption(em, MarketingCampaignRevision, { campaignId: input.campaignId, ...scope }, { orderBy: { version: 'DESC' }, limit: 1 }, scope);
         const version = (latest[0]?.version ?? 0) + 1;
         const revision = em.create(MarketingCampaignRevision, {
             ...scope,
@@ -75,7 +76,7 @@ export async function recordRevision(em: EntityManager, scope: RevisionScope, in
         });
         em.persist(revision);
         // Pruned in the same flush, so the cap holds even if nothing else ever runs.
-        const surplus = await em.find(MarketingCampaignRevision, { campaignId: input.campaignId, ...scope }, { orderBy: { version: 'DESC' }, offset: MAX_REVISIONS_PER_CAMPAIGN - 1 });
+        const surplus = await findWithDecryption(em, MarketingCampaignRevision, { campaignId: input.campaignId, ...scope }, { orderBy: { version: 'DESC' }, offset: MAX_REVISIONS_PER_CAMPAIGN - 1 }, scope);
         for (const old of surplus)
             em.remove(old);
         await em.flush();
@@ -104,7 +105,7 @@ function countSteps(definition: unknown): number {
     return Array.isArray(steps) ? steps.length : 0;
 }
 export async function listRevisions(em: EntityManager, scope: RevisionScope, campaignId: string, limit = MAX_REVISIONS_PER_CAMPAIGN): Promise<RevisionSummary[]> {
-    const rows = await em.find(MarketingCampaignRevision, { campaignId, ...scope }, { orderBy: { version: 'DESC' }, limit });
+    const rows = await findWithDecryption(em, MarketingCampaignRevision, { campaignId, ...scope }, { orderBy: { version: 'DESC' }, limit }, scope);
     return rows.map((row) => ({
         version: row.version,
         name: row.name,
@@ -118,5 +119,5 @@ export async function listRevisions(em: EntityManager, scope: RevisionScope, cam
     }));
 }
 export async function readRevision(em: EntityManager, scope: RevisionScope, campaignId: string, version: number): Promise<MarketingCampaignRevision | null> {
-    return em.findOne(MarketingCampaignRevision, { campaignId, version, ...scope });
+    return findOneWithDecryption(em, MarketingCampaignRevision, { campaignId, version, ...scope }, undefined, scope);
 }

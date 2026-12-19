@@ -7,6 +7,7 @@ import {
   warmupLimitForDay,
   warmupPlanDays,
 } from './engine/warmup.js'
+import { findOneWithDecryption, findWithDecryption } from '@open-mercato/shared/lib/encryption/find'
 
 type Scope = { tenantId: string; organizationId: string }
 
@@ -15,7 +16,7 @@ function dayKey(now: Date): string {
 }
 
 export async function listWarmupPlans(em: EntityManager, scope: Scope) {
-  return em.find(MarketingDomainWarmupPlan, scope, { orderBy: { createdAt: 'DESC' } })
+  return findWithDecryption(em, MarketingDomainWarmupPlan, scope, { orderBy: { createdAt: 'DESC' } }, scope)
 }
 
 export async function createWarmupDraft(
@@ -54,7 +55,7 @@ export async function createWarmupDraft(
 }
 
 export async function activateWarmupPlan(em: EntityManager, scope: Scope, planId: string) {
-  const plan = await em.findOne(MarketingDomainWarmupPlan, { ...scope, id: planId })
+  const plan = await findOneWithDecryption(em, MarketingDomainWarmupPlan, { ...scope, id: planId }, undefined, scope)
   if (!plan) return null
   plan.status = 'active'
   plan.pausedAt = null
@@ -64,7 +65,7 @@ export async function activateWarmupPlan(em: EntityManager, scope: Scope, planId
 }
 
 export async function pauseWarmupPlan(em: EntityManager, scope: Scope, planId: string) {
-  const plan = await em.findOne(MarketingDomainWarmupPlan, { ...scope, id: planId })
+  const plan = await findOneWithDecryption(em, MarketingDomainWarmupPlan, { ...scope, id: planId }, undefined, scope)
   if (!plan) return null
   plan.status = 'paused'
   plan.pausedAt = new Date()
@@ -79,7 +80,7 @@ export async function resumeWarmupPlan(
   planId: string,
   mode: 'same' | 'step_down',
 ) {
-  const plan = await em.findOne(MarketingDomainWarmupPlan, { ...scope, id: planId })
+  const plan = await findOneWithDecryption(em, MarketingDomainWarmupPlan, { ...scope, id: planId }, undefined, scope)
   if (!plan) return null
   if (mode === 'step_down') plan.dayIndex = Math.max(0, plan.dayIndex - 1)
   plan.status = 'active'
@@ -93,7 +94,7 @@ export async function warmupDashboard(em: EntityManager, scope: Scope, now: Date
   const plans = await listWarmupPlans(em, scope)
   const active = plans.find((plan) => plan.status === 'active' || plan.status === 'paused') ?? plans[0] ?? null
   const logs = active
-    ? await em.find(MarketingDomainWarmupDailyLog, { ...scope, planId: active.id }, { orderBy: { day: 'ASC' } })
+    ? await findWithDecryption(em, MarketingDomainWarmupDailyLog, { ...scope, planId: active.id }, { orderBy: { day: 'ASC' } }, scope)
     : []
   const today = active
     ? logs.find((log) => log.day === dayKey(now)) ?? null
@@ -150,7 +151,7 @@ export async function warmupDashboard(em: EntityManager, scope: Scope, now: Date
 }
 
 export async function rollupWarmupDay(em: EntityManager, scope: Scope, now: Date): Promise<void> {
-  const plans = await em.find(MarketingDomainWarmupPlan, { ...scope, status: 'active' })
+  const plans = await findWithDecryption(em, MarketingDomainWarmupPlan, { ...scope, status: 'active' }, undefined, scope)
   for (const plan of plans) {
     const day = dayKey(now)
     const limit = warmupLimitForDay({
@@ -160,7 +161,7 @@ export async function rollupWarmupDay(em: EntityManager, scope: Scope, now: Date
       profile: plan.profile,
       customRate: plan.customRate ? Number(plan.customRate) : undefined,
     })
-    let log = await em.findOne(MarketingDomainWarmupDailyLog, { planId: plan.id, day })
+    let log = await findOneWithDecryption(em, MarketingDomainWarmupDailyLog, { planId: plan.id, day }, undefined, scope)
     if (!log) {
       log = em.create(MarketingDomainWarmupDailyLog, { ...scope, planId: plan.id, day, dailyLimit: limit })
       em.persist(log)
@@ -192,7 +193,7 @@ export async function consumeWarmupSlot(
   now: Date,
 ): Promise<{ allowed: boolean; queued: boolean }> {
   if (!communicationChannelId) return { allowed: true, queued: false }
-  const plan = await em.findOne(MarketingDomainWarmupPlan, { ...scope, communicationChannelId, status: 'active' })
+  const plan = await findOneWithDecryption(em, MarketingDomainWarmupPlan, { ...scope, communicationChannelId, status: 'active' }, undefined, scope)
   if (!plan) return { allowed: true, queued: false }
   const day = dayKey(now)
   const limit = warmupLimitForDay({
@@ -202,7 +203,7 @@ export async function consumeWarmupSlot(
     profile: plan.profile,
     customRate: plan.customRate ? Number(plan.customRate) : undefined,
   })
-  let log = await em.findOne(MarketingDomainWarmupDailyLog, { planId: plan.id, day })
+  let log = await findOneWithDecryption(em, MarketingDomainWarmupDailyLog, { planId: plan.id, day }, undefined, scope)
   if (!log) {
     log = em.create(MarketingDomainWarmupDailyLog, { ...scope, planId: plan.id, day, dailyLimit: limit })
     em.persist(log)

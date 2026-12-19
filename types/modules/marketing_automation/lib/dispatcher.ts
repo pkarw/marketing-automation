@@ -168,7 +168,7 @@ export function buildEffects(deps: DispatchDeps, run: {
             ? loadContactPreference(deps.em, deps.scope, subjectEntityId)
             : null),
         evaluateFatigue: async (input) => {
-            const campaign = await deps.em.findOne(MarketingCampaign, { id: run.campaignId, ...deps.scope });
+            const campaign = await findOneWithDecryption(deps.em, MarketingCampaign, { id: run.campaignId, ...deps.scope }, undefined, deps.scope);
             const channel = input.channel === 'sms' ? 'sms' : input.channel === 'push' ? 'portal' : 'email';
             return evaluateSubjectFatigue(deps.em, deps.scope, {
                 subjectEntityId: input.subjectEntityId,
@@ -569,16 +569,18 @@ export async function startCampaignForSubject(campaign: MarketingCampaign, input
     if (!run)
         return 'duplicate';
     if (broadcast.delayMs > 0) {
-        await deps.em.nativeUpdate(MarketingCampaignRun, {
+        const stored = await findOneWithDecryption(deps.em, MarketingCampaignRun, {
             id: run.id,
             tenantId: deps.scope.tenantId,
             organizationId: deps.scope.organizationId,
-        }, {
-            status: 'waiting',
-            resumeAt: new Date(deps.now.getTime() + broadcast.delayMs),
-            currentStepIndex: 0,
-            currentStepId: definition.steps[0]?.id ?? null,
-        });
+        }, undefined, deps.scope);
+        if (stored) {
+            stored.status = 'waiting';
+            stored.resumeAt = new Date(deps.now.getTime() + broadcast.delayMs);
+            stored.currentStepIndex = 0;
+            stored.currentStepId = definition.steps[0]?.id ?? null;
+            await deps.em.flush();
+        }
         await deps.enqueueResume(run.id, broadcast.delayMs);
         return 'started';
     }
@@ -742,12 +744,12 @@ export async function resumeRun(runId: string, jobDeps: DispatchDeps): Promise<'
     }, undefined, deps.scope);
     if (!run)
         return 'skipped';
-    const campaign = await deps.em.findOne(MarketingCampaign, {
+    const campaign = await findOneWithDecryption(deps.em, MarketingCampaign, {
         id: run.campaignId,
         tenantId: deps.scope.tenantId,
         organizationId: deps.scope.organizationId,
         deletedAt: null,
-    });
+    }, undefined, { tenantId: deps.scope.tenantId, organizationId: deps.scope.organizationId });
     // Disabling a campaign is expected to stop it, including for customers already parked inside
     // it. Without this check a disabled campaign keeps delivering to everybody mid-journey.
     if (!campaign || !campaign.isEnabled) {

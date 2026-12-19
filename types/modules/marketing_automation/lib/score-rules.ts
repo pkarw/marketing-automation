@@ -10,6 +10,7 @@ import { buildSubjectDocument } from "./subject-document.js";
 import type { SubjectScope } from "./subject-document.js";
 import type { ValueBoundaries } from "./engine/rfm.js";
 import { CUSTOMER_ENTITIES } from "./external/tables.js";
+import { findWithDecryption } from "@open-mercato/shared/lib/encryption/find";
 /**
  * Score rules: points for who a customer IS.
  *
@@ -61,7 +62,7 @@ export function isForbiddenRuleExpression(expression: unknown): boolean {
     return expressionReferencesField(expression, SCORE_FIELD) || expressionReferencesField(expression, SEGMENTS_FIELD);
 }
 export async function loadScoreRules(em: EntityManager, scope: SubjectScope): Promise<ScoreRuleDefinition[]> {
-    const rows = await em.find(MarketingScoreRule, { ...scope, isEnabled: true, deletedAt: null }, { orderBy: { name: 'ASC', id: 'ASC' }, limit: MAX_EVALUATED_SCORE_RULES });
+    const rows = await findWithDecryption(em, MarketingScoreRule, { ...scope, isEnabled: true, deletedAt: null }, { orderBy: { name: 'ASC', id: 'ASC' }, limit: MAX_EVALUATED_SCORE_RULES }, scope);
     return rows.map((row) => ({
         id: row.id,
         name: row.name,

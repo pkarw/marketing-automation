@@ -3,6 +3,7 @@ import { findPeopleByAddresses } from "@open-mercato/core/modules/customers/lib/
 import { MarketingEmailIndex } from "../data/entities.js";
 import { isErasedSubject } from "./gdpr.js";
 import { resolveTrackingSecret, resolveTrackingSecrets } from "./tracking/secret.js";
+import { findOneWithDecryption, findWithDecryption } from "@open-mercato/shared/lib/encryption/find";
 /**
  * A module-local blind index of email to customer.
  *
@@ -41,7 +42,7 @@ export async function upsertEmailIndex(em, scope, subjectEntityId, email, secret
     if (!secret || !normalizeEmail(email))
         return;
     const emailHmac = computeEmailHmac(email, secret);
-    const existing = await em.findOne(MarketingEmailIndex, { ...scope, emailHmac, subjectEntityId });
+    const existing = await findOneWithDecryption(em, MarketingEmailIndex, { ...scope, emailHmac, subjectEntityId }, undefined, scope);
     if (existing) {
         existing.updatedAt = new Date();
         await em.flush();
@@ -49,6 +50,7 @@ export async function upsertEmailIndex(em, scope, subjectEntityId, email, secret
     }
     // Drop a previous address for this subject before inserting, so a changed email does not
     // keep resolving. Unlinked rows (null subject) are erasure tombstones and are left alone.
+    // om-decryption-exempt: non-PII atomic write on a non-encrypted table
     await em.nativeUpdate(MarketingEmailIndex, { ...scope, subjectEntityId }, { subjectEntityId: null });
     const row = em.create(MarketingEmailIndex, {
         ...scope,
@@ -60,6 +62,7 @@ export async function upsertEmailIndex(em, scope, subjectEntityId, email, secret
 }
 /** Unlink, do not delete. Erasure keeps the row and drops the person it pointed at. */
 export async function removeEmailIndexForSubject(em, scope, subjectEntityId) {
+    // om-decryption-exempt: non-PII atomic write on a non-encrypted table
     return em.nativeUpdate(MarketingEmailIndex, { ...scope, subjectEntityId }, { subjectEntityId: null });
 }
 export async function findSubjectByEmailWithIndex(em, scope, email, options = {}) {
@@ -71,11 +74,11 @@ export async function findSubjectByEmailWithIndex(em, scope, email, options = {}
     if (secrets.length > 0) {
         const candidates = await hmacsFor(normalized, secrets);
         if (candidates.length > 0) {
-            const rows = await em.find(MarketingEmailIndex, {
+            const rows = await findWithDecryption(em, MarketingEmailIndex, {
                 ...scope,
                 emailHmac: { $in: candidates },
                 subjectEntityId: { $ne: null },
-            }, { limit: 5 });
+            }, { limit: 5 }, scope);
             for (const row of rows) {
                 if (!row.subjectEntityId)
                     continue;

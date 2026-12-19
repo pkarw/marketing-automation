@@ -8,6 +8,7 @@ import { MarketingCampaign, MarketingCampaignApproval } from '../../../../data/e
 import { buildCampaignPreflight, notifyReviewer, reviewApproval, writeApprovalAudit } from '../../../../lib/approvals.js'
 import { canApprove } from '../../../../lib/engine/preflight.js'
 import { readPathUuid } from '../../../shared.js'
+import { findOneWithDecryption } from '@open-mercato/shared/lib/encryption/find'
 
 const routeMetadata = {
   POST: { requireAuth: true, requireFeatures: ['marketing_automation.campaigns.approve'] },
@@ -25,10 +26,10 @@ export async function POST(req: Request) {
   const container = await createRequestContainer()
   const em = container.resolve<EntityManager>('em')
   const scope = { tenantId: auth.tenantId, organizationId }
-  const approval = await em.findOne(MarketingCampaignApproval, { id, ...scope })
+  const approval = await findOneWithDecryption(em, MarketingCampaignApproval, { id, ...scope }, undefined, scope)
   if (!approval) return NextResponse.json({ error: 'Not found' }, { status: 404 })
   if (approval.resourceType === 'campaign') {
-    const campaign = await em.findOne(MarketingCampaign, { id: approval.resourceId, ...scope })
+    const campaign = await findOneWithDecryption(em, MarketingCampaign, { id: approval.resourceId, ...scope }, undefined, scope)
     if (campaign) {
       const guardrails = await buildCampaignPreflight(em, scope, campaign, new Date())
       if (!canApprove(guardrails, parsed.success ? parsed.data.acknowledgedWarnings === true : false)) {
