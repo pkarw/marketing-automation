@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { MarketingLoyaltyAccount, MarketingLoyaltyConfig, MarketingLoyaltyLedger, MarketingLoyaltyRedemption, MarketingLoyaltyReward, MarketingLoyaltyTier, } from "../data/entities.js";
 import { findOneWithDecryption, findWithDecryption } from "@open-mercato/shared/lib/encryption/find";
 import { readCapabilities } from "./capabilities.js";
@@ -13,6 +14,7 @@ export async function loadOrCreateLoyaltyConfig(em, scope) {
     let config = await em.findOne(MarketingLoyaltyConfig, { ...scope, salesChannelId: null });
     if (!config) {
         config = em.create(MarketingLoyaltyConfig, {
+            id: randomUUID(),
             ...scope,
             status: 'draft',
             currencyNames: { en: 'Points', pl: 'Punkty', de: 'Punkte', es: 'Puntos', ko: '포인트' },
@@ -28,6 +30,7 @@ export async function loadOrCreateLoyaltyConfig(em, scope) {
             },
         });
         em.persist(config);
+        await em.flush();
         const defaults = [
             { key: 'bronze', name: 'Bronze', threshold: '0', pointsMultiplier: '1', sortOrder: 0 },
             { key: 'silver', name: 'Silver', threshold: '1000', pointsMultiplier: '1.25', sortOrder: 1 },

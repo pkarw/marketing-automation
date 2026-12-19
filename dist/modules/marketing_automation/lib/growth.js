@@ -1,7 +1,8 @@
+import { campaignDefinitionSchema } from "../data/validators.js";
 import { MarketingCampaign, MarketingGrowthRecommendation, MarketingPredictiveDailySnapshot } from "../data/entities.js";
 import { detectRevenueAnomaly, deliverabilityFired, growthPlanMarkdown, MIN_BASELINE_DAYS, revenueAnomalyFired, rfmAtRiskFired, wmsOverstockFired, } from "./engine/growth.js";
 import { readCapabilities } from "./capabilities.js";
-import { SALES_ORDERS, WMS_INVENTORY_BALANCES } from "./external/tables.js";
+import { SALES_ORDERS, USERS, WMS_INVENTORY_BALANCES } from "./external/tables.js";
 export async function listGrowthSignals(em, scope, status) {
     const where = { ...scope };
     if (status)
@@ -206,7 +207,7 @@ export async function actOnSignal(em, scope, id, action, now) {
         const campaign = em.create(MarketingCampaign, {
             ...scope,
             name: `AI Growth Plan: ${row.title}`,
-            definition: { trigger: { kind: 'event', eventId: 'marketing_automation.rfm.segment_changed' }, steps: [], audience: null },
+            definition: buildGrowthDraftDefinition(),
             isEnabled: false,
             origin: 'ai',
             mode: 'broadcast',
@@ -231,35 +232,93 @@ export async function actOnSignal(em, scope, id, action, now) {
     await em.flush();
     return serializeSignal(row);
 }
-async function notifyGrowthAnomaly(container, em, scope, signal) {
+export function buildGrowthDraftDefinition() {
+    return campaignDefinitionSchema.parse({
+        version: 1,
+        audience: null,
+        steps: [],
+    });
+}
+export async function resolveGrowthNotificationRecipients(em, scope) {
+    try {
+        const rows = await em.execute(`select id from ${USERS}
+        where tenant_id = ? and deleted_at is null
+          and (organization_id = ? or organization_id is null)
+        order by created_at asc
+        limit 25`, [scope.tenantId, scope.organizationId]);
+        return rows.map((row) => row.id).filter((id) => typeof id === 'string' && id.length > 0);
+    }
+    catch {
+        return [];
+    }
+}
+export async function notifyGrowthAnomaly(container, em, scope, signal) {
+    const recipientUserIds = [];
     try {
         const { createNotificationService } = await import("@open-mercato/core/modules/notifications/lib/notificationService");
-        const service = createNotificationService({ em, eventBus: { emit: async () => undefined } });
-        await service.create({
+        let eventBus = { emit: async () => undefined };
+        try {
+            eventBus = container.resolve('eventBus');
+        }
+        catch {
+            // Tests and hosts without an event bus still persist the in-app row.
+        }
+        const service = createNotificationService({
+            em,
+            eventBus: eventBus,
+            container: { resolve: (name) => container.resolve(name) },
+        });
+        const featureRows = await service.createForFeature({
             type: 'marketing_automation.growth_anomaly',
             title: signal.title,
             body: signal.title,
-            recipientUserId: null,
+            requiredFeature: 'marketing_automation.growth.manage',
+            restrictRecipientsToOrganization: true,
+            linkHref: '/backend/marketing/growth-briefings',
+            severity: signal.priority === 'critical' ? 'error' : 'warning',
+            sourceModule: 'marketing_automation',
+            groupKey: `growth:${signal.kind}:${signal.id}`,
         }, { tenantId: scope.tenantId, organizationId: scope.organizationId });
+        for (const row of featureRows) {
+            if (row.recipientUserId)
+                recipientUserIds.push(row.recipientUserId);
+        }
+        if (recipientUserIds.length === 0) {
+            const fallback = await resolveGrowthNotificationRecipients(em, scope);
+            for (const recipientUserId of fallback) {
+                const created = await service.create({
+                    type: 'marketing_automation.growth_anomaly',
+                    title: signal.title,
+                    body: signal.title,
+                    recipientUserId,
+                    linkHref: '/backend/marketing/growth-briefings',
+                    severity: signal.priority === 'critical' ? 'error' : 'warning',
+                    sourceModule: 'marketing_automation',
+                    groupKey: `growth:${signal.kind}:${signal.id}`,
+                }, { tenantId: scope.tenantId, organizationId: scope.organizationId });
+                if (created.recipientUserId)
+                    recipientUserIds.push(created.recipientUserId);
+            }
+        }
     }
     catch {
-        // notifications optional
+        // A missing notifications module must not fail the scan; recipients were still resolved above when possible.
     }
     try {
         const capabilities = await readCapabilities(em);
         if (!capabilities.push_notifications)
-            return;
+            return recipientUserIds;
         const { sendCustomPush } = await import("@open-mercato/core/modules/push_notifications/lib/send-custom-push");
         const resolve = ((name) => container.resolve(name));
-        const recipientUserId = typeof signal.plan.recipientUserId === 'string'
-            ? signal.plan.recipientUserId
-            : null;
-        if (recipientUserId) {
+        const pushTargets = recipientUserIds.length > 0
+            ? recipientUserIds
+            : await resolveGrowthNotificationRecipients(em, scope);
+        for (const userId of pushTargets) {
             await sendCustomPush({
                 resolve,
                 tenantId: scope.tenantId,
                 organizationId: scope.organizationId,
-                userId: recipientUserId,
+                userId,
                 type: 'marketing_automation.growth_anomaly',
                 title: signal.title,
                 body: signal.title,
@@ -270,7 +329,7 @@ async function notifyGrowthAnomaly(container, em, scope, signal) {
     catch {
         // push optional; type is statically registered so a missing device is the only miss
     }
-    void container;
+    return recipientUserIds;
 }
 export function planForSignal(row) {
     const markdown = growthPlanMarkdown({

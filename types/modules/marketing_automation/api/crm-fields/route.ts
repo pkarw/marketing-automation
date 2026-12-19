@@ -17,7 +17,16 @@ export async function GET(req: Request) {
         const { loadScopedActiveCustomFieldDefs } = await import("@open-mercato/core/modules/entities/lib/custom-entity-privacy");
         const defs = await loadScopedActiveCustomFieldDefs(em, entityId, { tenantId: auth.tenantId, organizationId });
         return NextResponse.json({
-            fields: [...defs.values()].map((def) => ({ key: def.key, label: def.key, kind: def.kind })),
+            fields: [...defs.values()].map((def) => {
+                const config = def.configJson && typeof def.configJson === 'object' ? def.configJson as {
+                    label?: string;
+                } : null;
+                return {
+                    key: def.key,
+                    label: typeof config?.label === 'string' && config.label.trim() ? config.label : def.key,
+                    kind: def.kind,
+                };
+            }),
         });
     }
     catch {

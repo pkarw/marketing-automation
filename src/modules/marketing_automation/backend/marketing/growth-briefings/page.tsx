@@ -1,6 +1,7 @@
 "use client"
 
 import * as React from 'react'
+import Link from 'next/link'
 import { Page, PageBody } from '@open-mercato/ui/backend/Page'
 import { Button } from '@open-mercato/ui/primitives/button'
 import { EmptyState } from '@open-mercato/ui/primitives/empty-state'
@@ -21,9 +22,36 @@ type Signal = {
   status: string
   estimatedImpact: string | null
   evidence: Record<string, unknown>
+  plan?: { reviewUrl?: string; diagnosis?: string } | null
 }
 
-type Inbox = { collecting: boolean; baselineDays: number; requiredDays: number; signals: Signal[] }
+type Inbox = {
+  collecting: boolean
+  baselineDays: number
+  requiredDays: number
+  currency?: string
+  signals: Signal[]
+}
+
+function formatImpact(value: string | null, currency: string | undefined): string | null {
+  if (!value) return null
+  const amount = Number(value)
+  if (!Number.isFinite(amount)) return value
+  try {
+    return new Intl.NumberFormat(undefined, { style: 'currency', currency: currency || 'PLN' }).format(amount)
+  } catch {
+    return `${currency || 'PLN'} ${amount.toFixed(2)}`
+  }
+}
+
+function rationale(signal: Signal): string {
+  const evidence = signal.evidence ?? {}
+  if (typeof evidence.dropPercent === 'number') return `${Math.round(Math.abs(evidence.dropPercent) * 100)}%`
+  if (typeof evidence.moved === 'number') return String(evidence.moved)
+  if (typeof evidence.bounceRate === 'number') return `${Math.round(evidence.bounceRate * 1000) / 10}%`
+  if (typeof evidence.onHand === 'number') return String(evidence.onHand)
+  return signal.title
+}
 
 export default function GrowthBriefingsPage() {
   const t = useT()
@@ -47,6 +75,10 @@ export default function GrowthBriefingsPage() {
 
   if (!data) return <Page><PageBody><Spinner /></PageBody></Page>
 
+  const visible = data.signals.filter((row) => row.status === 'open' || row.status === 'drafted')
+  const kindLabel = (kind: string) => t(`marketing_automation.v08.growth.kind.${kind}`, kind)
+  const priorityLabel = (priority: string) => t(`marketing_automation.v08.growth.priority.${priority}`, priority)
+
   return (
     <Page>
       <PageBody>
@@ -58,30 +90,54 @@ export default function GrowthBriefingsPage() {
           </Button>
         </div>
         {data.collecting ? (
-          <div className="space-y-2">
+          <div className="mb-4 space-y-2 rounded-lg border p-4">
             <EmptyState title={t('marketing_automation.v08.growth.collecting', 'Collecting a 14-day baseline before anomalies can fire.')} />
-            <Progress value={Math.min(100, Math.round((data.baselineDays / data.requiredDays) * 100))} />
+            <p className="text-sm text-muted-foreground">
+              {t('marketing_automation.v08.growth.collectingProgress', 'Baseline day')} {data.baselineDays} / {data.requiredDays}
+            </p>
+            <Progress value={Math.min(100, Math.round((data.baselineDays / Math.max(1, data.requiredDays)) * 100))} />
           </div>
-        ) : data.signals.filter((row) => row.status === 'open').length === 0 ? (
-          <EmptyState title={t('marketing_automation.v08.growth.healthy', 'Revenue, deliverability and stock are within the normal range.')} />
+        ) : null}
+        {visible.length === 0 ? (
+          data.collecting ? null : (
+            <EmptyState title={t('marketing_automation.v08.growth.healthy', 'Revenue, deliverability and stock are within the normal range.')} />
+          )
         ) : (
           <div className="space-y-3">
-            {data.signals.filter((row) => row.status === 'open').map((signal) => (
-              <div key={signal.id} className="rounded-lg border p-4">
-                <div className="mb-2 flex items-center gap-2">
-                  <StatusBadge variant={signal.priority === 'critical' ? 'error' : 'warning'}>{signal.priority}</StatusBadge>
-                  <StatusBadge variant="neutral">{signal.kind}</StatusBadge>
+            {visible.map((signal) => {
+              const impact = formatImpact(signal.estimatedImpact, data.currency)
+              const reviewUrl = signal.plan?.reviewUrl
+              return (
+                <div key={signal.id} className="rounded-lg border p-4">
+                  <div className="mb-2 flex flex-wrap items-center gap-2">
+                    <StatusBadge variant={signal.priority === 'critical' ? 'error' : 'warning'}>{priorityLabel(signal.priority)}</StatusBadge>
+                    <StatusBadge variant="neutral">{kindLabel(signal.kind)}</StatusBadge>
+                  </div>
+                  <div className="font-medium">{t(`marketing_automation.v08.growth.title.${signal.kind}`, signal.title)}</div>
+                  <p className="mt-2 text-sm text-muted-foreground">
+                    {t('marketing_automation.v08.growth.rationale', 'Evidence')}: {rationale(signal)}
+                  </p>
+                  {impact ? <p className="text-sm text-muted-foreground">{t('marketing_automation.v08.growth.impact', 'Estimated impact')}: {impact}</p> : null}
+                  <p className="mt-2 text-xs text-muted-foreground">{t('marketing_automation.v08.growth.hitlNotice', 'Plans create drafts only. A person must publish or send.')}</p>
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    {signal.status === 'open' ? (
+                      <Button onClick={() => { void act(signal.id, 'create_drafts') }}>{t('marketing_automation.v08.growth.createDrafts', 'Save as draft')}</Button>
+                    ) : null}
+                    {reviewUrl ? (
+                      <Button variant="outline" asChild>
+                        <Link href={reviewUrl}>{t('marketing_automation.v08.growth.reviewDraft', 'Review draft')}</Link>
+                      </Button>
+                    ) : null}
+                    {signal.status === 'open' ? (
+                      <>
+                        <Button variant="outline" onClick={() => { void act(signal.id, 'snooze') }}>{t('marketing_automation.v08.growth.snooze', 'Snooze 14 days')}</Button>
+                        <Button variant="outline" onClick={() => { void act(signal.id, 'dismiss') }}>{t('marketing_automation.v08.growth.dismiss', 'Dismiss')}</Button>
+                      </>
+                    ) : null}
+                  </div>
                 </div>
-                <div className="font-medium">{signal.title}</div>
-                {signal.estimatedImpact ? <p className="text-sm text-muted-foreground">{t('marketing_automation.v08.growth.impact', 'Estimated impact')}: {signal.estimatedImpact}</p> : null}
-                <p className="mt-2 text-xs text-muted-foreground">{t('marketing_automation.v08.growth.hitlNotice', 'Plans create drafts only. A person must publish or send.')}</p>
-                <div className="mt-3 flex flex-wrap gap-2">
-                  <Button onClick={() => { void act(signal.id, 'create_drafts') }}>{t('marketing_automation.v08.growth.createDrafts', 'Save as draft')}</Button>
-                  <Button variant="outline" onClick={() => { void act(signal.id, 'snooze') }}>{t('marketing_automation.v08.growth.snooze', 'Snooze 14 days')}</Button>
-                  <Button variant="outline" onClick={() => { void act(signal.id, 'dismiss') }}>{t('marketing_automation.v08.growth.dismiss', 'Dismiss')}</Button>
-                </div>
-              </div>
-            ))}
+              )
+            })}
           </div>
         )}
       </PageBody>

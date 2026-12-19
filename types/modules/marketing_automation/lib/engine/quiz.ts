@@ -97,6 +97,16 @@ export function filterAvailableSkus(skus: string[], availability: Record<string,
 }>): string[] {
     return skus.filter((sku) => availability[sku]?.available !== false);
 }
+export type QuizQuestionOption = {
+    value: string;
+    label: string;
+};
+export type QuizQuestion = {
+    key: string;
+    prompt: string;
+    kind: QuizQuestionKind;
+    options: QuizQuestionOption[];
+};
 export type DisplayConfig = {
     delaySeconds?: number;
     scrollPercent?: number;
@@ -104,10 +114,13 @@ export type DisplayConfig = {
     capDays?: number;
     hideCheckout?: boolean;
     hideCart?: boolean;
+    hideLoggedInMapped?: boolean;
     pathRules?: Array<{
         mode: 'contains' | 'starts' | 'exclude';
         value: string;
     }>;
+    questions?: QuizQuestion[];
+    doubleOptInEnabled?: boolean;
 };
 export function pathAllowed(pathname: string, config: DisplayConfig): boolean {
     if (config.hideCheckout !== false && pathname.startsWith('/checkout'))

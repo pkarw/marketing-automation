@@ -81,6 +81,8 @@ export const SALES_RETURNS = 'sales_returns'
 export const SALES_RETURN_LINES = 'sales_return_lines'
 export const WARRANTY_CLAIMS = 'warranty_claims'
 export const USER_DEVICES = 'user_devices'
+/** Staff directory, used to address growth-anomaly notifications when feature fan-out is empty. */
+export const USERS = 'users'
 export const CUSTOMER_USERS = 'customer_users'
 export const COMMUNICATION_CHANNELS = 'communication_channels'
 export const USER_TASKS = 'user_tasks'

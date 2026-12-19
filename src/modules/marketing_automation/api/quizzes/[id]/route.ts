@@ -6,7 +6,7 @@ import { createRequestContainer } from '@open-mercato/shared/lib/di/container'
 
 import { z } from 'zod'
 import { MarketingQuizConfig } from '../../../data/entities.js'
-import { upsertQuizDraft, embedSnippet } from '../../../lib/quizzes.js'
+import { upsertQuizDraft, embedSnippet, quizQuestions } from '../../../lib/quizzes.js'
 
 export const metadata = {
   GET: { requireAuth: true, requireFeatures: ['marketing_automation.campaigns.view'] },
@@ -31,7 +31,9 @@ export async function GET(req: Request) {
     captureMode: row.captureMode, crmEntity: row.crmEntity, overwritePolicy: row.overwritePolicy,
     fieldMappings: row.fieldMappings, recommendationRules: row.recommendationRules,
     displayConfig: row.displayConfig, couponConfig: row.couponConfig, formId: row.formId ?? null,
+    questions: quizQuestions(row), templateKey: row.templateKey,
     embedSnippet: embedSnippet(row.slug),
+    previewUrl: `/api/marketing_automation/public/quizzes/${encodeURIComponent(row.slug)}/view`,
   })
 }
 

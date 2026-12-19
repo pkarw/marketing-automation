@@ -3,6 +3,7 @@ import { getAuthFromRequest } from "@open-mercato/shared/lib/auth/server";
 import { organizationScopeRequiredResponse, resolveActiveOrganizationId } from "@open-mercato/shared/lib/auth/organizationScope";
 import { createRequestContainer } from "@open-mercato/shared/lib/di/container";
 import { listGrowthSignals } from "../../../lib/growth.js";
+import { resolveBaseCurrencyCode } from "../../../lib/analytics/revenue.js";
 export const metadata = { GET: { requireAuth: true, requireFeatures: ['marketing_automation.growth.view'] } };
 export async function GET(req) {
     const auth = await getAuthFromRequest(req);
@@ -11,7 +12,11 @@ export async function GET(req) {
     const organizationId = resolveActiveOrganizationId(auth);
     if (!organizationId)
         return organizationScopeRequiredResponse();
-    const em = (await createRequestContainer()).resolve('em');
+    const container = await createRequestContainer();
+    const em = container.resolve('em');
     const status = new URL(req.url).searchParams.get('status') ?? undefined;
-    return NextResponse.json(await listGrowthSignals(em, { tenantId: auth.tenantId, organizationId }, status ?? undefined));
+    const scope = { tenantId: auth.tenantId, organizationId };
+    const inbox = await listGrowthSignals(em, scope, status ?? undefined);
+    const currency = await resolveBaseCurrencyCode(container, scope);
+    return NextResponse.json({ ...inbox, currency });
 }

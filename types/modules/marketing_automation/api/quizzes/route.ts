@@ -4,7 +4,7 @@ import { getAuthFromRequest } from "@open-mercato/shared/lib/auth/server";
 import { organizationScopeRequiredResponse, resolveActiveOrganizationId } from "@open-mercato/shared/lib/auth/organizationScope";
 import { createRequestContainer } from "@open-mercato/shared/lib/di/container";
 import { z } from "zod";
-import { listQuizzes, upsertQuizDraft } from "../../lib/quizzes.js";
+import { listQuizSummaries, upsertQuizDraft } from "../../lib/quizzes.js";
 import { readCapabilities } from "../../lib/capabilities.js";
 export const metadata = {
     GET: { requireAuth: true, requireFeatures: ['marketing_automation.campaigns.view'] },
@@ -27,13 +27,10 @@ export async function GET(req: Request) {
         return organizationScopeRequiredResponse();
     const em = (await createRequestContainer()).resolve<EntityManager>('em');
     const capabilities = await readCapabilities(em);
-    const rows = await listQuizzes(em, { tenantId: auth.tenantId, organizationId });
+    const items = await listQuizSummaries(em, { tenantId: auth.tenantId, organizationId });
     return NextResponse.json({
         formsAvailable: capabilities.forms,
-        items: rows.map((row) => ({
-            id: row.id, title: row.title, slug: row.slug, status: row.status,
-            presentation: row.presentation, salesChannelId: row.salesChannelId ?? null,
-        })),
+        items,
     });
 }
 export async function POST(req: Request) {

@@ -1,9 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { createRequestContainer } from "@open-mercato/shared/lib/di/container";
-import { MarketingQuizConfig } from "../../../../../data/entities.js";
-import { completeQuizSession } from "../../../../../lib/quizzes.js";
-import { ORGANIZATIONS } from "../../../../../lib/external/tables.js";
+import { completeQuizSession, loadPublicQuiz } from "../../../../../lib/quizzes.js";
 import { findSubjectByEmailWithIndex } from "../../../../../lib/email-index.js";
 import { enforceMarketingRateLimit, optOutRateLimitConfig } from "../../../../../lib/rate-limit.js";
 export const metadata = { POST: { requireAuth: false } };
@@ -11,7 +9,7 @@ const bodySchema = z.object({
     answers: z.record(z.string(), z.unknown()).default({}),
     email: z.string().email().optional(),
     consent: z.boolean().optional(),
-    orgSlug: z.string().min(1),
+    orgSlug: z.string().min(1).optional(),
 });
 function readSlug(req) {
     const parts = new URL(req.url).pathname.split('/').filter(Boolean);
@@ -34,15 +32,10 @@ export async function POST(req) {
     if (!parsed.success)
         return NextResponse.json({ error: 'Invalid payload', code: 'marketing_automation.validation.invalidPayload' }, { status: 400 });
     const em = container.resolve('em');
-    const orgs = await em.execute(`select id, tenant_id from ${ORGANIZATIONS} where slug = ? and is_active = true limit 1`, [parsed.data.orgSlug]);
-    const org = orgs[0];
-    if (!org)
+    const loaded = await loadPublicQuiz(em, readSlug(req), parsed.data.orgSlug ?? new URL(req.url).searchParams.get('org'));
+    if (!loaded)
         return NextResponse.json({ error: 'Not found' }, { status: 404 });
-    const scope = { tenantId: org.tenant_id, organizationId: org.id };
-    const quiz = await em.findOne(MarketingQuizConfig, { ...scope, slug: readSlug(req), status: 'published' })
-        ?? await em.findOne(MarketingQuizConfig, { ...scope, slug: readSlug(req) });
-    if (!quiz)
-        return NextResponse.json({ error: 'Not found' }, { status: 404 });
+    const { quiz, scope } = loaded;
     let subjectEntityId = null;
     if (parsed.data.email && parsed.data.consent) {
         subjectEntityId = await findSubjectByEmailWithIndex(em, scope, parsed.data.email).catch(() => null);

@@ -28,6 +28,9 @@ const PUBLIC_ROUTES: Array<{ path: string; posture: 'fail-open' | 'fail-closed' 
   { path: join('watches', 'back-in-stock', 'route.ts'), posture: 'fail-closed' },
   { path: join('public', 'quizzes', '[slug]', 'complete', 'route.ts'), posture: 'fail-closed' },
   { path: join('public', 'quizzes', '[slug]', 'embed', 'route.ts'), posture: 'fail-open' },
+  { path: join('public', 'quizzes', '[slug]', 'embed.js', 'route.ts'), posture: 'fail-open' },
+  { path: join('public', 'quizzes', '[slug]', 'route.ts'), posture: 'fail-open' },
+  { path: join('public', 'quizzes', '[slug]', 'view', 'route.ts'), posture: 'fail-open' },
   { path: join('quizzes', '[id]', 'preview-recommendations', 'route.ts'), posture: 'fail-closed' },
 ]
 
