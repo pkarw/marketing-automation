@@ -6,6 +6,7 @@ import { CrudHttpError } from "@open-mercato/shared/lib/crud/errors";
 import { MarketingEmailTemplate } from "../../data/entities.js";
 import { listStarterTemplates } from "../../lib/email/starter-templates.js";
 import { buildRequestCommandContext } from "../shared.js";
+import { commandJsonResponse } from "../command-route.js";
 import { findWithDecryption } from "@open-mercato/shared/lib/encryption/find";
 const routeMetadata = {
     GET: { requireAuth: true, requireFeatures: ['marketing_automation.campaigns.view'] },
@@ -50,11 +51,11 @@ export async function POST(req) {
     const container = await createRequestContainer();
     const commandBus = container.resolve('commandBus');
     try {
-        const { result } = await commandBus.execute('marketing_automation.email_templates.create', {
+        const { result, logEntry } = await commandBus.execute('marketing_automation.email_templates.create', {
             input: body ?? {},
             ctx: buildRequestCommandContext(container, auth, req),
         });
-        return NextResponse.json(result);
+        return commandJsonResponse(result, 200, logEntry);
     }
     catch (error) {
         if (error instanceof CrudHttpError)

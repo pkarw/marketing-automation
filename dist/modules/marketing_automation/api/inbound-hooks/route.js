@@ -8,6 +8,7 @@ import { inboundHookUrl } from "../../lib/inbound.js";
 import { resolveTrackingBaseUrl, resolveTrackingSecret } from "../../lib/tracking/secret.js";
 import { readQueryUuid } from "../shared.js";
 import { findAndCountWithDecryption, findOneWithDecryption, findWithDecryption } from "@open-mercato/shared/lib/encryption/find";
+import { commandJsonResponse, executeMarketingCommand } from "../command-route.js";
 /**
  * Inbound hooks: list and create.
  *
@@ -135,23 +136,24 @@ export async function POST(req) {
         }, { status: 400 });
     }
     const container = await createRequestContainer();
+    const executed = await executeMarketingCommand({
+        req, container, auth,
+        commandId: 'marketing_automation.inbound_hooks.create',
+        input: parsed.data,
+        resourceKind: 'marketing_automation.inbound_hook',
+        operation: 'create',
+    });
+    if ('response' in executed)
+        return executed.response;
     const em = container.resolve('em');
     const scope = { tenantId: auth.tenantId, organizationId };
-    // The campaign is checked in THIS tenant before a hook can point at it: the id comes from a request, and
-    // a hook naming somebody else's campaign would enrol their customers.
-    const campaign = await findOneWithDecryption(em, MarketingCampaign, { id: parsed.data.campaignId, ...scope, deletedAt: null }, undefined, scope);
-    if (!campaign) {
-        return NextResponse.json({ error: 'Campaign not found', code: 'marketing_automation.errors.campaignNotFound' }, { status: 404 });
-    }
-    const hook = em.create(MarketingInboundHook, {
-        ...scope,
-        campaignId: campaign.id,
-        name: parsed.data.name,
-    });
-    em.persist(hook);
-    await em.flush();
-    // POST already requires `campaigns.manage`, so creation reveals the URL — which is the moment it is needed.
-    return NextResponse.json(present(hook, campaign.name, resolveTrackingSecret(), resolveTrackingBaseUrl(), true));
+    const hook = await findOneWithDecryption(em, MarketingInboundHook, { id: executed.result.id, ...scope }, undefined, scope);
+    const campaign = hook
+        ? await findOneWithDecryption(em, MarketingCampaign, { id: hook.campaignId, ...scope }, undefined, scope)
+        : null;
+    if (!hook)
+        return NextResponse.json({ error: 'Not found' }, { status: 404 });
+    return commandJsonResponse(present(hook, campaign?.name ?? null, resolveTrackingSecret(), resolveTrackingBaseUrl(), true), 200, executed.logEntry);
 }
 export const openApi = {
     GET: {

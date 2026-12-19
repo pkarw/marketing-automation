@@ -12,6 +12,7 @@ import { sweepSourceCatalog } from "../../lib/sweep-sources.js";
 import { buildRequestCommandContext, commandErrorResponse } from "../shared.js";
 import { parseSalesChannelFilter, salesChannelWhere } from "../../lib/channel-filter.js";
 import { findAndCountWithDecryption, findWithDecryption } from "@open-mercato/shared/lib/encryption/find";
+import { commandJsonResponse } from "../command-route.js";
 const routeMetadata = {
     GET: { requireAuth: true, requireFeatures: ['marketing_automation.campaigns.view'] },
     POST: { requireAuth: true, requireFeatures: ['marketing_automation.campaigns.manage'] },
@@ -113,10 +114,10 @@ export async function POST(req: Request) {
     const container = await createRequestContainer();
     const commandBus = container.resolve<CommandBus>('commandBus');
     try {
-        const { result } = await commandBus.execute<typeof parsed.data, {
+        const { result, logEntry } = await commandBus.execute<typeof parsed.data, {
             id: string;
         }>('marketing_automation.campaigns.create', { input: parsed.data, ctx: buildRequestCommandContext(container, auth, req) });
-        return NextResponse.json({ id: result.id }, { status: 201 });
+        return commandJsonResponse({ id: result.id }, 201, logEntry);
     }
     catch (error) {
         return commandErrorResponse(error);

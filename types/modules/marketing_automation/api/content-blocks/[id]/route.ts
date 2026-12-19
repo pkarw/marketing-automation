@@ -3,12 +3,11 @@ import { organizationScopeRequiredResponse, resolveActiveOrganizationId } from "
 import type { EntityManager } from "@mikro-orm/postgresql";
 import { getAuthFromRequest } from "@open-mercato/shared/lib/auth/server";
 import { createRequestContainer } from "@open-mercato/shared/lib/di/container";
-import { CrudHttpError } from "@open-mercato/shared/lib/crud/errors";
-import { enforceCommandOptimisticLockWithGuards } from "@open-mercato/shared/lib/crud/optimistic-lock-command";
 import { MarketingContentBlock } from "../../../data/entities.js";
 import { contentBlockUpdateSchema } from "../../../data/validators.js";
 import { readPathUuid } from "../../shared.js";
 import { findOneWithDecryption } from "@open-mercato/shared/lib/encryption/find";
+import { commandJsonResponse, executeMarketingCommand } from "../../command-route.js";
 /**
  * One content block: read, edit, remove.
  *
@@ -73,66 +72,56 @@ export async function PUT(req: Request) {
         const issue = parsed.error.issues[0];
         return NextResponse.json({ error: issue ? `${issue.path.join('.') || 'payload'}: ${issue.message}` : 'Invalid payload', code: 'marketing_automation.validation.invalidPayload' }, { status: 400 });
     }
-    const loaded = await load(req);
-    if ('error' in loaded)
-        return loaded.error;
-    const { em, block, container } = loaded;
-    try {
-        await enforceCommandOptimisticLockWithGuards(container, {
-            resourceKind: 'marketing_automation.content_block',
-            resourceId: block.id,
-            current: block.updatedAt,
-            expected: parsed.data.updatedAt,
-            request: req,
-        });
-    }
-    catch (error) {
-        if (error instanceof CrudHttpError)
-            return NextResponse.json(error.body, { status: error.status });
-        throw error;
-    }
-    // The KEY is deliberately not editable. Messages reference it by name, so renaming it would silently empty
-    // the block out of every campaign that used it — a rename is a new block plus a deliberate edit of each
-    // message, which is work an author should do knowingly.
-    if (parsed.data.name !== undefined)
-        block.name = parsed.data.name;
-    if (parsed.data.html !== undefined)
-        block.html = parsed.data.html;
-    await em.flush();
-    // The whole record, not just the new version: a client that keeps the block open needs the saved content
-    // to compare against, and returning less makes the caller issue a GET to learn what it just wrote.
-    return NextResponse.json({
-        id: block.id,
-        key: block.key,
-        name: block.name,
-        html: block.html,
-        updatedAt: block.updatedAt.toISOString(),
+    const auth = await getAuthFromRequest(req);
+    if (!auth?.tenantId)
+        return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    const organizationId = resolveActiveOrganizationId(auth);
+    if (!organizationId)
+        return organizationScopeRequiredResponse();
+    const id = readId(req);
+    if (!id)
+        return NextResponse.json({ error: 'Missing id' }, { status: 400 });
+    const container = await createRequestContainer();
+    const executed = await executeMarketingCommand<Record<string, unknown>>({
+        req,
+        container,
+        auth,
+        commandId: 'marketing_automation.content_blocks.update',
+        input: { id, ...parsed.data },
+        resourceKind: 'marketing_automation.content_block',
+        resourceId: id,
+        operation: 'update',
     });
+    if ('response' in executed)
+        return executed.response;
+    return commandJsonResponse(executed.result, 200, executed.logEntry);
 }
 export async function DELETE(req: Request) {
-    const loaded = await load(req);
-    if ('error' in loaded)
-        return loaded.error;
-    const { em, block, container } = loaded;
-    try {
-        await enforceCommandOptimisticLockWithGuards(container, {
-            resourceKind: 'marketing_automation.content_block',
-            resourceId: block.id,
-            current: block.updatedAt,
-            expected: undefined,
-            request: req,
-        });
-    }
-    catch (error) {
-        if (error instanceof CrudHttpError)
-            return NextResponse.json(error.body, { status: error.status });
-        throw error;
-    }
-    // Soft-deleted: a message still referencing it renders nothing rather than breaking, and an operator can
-    // see what was removed.
-    block.deletedAt = new Date();
-    await em.flush();
-    return NextResponse.json({ ok: true });
+    const auth = await getAuthFromRequest(req);
+    if (!auth?.tenantId)
+        return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    const organizationId = resolveActiveOrganizationId(auth);
+    if (!organizationId)
+        return organizationScopeRequiredResponse();
+    const id = readId(req);
+    if (!id)
+        return NextResponse.json({ error: 'Missing id' }, { status: 400 });
+    const container = await createRequestContainer();
+    const executed = await executeMarketingCommand<{
+        ok: true;
+    }>({
+        req,
+        container,
+        auth,
+        commandId: 'marketing_automation.content_blocks.delete',
+        input: { id },
+        resourceKind: 'marketing_automation.content_block',
+        resourceId: id,
+        operation: 'delete',
+    });
+    if ('response' in executed)
+        return executed.response;
+    return commandJsonResponse(executed.result, 200, executed.logEntry);
 }
 export const openApi = {
     GET: { summary: 'Read a content block', tags: ['Marketing Automation'], responses: { 200: { description: 'The block' } } },

@@ -6,6 +6,7 @@ import { CrudHttpError } from "@open-mercato/shared/lib/crud/errors";
 import { MarketingBrandKit } from "../../data/entities.js";
 import { DEFAULT_BRAND_KIT, brandKitSchema } from "../../lib/email/schema.js";
 import { buildRequestCommandContext } from "../shared.js";
+import { commandJsonResponse } from "../command-route.js";
 import { parseSalesChannelFilter } from "../../lib/channel-filter.js";
 import { findOneWithDecryption } from "@open-mercato/shared/lib/encryption/find";
 const routeMetadata = {
@@ -42,11 +43,11 @@ export async function PUT(req) {
     const container = await createRequestContainer();
     const commandBus = container.resolve('commandBus');
     try {
-        const { result } = await commandBus.execute('marketing_automation.brand_kit.upsert', {
+        const { result, logEntry } = await commandBus.execute('marketing_automation.brand_kit.upsert', {
             input: { kit: body?.kit ?? body },
             ctx: buildRequestCommandContext(container, auth, req),
         });
-        return NextResponse.json(result);
+        return commandJsonResponse(result, 200, logEntry);
     }
     catch (error) {
         if (error instanceof CrudHttpError)

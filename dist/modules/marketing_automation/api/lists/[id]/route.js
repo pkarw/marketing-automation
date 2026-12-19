@@ -6,6 +6,7 @@ import { createRequestContainer } from "@open-mercato/shared/lib/di/container";
 import { findOneWithDecryption, findWithDecryption } from "@open-mercato/shared/lib/encryption/find";
 import { MarketingStaticList, MarketingStaticListMember } from "../../../data/entities.js";
 import { buildRequestCommandContext, commandErrorResponse, readPathUuid } from "../../shared.js";
+import { commandJsonResponse } from "../../command-route.js";
 export const metadata = {
     GET: { requireAuth: true, requireFeatures: ['marketing_automation.campaigns.view'] },
     PUT: { requireAuth: true, requireFeatures: ['marketing_automation.campaigns.manage'] },
@@ -58,11 +59,11 @@ export async function PUT(req) {
     const container = await createRequestContainer();
     const commandBus = container.resolve('commandBus');
     try {
-        await commandBus.execute('marketing_automation.lists.update', {
+        const { logEntry } = await commandBus.execute('marketing_automation.lists.update', {
             input: { id, ...parsed.data },
             ctx: buildRequestCommandContext(container, auth, req),
         });
-        return NextResponse.json({ id });
+        return commandJsonResponse({ id }, 200, logEntry);
     }
     catch (error) {
         return commandErrorResponse(error);
@@ -81,11 +82,11 @@ export async function DELETE(req) {
     const container = await createRequestContainer();
     const commandBus = container.resolve('commandBus');
     try {
-        await commandBus.execute('marketing_automation.lists.delete', {
+        const { logEntry } = await commandBus.execute('marketing_automation.lists.delete', {
             input: { id },
             ctx: buildRequestCommandContext(container, auth, req),
         });
-        return NextResponse.json({ id });
+        return commandJsonResponse({ id }, 200, logEntry);
     }
     catch (error) {
         return commandErrorResponse(error);

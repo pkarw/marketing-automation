@@ -1,12 +1,12 @@
 import { NextResponse } from 'next/server'
 import { organizationScopeRequiredResponse, resolveActiveOrganizationId } from '@open-mercato/shared/lib/auth/organizationScope'
 import type { EntityManager } from '@mikro-orm/postgresql'
-import { UniqueConstraintViolationException } from '@mikro-orm/core'
 import { getAuthFromRequest } from '@open-mercato/shared/lib/auth/server'
 import { createRequestContainer } from '@open-mercato/shared/lib/di/container'
 import { MarketingContentBlock } from '../../data/entities.js'
 import { contentBlockCreateSchema } from '../../data/validators.js'
 import { findAndCountWithDecryption } from '@open-mercato/shared/lib/encryption/find'
+import { commandJsonResponse, executeMarketingCommand } from '../command-route.js'
 
 /**
  * Reusable HTML blocks: list and create.
@@ -83,33 +83,17 @@ export async function POST(req: Request) {
   }
 
   const container = await createRequestContainer()
-  const em = container.resolve<EntityManager>('em')
-  const scope = { tenantId: auth.tenantId, organizationId }
-
-  const block = em.create(MarketingContentBlock, {
-    tenantId: scope.tenantId,
-    organizationId: scope.organizationId,
-    key: parsed.data.key,
-    name: parsed.data.name,
-    html: parsed.data.html,
-    deletedAt: null,
+  const executed = await executeMarketingCommand<{ id: string; updatedAt: string }>({
+    req,
+    container,
+    auth,
+    commandId: 'marketing_automation.content_blocks.create',
+    input: parsed.data,
+    resourceKind: 'marketing_automation.content_block',
+    operation: 'create',
   })
-
-  try {
-    em.persist(block)
-    await em.flush()
-  } catch (error) {
-    // The key is what authors type in a message, so a duplicate is a conflict worth naming rather than a 500.
-    if (error instanceof UniqueConstraintViolationException) {
-      return NextResponse.json(
-        { error: `A block with the key "${parsed.data.key}" already exists`, code: 'marketing_automation.errors.blockKeyTaken' },
-        { status: 409 },
-      )
-    }
-    throw error
-  }
-
-  return NextResponse.json({ id: block.id, updatedAt: block.updatedAt.toISOString() })
+  if ('response' in executed) return executed.response
+  return commandJsonResponse(executed.result, 200, executed.logEntry)
 }
 
 export const openApi = {

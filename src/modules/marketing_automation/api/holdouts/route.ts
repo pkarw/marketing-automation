@@ -7,6 +7,7 @@ import { createRequestContainer } from '@open-mercato/shared/lib/di/container'
 import { MarketingHoldoutGroup } from '../../data/entities.js'
 import { clampHoldoutPercent } from '../../lib/engine/holdout.js'
 import { findOneWithDecryption, findWithDecryption } from '@open-mercato/shared/lib/encryption/find'
+import { commandJsonResponse, executeMarketingCommand } from '../command-route.js'
 
 const routeMetadata = {
   GET: { requireAuth: true, requireFeatures: ['marketing_automation.analytics.view'] },
@@ -58,32 +59,14 @@ export async function POST(req: Request) {
   if (!parsed.success) {
     return NextResponse.json({ error: 'Invalid payload', code: 'marketing_automation.validation.invalidPayload' }, { status: 400 })
   }
-  const em = (await createRequestContainer()).resolve<EntityManager>('em')
-  const scope = { tenantId: auth.tenantId, organizationId }
-  if (parsed.data.scope === 'global' && parsed.data.activate) {
-    const active = await findOneWithDecryption(em, MarketingHoldoutGroup, { ...scope, scope: 'global', status: 'active' }, undefined, scope)
-    if (active) {
-      return NextResponse.json({
-        error: 'An active global holdout already exists',
-        code: 'marketing_automation.holdout.globalActive',
-        existingId: active.id,
-      }, { status: 409 })
-    }
-  }
-  const row = em.create(MarketingHoldoutGroup, {
-    ...scope,
-    name: parsed.data.name,
-    scope: parsed.data.scope,
-    campaignId: parsed.data.campaignId ?? null,
-    salesChannelId: parsed.data.salesChannelId ?? null,
-    holdoutPercent: clampHoldoutPercent(parsed.data.holdoutPercent),
-    status: parsed.data.activate ? 'active' : 'draft',
-    startsAt: parsed.data.startsAt ? new Date(parsed.data.startsAt) : new Date(),
-    endsAt: parsed.data.endsAt ? new Date(parsed.data.endsAt) : null,
-    autoEnd: parsed.data.autoEnd ?? true,
-    createdBy: auth.sub ?? null,
+  const container = await createRequestContainer()
+  const executed = await executeMarketingCommand<{ id: string; status: string }>({
+    req, container, auth,
+    commandId: 'marketing_automation.holdouts.create',
+    input: parsed.data,
+    resourceKind: 'marketing_automation.holdout',
+    operation: 'create',
   })
-  em.persist(row)
-  await em.flush()
-  return NextResponse.json({ id: row.id, status: row.status }, { status: 201 })
+  if ('response' in executed) return executed.response
+  return commandJsonResponse(executed.result, 201, executed.logEntry)
 }

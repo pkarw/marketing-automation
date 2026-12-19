@@ -6,6 +6,7 @@ import { createRequestContainer } from "@open-mercato/shared/lib/di/container";
 import { CrudHttpError } from "@open-mercato/shared/lib/crud/errors";
 import type { CommandBus } from "@open-mercato/shared/lib/commands/command-bus";
 import { buildRequestCommandContext, readPathUuid } from "../../../shared.js";
+import { commandJsonResponse } from "../../../command-route.js";
 import { MarketingCampaign } from "../../../../data/entities.js";
 import { applyBroadcastWinnerConfig, canApplyBroadcastWinner } from "../../../../lib/broadcast/apply-winner.js";
 import { loadBroadcastVariantStats } from "../../../../lib/analytics/broadcast-variants.js";
@@ -86,7 +87,7 @@ export async function POST(req: Request) {
     }
     const commandBus = container.resolve<CommandBus>('commandBus');
     try {
-        const { result } = await commandBus.execute<Record<string, unknown>, unknown>('marketing_automation.campaigns.apply_split_winner', {
+        const { result, logEntry } = await commandBus.execute<Record<string, unknown>, unknown>('marketing_automation.campaigns.apply_split_winner', {
             // Deliberately NOT `?? ''`: an empty string is a value, and the platform guard only falls back
             // to the extension header when the expected version is absent. Defaulting it silently turned
             // the optimistic lock into a no-op for any client that sends the version as a header — which is
@@ -94,7 +95,7 @@ export async function POST(req: Request) {
             input: { id, updatedAt: body.updatedAt, stepId: body.stepId ?? '', variantKey: body.variantKey ?? '' },
             ctx: buildRequestCommandContext(container, auth, req),
         });
-        return NextResponse.json(result);
+        return commandJsonResponse(result, 200, logEntry);
     }
     catch (error) {
         if (error instanceof CrudHttpError) {

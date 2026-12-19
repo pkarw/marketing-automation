@@ -7,6 +7,7 @@ import { createRequestContainer } from '@open-mercato/shared/lib/di/container'
 import { CrudHttpError } from '@open-mercato/shared/lib/crud/errors'
 import { MarketingEmailTemplate } from '../../../data/entities.js'
 import { buildRequestCommandContext, readPathUuid } from '../../shared.js'
+import { commandJsonResponse } from '../../command-route.js'
 import { findOneWithDecryption } from '@open-mercato/shared/lib/encryption/find'
 
 const routeMetadata = {
@@ -49,11 +50,11 @@ export async function PUT(req: Request) {
   const container = await createRequestContainer()
   const commandBus = container.resolve<CommandBus>('commandBus')
   try {
-    const { result } = await commandBus.execute('marketing_automation.email_templates.update', {
+    const { result, logEntry } = await commandBus.execute('marketing_automation.email_templates.update', {
       input: { ...(body ?? {}), id },
       ctx: buildRequestCommandContext(container, auth, req),
     })
-    return NextResponse.json(result)
+    return commandJsonResponse(result, 200, logEntry)
   } catch (error) {
     if (error instanceof CrudHttpError) return NextResponse.json(error.body, { status: error.status })
     throw error

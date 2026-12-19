@@ -16,7 +16,73 @@ import { emitMarketingAutomationEvent } from "../events.js";
 import { createLogger } from "@open-mercato/shared/lib/logger";
 import { recordRevision } from "../lib/revisions.js";
 import { findOneWithDecryption, findWithDecryption } from "@open-mercato/shared/lib/encryption/find";
+import { buildMarketingLog, commandEm, deferMarketingSideEffect, readUndoPayload, snapshotRecord, withMarketingCommandWrite, } from "./shared.js";
 const logger = createLogger('marketing_automation');
+function triggerSnapshot(row) {
+    return {
+        kind: row.kind,
+        eventId: row.eventId ?? null,
+        scheduleValue: row.scheduleValue ?? null,
+        reentryAfterDays: row.reentryAfterDays ?? null,
+        sweepSource: row.sweepSource ?? null,
+        sweepParams: row.sweepParams ?? null,
+        lastSweptAt: row.lastSweptAt ? row.lastSweptAt.toISOString() : null,
+    };
+}
+async function loadCampaignSnapshot(em, id, scope, includeDeleted = false) {
+    const campaign = await findOneWithDecryption(em, MarketingCampaign, includeDeleted ? { id, tenantId: scope.tenantId, organizationId: scope.organizationId } : { id, tenantId: scope.tenantId, organizationId: scope.organizationId, deletedAt: null }, undefined, scope);
+    if (!campaign)
+        return null;
+    const triggers = await findWithDecryption(em, MarketingCampaignTrigger, {
+        campaignId: campaign.id,
+        tenantId: scope.tenantId,
+        organizationId: scope.organizationId,
+    }, undefined, scope);
+    return {
+        ...snapshotRecord(campaign, [
+            'name', 'description', 'isEnabled', 'definition', 'mode', 'origin', 'reviewedAt', 'deletedAt',
+            'breakerResetAt', 'breakerTrippedAt', 'createdAt', 'updatedAt',
+        ]),
+        name: campaign.name,
+        description: campaign.description ?? null,
+        isEnabled: campaign.isEnabled,
+        definition: campaign.definition,
+        mode: campaign.mode ?? 'journey',
+        origin: campaign.origin ?? null,
+        reviewedAt: campaign.reviewedAt ? campaign.reviewedAt.toISOString() : null,
+        deletedAt: campaign.deletedAt ? campaign.deletedAt.toISOString() : null,
+        breakerResetAt: campaign.breakerResetAt ? campaign.breakerResetAt.toISOString() : null,
+        breakerTrippedAt: campaign.breakerTrippedAt ? campaign.breakerTrippedAt.toISOString() : null,
+        triggers: triggers.map(triggerSnapshot),
+    };
+}
+async function restoreCampaignSnapshot(em, snapshot, scope) {
+    const campaign = await findOneWithDecryption(em, MarketingCampaign, { id: snapshot.id, tenantId: scope.tenantId, organizationId: scope.organizationId }, undefined, scope);
+    if (!campaign)
+        return null;
+    campaign.name = snapshot.name;
+    campaign.description = snapshot.description;
+    campaign.isEnabled = snapshot.isEnabled;
+    campaign.definition = snapshot.definition;
+    campaign.origin = snapshot.origin ?? null;
+    campaign.reviewedAt = snapshot.reviewedAt ? new Date(snapshot.reviewedAt) : null;
+    campaign.deletedAt = snapshot.deletedAt ? new Date(snapshot.deletedAt) : null;
+    campaign.breakerResetAt = snapshot.breakerResetAt ? new Date(snapshot.breakerResetAt) : null;
+    campaign.breakerTrippedAt = snapshot.breakerTrippedAt ? new Date(snapshot.breakerTrippedAt) : null;
+    await replaceTriggers(em, campaign.id, scope, snapshot.triggers.map((trigger) => ({
+        kind: trigger.kind,
+        eventId: trigger.eventId ?? undefined,
+        scheduleValue: trigger.scheduleValue ?? undefined,
+        reentryAfterDays: trigger.reentryAfterDays,
+        sweepSource: trigger.sweepSource ?? undefined,
+        sweepParams: trigger.sweepParams ?? undefined,
+    })));
+    await em.flush();
+    return campaign;
+}
+async function emitCampaignEventAfterCommit(em, event, payload) {
+    await deferMarketingSideEffect(em, () => emitMarketingAutomationEvent(event, payload, { persistent: true }));
+}
 /**
  * The tenant and organization this write belongs to.
  *
@@ -283,30 +349,77 @@ function revisionActorId(ctx, rawInput) {
 }
 const createCampaignCommand = {
     id: 'marketing_automation.campaigns.create',
+    atomicReplay: true,
     async execute(input, ctx) {
         const scope = requireScope(ctx, input);
         ensureOrganizationScope(ctx, scope.organizationId);
-        const em = ctx.container.resolve('em').fork();
-        const requestedOrigin = input.origin;
-        const campaign = em.create(MarketingCampaign, {
-            name: input.name,
-            description: input.description ?? null,
-            tenantId: scope.tenantId,
-            organizationId: scope.organizationId,
-            ...(requestedOrigin === 'ai' || requestedOrigin === 'mcp' ? { origin: requestedOrigin } : {}),
-            // A new campaign always starts disabled: it has no steps yet, and a campaign that could
-            // go live before anybody authored it is a way to mail customers by accident.
-            isEnabled: false,
-            definition: emptyDefinition(),
+        return withMarketingCommandWrite(ctx, async (em) => {
+            const requestedOrigin = input.origin;
+            const campaign = em.create(MarketingCampaign, {
+                name: input.name,
+                description: input.description ?? null,
+                tenantId: scope.tenantId,
+                organizationId: scope.organizationId,
+                ...(requestedOrigin === 'ai' || requestedOrigin === 'mcp' ? { origin: requestedOrigin } : {}),
+                // A new campaign always starts disabled: it has no steps yet, and a campaign that could
+                // go live before anybody authored it is a way to mail customers by accident.
+                isEnabled: false,
+                definition: emptyDefinition(),
+            });
+            em.persist(campaign);
+            await em.flush();
+            await emitCampaignEventAfterCommit(em, 'marketing_automation.campaign.created', {
+                id: campaign.id,
+                tenantId: scope.tenantId,
+                organizationId: scope.organizationId,
+            });
+            return { id: campaign.id };
         });
-        em.persist(campaign);
-        await em.flush();
-        await emitMarketingAutomationEvent('marketing_automation.campaign.created', {
-            id: campaign.id,
-            tenantId: scope.tenantId,
-            organizationId: scope.organizationId,
-        }, { persistent: true });
-        return { id: campaign.id };
+    },
+    async captureAfter(input, result, ctx) {
+        const scope = requireScope(ctx, input);
+        return loadCampaignSnapshot(commandEm(ctx), result.id, scope, true);
+    },
+    async buildLog({ snapshots }) {
+        const after = snapshots.after;
+        if (!after)
+            return null;
+        return buildMarketingLog({
+            actionKey: 'marketing_automation.audit.campaigns.create',
+            actionFallback: 'Create campaign',
+            resourceKind: 'marketing_automation.campaign',
+            resourceId: after.id,
+            tenantId: after.tenantId,
+            organizationId: after.organizationId,
+            snapshotAfter: after,
+            undo: { after },
+        });
+    },
+    async undo({ logEntry, ctx }) {
+        const payload = readUndoPayload(logEntry);
+        const after = payload?.after;
+        if (!after)
+            return;
+        const scope = { tenantId: after.tenantId, organizationId: after.organizationId };
+        await withMarketingCommandWrite(ctx, async (em) => {
+            const campaign = await findOneWithDecryption(em, MarketingCampaign, { id: after.id, ...scope }, undefined, scope);
+            if (!campaign)
+                return;
+            campaign.deletedAt = new Date();
+            campaign.isEnabled = false;
+            await em.flush();
+        });
+    },
+    async redo({ logEntry, ctx }) {
+        const payload = readUndoPayload(logEntry);
+        const after = payload?.after;
+        if (!after)
+            throw new CrudHttpError(409, { error: 'Cannot redo campaign create without a snapshot' });
+        const scope = { tenantId: after.tenantId, organizationId: after.organizationId };
+        await withMarketingCommandWrite(ctx, async (em) => {
+            await restoreCampaignSnapshot(em, { ...after, deletedAt: null }, scope);
+        });
+        return { id: after.id };
     },
 };
 /**
@@ -358,6 +471,11 @@ function applyWinnerToSteps(steps, splitStepId, variantKey, depth = 0) {
 }
 const applySplitWinnerCommand = {
     id: 'marketing_automation.campaigns.apply_split_winner',
+    atomicReplay: true,
+    async prepare(rawInput, ctx) {
+        const scope = requireScope(ctx, rawInput);
+        return { before: await loadCampaignSnapshot(commandEm(ctx), rawInput.id, scope) ?? undefined };
+    },
     async execute(rawInput, ctx) {
         const scope = requireScope(ctx, rawInput);
         ensureOrganizationScope(ctx, scope.organizationId);
@@ -377,7 +495,7 @@ const applySplitWinnerCommand = {
         if (rawInput.updatedAt !== undefined && typeof rawInput.updatedAt !== 'string') {
             throw invalidGraph(VALIDATION_CODES.invalidPayload, 'updatedAt must be the version string the client last read');
         }
-        const em = ctx.container.resolve('em').fork();
+        const em = commandEm(ctx);
         const campaign = await findOneWithDecryption(em, MarketingCampaign, {
             id: rawInput.id,
             tenantId: scope.tenantId,
@@ -417,7 +535,7 @@ const applySplitWinnerCommand = {
             kind: 'event',
         }, undefined, { tenantId: scope.tenantId, organizationId: scope.organizationId });
         assertNoLoopRisk(steps, triggers.map((trigger) => trigger.eventId).filter((eventId) => !!eventId));
-        await em.transactional(async (tx) => {
+        const writeWinner = async (tx) => {
             // Locked and re-asserted for the reason `save_graph` is: the check above is check-then-write, and
             // promoting a winner rewrites somebody's campaign.
             const managed = await findOneWithDecryption(tx, MarketingCampaign, { id: campaign.id }, { lockMode: LockMode.PESSIMISTIC_WRITE }, scope);
@@ -431,7 +549,13 @@ const applySplitWinnerCommand = {
                 request: ctx.request ?? null,
             });
             managed.definition = rewritten;
-        });
+        };
+        if (ctx.transactionalEm)
+            await writeWinner(ctx.transactionalEm);
+        else
+            await em.transactional(async (tx) => {
+                await writeWinner(tx);
+            });
         /**
          * Recorded in the history like any other edit, because it IS one.
          *
@@ -452,11 +576,11 @@ const applySplitWinnerCommand = {
                 error: error instanceof Error ? error.message : String(error),
             });
         });
-        await emitMarketingAutomationEvent('marketing_automation.campaign.updated', {
+        await emitCampaignEventAfterCommit(em, 'marketing_automation.campaign.updated', {
             id: campaign.id,
             tenantId: scope.tenantId,
             organizationId: scope.organizationId,
-        }, { persistent: true });
+        });
         const saved = await findOneWithDecryption(em, MarketingCampaign, { id: campaign.id }, undefined, scope);
         return {
             id: campaign.id,
@@ -465,9 +589,56 @@ const applySplitWinnerCommand = {
             variantKey,
         };
     },
+    async captureAfter(rawInput, result, ctx) {
+        const scope = requireScope(ctx, rawInput);
+        return loadCampaignSnapshot(commandEm(ctx), result.id, scope, true);
+    },
+    async buildLog({ snapshots }) {
+        const before = snapshots.before;
+        const after = snapshots.after;
+        if (!after)
+            return null;
+        return buildMarketingLog({
+            actionKey: 'marketing_automation.audit.campaigns.apply_split_winner',
+            actionFallback: 'Apply split winner',
+            resourceKind: 'marketing_automation.campaign',
+            resourceId: after.id,
+            tenantId: after.tenantId,
+            organizationId: after.organizationId,
+            snapshotBefore: before,
+            snapshotAfter: after,
+            undo: { before, after },
+        });
+    },
+    async undo({ logEntry, ctx }) {
+        const payload = readUndoPayload(logEntry);
+        const before = payload?.before;
+        if (!before)
+            return;
+        const scope = { tenantId: before.tenantId, organizationId: before.organizationId };
+        await withMarketingCommandWrite(ctx, async (em) => {
+            await restoreCampaignSnapshot(em, before, scope);
+        });
+    },
+    async redo({ logEntry, ctx }) {
+        const payload = readUndoPayload(logEntry);
+        const after = payload?.after;
+        if (!after)
+            throw new CrudHttpError(409, { error: 'Cannot redo split winner without a snapshot' });
+        const scope = { tenantId: after.tenantId, organizationId: after.organizationId };
+        await withMarketingCommandWrite(ctx, async (em) => {
+            await restoreCampaignSnapshot(em, after, scope);
+        });
+        return { id: after.id, updatedAt: after.updatedAt, stepId: '', variantKey: '' };
+    },
 };
 const saveCampaignGraphCommand = {
     id: 'marketing_automation.campaigns.save_graph',
+    atomicReplay: true,
+    async prepare(rawInput, ctx) {
+        const scope = requireScope(ctx, rawInput);
+        return { before: await loadCampaignSnapshot(commandEm(ctx), rawInput.id, scope) ?? undefined };
+    },
     async execute(rawInput, ctx) {
         const scope = requireScope(ctx, rawInput);
         ensureOrganizationScope(ctx, scope.organizationId);
@@ -482,7 +653,7 @@ const saveCampaignGraphCommand = {
         }
         const payload = parsedPayload.data;
         assertGraphIsRunnable(payload);
-        const em = ctx.container.resolve('em').fork();
+        const em = commandEm(ctx);
         const campaign = await findOneWithDecryption(em, MarketingCampaign, {
             id,
             tenantId: scope.tenantId,
@@ -509,7 +680,7 @@ const saveCampaignGraphCommand = {
         // One transaction: without it a failure between the two writes leaves an ENABLED campaign
         // carrying its new definition and ZERO triggers — and the unique constraint on
         // (campaign, event) makes a concurrent double-save a plausible way to get there.
-        await em.transactional(async (tx) => {
+        const writeGraph = async (tx) => {
             /**
              * Locked, and the version re-asserted INSIDE the transaction.
              *
@@ -546,7 +717,13 @@ const saveCampaignGraphCommand = {
                 managed.reviewedAt = new Date();
             }
             await replaceTriggers(tx, campaign.id, scope, payload.triggers);
-        });
+        };
+        if (ctx.transactionalEm)
+            await writeGraph(ctx.transactionalEm);
+        else
+            await em.transactional(async (tx) => {
+                await writeGraph(tx);
+            });
         const { invalidateApprovalOnEdit } = await import("../lib/approvals.js");
         await invalidateApprovalOnEdit(em, scope, 'campaign', campaign.id);
         /**
@@ -570,11 +747,11 @@ const saveCampaignGraphCommand = {
         });
         // Emitted only after the whole write is committed, so no subscriber can observe a campaign
         // that does not exist in the shape the event announces.
-        await emitMarketingAutomationEvent('marketing_automation.campaign.updated', {
+        await emitCampaignEventAfterCommit(em, 'marketing_automation.campaign.updated', {
             id: campaign.id,
             tenantId: scope.tenantId,
             organizationId: scope.organizationId,
-        }, { persistent: true });
+        });
         // Reported so the UI can tell the author how many customers are mid-journey — editing a
         // campaign changes what they will receive next, and that is worth saying out loud.
         const waitingRuns = await em.count(MarketingCampaignRun, {
@@ -592,9 +769,78 @@ const saveCampaignGraphCommand = {
             revisionId: revisionVersion == null ? null : String(revisionVersion),
         };
     },
+    async captureAfter(rawInput, result, ctx) {
+        const scope = requireScope(ctx, rawInput);
+        return loadCampaignSnapshot(commandEm(ctx), result.id, scope, true);
+    },
+    async buildLog({ snapshots }) {
+        const before = snapshots.before;
+        const after = snapshots.after;
+        if (!after)
+            return null;
+        return buildMarketingLog({
+            actionKey: 'marketing_automation.audit.campaigns.save_graph',
+            actionFallback: 'Save campaign graph',
+            resourceKind: 'marketing_automation.campaign',
+            resourceId: after.id,
+            tenantId: after.tenantId,
+            organizationId: after.organizationId,
+            snapshotBefore: before,
+            snapshotAfter: after,
+            changes: before ? { name: { from: before.name, to: after.name } } : null,
+            undo: { before, after },
+        });
+    },
+    async undo({ logEntry, ctx }) {
+        const payload = readUndoPayload(logEntry);
+        const before = payload?.before;
+        if (!before)
+            return;
+        const scope = { tenantId: before.tenantId, organizationId: before.organizationId };
+        await withMarketingCommandWrite(ctx, async (em) => {
+            await restoreCampaignSnapshot(em, before, scope);
+            await emitCampaignEventAfterCommit(em, 'marketing_automation.campaign.updated', {
+                id: before.id,
+                tenantId: scope.tenantId,
+                organizationId: scope.organizationId,
+            });
+        });
+    },
+    async redo({ logEntry, ctx }) {
+        const payload = readUndoPayload(logEntry);
+        const after = payload?.after;
+        if (!after)
+            throw new CrudHttpError(409, { error: 'Cannot redo campaign save without a snapshot' });
+        const scope = { tenantId: after.tenantId, organizationId: after.organizationId };
+        let waitingRuns = 0;
+        await withMarketingCommandWrite(ctx, async (em) => {
+            await restoreCampaignSnapshot(em, after, scope);
+            waitingRuns = await em.count(MarketingCampaignRun, {
+                campaignId: after.id,
+                tenantId: scope.tenantId,
+                organizationId: scope.organizationId,
+                status: 'waiting',
+            });
+            await emitCampaignEventAfterCommit(em, 'marketing_automation.campaign.updated', {
+                id: after.id,
+                tenantId: scope.tenantId,
+                organizationId: scope.organizationId,
+            });
+        });
+        return {
+            id: after.id,
+            updatedAt: typeof after.updatedAt === 'string' ? after.updatedAt : new Date().toISOString(),
+            waitingRuns,
+        };
+    },
 };
 const setCampaignEnabledCommand = {
     id: 'marketing_automation.campaigns.set_enabled',
+    atomicReplay: true,
+    async prepare(rawInput, ctx) {
+        const scope = requireScope(ctx, rawInput);
+        return { before: await loadCampaignSnapshot(commandEm(ctx), rawInput.id, scope) ?? undefined };
+    },
     async execute(rawInput, ctx) {
         const scope = requireScope(ctx, rawInput);
         ensureOrganizationScope(ctx, scope.organizationId);
@@ -607,7 +853,7 @@ const setCampaignEnabledCommand = {
             throw invalidGraph(VALIDATION_CODES.invalidPayload, issue ? `${issue.path.join('.') || 'payload'}: ${issue.message}` : 'Invalid payload', issue?.path.join('.') || undefined);
         }
         const payload = parsedEnabled.data;
-        const em = ctx.container.resolve('em').fork();
+        const em = commandEm(ctx);
         const campaign = await findOneWithDecryption(em, MarketingCampaign, {
             id,
             tenantId: scope.tenantId,
@@ -670,61 +916,137 @@ const setCampaignEnabledCommand = {
         }
         await em.flush();
         if (changed) {
-            await emitMarketingAutomationEvent(payload.isEnabled ? 'marketing_automation.campaign.enabled' : 'marketing_automation.campaign.disabled', { id: campaign.id, tenantId: scope.tenantId, organizationId: scope.organizationId }, { persistent: true });
+            await emitCampaignEventAfterCommit(em, payload.isEnabled ? 'marketing_automation.campaign.enabled' : 'marketing_automation.campaign.disabled', { id: campaign.id, tenantId: scope.tenantId, organizationId: scope.organizationId });
         }
         return { id: campaign.id, isEnabled: campaign.isEnabled, updatedAt: campaign.updatedAt.toISOString() };
+    },
+    async captureAfter(rawInput, result, ctx) {
+        const scope = requireScope(ctx, rawInput);
+        return loadCampaignSnapshot(commandEm(ctx), result.id, scope, true);
+    },
+    async buildLog({ snapshots }) {
+        const before = snapshots.before;
+        const after = snapshots.after;
+        if (!after)
+            return null;
+        return buildMarketingLog({
+            actionKey: after.isEnabled ? 'marketing_automation.audit.campaigns.publish' : 'marketing_automation.audit.campaigns.pause',
+            actionFallback: after.isEnabled ? 'Publish campaign' : 'Pause campaign',
+            resourceKind: 'marketing_automation.campaign',
+            resourceId: after.id,
+            tenantId: after.tenantId,
+            organizationId: after.organizationId,
+            snapshotBefore: before,
+            snapshotAfter: after,
+            undo: { before, after },
+        });
+    },
+    async undo({ logEntry, ctx }) {
+        const payload = readUndoPayload(logEntry);
+        const before = payload?.before;
+        if (!before)
+            return;
+        const scope = { tenantId: before.tenantId, organizationId: before.organizationId };
+        await withMarketingCommandWrite(ctx, async (em) => {
+            await restoreCampaignSnapshot(em, before, scope);
+        });
+    },
+    async redo({ logEntry, ctx }) {
+        const payload = readUndoPayload(logEntry);
+        const after = payload?.after;
+        if (!after)
+            throw new CrudHttpError(409, { error: 'Cannot redo campaign enablement without a snapshot' });
+        const scope = { tenantId: after.tenantId, organizationId: after.organizationId };
+        await withMarketingCommandWrite(ctx, async (em) => {
+            await restoreCampaignSnapshot(em, after, scope);
+        });
+        return { id: after.id, isEnabled: after.isEnabled, updatedAt: typeof after.updatedAt === 'string' ? after.updatedAt : new Date().toISOString() };
     },
 };
 const deleteCampaignCommand = {
     id: 'marketing_automation.campaigns.delete',
+    atomicReplay: true,
+    async prepare(input, ctx) {
+        const scope = requireScope(ctx, input);
+        return { before: await loadCampaignSnapshot(commandEm(ctx), input.id, scope) ?? undefined };
+    },
     async execute(input, ctx) {
         const scope = requireScope(ctx, input);
         ensureOrganizationScope(ctx, scope.organizationId);
-        const em = ctx.container.resolve('em').fork();
-        const campaign = await findOneWithDecryption(em, MarketingCampaign, {
-            id: input.id,
-            tenantId: scope.tenantId,
-            organizationId: scope.organizationId,
-            deletedAt: null,
-        }, undefined, { tenantId: scope.tenantId, organizationId: scope.organizationId });
-        if (!campaign)
-            throw new CrudHttpError(404, { error: 'Campaign not found' });
-        // Deleting is a mutation of a user-editable record, so it carries the same version check as a
-        // save — the platform's locking covers update AND delete.
-        await enforceCommandOptimisticLockWithGuards(ctx.container, {
+        return withMarketingCommandWrite(ctx, async (em) => {
+            const campaign = await findOneWithDecryption(em, MarketingCampaign, {
+                id: input.id,
+                tenantId: scope.tenantId,
+                organizationId: scope.organizationId,
+                deletedAt: null,
+            }, undefined, { tenantId: scope.tenantId, organizationId: scope.organizationId });
+            if (!campaign)
+                throw new CrudHttpError(404, { error: 'Campaign not found' });
+            // Deleting is a mutation of a user-editable record, so it carries the same version check as a
+            // save — the platform's locking covers update AND delete.
+            await enforceCommandOptimisticLockWithGuards(ctx.container, {
+                resourceKind: 'marketing_automation.campaign',
+                resourceId: campaign.id,
+                current: campaign.updatedAt,
+                request: ctx.request ?? null,
+            });
+            // Soft delete, and the resume path already refuses a removed campaign, so customers parked
+            // inside it stop rather than continuing to receive messages from a deleted campaign.
+            /**
+             * The trigger rows go with it.
+             *
+             * The dispatcher already refuses a deleted campaign, so nothing ever ran — but the SUBSCRIBER's "is anybody
+             * listening" probe counts trigger rows, so every matching platform event kept enqueueing a dispatch job that
+             * then found nothing to do. A deleted campaign quietly taxed every order in the shop, forever, and showed up
+             * as dispatch work in the job log.
+             *
+             * Deleted rather than soft-deleted, because a trigger row has no life of its own: it exists to be found by
+             * that probe, and a restore replays the save which writes them again.
+             */
+            // om-decryption-exempt: non-PII atomic write on a non-encrypted table
+            await em.nativeDelete(MarketingCampaignTrigger, {
+                campaignId: campaign.id,
+                tenantId: scope.tenantId,
+                organizationId: scope.organizationId,
+            });
+            campaign.deletedAt = new Date();
+            campaign.isEnabled = false;
+            await em.flush();
+            await emitCampaignEventAfterCommit(em, 'marketing_automation.campaign.deleted', {
+                id: campaign.id,
+                tenantId: scope.tenantId,
+                organizationId: scope.organizationId,
+            });
+            return { id: campaign.id };
+        });
+    },
+    async buildLog({ snapshots }) {
+        const before = snapshots.before;
+        if (!before)
+            return null;
+        return buildMarketingLog({
+            actionKey: 'marketing_automation.audit.campaigns.delete',
+            actionFallback: 'Delete campaign',
             resourceKind: 'marketing_automation.campaign',
-            resourceId: campaign.id,
-            current: campaign.updatedAt,
-            request: ctx.request ?? null,
+            resourceId: before.id,
+            tenantId: before.tenantId,
+            organizationId: before.organizationId,
+            snapshotBefore: before,
+            undo: { before },
         });
-        // Soft delete, and the resume path already refuses a removed campaign, so customers parked
-        // inside it stop rather than continuing to receive messages from a deleted campaign.
-        /**
-         * The trigger rows go with it.
-         *
-         * The dispatcher already refuses a deleted campaign, so nothing ever ran — but the SUBSCRIBER's "is anybody
-         * listening" probe counts trigger rows, so every matching platform event kept enqueueing a dispatch job that
-         * then found nothing to do. A deleted campaign quietly taxed every order in the shop, forever, and showed up
-         * as dispatch work in the job log.
-         *
-         * Deleted rather than soft-deleted, because a trigger row has no life of its own: it exists to be found by
-         * that probe, and a restore replays the save which writes them again.
-         */
-        // om-decryption-exempt: non-PII atomic write on a non-encrypted table
-        await em.nativeDelete(MarketingCampaignTrigger, {
-            campaignId: campaign.id,
-            tenantId: scope.tenantId,
-            organizationId: scope.organizationId,
+    },
+    async undo({ logEntry, ctx }) {
+        const payload = readUndoPayload(logEntry);
+        const before = payload?.before;
+        if (!before)
+            return;
+        const scope = { tenantId: before.tenantId, organizationId: before.organizationId };
+        await withMarketingCommandWrite(ctx, async (em) => {
+            await restoreCampaignSnapshot(em, { ...before, deletedAt: null }, scope);
         });
-        campaign.deletedAt = new Date();
-        campaign.isEnabled = false;
-        await em.flush();
-        await emitMarketingAutomationEvent('marketing_automation.campaign.deleted', {
-            id: campaign.id,
-            tenantId: scope.tenantId,
-            organizationId: scope.organizationId,
-        }, { persistent: true });
-        return { id: campaign.id };
+    },
+    async redo({ logEntry, ctx, input }) {
+        return deleteCampaignCommand.execute(input, ctx);
     },
 };
 registerCommand(createCampaignCommand);

@@ -5,6 +5,7 @@ import { createRequestContainer } from "@open-mercato/shared/lib/di/container";
 import { CrudHttpError } from "@open-mercato/shared/lib/crud/errors";
 import type { CommandBus } from "@open-mercato/shared/lib/commands/command-bus";
 import { buildRequestCommandContext, readPathUuid } from "../../../shared.js";
+import { commandJsonResponse } from "../../../command-route.js";
 /**
  * Taking a campaign live is its own endpoint, behind its own feature.
  *
@@ -45,12 +46,12 @@ export async function PUT(req: Request) {
     const container = await createRequestContainer();
     const commandBus = container.resolve<CommandBus>('commandBus');
     try {
-        const { result } = await commandBus.execute<Record<string, unknown>, {
+        const { result, logEntry } = await commandBus.execute<Record<string, unknown>, {
             id: string;
             isEnabled: boolean;
             updatedAt: string;
         }>('marketing_automation.campaigns.set_enabled', { input: { ...(body as Record<string, unknown>), id }, ctx: buildRequestCommandContext(container, auth, req) });
-        return NextResponse.json(result);
+        return commandJsonResponse(result, 200, logEntry);
     }
     catch (error) {
         if (error instanceof CrudHttpError) {

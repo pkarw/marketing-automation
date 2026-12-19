@@ -11,7 +11,7 @@ import type { StepOutcome } from '../../../../lib/engine/types.js'
 import { findTrigger } from '../../../../lib/trigger-catalog.js'
 import { readPathUuid } from '../../../shared.js'
 import { toIso } from '../../../../lib/iso-timestamp.js'
-import { retryDeadRun } from '../../../../lib/runs.js'
+import { commandJsonResponse, executeMarketingCommand } from '../../../command-route.js'
 import { buildEngagementRunFilter, type RunEngagement } from '../../../../lib/analytics/engagement-filter.js'
 import { z } from 'zod'
 
@@ -316,18 +316,14 @@ export async function POST(req: Request) {
   }, undefined, scope)
   if (!run) return NextResponse.json({ error: 'Not found' }, { status: 404 })
 
-  const revived = await retryDeadRun(em, scope, parsed.data.runId, new Date())
-  /**
-   * A run that was not dead is a 409, not a silent success.
-   *
-   * Two operators pressing the button together, or one pressing it on a stale list, must not be told something
-   * happened that did not — the conditional update is what makes only one of them the winner.
-   */
-  if (!revived) {
-    return NextResponse.json(
-      { error: 'This run is not dead, so there is nothing to retry', code: 'marketing_automation.runs.notDead' },
-      { status: 409 },
-    )
-  }
-  return NextResponse.json({ retried: true })
+  const executed = await executeMarketingCommand<{ retried: true }>({
+    req, container, auth,
+    commandId: 'marketing_automation.runs.retry',
+    input: { campaignId, runId: parsed.data.runId },
+    resourceKind: 'marketing_automation.campaign_run',
+    resourceId: parsed.data.runId,
+    operation: 'custom',
+  })
+  if ('response' in executed) return executed.response
+  return commandJsonResponse(executed.result, 200, executed.logEntry)
 }
