@@ -9,6 +9,8 @@ import { Slider } from '@open-mercato/ui/primitives/slider'
 import { ImageUpload } from '@open-mercato/ui/primitives/image-upload'
 import { Input } from '@open-mercato/ui/primitives/input'
 import { Textarea } from '@open-mercato/ui/primitives/textarea'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@open-mercato/ui/primitives/select'
+import { CheckboxField } from '@open-mercato/ui/primitives/checkbox-field'
 import { useT } from '@open-mercato/shared/lib/i18n/context'
 import { COPY_PLACEHOLDERS } from '../../lib/interpolate'
 import { uploadAttachment } from './upload-attachment'
@@ -92,16 +94,20 @@ export function EmailBlockInspector({
 function VariablePicker({ onInsert }: { onInsert: (token: string) => void }) {
   const t = useT()
   return (
-    <label className="block text-xs text-muted-foreground">
-      {t('marketing_automation.studio.variable', 'Variable')}
-      <select className="mt-1 w-full rounded-md border border-border bg-card px-2 py-1 text-sm text-foreground" value="" onChange={(event) => { if (event.target.value) onInsert(event.target.value) }}>
-        <option value="">{t('marketing_automation.studio.variablePlaceholder', 'Insert a variable')}</option>
-        {COPY_PLACEHOLDERS.map((token) => (
-          <option key={token} value={token}>{t(`marketing_automation.studio.var.${token.slice(2, -2)}`, token.slice(2, -2))}</option>
-        ))}
-        <option value='{{customer.displayName | default: "there"}}'>{t('marketing_automation.studio.variableDefault', 'Name, or “there”')}</option>
-      </select>
-    </label>
+    <div className="space-y-1">
+      <div className="text-xs text-muted-foreground">{t('marketing_automation.studio.variable', 'Variable')}</div>
+      <Select onValueChange={(value) => { if (value) onInsert(value) }}>
+        <SelectTrigger aria-label={t('marketing_automation.studio.variable', 'Variable')}>
+          <SelectValue placeholder={t('marketing_automation.studio.variablePlaceholder', 'Insert a variable')} />
+        </SelectTrigger>
+        <SelectContent>
+          {COPY_PLACEHOLDERS.map((token) => (
+            <SelectItem key={token} value={token}>{t(`marketing_automation.studio.var.${token.slice(2, -2)}`, token.slice(2, -2))}</SelectItem>
+          ))}
+          <SelectItem value='{{customer.displayName | default: "there"}}'>{t('marketing_automation.studio.variableDefault', 'Name, or “there”')}</SelectItem>
+        </SelectContent>
+      </Select>
+    </div>
   )
 }
 
@@ -178,15 +184,20 @@ function StyleControls({
       <RangeField label={t('marketing_automation.studio.style.padding', 'Padding')} min={0} max={64} value={current.paddingPx ?? 8} onChange={(paddingPx) => patch({ paddingPx })} />
       <RangeField label={t('marketing_automation.studio.style.radius', 'Corner radius')} min={0} max={32} value={current.borderRadiusPx ?? 4} onChange={(borderRadiusPx) => patch({ borderRadiusPx })} />
       <RangeField label={t('marketing_automation.studio.style.size', 'Font size')} min={12} max={40} value={current.fontSizePx ?? 16} onChange={(fontSizePx) => patch({ fontSizePx })} />
-      <label className="block text-xs text-muted-foreground">
-        {t('marketing_automation.studio.style.font', 'Font')}
-        <select className="mt-1 w-full rounded-md border border-border bg-card px-2 py-1 text-sm text-foreground" value={current.fontFamily ?? ''} onChange={(event) => patch({ fontFamily: event.target.value || undefined })}>
-          <option value="">{t('marketing_automation.studio.style.fontInherit', 'Brand kit font')}</option>
-          {HEADING_FONTS.map((font) => (
-            <option key={font} value={font} style={{ fontFamily: font }}>{font}</option>
-          ))}
-        </select>
-      </label>
+      <div className="space-y-1">
+        <div className="text-xs text-muted-foreground">{t('marketing_automation.studio.style.font', 'Font')}</div>
+        <Select value={current.fontFamily ?? '__inherit__'} onValueChange={(value) => patch({ fontFamily: value === '__inherit__' ? undefined : value })}>
+          <SelectTrigger aria-label={t('marketing_automation.studio.style.font', 'Font')}>
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="__inherit__">{t('marketing_automation.studio.style.fontInherit', 'Brand kit font')}</SelectItem>
+            {HEADING_FONTS.map((font) => (
+              <SelectItem key={font} value={font}>{font}</SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
     </div>
   )
 }
@@ -235,6 +246,84 @@ function ProductFields({
         </>
       ) : null}
       <Input value={block.ctaLabel} aria-label={t('marketing_automation.studio.field.cta', 'Button label')} onChange={(event) => onChange({ ctaLabel: event.target.value })} />
+      {block.productId ? (
+        <div className="space-y-2 rounded-md border border-border p-2">
+          <CheckboxField
+            checked={block.stockGuardrail?.enabled !== false}
+            onCheckedChange={(checked) => onChange({ stockGuardrail: { enabled: checked === true, onOutOfStock: block.stockGuardrail?.onOutOfStock ?? 'hide', substituteRule: block.stockGuardrail?.substituteRule ?? 'relations', lowStockBadge: block.stockGuardrail?.lowStockBadge ?? { enabled: true, threshold: 5, label: t('marketing_automation.stockGuardrail.defaultBadge', 'Last items in stock'), tone: 'warning' } } })}
+            label={t('marketing_automation.stockGuardrail.enabled', 'Live WMS stock guardrail')}
+          />
+          <Select
+            value={block.stockGuardrail?.onOutOfStock ?? 'hide'}
+            onValueChange={(value) => onChange({ stockGuardrail: { ...(block.stockGuardrail ?? { enabled: true }), enabled: true, onOutOfStock: value as 'hide' | 'substitute' | 'skip_email', lowStockBadge: block.stockGuardrail?.lowStockBadge ?? { enabled: true, threshold: 5, label: t('marketing_automation.stockGuardrail.defaultBadge', 'Last items in stock'), tone: 'warning' } } })}
+          >
+            <SelectTrigger aria-label={t('marketing_automation.stockGuardrail.outOfStockAction', 'When out of stock')}>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="hide">{t('marketing_automation.stockGuardrail.hide', 'Hide this product card')}</SelectItem>
+              <SelectItem value="substitute">{t('marketing_automation.stockGuardrail.substitute', 'Substitute an available product')}</SelectItem>
+              <SelectItem value="skip_email">{t('marketing_automation.stockGuardrail.skip', 'Skip the whole email')}</SelectItem>
+            </SelectContent>
+          </Select>
+          <CheckboxField
+            checked={block.stockGuardrail?.lowStockBadge?.enabled !== false}
+            onCheckedChange={(checked) => onChange({
+              stockGuardrail: {
+                enabled: true,
+                onOutOfStock: block.stockGuardrail?.onOutOfStock ?? 'hide',
+                substituteRule: block.stockGuardrail?.substituteRule ?? 'relations',
+                lowStockBadge: {
+                  enabled: checked === true,
+                  threshold: block.stockGuardrail?.lowStockBadge?.threshold ?? 5,
+                  label: block.stockGuardrail?.lowStockBadge?.label ?? t('marketing_automation.stockGuardrail.defaultBadge', 'Last items in stock'),
+                  tone: block.stockGuardrail?.lowStockBadge?.tone ?? 'warning',
+                },
+              },
+            })}
+            label={t('marketing_automation.stockGuardrail.lowStockBadge', 'Show a low-stock badge')}
+          />
+          <Input
+            type="number"
+            min={1}
+            max={100}
+            value={block.stockGuardrail?.lowStockBadge?.threshold ?? 5}
+            aria-label={t('marketing_automation.stockGuardrail.badgeThreshold', 'Low-stock badge threshold')}
+            onChange={(event) => onChange({
+              stockGuardrail: {
+                enabled: true,
+                onOutOfStock: block.stockGuardrail?.onOutOfStock ?? 'hide',
+                substituteRule: block.stockGuardrail?.substituteRule ?? 'relations',
+                lowStockBadge: {
+                  enabled: block.stockGuardrail?.lowStockBadge?.enabled !== false,
+                  threshold: Math.min(100, Math.max(1, Number(event.target.value) || 5)),
+                  label: block.stockGuardrail?.lowStockBadge?.label ?? t('marketing_automation.stockGuardrail.defaultBadge', 'Last items in stock'),
+                  tone: block.stockGuardrail?.lowStockBadge?.tone ?? 'warning',
+                },
+              },
+            })}
+          />
+          <Input
+            value={block.stockGuardrail?.lowStockBadge?.label ?? t('marketing_automation.stockGuardrail.defaultBadge', 'Last items in stock')}
+            aria-label={t('marketing_automation.stockGuardrail.badgeLabel', 'Low-stock badge label')}
+            onChange={(event) => onChange({
+              stockGuardrail: {
+                enabled: true,
+                onOutOfStock: block.stockGuardrail?.onOutOfStock ?? 'hide',
+                substituteRule: block.stockGuardrail?.substituteRule ?? 'relations',
+                lowStockBadge: {
+                  enabled: block.stockGuardrail?.lowStockBadge?.enabled !== false,
+                  threshold: block.stockGuardrail?.lowStockBadge?.threshold ?? 5,
+                  label: event.target.value,
+                  tone: block.stockGuardrail?.lowStockBadge?.tone ?? 'warning',
+                },
+              },
+            })}
+          />
+        </div>
+      ) : (
+        <p className="text-xs text-muted-foreground">{t('marketing_automation.stockGuardrail.needProduct', 'Pick a catalog product to enable stock protection.')}</p>
+      )}
     </>
   )
 }

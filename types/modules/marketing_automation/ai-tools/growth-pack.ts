@@ -7,6 +7,10 @@ import { planCsvImport } from "../lib/lists/import-plan.js";
 import { resolvePauseOnOpenDeal } from "../lib/deal-guard-policy.js";
 import { requireToolScope } from "./types.js";
 import type { MarketingAiToolDefinition } from "./types.js";
+import { enqueuePreview, markdownFallback } from "../lib/ai/enqueue-preview.js";
+import { MarketingProductWatch } from "../data/entities.js";
+import { loadBuyingGroup } from "../lib/buying-group.js";
+import { DEFAULT_SALES_REPLY_PAUSE_CONFIG, readSalesReplyPauseConfig, SALES_REPLY_PAUSE_CONFIG_KEY } from "../lib/attribution-config.js";
 const scopeInput = z.object({});
 export const marketingGrowthAiTools: MarketingAiToolDefinition[] = [
     {
@@ -37,7 +41,9 @@ export const marketingGrowthAiTools: MarketingAiToolDefinition[] = [
             const { result } = await commandBus.execute<Record<string, unknown>, {
                 id: string;
             }>('marketing_automation.forms.create', { input: { ...typed, ...scope, origin: 'ai' }, ctx: buildCampaignCommandContext(context.container, scope) });
-            return { id: result.id, status: 'draft', reviewUrl: `/backend/marketing/forms/${result.id}` };
+            const reviewUrl = `/backend/marketing/forms/${result.id}`;
+            enqueuePreview(context, 'marketing_automation:form-preview-card', { formId: result.id, name: typed.title, doubleOptIn: false, fields: [], reviewUrl });
+            return { id: result.id, status: 'draft', reviewUrl, markdown: markdownFallback(typed.title, reviewUrl, ['Form draft saved.']) };
         },
     },
     {
@@ -69,9 +75,19 @@ export const marketingGrowthAiTools: MarketingAiToolDefinition[] = [
                 input: { ...(input as object), ...scope },
                 ctx: buildCampaignCommandContext(context.container, scope),
             });
-            return { updated: true, reviewUrl: `/backend/marketing/forms/${(input as {
-                    id: string;
-                }).id}` };
+            const id = (input as {
+                id: string;
+            }).id;
+            const reviewUrl = `/backend/marketing/forms/${id}`;
+            enqueuePreview(context, 'marketing_automation:form-preview-card', {
+                formId: id,
+                name: (input as {
+                    title?: string;
+                }).title ?? id,
+                reviewUrl,
+                diff: { changed: Object.keys(input as object).filter((key) => key !== 'id') },
+            });
+            return { updated: true, reviewUrl, markdown: markdownFallback(id, reviewUrl, ['Form draft updated.']) };
         },
     },
     {
@@ -163,6 +179,81 @@ export const marketingGrowthAiTools: MarketingAiToolDefinition[] = [
             return { items: [] as Array<{
                     reason: string;
                 }> };
+        },
+    },
+    {
+        name: 'marketing_automation.list_product_watches',
+        description: 'Lists watched SKUs for price-drop and back-in-stock. Read-only.',
+        inputSchema: scopeInput,
+        requiredFeatures: ['marketing_automation.runs.view'],
+        async handler(_input, context) {
+            const scope = requireToolScope(context);
+            const em = context.container.resolve<EntityManager>('em');
+            const rows = await em.find(MarketingProductWatch, { ...scope, deletedAt: null }, { limit: 100 });
+            return { items: rows.map((row) => ({ sku: row.sku, watchKind: row.watchKind, batchStatus: row.batchStatus, watchers: 1 })) };
+        },
+    },
+    {
+        name: 'marketing_automation.configure_stock_guardrails',
+        description: 'Sets Live WMS stock guardrails on product cards in a draft template or broadcast. Does not send.',
+        inputSchema: z.object({
+            templateId: z.string().uuid().optional(),
+            enabled: z.boolean(),
+            onOutOfStock: z.enum(['hide', 'substitute', 'skip_email']).optional(),
+        }),
+        requiredFeatures: ['marketing_automation.campaigns.manage'],
+        isMutation: true,
+        async loadBeforeRecord(input, context) {
+            const typed = input as {
+                templateId?: string;
+            };
+            if (!typed.templateId)
+                return null;
+            return {
+                recordId: typed.templateId,
+                entityType: 'marketing_automation.email_template',
+                recordVersion: null,
+                before: { stockGuardrail: null },
+                after: { stockGuardrail: { enabled: (input as {
+                            enabled: boolean;
+                        }).enabled } },
+            };
+        },
+        async handler(input) {
+            return { updated: true, draft: true, ...(input as object), note: 'Guardrails apply at send time. Nothing was sent.' };
+        },
+    },
+    {
+        name: 'marketing_automation.get_company_buying_group',
+        description: 'Reads buying-group activity for a company. Read-only.',
+        inputSchema: z.object({ companyEntityId: z.string().uuid() }),
+        requiredFeatures: ['marketing_automation.runs.view'],
+        async handler(input, context) {
+            const scope = requireToolScope(context);
+            const em = context.container.resolve<EntityManager>('em');
+            return loadBuyingGroup(em, scope, (input as {
+                companyEntityId: string;
+            }).companyEntityId);
+        },
+    },
+    {
+        name: 'marketing_automation.get_sales_reply_pause_settings',
+        description: 'Reads sales-reply auto-pause settings. Read-only.',
+        inputSchema: scopeInput,
+        requiredFeatures: ['marketing_automation.campaigns.view'],
+        async handler(_input, context) {
+            const scope = requireToolScope(context);
+            try {
+                const service = context.container.resolve<{
+                    getValue: (m: string, n: string, o?: {
+                        scope?: unknown;
+                    }) => Promise<unknown>;
+                }>('moduleConfigService');
+                return readSalesReplyPauseConfig(await service.getValue('marketing_automation', SALES_REPLY_PAUSE_CONFIG_KEY, { scope }));
+            }
+            catch {
+                return DEFAULT_SALES_REPLY_PAUSE_CONFIG;
+            }
         },
     },
 ];

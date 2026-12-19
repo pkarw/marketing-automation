@@ -4,6 +4,9 @@ import { getAuthFromRequest } from "@open-mercato/shared/lib/auth/server";
 import { createRequestContainer } from "@open-mercato/shared/lib/di/container";
 import { CrudHttpError } from "@open-mercato/shared/lib/crud/errors";
 import { buildRequestCommandContext, readPathUuid } from "../../../shared.js";
+import { MarketingCampaign } from "../../../../data/entities.js";
+import { applyBroadcastWinnerConfig, canApplyBroadcastWinner } from "../../../../lib/broadcast/apply-winner.js";
+import { loadBroadcastVariantStats } from "../../../../lib/analytics/broadcast-variants.js";
 /**
  * Ends an A/B test by promoting the winning lane.
  *
@@ -11,7 +14,7 @@ import { buildRequestCommandContext, readPathUuid } from "../../../shared.js";
  * who may read results is not necessarily somebody who may change what customers receive next.
  */
 const routeMetadata = {
-    POST: { requireAuth: true, requireFeatures: ['marketing_automation.campaigns.manage'] },
+    POST: { requireAuth: true, requireFeatures: ['marketing_automation.campaigns.publish'] },
 };
 export const metadata = routeMetadata;
 function readCampaignId(req) {
@@ -40,6 +43,40 @@ export async function POST(req) {
     if (!body)
         return NextResponse.json({ error: 'Invalid request body' }, { status: 400 });
     const container = await createRequestContainer();
+    const em = container.resolve('em');
+    const campaign = await em.findOne(MarketingCampaign, {
+        id,
+        tenantId: auth.tenantId,
+        organizationId,
+        deletedAt: null,
+    });
+    if (!campaign)
+        return NextResponse.json({ error: 'Campaign not found' }, { status: 404 });
+    if (campaign.mode === 'broadcast') {
+        const variantKey = typeof body.variantKey === 'string' ? body.variantKey.trim() : '';
+        if (!variantKey)
+            return NextResponse.json({ error: 'variantKey is required' }, { status: 400 });
+        const stats = await loadBroadcastVariantStats(em, campaign.id, { tenantId: auth.tenantId, organizationId });
+        const winner = stats.find((row) => row.variantId === variantKey);
+        if (!winner)
+            return NextResponse.json({ error: 'Variant not found' }, { status: 404 });
+        if (!canApplyBroadcastWinner(winner.ordersCount)) {
+            return NextResponse.json({
+                error: 'Sample too small',
+                code: 'marketing_automation.broadcast.sampleTooSmall',
+                ordersCount: winner.ordersCount,
+            }, { status: 409 });
+        }
+        campaign.broadcastConfig = applyBroadcastWinnerConfig(campaign.broadcastConfig ?? null, variantKey);
+        campaign.updatedAt = new Date();
+        await em.flush();
+        return NextResponse.json({
+            id: campaign.id,
+            updatedAt: campaign.updatedAt.toISOString(),
+            variantKey,
+            winnerVariantId: variantKey,
+        });
+    }
     const commandBus = container.resolve('commandBus');
     try {
         const { result } = await commandBus.execute('marketing_automation.campaigns.apply_split_winner', {

@@ -4,6 +4,7 @@ import * as React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useT } from "@open-mercato/shared/lib/i18n/context";
+import { ensureMarketingAiUiPartsRegistered } from "../lib/ai/register-ui-parts.client.js";
 /**
  * The tabs that replaced twelve sidebar entries.
  *
@@ -13,6 +14,7 @@ import { useT } from "@open-mercato/shared/lib/i18n/context";
 export function MarketingSubNav({ items }) {
     const t = useT();
     const pathname = usePathname() ?? '';
+    React.useEffect(() => { ensureMarketingAiUiPartsRegistered(); }, []);
     return (_jsx("nav", { className: "mb-4 flex flex-wrap gap-1 border-b border-border", children: items.map((item) => {
             const active = pathname === item.href || pathname.startsWith(`${item.href}/`)
                 || (item.match ?? []).some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`));
@@ -22,6 +24,10 @@ export function MarketingSubNav({ items }) {
                 ].join(' '), children: t(item.labelKey, item.fallback) }, item.href));
         }) }));
 }
+export const OVERVIEW_TABS = [
+    { href: '/backend/marketing/setup', labelKey: 'marketing_automation.nav.tab.setup', fallback: 'Getting started' },
+    { href: '/backend/marketing/revenue', labelKey: 'marketing_automation.nav.tab.revenue', fallback: 'Revenue and ROI' },
+];
 export const AUDIENCE_TABS = [
     { href: '/backend/marketing/segments', labelKey: 'marketing_automation.nav.tab.segments', fallback: 'Segments' },
     { href: '/backend/marketing/lists', labelKey: 'marketing_automation.nav.tab.lists', fallback: 'Static lists', match: ['/backend/marketing/lists'] },

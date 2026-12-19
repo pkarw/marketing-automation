@@ -103,7 +103,14 @@ export default function SegmentsPage() {
             setLoading(false);
         }
     }, []);
+    const [rfmCounts, setRfmCounts] = React.useState([]);
     React.useEffect(() => { void load(); }, [load, scopeVersion]);
+    React.useEffect(() => {
+        void apiCall('/api/marketing_automation/rfm/distribution').then((result) => {
+            if (result.ok)
+                setRfmCounts(result.result?.groups ?? []);
+        });
+    }, [scopeVersion]);
     /**
      * What the editor was last loaded with, so "has this been edited" is answerable.
      *
@@ -324,7 +331,33 @@ export default function SegmentsPage() {
          * the loss the guard was added to prevent, defeated by a dependency list.
          */
     ], [t, startEdit, showMembers, remove]);
-    return (_jsx(Page, { children: _jsxs(PageBody, { children: [_jsx(MarketingSubNav, { items: AUDIENCE_TABS }), ConfirmDialogElement, loadFailed ? (_jsx("div", { className: "mb-3", children: _jsx(ErrorMessage, { label: t('marketing_automation.segments.loadFailed', 'Could not load the segments.'), action: (_jsx(Button, { variant: "outline", size: "sm", onClick: () => { void load(); }, children: t('marketing_automation.runs.retry', 'Try again') })) }) })) : null, _jsxs("div", { className: "grid gap-6 lg:grid-cols-[1fr_28rem]", children: [_jsxs("div", { className: "space-y-4", children: [_jsx(DataTable, { title: t('marketing_automation.segments.title', 'Segments'), titleHeadingLevel: 1, titleHelp: {
+    return (_jsx(Page, { children: _jsxs(PageBody, { children: [_jsx(MarketingSubNav, { items: AUDIENCE_TABS }), _jsxs("div", { className: "mb-4 space-y-3", children: [_jsx("div", { className: "text-sm font-medium", children: t('marketing_automation.rfm.distribution', 'RFM distribution') }), _jsx("div", { className: "grid gap-2 md:grid-cols-3", children: ['champions', 'loyal', 'needs_attention', 'at_risk', 'hibernating'].map((group) => {
+                                const count = rfmCounts.find((row) => row.group === group)?.count ?? 0;
+                                const label = group === 'champions'
+                                    ? t('marketing_automation.rfm.vip', 'VIP')
+                                    : group === 'loyal'
+                                        ? t('marketing_automation.rfm.loyal', 'Loyal')
+                                        : group === 'needs_attention'
+                                            ? t('marketing_automation.rfm.needsAttention', 'Needs Attention')
+                                            : group === 'at_risk'
+                                                ? t('marketing_automation.rfm.atRisk', 'At-Risk')
+                                                : t('marketing_automation.rfm.hibernating', 'Hibernating');
+                                return (_jsxs("div", { className: "rounded-md border border-border p-3 text-sm", children: [_jsx("div", { className: "font-medium", children: label }), _jsx("div", { className: "text-muted-foreground", children: count })] }, group));
+                            }) }), _jsx("div", { className: "flex flex-wrap gap-2", children: ['champions', 'loyal', 'needs_attention', 'at_risk', 'hibernating'].map((group) => (_jsx(Button, { type: "button", size: "sm", variant: "outline", onClick: () => {
+                                    applyDraft({
+                                        name: group === 'champions' ? 'VIP' : group === 'loyal' ? 'Loyal' : group === 'at_risk' ? 'At-Risk' : group === 'hibernating' ? 'Hibernating' : 'Needs Attention',
+                                        description: '',
+                                        expression: (group === 'champions'
+                                            ? { operator: 'AND', rules: [{ field: 'rfm.total', operator: '>=', value: 12 }] }
+                                            : group === 'loyal'
+                                                ? { operator: 'AND', rules: [{ field: 'rfm.frequency', operator: '>=', value: 4 }] }
+                                                : group === 'at_risk'
+                                                    ? { operator: 'AND', rules: [{ field: 'rfm.recency', operator: '<=', value: 2 }] }
+                                                    : group === 'hibernating'
+                                                        ? { operator: 'AND', rules: [{ field: 'rfm.recency', operator: '<=', value: 2 }] }
+                                                        : { operator: 'AND', rules: [{ field: 'rfm.recency', operator: '=', value: 3 }] }),
+                                    });
+                                }, children: group === 'champions' ? t('marketing_automation.rfm.vip', 'VIP') : group === 'loyal' ? t('marketing_automation.rfm.loyal', 'Loyal') : group === 'at_risk' ? t('marketing_automation.rfm.atRisk', 'At-Risk') : group === 'hibernating' ? t('marketing_automation.rfm.hibernating', 'Hibernating') : t('marketing_automation.rfm.needsAttention', 'Needs Attention') }, group))) })] }), ConfirmDialogElement, loadFailed ? (_jsx("div", { className: "mb-3", children: _jsx(ErrorMessage, { label: t('marketing_automation.segments.loadFailed', 'Could not load the segments.'), action: (_jsx(Button, { variant: "outline", size: "sm", onClick: () => { void load(); }, children: t('marketing_automation.runs.retry', 'Try again') })) }) })) : null, _jsxs("div", { className: "grid gap-6 lg:grid-cols-[1fr_28rem]", children: [_jsxs("div", { className: "space-y-4", children: [_jsx(DataTable, { title: t('marketing_automation.segments.title', 'Segments'), titleHeadingLevel: 1, titleHelp: {
                                         title: t('marketing_automation.segments.title', 'Segments'),
                                         body: t('marketing_automation.help.page.segments'),
                                     }, columns: columns, data: rows, isLoading: loading, emptyState: (_jsx(ListEmptyState, { title: t('marketing_automation.segments.emptyTitle', 'No segments yet'), description: t('marketing_automation.segments.emptyBody', 'A segment is an audience you name once and target from any campaign — with "segments contains <reference>".') })) }), truncated ? (_jsx("div", { className: "text-xs text-muted-foreground", children: t('marketing_automation.segments.truncated', 'This installation has more segments than this screen lists. Narrow what you are looking for from the campaign audience builder instead.') })) : null, counting ? _jsx(Spinner, {}) : null, selected && history && history.length > 1 ? (_jsxs("div", { children: [_jsx(SectionHeader, { title: t('marketing_automation.segments.history', 'Size over time'), help: {

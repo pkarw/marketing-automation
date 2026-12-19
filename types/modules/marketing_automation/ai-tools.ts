@@ -10,9 +10,11 @@
  */
 import marketingAuthoringAiTools from "./ai-tools/authoring-pack.js";
 import { marketingGrowthAiTools } from "./ai-tools/growth-pack.js";
+import { marketingAnalyticsAiTools } from "./ai-tools/analytics-pack.js";
 import type { MarketingAiToolDefinition } from "./ai-tools/types.js";
 export const aiTools = [
     ...marketingAuthoringAiTools,
     ...marketingGrowthAiTools,
+    ...marketingAnalyticsAiTools,
 ] as MarketingAiToolDefinition[];
 export default aiTools;

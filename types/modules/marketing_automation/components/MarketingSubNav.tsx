@@ -3,6 +3,7 @@ import * as React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useT } from "@open-mercato/shared/lib/i18n/context";
+import { ensureMarketingAiUiPartsRegistered } from "../lib/ai/register-ui-parts.client.js";
 export type SubNavItem = {
     href: string;
     labelKey: string;
@@ -21,6 +22,7 @@ export function MarketingSubNav({ items }: {
 }) {
     const t = useT();
     const pathname = usePathname() ?? '';
+    React.useEffect(() => { ensureMarketingAiUiPartsRegistered(); }, []);
     return (<nav className="mb-4 flex flex-wrap gap-1 border-b border-border">
       {items.map((item) => {
             const active = pathname === item.href || pathname.startsWith(`${item.href}/`)
@@ -34,6 +36,10 @@ export function MarketingSubNav({ items }: {
         })}
     </nav>);
 }
+export const OVERVIEW_TABS: SubNavItem[] = [
+    { href: '/backend/marketing/setup', labelKey: 'marketing_automation.nav.tab.setup', fallback: 'Getting started' },
+    { href: '/backend/marketing/revenue', labelKey: 'marketing_automation.nav.tab.revenue', fallback: 'Revenue and ROI' },
+];
 export const AUDIENCE_TABS: SubNavItem[] = [
     { href: '/backend/marketing/segments', labelKey: 'marketing_automation.nav.tab.segments', fallback: 'Segments' },
     { href: '/backend/marketing/lists', labelKey: 'marketing_automation.nav.tab.lists', fallback: 'Static lists', match: ['/backend/marketing/lists'] },

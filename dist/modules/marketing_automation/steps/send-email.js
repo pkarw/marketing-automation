@@ -23,6 +23,7 @@ import { broadcastConfigSchema, emailDocumentSchema } from "../lib/email/schema.
 import { formatBroadcastFrom } from "../lib/broadcast/from-address.js";
 import { loadScopedBrandKit } from "../lib/email/brand-kit.js";
 import { applyAutoUtm, broadcastSlug, compileEmailDocument, resolveAutoUtm, resolveDocumentLocale } from "../lib/email/compile-document.js";
+import { applyStockGuardrails } from "../lib/stock-guardrail-apply.js";
 import { MarketingCampaign } from "../data/entities.js";
 const paramsSchema = z.object({
     subject: z.string().min(1),
@@ -284,6 +285,9 @@ export const sendEmailStep = {
     async execute(ctx, rawParams, deps) {
         const parsed = paramsSchema.parse(rawParams);
         const prepared = await prepareSendCopy(parsed, ctx, deps);
+        if (prepared.skipped === 'out_of_stock') {
+            return { status: 'skipped', detail: 'out_of_stock', suppressionReason: 'out_of_stock' };
+        }
         const params = { ...parsed, subject: prepared.subject, bodyHtml: prepared.bodyHtml };
         // Only the blocks this body actually refers to are loaded.
         const blocks = await loadContentBlocks(deps.em, deps.scope, referencedBlockKeys(params.bodyHtml ?? ''));
@@ -427,14 +431,19 @@ export const sendEmailStep = {
 export async function compileStepDocument(em, scope, params, customerLocale) {
     if (!params.emailDocument)
         return { subject: params.subject, bodyHtml: params.bodyHtml ?? '' };
+    const guarded = await applyStockGuardrails(params.emailDocument, scope);
+    if (guarded.skipEmail) {
+        return { subject: params.subject, bodyHtml: '', skipped: 'out_of_stock' };
+    }
+    const document = guarded.document;
     const resolved = resolveDocumentLocale({
-        document: params.emailDocument,
+        document,
         customerLocale: customerLocale ?? null,
         brandDefaultLocale: params.emailDocument.defaultLocale,
     });
     const brandKit = await loadScopedBrandKit(em, scope);
     const compiled = compileEmailDocument({
-        document: params.emailDocument,
+        document,
         brandKit,
         sections: resolved.sections,
         bodyHtml: resolved.bodyHtml,
@@ -451,6 +460,9 @@ async function prepareSendCopy(params, ctx, deps) {
         ? await loadContactPreference(deps.em, deps.scope, ctx.subjectEntityId).catch(() => null)
         : null;
     const compiled = await compileStepDocument(deps.em, deps.scope, params, preference?.locale ?? null);
+    if (compiled.skipped === 'out_of_stock') {
+        return { subject: compiled.subject, bodyHtml: '', skipped: 'out_of_stock' };
+    }
     let subject = compiled.subject;
     let bodyHtml = compiled.bodyHtml;
     let preheader = compiled.preheader;

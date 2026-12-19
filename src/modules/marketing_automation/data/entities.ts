@@ -328,7 +328,7 @@ export class MarketingCampaignRun {
   stepLog!: Record<string, unknown>[]
 
   @Property({ type: 'text', default: 'running' })
-  status!: 'running' | 'waiting' | 'claimed' | 'completed' | 'failed' | 'dead' | 'exited'
+  status!: 'running' | 'waiting' | 'claimed' | 'completed' | 'failed' | 'dead' | 'exited' | 'paused'
 
   /** When a wait step parked this run. */
   @Property({ name: 'resume_at', type: Date, nullable: true })
@@ -1302,12 +1302,13 @@ export class MarketingSegmentSnapshot {
 @Index({
   name: 'marketing_product_watch_uniq',
   expression:
-    'create unique index "marketing_product_watch_uniq" on "marketing_product_watches" ("tenant_id", "organization_id", "subject_entity_id", "sku") where deleted_at is null',
+    'create unique index "marketing_product_watch_uniq" on "marketing_product_watches" ("tenant_id", "organization_id", "subject_entity_id", "sku", "watch_kind") where deleted_at is null',
 })
 @Index({ name: 'mkt_product_watches_sku_idx', properties: ['tenantId', 'organizationId', 'sku'] })
 @Index({ name: 'mkt_watch_rotation_idx', properties: ['tenantId', 'organizationId', 'lastScannedAt'] })
+@Index({ name: 'mkt_product_watches_kind_idx', properties: ['tenantId', 'organizationId', 'watchKind', 'batchStatus'] })
 export class MarketingProductWatch {
-  [OptionalProps]?: 'createdAt' | 'updatedAt' | 'notifiedCount' | 'lastScannedAt'
+  [OptionalProps]?: 'createdAt' | 'updatedAt' | 'notifiedCount' | 'lastScannedAt' | 'watchKind' | 'batchStatus'
 
   @PrimaryKey({ type: 'uuid', defaultRaw: 'gen_random_uuid()' })
   id!: string
@@ -1324,6 +1325,22 @@ export class MarketingProductWatch {
 
   @Property({ type: 'text' })
   sku!: string
+
+  /** `price_drop` keeps the v0.4 watch; `back_in_stock` waits for availability rather than a cheaper price. */
+  @Property({ name: 'watch_kind', type: 'text', default: 'price_drop' })
+  watchKind: 'price_drop' | 'back_in_stock' = 'price_drop'
+
+  @Property({ name: 'warehouse_id', type: 'uuid', nullable: true })
+  warehouseId?: string | null
+
+  @Property({ name: 'catalog_product_id', type: 'uuid', nullable: true })
+  catalogProductId?: string | null
+
+  @Property({ name: 'catalog_variant_id', type: 'uuid', nullable: true })
+  catalogVariantId?: string | null
+
+  @Property({ name: 'batch_status', type: 'text', default: 'pending' })
+  batchStatus: 'pending' | 'batch_sent' | 'restocked_oos' | 'expired' = 'pending'
 
   @Property({ name: 'currency_code', type: 'text' })
   currencyCode!: string
@@ -1986,4 +2003,87 @@ export class MarketingEspEvent {
 
   @Property({ name: 'created_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() })
   createdAt!: Date
+}
+
+@Entity({ tableName: 'marketing_rfm_snapshots' })
+@Unique({ name: 'marketing_rfm_snapshots_subject_uq', properties: ['tenantId', 'organizationId', 'subjectEntityId'] })
+@Index({ name: 'marketing_rfm_snapshots_changed_idx', properties: ['tenantId', 'organizationId', 'changedAt'] })
+export class MarketingRfmSnapshot {
+  [OptionalProps]?: 'changedAt' | 'previousGroup'
+
+  @PrimaryKey({ type: 'uuid', defaultRaw: 'gen_random_uuid()' })
+  id!: string
+
+  @Property({ name: 'organization_id', type: 'uuid' })
+  organizationId!: string
+
+  @Property({ name: 'tenant_id', type: 'uuid' })
+  tenantId!: string
+
+  @Property({ name: 'subject_entity_id', type: 'uuid' })
+  subjectEntityId!: string
+
+  @Property({ name: 'previous_group', type: 'text', nullable: true })
+  previousGroup?: string | null
+
+  @Property({ name: 'current_group', type: 'text' })
+  currentGroup!: string
+
+  @Property({ name: 'changed_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() })
+  changedAt!: Date
+}
+
+@Entity({ tableName: 'marketing_sales_reply_pauses' })
+@Index({ name: 'marketing_sales_reply_pauses_run_idx', properties: ['tenantId', 'organizationId', 'runId'] })
+@Index({ name: 'marketing_sales_reply_pauses_subject_idx', properties: ['tenantId', 'organizationId', 'subjectEntityId', 'pausedAt'] })
+export class MarketingSalesReplyPause {
+  [OptionalProps]?: 'pausedAt' | 'reaction'
+
+  @PrimaryKey({ type: 'uuid', defaultRaw: 'gen_random_uuid()' })
+  id!: string
+
+  @Property({ name: 'organization_id', type: 'uuid' })
+  organizationId!: string
+
+  @Property({ name: 'tenant_id', type: 'uuid' })
+  tenantId!: string
+
+  @Property({ name: 'run_id', type: 'uuid' })
+  runId!: string
+
+  @Property({ name: 'campaign_id', type: 'uuid' })
+  campaignId!: string
+
+  @Property({ name: 'subject_entity_id', type: 'uuid' })
+  subjectEntityId!: string
+
+  @Property({ name: 'conversation_id', type: 'uuid', nullable: true })
+  conversationId?: string | null
+
+  @Property({ name: 'message_id', type: 'uuid', nullable: true })
+  messageId?: string | null
+
+  @Property({ name: 'channel_id', type: 'uuid', nullable: true })
+  channelId?: string | null
+
+  @Property({ name: 'channel_type', type: 'text', nullable: true })
+  channelType?: string | null
+
+  @Property({ name: 'message_url', type: 'text', nullable: true })
+  messageUrl?: string | null
+
+  @Property({ name: 'paused_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() })
+  pausedAt!: Date
+
+  @Property({ name: 'resume_at', type: Date, nullable: true })
+  resumeAt?: Date | null
+
+  @Property({ type: 'text', default: 'pause' })
+  reaction: 'pause' | 'exit' = 'pause'
+
+  @Property({ type: 'text', nullable: true })
+  explain?: string | null
+
+  @Property({ name: 'resumed_at', type: Date, nullable: true })
+  resumedAt?: Date | null
 }

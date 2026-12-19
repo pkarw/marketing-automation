@@ -15,6 +15,7 @@ import {
 import { useT } from '@open-mercato/shared/lib/i18n/context'
 import { createLogger } from '@open-mercato/shared/lib/logger'
 import { allowedWindows, hydrateMarketingOverviewSettings, type MarketingOverviewSettings } from './config'
+import { ensureMarketingAiUiPartsRegistered } from '../../../lib/ai/register-ui-parts.client'
 
 const logger = createLogger('marketing_automation')
 
@@ -47,6 +48,7 @@ export default function MarketingOverviewWidget({
   onRefreshStateChange,
 }: DashboardWidgetComponentProps<MarketingOverviewSettings>) {
   const t = useT()
+  React.useEffect(() => { ensureMarketingAiUiPartsRegistered() }, [])
   const hydrated = React.useMemo(() => hydrateMarketingOverviewSettings(settings), [settings])
   const [data, setData] = React.useState<Overview | null>(null)
   const [loading, setLoading] = React.useState(true)

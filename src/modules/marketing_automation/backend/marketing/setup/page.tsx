@@ -10,6 +10,7 @@ import { Button } from '@open-mercato/ui/primitives/button'
 import { apiCall } from '@open-mercato/ui/backend/utils/apiCall'
 import { useT } from '@open-mercato/shared/lib/i18n/context'
 import { useOrganizationScopeVersion } from '@open-mercato/shared/lib/frontend/useOrganizationScope'
+import { MarketingSubNav, OVERVIEW_TABS } from '../../../components/MarketingSubNav'
 
 type Check = {
   id: string
@@ -65,6 +66,7 @@ export default function MarketingSetupPage() {
   return (
     <Page>
       <PageBody>
+        <MarketingSubNav items={OVERVIEW_TABS} />
         {loadFailed ? (
           <div className="mb-3">
             <ErrorMessage

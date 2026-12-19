@@ -13,6 +13,9 @@ const events = [
 
   // A product a customer is waiting for got cheaper
   { id: 'marketing_automation.product.price_dropped', label: 'Watched Product Price Dropped', entity: 'product_watch', category: 'lifecycle' },
+  { id: 'marketing_automation.product.back_in_stock', label: 'Watched Product Back In Stock', entity: 'product_watch', category: 'lifecycle' },
+  { id: 'marketing_automation.rfm.segment_changed', label: 'RFM Segment Changed', entity: 'rfm_snapshot', category: 'lifecycle' },
+  { id: 'marketing_automation.company.buying_group_active', label: 'Company Buying Group Active', entity: 'company', category: 'lifecycle' },
 
   // Somebody arrived on a customer's referral code and then bought something
   { id: 'marketing_automation.referral.converted', label: 'Referral Converted', entity: 'referral', category: 'lifecycle' },

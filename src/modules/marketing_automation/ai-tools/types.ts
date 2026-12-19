@@ -17,6 +17,7 @@ export interface MarketingToolContext {
   container: AwilixContainer
   userFeatures: string[]
   isSuperAdmin: boolean
+  uiParts?: { enqueue: (part: { componentId: string; payload: unknown }) => void }
 }
 
 /**

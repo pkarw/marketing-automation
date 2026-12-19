@@ -10,6 +10,8 @@ import { Spinner } from "@open-mercato/ui/primitives/spinner";
 import { Progress } from "@open-mercato/ui/primitives/progress";
 import { Alert, AlertDescription } from "@open-mercato/ui/primitives/alert";
 import type { InjectionWidgetComponentProps } from "@open-mercato/shared/modules/widgets/injection";
+import { ensureMarketingAiUiPartsRegistered } from "../../../lib/ai/register-ui-parts.client.js";
+import { useConfirmDialog } from "@open-mercato/ui/backend/confirm-dialog";
 type RecordContext = {
     resourceKind?: string | null;
     resourceId?: string | null;
@@ -38,7 +40,35 @@ type Engagement = {
         state: string;
         subjectEntityId: string;
     }>;
+    buyingGroup?: {
+        active: boolean;
+        activeCount: number;
+        members: Array<{
+            personEntityId: string;
+            role: string | null;
+            score: number;
+            lastActivity: string | null;
+            displayName?: string | null;
+            profileUrl?: string;
+        }>;
+    };
+    salesReplyPauses?: Array<{
+        runId: string;
+        campaignName?: string | null;
+        messageUrl: string | null;
+        explain: string | null;
+        pausedAt: string;
+        resumeAt?: string | null;
+        resumedAt?: string | null;
+    }>;
 };
+function roleLabel(t: (key: string, fallback: string) => string, role: string | null): string {
+    if (!role)
+        return t('marketing_automation.abm.anyRole', 'Any role');
+    const key = `marketing_automation.abm.role.${role}`;
+    const fallback = role.replace(/_/g, ' ');
+    return t(key, fallback);
+}
 function targetOf(context: RecordContext | null | undefined): {
     entityType: string;
     entityId: string;
@@ -61,6 +91,8 @@ function consentVariant(state: string): 'success' | 'error' | 'warning' | 'neutr
 }
 export default function CrmEngagementWidget({ context, }: InjectionWidgetComponentProps<RecordContext, Record<string, unknown>>) {
     const t = useT();
+    const { confirm, ConfirmDialogElement } = useConfirmDialog();
+    React.useEffect(() => { ensureMarketingAiUiPartsRegistered(); }, []);
     const target = targetOf(context);
     const [data, setData] = React.useState<Engagement | null>(null);
     const [loading, setLoading] = React.useState(true);
@@ -114,6 +146,44 @@ export default function CrmEngagementWidget({ context, }: InjectionWidgetCompone
         </div>
         {data.entityType === 'company' ? <p className="mt-2 text-sm text-muted-foreground">{t('marketing_automation.crmWidget.companyPeople', 'People in this company')}: {data.people.length}</p> : null}
       </div>
+      {data.entityType === 'company' && data.buyingGroup ? (<div className="rounded-lg border p-4">
+          <div className="mb-2 flex items-center gap-2">
+            <span className="font-medium">{t('marketing_automation.abm.title', 'Buying group (ABM)')}</span>
+            <StatusBadge variant={data.buyingGroup.active ? 'success' : 'neutral'}>{data.buyingGroup.activeCount}</StatusBadge>
+          </div>
+          <ul className="space-y-2 text-sm">
+            {data.buyingGroup.members.map((member) => (<li key={member.personEntityId} className="rounded-md border border-border p-2">
+                <Link className="font-medium underline" href={member.profileUrl ?? `/backend/customers/people/${member.personEntityId}`}>
+                  {member.displayName ?? t('marketing_automation.abm.unnamed', 'Contact')}
+                </Link>
+                <div className="text-muted-foreground">
+                  {roleLabel(t, member.role)} · {t('marketing_automation.abm.score', 'Score')} {member.score}
+                  {member.lastActivity ? ` · ${t('marketing_automation.abm.lastActivity', 'Last activity')} ${new Date(member.lastActivity).toLocaleString()}` : ''}
+                </div>
+                <Button className="mt-2" size="sm" variant="outline" asChild>
+                  <Link href="/backend/marketing/campaigns">{t('marketing_automation.crmWidget.addJourney', 'Add to journey')}</Link>
+                </Button>
+              </li>))}
+          </ul>
+        </div>) : null}
+      {(data.salesReplyPauses ?? []).map((pause) => (<div key={pause.runId} className="rounded-md border px-3 py-2 text-sm">
+          <StatusBadge variant="neutral">{pause.resumedAt ? t('marketing_automation.salesReplyPause.resumed', 'Resumed') : t('marketing_automation.salesReplyPause.paused', 'Paused after reply')}</StatusBadge>
+          <span className="ml-2">
+            {t('marketing_automation.salesReplyPause.description', 'Paused because the customer replied to sales')}
+            {pause.campaignName ? ` · ${pause.campaignName}` : ''}
+            {` · ${new Date(pause.pausedAt).toLocaleString()}`}
+            {pause.resumeAt && !pause.resumedAt ? ` · ${t('marketing_automation.salesReplyPause.resumesAt', 'Resumes')} ${new Date(pause.resumeAt).toLocaleString()}` : ''}
+          </span>
+          {pause.messageUrl ? <Link className="ml-2 underline" href={pause.messageUrl}>{t('marketing_automation.salesReplyPause.viewMessage', 'View conversation')}</Link> : null}
+          <Button className="ml-2" size="sm" variant="outline" onClick={async () => {
+                const ok = await confirm({ text: t('marketing_automation.salesReplyPause.confirmResume', 'Resume this journey?') });
+                if (!ok)
+                    return;
+                await apiCall(`/api/marketing_automation/runs/${pause.runId}/resume`, { method: 'POST' });
+                void load();
+            }}>{t('marketing_automation.salesReplyPause.resume', 'Resume journey')}</Button>
+        </div>))}
+      {ConfirmDialogElement}
       {data.journeys.length === 0 && data.messages.length === 0 ? (<EmptyState title={t('marketing_automation.crmWidget.empty', 'This contact has not been in a campaign yet.')}/>) : (<ul className="space-y-2 text-sm">
           {data.messages.map((message) => (<li key={message.id} className="rounded-md border px-3 py-2">
               <StatusBadge variant="neutral">{message.channel}</StatusBadge>

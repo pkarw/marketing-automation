@@ -70,6 +70,7 @@ export async function startWatch(em, scope, input) {
         ...scope,
         subjectEntityId: input.subjectEntityId,
         sku: input.sku,
+        watchKind: 'price_drop',
         deletedAt: null,
     });
     if (existing)
@@ -79,6 +80,7 @@ export async function startWatch(em, scope, input) {
         ...scope,
         subjectEntityId: input.subjectEntityId,
         sku: input.sku,
+        watchKind: 'price_drop',
         currencyCode: input.currencyCode,
         // Null when the SKU has no price a shopper could see. The watch is still valid — a price appearing later
         // simply becomes its reference on the first scan.
@@ -113,7 +115,7 @@ export async function scanPriceWatches(em, scope, now, options = {}) {
      * never be told about, and nothing anywhere saying so. Nulls sort first, so a watch that has never been
      * scanned goes before one that has.
      */
-    const watches = await em.find(MarketingProductWatch, { ...scope, deletedAt: null }, { orderBy: { lastScannedAt: 'ASC NULLS FIRST', createdAt: 'ASC' }, limit: options.limit ?? 5000 });
+    const watches = await em.find(MarketingProductWatch, { ...scope, deletedAt: null, watchKind: 'price_drop' }, { orderBy: { lastScannedAt: 'ASC NULLS FIRST', createdAt: 'ASC' }, limit: options.limit ?? 5000 });
     if (watches.length === 0)
         return { scanned: 0, fired: [], reasons: {} };
     const byCurrency = new Map();

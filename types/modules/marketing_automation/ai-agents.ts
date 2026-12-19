@@ -42,6 +42,15 @@ const ALLOWED_TOOLS: readonly string[] = [
     'marketing_automation.get_smart_guard_settings',
     'marketing_automation.get_deliverability_health',
     'marketing_automation.list_suppressions',
+    'marketing_automation.create_segment_draft',
+    'marketing_automation.get_revenue_attribution',
+    'marketing_automation.get_attribution_details',
+    'marketing_automation.get_ab_revenue_comparison',
+    'marketing_automation.list_product_watches',
+    'marketing_automation.configure_stock_guardrails',
+    'marketing_automation.list_rfm_segments',
+    'marketing_automation.get_company_buying_group',
+    'marketing_automation.get_sales_reply_pause_settings',
 ];
 const SYSTEM_PROMPT = [
     'ROLE',
@@ -139,6 +148,12 @@ const campaignAuthor: AiAgentDefinition = {
      */
     mutationPolicy: 'confirm-required',
     requiredFeatures: ['marketing_automation.campaigns.view'],
+    uiParts: [
+        'marketing_automation:campaign-preview-card',
+        'marketing_automation:broadcast-preview-card',
+        'marketing_automation:form-preview-card',
+        'marketing_automation:segment-preview-card',
+    ],
     keywords: ['campaign', 'marketing', 'automation', 'audience', 'email', 'win-back', 'welcome'],
     domain: 'marketing_automation',
     resolvePageContext: resolveCampaignPageContext,

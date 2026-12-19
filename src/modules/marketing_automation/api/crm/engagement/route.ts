@@ -3,7 +3,11 @@ import type { EntityManager } from '@mikro-orm/postgresql'
 import { getAuthFromRequest } from '@open-mercato/shared/lib/auth/server'
 import { organizationScopeRequiredResponse, resolveActiveOrganizationId } from '@open-mercato/shared/lib/auth/organizationScope'
 import { createRequestContainer } from '@open-mercato/shared/lib/di/container'
-import { MarketingCampaign, MarketingCampaignRun, MarketingConsent, MarketingCustomerScoreEntry, MarketingMessageSend } from '../../../data/entities.js'
+import { findWithDecryption } from '@open-mercato/shared/lib/encryption/find'
+import { CustomerEntity } from '@open-mercato/core/modules/customers/data/entities'
+import type { RbacService } from '@open-mercato/core/modules/auth/services/rbacService'
+import { MarketingCampaign, MarketingCampaignRun, MarketingConsent, MarketingCustomerScoreEntry, MarketingMessageSend, MarketingSalesReplyPause } from '../../../data/entities.js'
+import { loadBuyingGroup } from '../../../lib/buying-group.js'
 import { isMissingRelation, loadSubjectDealFacts, subjectHasOpenDeal } from '../../../lib/crm/deal-read.js'
 import { CUSTOMER_DEAL_PEOPLE, CUSTOMER_ENTITIES, CUSTOMER_PERSON_COMPANY_LINKS } from '../../../lib/external/tables.js'
 
@@ -98,6 +102,30 @@ export async function GET(req: Request) {
     ? await em.find(MarketingCampaign, { ...scope, id: { $in: campaignIds } })
     : []
   const names = new Map(campaigns.map((campaign) => [campaign.id, campaign.name]))
+  const buyingGroup = normalized === 'company' ? await loadBuyingGroup(em, scope, entityId) : undefined
+  const memberIds = buyingGroup?.members.map((member) => member.personEntityId) ?? []
+  const rbac = container.resolve<RbacService>('rbacService')
+  const mayReadNames = memberIds.length > 0 && await rbac.userHasAllFeatures(
+    auth.sub,
+    ['customers.people.view'],
+    { tenantId: auth.tenantId ?? null, organizationId },
+  )
+  const namedPeople = mayReadNames
+    ? (await findWithDecryption(
+        em,
+        CustomerEntity,
+        { id: { $in: memberIds }, ...scope, deletedAt: null },
+        undefined,
+        scope,
+      )) as Array<{ id: string; displayName?: string | null }>
+    : []
+  const displayNames = new Map(namedPeople.map((person) => [person.id, person.displayName ?? null]))
+  const pauses = await em.find(MarketingSalesReplyPause, { ...scope, subjectEntityId: { $in: people } }, { orderBy: { pausedAt: 'DESC' }, limit: 20 })
+  const pauseCampaignIds = [...new Set(pauses.map((row) => row.campaignId))]
+  const pauseCampaigns = pauseCampaignIds.length
+    ? await em.find(MarketingCampaign, { ...scope, id: { $in: pauseCampaignIds } })
+    : []
+  const pauseNames = new Map(pauseCampaigns.map((campaign) => [campaign.id, campaign.name]))
 
   return NextResponse.json({
     entityType: normalized,
@@ -128,6 +156,28 @@ export async function GET(req: Request) {
       status: send.status,
       suppressionReason: send.suppressionReason ?? null,
       sentAt: send.sentAt.toISOString(),
+    })),
+    buyingGroup: buyingGroup
+      ? {
+          ...buyingGroup,
+          members: buyingGroup.members.map((member) => ({
+            ...member,
+            lastActivityAt: undefined,
+            displayName: displayNames.get(member.personEntityId) ?? null,
+            profileUrl: `/backend/customers/people/${member.personEntityId}`,
+          })),
+        }
+      : undefined,
+    salesReplyPauses: pauses.map((row) => ({
+      runId: row.runId,
+      campaignId: row.campaignId,
+      campaignName: pauseNames.get(row.campaignId) ?? null,
+      messageUrl: row.messageUrl ?? null,
+      explain: row.explain ?? null,
+      pausedAt: row.pausedAt.toISOString(),
+      resumeAt: row.resumeAt?.toISOString() ?? null,
+      resumedAt: row.resumedAt?.toISOString() ?? null,
+      reaction: row.reaction,
     })),
   })
 }

@@ -10,6 +10,7 @@ import { Button } from "@open-mercato/ui/primitives/button";
 import { apiCall } from "@open-mercato/ui/backend/utils/apiCall";
 import { useT } from "@open-mercato/shared/lib/i18n/context";
 import { useOrganizationScopeVersion } from "@open-mercato/shared/lib/frontend/useOrganizationScope";
+import { MarketingSubNav, OVERVIEW_TABS } from "../../../components/MarketingSubNav.js";
 /**
  * The first-run checklist.
  *
@@ -48,7 +49,7 @@ export default function MarketingSetupPage() {
     // The one `recommended` check whose absence stops a whole category of campaign rather than merely leaving a
     // gap, which is why the badge above singles it out.
     const schedulesMissing = checks.some((check) => check.id === 'schedules' && !check.done);
-    return (_jsx(Page, { children: _jsxs(PageBody, { children: [loadFailed ? (_jsx("div", { className: "mb-3", children: _jsx(ErrorMessage, { label: t('marketing_automation.setup.loadFailed', 'Could not check your setup.'), action: (_jsx(Button, { variant: "outline", size: "sm", onClick: () => { void load(); }, children: t('marketing_automation.runs.retry', 'Try again') })) }) })) : null, _jsx("div", { className: "mb-4", children: _jsx(StatusBadge, { variant: readiness?.ready ? (schedulesMissing ? 'warning' : 'success') : 'warning', children: readiness?.ready
+    return (_jsx(Page, { children: _jsxs(PageBody, { children: [_jsx(MarketingSubNav, { items: OVERVIEW_TABS }), loadFailed ? (_jsx("div", { className: "mb-3", children: _jsx(ErrorMessage, { label: t('marketing_automation.setup.loadFailed', 'Could not check your setup.'), action: (_jsx(Button, { variant: "outline", size: "sm", onClick: () => { void load(); }, children: t('marketing_automation.runs.retry', 'Try again') })) }) })) : null, _jsx("div", { className: "mb-4", children: _jsx(StatusBadge, { variant: readiness?.ready ? (schedulesMissing ? 'warning' : 'success') : 'warning', children: readiness?.ready
                             ? schedulesMissing
                                 ? t('marketing_automation.setup.readyEventsOnly', 'Ready to send event-triggered campaigns — scheduled ones cannot run')
                                 : t('marketing_automation.setup.ready', 'Ready to send')

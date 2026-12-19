@@ -8,6 +8,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue, } from "
 import { useT } from "@open-mercato/shared/lib/i18n/context";
 import { createLogger } from "@open-mercato/shared/lib/logger";
 import { allowedWindows, hydrateMarketingOverviewSettings, type MarketingOverviewSettings } from "./config.js";
+import { ensureMarketingAiUiPartsRegistered } from "../../../lib/ai/register-ui-parts.client.js";
 const logger = createLogger('marketing_automation');
 type Overview = {
     windowDays: number;
@@ -45,6 +46,7 @@ function rate(numerator: number, denominator: number): string {
 }
 export default function MarketingOverviewWidget({ mode, settings, onSettingsChange, refreshToken, onRefreshStateChange, }: DashboardWidgetComponentProps<MarketingOverviewSettings>) {
     const t = useT();
+    React.useEffect(() => { ensureMarketingAiUiPartsRegistered(); }, []);
     const hydrated = React.useMemo(() => hydrateMarketingOverviewSettings(settings), [settings]);
     const [data, setData] = React.useState<Overview | null>(null);
     const [loading, setLoading] = React.useState(true);

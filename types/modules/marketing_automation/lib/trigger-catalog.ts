@@ -539,6 +539,51 @@ function dealEvent(eventId: string, signal: string): TriggerCatalogEntry {
         },
     };
 }
+const backInStock: TriggerCatalogEntry = {
+    eventId: 'marketing_automation.product.back_in_stock',
+    requiresModule: 'catalog',
+    labelKey: 'marketing_automation.trigger.marketing_automation.product.back_in_stock.label',
+    available: true,
+    contextKeys: ['trigger.sku', 'trigger.catalogProductId', 'trigger.availableQuantity'],
+    async build(payload) {
+        return {
+            subjectEntityId: readString(payload.entityId),
+            trigger: {
+                sku: readString(payload.sku),
+                catalogProductId: readString(payload.catalogProductId),
+                availableQuantity: readAmount(payload.availableQuantity),
+            },
+        };
+    },
+};
+const rfmSegmentChanged: TriggerCatalogEntry = {
+    eventId: 'marketing_automation.rfm.segment_changed',
+    requiresModule: 'sales',
+    labelKey: 'marketing_automation.trigger.marketing_automation.rfm.segment_changed.label',
+    available: true,
+    contextKeys: ['trigger.previousGroup', 'trigger.currentGroup'],
+    async build(payload) {
+        return {
+            subjectEntityId: readString(payload.entityId),
+            trigger: {
+                previousGroup: readString(payload.previousGroup),
+                currentGroup: readString(payload.currentGroup),
+            },
+        };
+    },
+};
+const buyingGroupActive: TriggerCatalogEntry = {
+    eventId: 'marketing_automation.company.buying_group_active',
+    labelKey: 'marketing_automation.trigger.marketing_automation.company.buying_group_active.label',
+    available: true,
+    contextKeys: ['trigger.activeCount'],
+    async build(payload) {
+        return {
+            subjectEntityId: readString(payload.entityId),
+            trigger: { activeCount: readAmount(payload.activeCount) },
+        };
+    },
+};
 const dealWon = dealEvent('customers.deal.won', 'won');
 const dealLost = dealEvent('customers.deal.lost', 'lost');
 const dealCreated = dealEvent('customers.deal.created', 'created');
@@ -566,6 +611,9 @@ export const TRIGGER_CATALOG: TriggerCatalogEntry[] = [
     dealWon,
     dealLost,
     reorderDue,
+    backInStock,
+    rfmSegmentChanged,
+    buyingGroupActive,
 ];
 export function findTrigger(eventId: string): TriggerCatalogEntry | undefined {
     return TRIGGER_CATALOG.find((entry) => entry.eventId === eventId);

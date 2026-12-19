@@ -2,6 +2,9 @@
 
 import type { NotificationTypeDefinition } from '@open-mercato/shared/modules/notifications/types'
 import { notificationTypes } from './notifications'
+import { ensureMarketingAiUiPartsRegistered } from './lib/ai/register-ui-parts.client'
+
+ensureMarketingAiUiPartsRegistered()
 
 /**
  * No custom renderers: every notification this module sends is a sentence and a link, which the default

@@ -136,7 +136,13 @@ export default function SegmentsPage() {
     }
   }, [])
 
+  const [rfmCounts, setRfmCounts] = React.useState<Array<{ group: string; count: number }>>([])
   React.useEffect(() => { void load() }, [load, scopeVersion])
+  React.useEffect(() => {
+    void apiCall<{ groups?: Array<{ group: string; count: number }> }>('/api/marketing_automation/rfm/distribution').then((result) => {
+      if (result.ok) setRfmCounts(result.result?.groups ?? [])
+    })
+  }, [scopeVersion])
 
   /**
    * What the editor was last loaded with, so "has this been edited" is answerable.
@@ -388,6 +394,50 @@ export default function SegmentsPage() {
     <Page>
       <PageBody>
         <MarketingSubNav items={AUDIENCE_TABS} />
+        <div className="mb-4 space-y-3">
+          <div className="text-sm font-medium">{t('marketing_automation.rfm.distribution', 'RFM distribution')}</div>
+          <div className="grid gap-2 md:grid-cols-3">
+            {(['champions', 'loyal', 'needs_attention', 'at_risk', 'hibernating'] as const).map((group) => {
+              const count = rfmCounts.find((row) => row.group === group)?.count ?? 0
+              const label = group === 'champions'
+                ? t('marketing_automation.rfm.vip', 'VIP')
+                : group === 'loyal'
+                  ? t('marketing_automation.rfm.loyal', 'Loyal')
+                  : group === 'needs_attention'
+                    ? t('marketing_automation.rfm.needsAttention', 'Needs Attention')
+                    : group === 'at_risk'
+                      ? t('marketing_automation.rfm.atRisk', 'At-Risk')
+                      : t('marketing_automation.rfm.hibernating', 'Hibernating')
+              return (
+                <div key={group} className="rounded-md border border-border p-3 text-sm">
+                  <div className="font-medium">{label}</div>
+                  <div className="text-muted-foreground">{count}</div>
+                </div>
+              )
+            })}
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {(['champions', 'loyal', 'needs_attention', 'at_risk', 'hibernating'] as const).map((group) => (
+              <Button key={group} type="button" size="sm" variant="outline" onClick={() => {
+                applyDraft({
+                  name: group === 'champions' ? 'VIP' : group === 'loyal' ? 'Loyal' : group === 'at_risk' ? 'At-Risk' : group === 'hibernating' ? 'Hibernating' : 'Needs Attention',
+                  description: '',
+                  expression: (group === 'champions'
+                    ? { operator: 'AND', rules: [{ field: 'rfm.total', operator: '>=', value: 12 }] }
+                    : group === 'loyal'
+                      ? { operator: 'AND', rules: [{ field: 'rfm.frequency', operator: '>=', value: 4 }] }
+                      : group === 'at_risk'
+                        ? { operator: 'AND', rules: [{ field: 'rfm.recency', operator: '<=', value: 2 }] }
+                        : group === 'hibernating'
+                          ? { operator: 'AND', rules: [{ field: 'rfm.recency', operator: '<=', value: 2 }] }
+                          : { operator: 'AND', rules: [{ field: 'rfm.recency', operator: '=', value: 3 }] }) as unknown as GroupCondition,
+                })
+              }}>
+                {group === 'champions' ? t('marketing_automation.rfm.vip', 'VIP') : group === 'loyal' ? t('marketing_automation.rfm.loyal', 'Loyal') : group === 'at_risk' ? t('marketing_automation.rfm.atRisk', 'At-Risk') : group === 'hibernating' ? t('marketing_automation.rfm.hibernating', 'Hibernating') : t('marketing_automation.rfm.needsAttention', 'Needs Attention')}
+              </Button>
+            ))}
+          </div>
+        </div>
         {ConfirmDialogElement}
         {loadFailed ? (
           <div className="mb-3">

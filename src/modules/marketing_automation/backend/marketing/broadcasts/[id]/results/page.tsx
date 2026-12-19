@@ -5,15 +5,19 @@ import { Page, PageBody } from '@open-mercato/ui/backend/Page'
 import { KpiCard } from '@open-mercato/ui/backend/charts'
 import { StatusBadge } from '@open-mercato/ui/primitives/status-badge'
 import { Spinner } from '@open-mercato/ui/primitives/spinner'
-import { apiCall } from '@open-mercato/ui/backend/utils/apiCall'
+import { apiCall, apiCallOrThrow } from '@open-mercato/ui/backend/utils/apiCall'
+import { Button } from '@open-mercato/ui/primitives/button'
+import { useConfirmDialog } from '@open-mercato/ui/backend/confirm-dialog'
 import { useT } from '@open-mercato/shared/lib/i18n/context'
+import { useMarketingMutation } from '../../../../../components/useMarketingMutation'
+import { canApplyBroadcastWinner, winningBroadcastVariant } from '../../../../../lib/broadcast/apply-winner'
 
 type Tracking = {
   sends?: { sent: number }
   events?: { opened: number; clicked: number; delivered: number }
   uniqueRecipients?: { opened: number; clicked: number }
   stoppedEarly?: number
-  broadcastVariants?: Array<{ variantId: string; reached: number; opened: number; clicked: number }>
+  broadcastVariants?: Array<{ variantId: string; reached: number; opened: number; clicked: number; revenueNetPaid?: number; ordersCount?: number; rpr?: number; liftPercent?: number }>
 }
 
 type Campaign = {
@@ -30,6 +34,8 @@ type Campaign = {
 
 export default function BroadcastResultsPage({ params }: { params?: { id?: string } }) {
   const t = useT()
+  const { confirm, ConfirmDialogElement } = useConfirmDialog()
+  const runMutation = useMarketingMutation('apply-winner', typeof params?.id === 'string' ? params.id : '')
   const id = typeof params?.id === 'string' ? params.id : ''
   const [tracking, setTracking] = React.useState<Tracking | null>(null)
   const [campaign, setCampaign] = React.useState<Campaign | null>(null)
@@ -76,12 +82,37 @@ export default function BroadcastResultsPage({ params }: { params?: { id?: strin
                   <span className="text-muted-foreground">{variant.subject}</span>
                   <span>{t('marketing_automation.broadcast.column.openRate', 'Open rate')} {openRate.toFixed(1)}%</span>
                   <span>{t('marketing_automation.broadcast.column.ctr', 'CTR')} {ctr.toFixed(1)}%</span>
+                  <span>{t('marketing_automation.revenue.column.revenue', 'True Net Paid')} {(stats?.revenueNetPaid ?? 0).toFixed(2)}</span>
+                  <span>RPR {(stats?.rpr ?? 0).toFixed(2)}</span>
+                  {(tracking.broadcastVariants ?? []).reduce((sum, row) => sum + (row.ordersCount ?? 0), 0) < 10 ? <StatusBadge variant="warning">{t('marketing_automation.revenue.lowSample', 'Sample too small')}</StatusBadge> : null}
                   {ab.winnerVariantId === variant.id ? <StatusBadge variant="success">{t('marketing_automation.broadcast.winner', 'Winner')}</StatusBadge> : null}
                 </div>
               )
             })}
+            {(() => {
+              const winner = winningBroadcastVariant(tracking.broadcastVariants ?? [])
+              const sampleTooSmall = !winner || !canApplyBroadcastWinner(winner.ordersCount ?? 0)
+              return (
+                <div className="space-y-2">
+                  {sampleTooSmall ? (
+                    <p className="text-sm text-muted-foreground">{t('marketing_automation.revenue.sampleTooSmallExplain', 'Apply winner stays disabled until the leading variant has at least 10 attributed orders.')}</p>
+                  ) : null}
+                  <Button size="sm" disabled={sampleTooSmall} onClick={async () => {
+                    if (!winner || sampleTooSmall) return
+                    const ok = await confirm({ text: t('marketing_automation.revenue.applyWinner', 'Apply the winning variant to the remaining recipients?') })
+                    if (!ok) return
+                    await runMutation(() => apiCallOrThrow(`/api/marketing_automation/campaigns/${id}/apply-split-winner`, {
+                      method: 'POST',
+                      headers: { 'content-type': 'application/json' },
+                      body: JSON.stringify({ variantKey: winner.variantId }),
+                    }))
+                  }}>{t('marketing_automation.revenue.applyWinnerCta', 'Apply winner')}</Button>
+                </div>
+              )
+            })()}
           </div>
         ) : null}
+        {ConfirmDialogElement}
       </PageBody>
     </Page>
   )

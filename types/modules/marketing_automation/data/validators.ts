@@ -96,6 +96,12 @@ export const campaignDefinitionSchema = z.object({
     /** Leave the journey when the subject has an open deal. Absent means do not. */
     exitCriteria: z.object({
         pauseOnOpenDeal: z.boolean().optional(),
+        salesReplyAutoPause: z.object({
+            mode: z.enum(['inherit', 'always', 'off']).optional(),
+            scope: z.enum(['person', 'company']).optional(),
+            reaction: z.enum(['pause', 'exit']).optional(),
+            pauseDays: z.number().int().min(1).max(180).optional(),
+        }).optional(),
     }).optional(),
     reentryPolicy: campaignReentrySchema.optional(),
     steps: z.array(campaignStepSchema).default([]),
