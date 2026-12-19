@@ -82,7 +82,7 @@ export type RunTransition = {
     nextStepId: string | null;
     stepLog: StepOutcome[];
     context: AutomationContext;
-    reason: 'wait' | 'quiet_hours' | 'send_time' | 'paused' | 'event' | 'open_deal' | 'service_guard';
+    reason: 'wait' | 'quiet_hours' | 'send_time' | 'paused' | 'event' | 'open_deal' | 'service_guard' | 'fatigue_cap';
 }
 /**
  * A step threw.
@@ -173,6 +173,19 @@ export type ExecutorSideEffects<TDeps> = {
      * Optional so existing tests keep compiling. Transactional, DOI and service mail never consult it.
      */
     isHoldoutHeld?(subjectEntityId: string | null | undefined, purpose?: string | null): Promise<boolean>;
+    /**
+     * Cross-channel Fatigue Cap 2.0. Optional so existing executor tests keep compiling.
+     * Transactional and DOI traffic never consult it.
+     */
+    evaluateFatigue?(input: {
+        subjectEntityId: string;
+        channel: string;
+        stepId: string;
+    }): Promise<{
+        action: 'allow' | 'defer' | 'skip';
+        reason: string;
+        slot: Date | null;
+    }>;
     /**
      * What the recipient asked for themselves: their own cap and any pause.
      *
@@ -514,6 +527,34 @@ export async function executeRun<TDeps>(run: RunState, steps: CampaignStep[], po
              * A refusal is still DROPPED rather than deferred, and still recorded: the point of a cap is that the
              * customer does not receive this message, and deferring would only move the flood later.
              */
+            if (run.subjectEntityId && effects.evaluateFatigue) {
+                const fatigue = await effects.evaluateFatigue({
+                    subjectEntityId: run.subjectEntityId,
+                    channel: handler.channel,
+                    stepId: step.id,
+                });
+                if (fatigue.action === 'defer' && fatigue.slot) {
+                    return {
+                        kind: 'waiting',
+                        reason: 'fatigue_cap',
+                        resumeAt: fatigue.slot,
+                        nextStepIndex: index,
+                        nextStepId: step.id,
+                        stepLog,
+                        context,
+                    };
+                }
+                if (fatigue.action === 'skip') {
+                    await effects.recordSend({
+                        channel: handler.channel,
+                        status: 'suppressed',
+                        stepId: step.id,
+                        suppressionReason: 'fatigue_cap',
+                    });
+                    stepLog.push(outcome(step, 'skipped', now, `fatigue cap: ${fatigue.reason}`));
+                    continue;
+                }
+            }
             const caps: Array<{
                 maxMessages: number;
                 windowHours: number;

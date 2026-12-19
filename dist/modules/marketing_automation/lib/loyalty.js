@@ -1,0 +1,338 @@
+import { randomUUID } from "node:crypto";
+import { MarketingLoyaltyAccount, MarketingLoyaltyConfig, MarketingLoyaltyLedger, MarketingLoyaltyRedemption, MarketingLoyaltyReward, MarketingLoyaltyTier, } from "../data/entities.js";
+import { findOneWithDecryption, findWithDecryption } from "@open-mercato/shared/lib/encryption/find";
+import { readCapabilities } from "./capabilities.js";
+import { clawbackPoints, decideTierChange, isSelfReferral, nextTier, partialReturnKeepsReferral, pointsForOrder, resolveTier, } from "./engine/loyalty.js";
+import { issuePromotionCoupon } from "./coupons.js";
+import { ensureReferralCode } from "./referrals.js";
+const DEFAULT_RULES = [
+    { kind: 'order', enabled: true, pointsPerUnit: 1, unitAmount: 10, pendingDays: 14 },
+    { kind: 'account', enabled: true, flatPoints: 50 },
+    { kind: 'quiz', enabled: true, flatPoints: 30 },
+];
+export async function loadOrCreateLoyaltyConfig(em, scope) {
+    let config = await em.findOne(MarketingLoyaltyConfig, { ...scope, salesChannelId: null });
+    if (!config) {
+        config = em.create(MarketingLoyaltyConfig, {
+            id: randomUUID(),
+            ...scope,
+            status: 'draft',
+            currencyNames: { en: 'Points', pl: 'Punkty', de: 'Punkte', es: 'Puntos', ko: '포인트' },
+            earnRules: DEFAULT_RULES,
+            referralConfig: {
+                selfBlock: true,
+                minOrder: 150,
+                holdDays: 14,
+                monthlyCap: 10,
+                friendPromotionId: null,
+                ambassadorPromotionId: null,
+                ambassadorPoints: 300,
+            },
+        });
+        em.persist(config);
+        await em.flush();
+        const defaults = [
+            { key: 'bronze', name: 'Bronze', threshold: '0', pointsMultiplier: '1', sortOrder: 0 },
+            { key: 'silver', name: 'Silver', threshold: '1000', pointsMultiplier: '1.25', sortOrder: 1 },
+            { key: 'gold', name: 'Gold', threshold: '3500', pointsMultiplier: '1.5', sortOrder: 2 },
+        ];
+        for (const tier of defaults) {
+            em.persist(em.create(MarketingLoyaltyTier, { ...scope, configId: config.id, ...tier }));
+        }
+        await em.flush();
+    }
+    return config;
+}
+export async function loadLoyaltyBundle(em, scope) {
+    const config = await loadOrCreateLoyaltyConfig(em, scope);
+    const tiers = await em.find(MarketingLoyaltyTier, { ...scope, configId: config.id }, { orderBy: { sortOrder: 'ASC' } });
+    const rewards = await em.find(MarketingLoyaltyReward, { ...scope, configId: config.id });
+    return { config, tiers, rewards };
+}
+async function ensureAccount(em, scope, subjectEntityId) {
+    let account = await em.findOne(MarketingLoyaltyAccount, { ...scope, subjectEntityId });
+    if (!account) {
+        account = em.create(MarketingLoyaltyAccount, { ...scope, subjectEntityId });
+        em.persist(account);
+        await em.flush();
+    }
+    return account;
+}
+async function appendLedger(em, scope, account, input) {
+    if (input.orderId) {
+        const existing = await findOneWithDecryption(em, MarketingLoyaltyLedger, { ...scope, orderId: input.orderId, kind: input.kind }, undefined, scope);
+        if (existing)
+            return existing;
+    }
+    const pending = input.status === 'pending';
+    if (pending)
+        account.pendingPoints += input.delta;
+    else
+        account.availablePoints += input.delta;
+    if (input.delta > 0)
+        account.lifetimePoints += input.delta;
+    const row = em.create(MarketingLoyaltyLedger, {
+        ...scope,
+        accountId: account.id,
+        subjectEntityId: account.subjectEntityId,
+        delta: input.delta,
+        balanceAfter: account.availablePoints,
+        kind: input.kind,
+        status: pending ? 'pending' : 'available',
+        reason: input.reason ?? null,
+        orderId: input.orderId ?? null,
+        actorUserId: input.actorUserId ?? null,
+        availableAt: input.availableAt ?? null,
+    });
+    em.persist(row);
+    await em.flush();
+    return row;
+}
+export async function accrueOrderPoints(em, scope, input) {
+    const { config, tiers } = await loadLoyaltyBundle(em, scope);
+    if (config.status !== 'active')
+        return null;
+    const account = await ensureAccount(em, scope, input.subjectEntityId);
+    const rule = (config.earnRules ?? []).find((item) => item.kind === 'order') ?? DEFAULT_RULES[0];
+    const tier = tiers.find((row) => row.key === account.tierKey);
+    const multiplier = Number(tier?.pointsMultiplier ?? 1);
+    const points = pointsForOrder(input.paidAmount, rule, multiplier);
+    if (points <= 0)
+        return null;
+    const pendingDays = rule.pendingDays ?? 0;
+    await appendLedger(em, scope, account, {
+        delta: points,
+        kind: 'order_earn',
+        status: pendingDays > 0 ? 'pending' : 'available',
+        orderId: input.orderId,
+        availableAt: pendingDays > 0 ? new Date(input.now.getTime() + pendingDays * 86400000) : input.now,
+        reason: 'order',
+    });
+    account.qualifyingSpend = String(Number(account.qualifyingSpend) + input.paidAmount);
+    await refreshTier(em, scope, account, config, tiers, input.now);
+    await em.flush();
+    return account;
+}
+export async function clawbackOrderPoints(em, scope, input) {
+    const earned = await findOneWithDecryption(em, MarketingLoyaltyLedger, { ...scope, orderId: input.orderId, kind: 'order_earn' }, undefined, scope);
+    if (!earned)
+        return null;
+    const account = await ensureAccount(em, scope, input.subjectEntityId);
+    const claw = clawbackPoints(Math.max(0, earned.delta), input.originalPaid, input.remainingPaid);
+    if (claw <= 0)
+        return account;
+    await appendLedger(em, scope, account, {
+        delta: -claw,
+        kind: input.remainingPaid <= 0 ? 'order_return' : 'order_partial_return',
+        orderId: input.orderId,
+        reason: 'return',
+    });
+    account.qualifyingSpend = String(Math.max(0, Number(account.qualifyingSpend) - (input.originalPaid - input.remainingPaid)));
+    const { config, tiers } = await loadLoyaltyBundle(em, scope);
+    await refreshTier(em, scope, account, config, tiers, input.now);
+    await em.flush();
+    return account;
+}
+async function refreshTier(em, scope, account, config, tiers, now) {
+    const ladder = tiers.map((tier) => ({
+        key: tier.key,
+        threshold: Number(tier.threshold),
+        multiplier: Number(tier.pointsMultiplier),
+        customerGroupId: tier.customerGroupId ?? null,
+    }));
+    const metric = config.qualification === 'points' ? account.lifetimePoints : Number(account.qualifyingSpend);
+    const proposed = resolveTier(metric, ladder);
+    if (!proposed)
+        return;
+    const decision = decideTierChange({
+        currentKey: account.tierKey,
+        proposedKey: proposed.key,
+        lockedManual: account.tierLockedManual,
+        protectManual: config.protectManualTiers,
+        gracePeriodDays: config.gracePeriodDays,
+        now,
+        atRiskUntil: account.tierAtRiskUntil ?? null,
+    });
+    account.tierAtRiskUntil = decision.graceUntil;
+    if (decision.nextKey !== account.tierKey) {
+        account.tierKey = decision.nextKey;
+        const next = tiers.find((tier) => tier.key === decision.nextKey);
+        if (next?.customerGroupId)
+            await syncCustomerGroup(em, scope, account.subjectEntityId, next.customerGroupId);
+    }
+}
+async function syncCustomerGroup(em, scope, customerId, groupId) {
+    const capabilities = await readCapabilities(em);
+    if (!capabilities.customer_groups)
+        return;
+    try {
+        const { CustomerGroup, CustomerGroupMembership, bindAuthorizedMembershipUpdate } = await import("@open-mercato/core/modules/customer_groups/data/entities");
+        const group = await em.findOne(CustomerGroup, { id: groupId, tenantId: scope.tenantId });
+        if (!group)
+            return;
+        let membership = await em.findOne(CustomerGroupMembership, { tenantId: scope.tenantId, customerId, deletedAt: null });
+        if (!membership) {
+            membership = em.create(CustomerGroupMembership, {
+                tenantId: scope.tenantId,
+                organizationId: group.organizationId ?? null,
+                groupId,
+                customerId,
+                source: 'rule',
+            });
+        }
+        else if (membership.groupId !== groupId) {
+            await bindAuthorizedMembershipUpdate(membership, {
+                id: membership.id,
+                groupId: membership.groupId,
+                customerId: membership.customerId,
+            });
+            membership.groupId = groupId;
+        }
+        em.persist(membership);
+        await em.flush();
+    }
+    catch {
+        // Authorized path unavailable: leave the marketing tier in place and skip ERP sync.
+    }
+}
+export async function redeemReward(em, scope, input) {
+    const reward = await em.findOne(MarketingLoyaltyReward, { id: input.rewardId, ...scope, status: 'active' });
+    if (!reward)
+        return { error: 'reward_missing' };
+    const account = await ensureAccount(em, scope, input.subjectEntityId);
+    if (account.availablePoints < reward.pointsCost)
+        return { error: 'insufficient_points' };
+    await appendLedger(em, scope, account, {
+        delta: -reward.pointsCost,
+        kind: 'redeem',
+        reason: reward.name,
+    });
+    const issued = await issuePromotionCoupon(em, scope, {
+        promotionId: reward.promotionId ?? null,
+        prefix: 'LOY',
+        randomLength: 8,
+        expiresInMinutes: reward.validityDays * 24 * 60,
+        maxUsesPerCustomer: 1,
+        dedupe: false,
+        campaignId: reward.id,
+        runId: null,
+        contactId: input.subjectEntityId,
+        now: input.now,
+    }, null);
+    const code = 'code' in issued ? issued.code : null;
+    const redemption = em.create(MarketingLoyaltyRedemption, {
+        ...scope,
+        accountId: account.id,
+        subjectEntityId: input.subjectEntityId,
+        rewardId: reward.id,
+        pointsSpent: reward.pointsCost,
+        couponCode: code,
+        expiresAt: 'expiresAt' in issued ? issued.expiresAt : null,
+        status: 'issued',
+    });
+    em.persist(redemption);
+    await em.flush();
+    return { redemption, account, code };
+}
+export async function adjustPoints(em, scope, input) {
+    if (input.reason.trim().length < 5)
+        return { error: 'reason_required' };
+    const account = await ensureAccount(em, scope, input.subjectEntityId);
+    await appendLedger(em, scope, account, {
+        delta: input.delta,
+        kind: 'manual_adjust',
+        reason: input.reason.trim(),
+        actorUserId: input.actorUserId,
+    });
+    return { account };
+}
+export async function customerLoyaltySummary(em, scope, subjectEntityId) {
+    const { config, tiers, rewards } = await loadLoyaltyBundle(em, scope);
+    const account = await ensureAccount(em, scope, subjectEntityId);
+    const ledger = await findWithDecryption(em, MarketingLoyaltyLedger, { ...scope, subjectEntityId }, { orderBy: { createdAt: 'DESC' }, limit: 50 }, scope);
+    const redemptions = await em.find(MarketingLoyaltyRedemption, { ...scope, subjectEntityId }, { orderBy: { createdAt: 'DESC' }, limit: 20 });
+    const referral = await ensureReferralCode(em, scope, subjectEntityId).catch(() => null);
+    const ladder = tiers.map((tier) => ({
+        key: tier.key,
+        threshold: Number(tier.threshold),
+        multiplier: Number(tier.pointsMultiplier),
+        customerGroupId: tier.customerGroupId ?? null,
+    }));
+    const upcoming = nextTier(account.tierKey, ladder);
+    const metric = config.qualification === 'points' ? account.lifetimePoints : Number(account.qualifyingSpend);
+    return {
+        config: {
+            status: config.status,
+            currencyNames: config.currencyNames,
+            referralConfig: config.referralConfig,
+        },
+        account: {
+            availablePoints: account.availablePoints,
+            pendingPoints: account.pendingPoints,
+            lifetimePoints: account.lifetimePoints,
+            tierKey: account.tierKey,
+            tierLockedManual: account.tierLockedManual,
+            tierAtRiskUntil: account.tierAtRiskUntil?.toISOString() ?? null,
+            qualifyingSpend: account.qualifyingSpend,
+        },
+        tiers: tiers.map((tier) => ({
+            key: tier.key,
+            name: tier.name,
+            threshold: tier.threshold,
+            pointsMultiplier: tier.pointsMultiplier,
+            customerGroupId: tier.customerGroupId ?? null,
+        })),
+        rewards: rewards.map((reward) => ({
+            id: reward.id,
+            name: reward.name,
+            pointsCost: reward.pointsCost,
+            promotionId: reward.promotionId ?? null,
+            validityDays: reward.validityDays,
+            status: reward.status,
+        })),
+        nextTier: upcoming,
+        progress: upcoming ? Math.min(100, Math.round((metric / upcoming.threshold) * 100)) : 100,
+        ledger: ledger.map((row) => ({
+            id: row.id,
+            delta: row.delta,
+            kind: row.kind,
+            status: row.status,
+            reason: row.reason ?? null,
+            createdAt: row.createdAt.toISOString(),
+        })),
+        redemptions: redemptions.map((row) => ({
+            id: row.id,
+            couponCode: row.couponCode ?? null,
+            status: row.status,
+            expiresAt: row.expiresAt?.toISOString() ?? null,
+        })),
+        referralCode: referral,
+    };
+}
+export async function applyReferralGuards(em, scope, redemption, input) {
+    const config = await loadOrCreateLoyaltyConfig(em, scope);
+    const referral = config.referralConfig ?? {};
+    if (isSelfReferral({
+        referrerEmail: input.referrerEmail,
+        referredEmail: input.referredEmail,
+        referrerId: redemption.referrerEntityId,
+        referredId: redemption.referredEntityId,
+    })) {
+        redemption.rewardStatus = 'rejected_fraud';
+        redemption.fraudReason = 'self_referral';
+        await em.flush();
+        return redemption;
+    }
+    const minOrder = Number(referral.minOrder ?? 150);
+    const remaining = input.remainingPaid ?? input.paidAmount;
+    if (input.cancelled || !partialReturnKeepsReferral(remaining, minOrder)) {
+        redemption.rewardStatus = 'clawed_back';
+        await em.flush();
+        return redemption;
+    }
+    const holdDays = Number(referral.holdDays ?? 14);
+    redemption.holdUntil = new Date(input.now.getTime() + holdDays * 86400000);
+    redemption.rewardStatus = 'held';
+    await em.flush();
+    return redemption;
+}

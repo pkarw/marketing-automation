@@ -52,6 +52,17 @@ const EXPECTED_ENTITIES = [
   'MarketingCampaignApproval',
   'MarketingApprovalComment',
   'MarketingPredictiveDailySnapshot',
+  'MarketingQuizConfig',
+  'MarketingQuizSession',
+  'MarketingLoyaltyConfig',
+  'MarketingLoyaltyTier',
+  'MarketingLoyaltyReward',
+  'MarketingLoyaltyAccount',
+  'MarketingLoyaltyLedger',
+  'MarketingLoyaltyRedemption',
+  'MarketingGrowthRecommendation',
+  'MarketingFatiguePolicy',
+  'MarketingFatigueDecision',
 ]
 
 test('package.json satisfies create-mercato-module and marketplace metadata contract', () => {

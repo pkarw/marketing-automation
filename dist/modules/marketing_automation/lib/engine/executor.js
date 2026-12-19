@@ -306,6 +306,34 @@ export async function executeRun(run, steps, policy, deps, effects) {
              * A refusal is still DROPPED rather than deferred, and still recorded: the point of a cap is that the
              * customer does not receive this message, and deferring would only move the flood later.
              */
+            if (run.subjectEntityId && effects.evaluateFatigue) {
+                const fatigue = await effects.evaluateFatigue({
+                    subjectEntityId: run.subjectEntityId,
+                    channel: handler.channel,
+                    stepId: step.id,
+                });
+                if (fatigue.action === 'defer' && fatigue.slot) {
+                    return {
+                        kind: 'waiting',
+                        reason: 'fatigue_cap',
+                        resumeAt: fatigue.slot,
+                        nextStepIndex: index,
+                        nextStepId: step.id,
+                        stepLog,
+                        context,
+                    };
+                }
+                if (fatigue.action === 'skip') {
+                    await effects.recordSend({
+                        channel: handler.channel,
+                        status: 'suppressed',
+                        stepId: step.id,
+                        suppressionReason: 'fatigue_cap',
+                    });
+                    stepLog.push(outcome(step, 'skipped', now, `fatigue cap: ${fatigue.reason}`));
+                    continue;
+                }
+            }
             const caps = [];
             const ownCap = preferenceCap(preference);
             if (ownCap)

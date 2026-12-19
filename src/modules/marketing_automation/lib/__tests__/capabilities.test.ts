@@ -29,6 +29,8 @@ const ABSENT = {
   currencies: false,
   audit_logs: false,
   notifications: false,
+  forms: false,
+  wms: false,
 }
 
 beforeEach(() => resetCapabilityCache())

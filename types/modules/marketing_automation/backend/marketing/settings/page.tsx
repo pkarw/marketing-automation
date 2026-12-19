@@ -19,6 +19,7 @@ import { useMarketingMutation } from "../../../components/useMarketingMutation.j
 import { useOrganizationScopeVersion } from "@open-mercato/shared/lib/frontend/useOrganizationScope";
 import { readApiErrorField } from "../../../components/apiError.js";
 import { MarketingSubNav, SETTINGS_TABS } from "../../../components/MarketingSubNav.js";
+import { FatigueGovernancePanel } from "../../../components/FatigueGovernancePanel.js";
 const SETTINGS_PATH = '/api/marketing_automation/settings';
 type Settings = {
     productUrlTemplate: string;
@@ -530,6 +531,8 @@ export default function MarketingSettingsPage() {
           </div>
 
           </div>
+
+          <FatigueGovernancePanel />
 
           {/* Outside the grid: it saves the whole page, so it belongs under both columns rather than in one. */}
           <div>

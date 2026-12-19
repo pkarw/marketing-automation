@@ -23,12 +23,23 @@ const portalPreferences = {
     kind: 'stack' as const,
     priority: 20,
 };
+const portalLoyalty = {
+    widgetId: 'marketing_automation.injection.portal-loyalty',
+    kind: 'stack' as const,
+    priority: 15,
+};
+const portalLoyaltyHistory = {
+    widgetId: 'marketing_automation.injection.portal-loyalty-history',
+    kind: 'stack' as const,
+    priority: 30,
+};
 export const injectionTable: ModuleInjectionTable = {
     'detail:customers.person:tabs': [marketingTab],
     'detail:customers.company:tabs': [marketingTab],
     'detail:customers.deal:tabs': [marketingTab],
     'portal:home:before': [portalBanner],
     'portal:dashboard:before': [portalBanner],
-    'portal:profile:after': [portalPreferences],
+    'portal:dashboard:sections': [portalLoyalty],
+    'portal:profile:after': [portalPreferences, portalLoyaltyHistory],
 };
 export default injectionTable;

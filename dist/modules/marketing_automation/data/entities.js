@@ -7,7 +7,7 @@ var __decorate = (this && this.__decorate) || function (decorators, target, key,
 var __metadata = (this && this.__metadata) || function (k, v) {
     if (typeof Reflect === "object" && typeof Reflect.metadata === "function") return Reflect.metadata(k, v);
 };
-var _a, _b, _c, _d, _e, _f, _g, _h, _j, _k, _l, _m, _o, _p, _q, _r, _s, _t, _u, _v, _w, _x, _y, _z, _0, _1, _2, _3, _4, _5, _6, _7, _8, _9, _10, _11, _12, _13, _14, _15, _16, _17, _18, _19, _20, _21, _22, _23, _24, _25, _26, _27, _28, _29, _30, _31, _32, _33, _34, _35, _36, _37, _38, _39, _40, _41, _42, _43, _44, _45, _46, _47, _48, _49, _50, _51, _52, _53, _54, _55, _56, _57, _58, _59, _60, _61, _62, _63, _64, _65, _66, _67, _68, _69, _70, _71, _72, _73, _74, _75, _76, _77, _78, _79, _80, _81, _82, _83, _84, _85, _86, _87, _88, _89, _90, _91, _92, _93, _94, _95, _96, _97, _98, _99, _100, _101, _102, _103, _104, _105, _106, _107, _108, _109, _110;
+var _a, _b, _c, _d, _e, _f, _g, _h, _j, _k, _l, _m, _o, _p, _q, _r, _s, _t, _u, _v, _w, _x, _y, _z, _0, _1, _2, _3, _4, _5, _6, _7, _8, _9, _10, _11, _12, _13, _14, _15, _16, _17, _18, _19, _20, _21, _22, _23, _24, _25, _26, _27, _28, _29, _30, _31, _32, _33, _34, _35, _36, _37, _38, _39, _40, _41, _42, _43, _44, _45, _46, _47, _48, _49, _50, _51, _52, _53, _54, _55, _56, _57, _58, _59, _60, _61, _62, _63, _64, _65, _66, _67, _68, _69, _70, _71, _72, _73, _74, _75, _76, _77, _78, _79, _80, _81, _82, _83, _84, _85, _86, _87, _88, _89, _90, _91, _92, _93, _94, _95, _96, _97, _98, _99, _100, _101, _102, _103, _104, _105, _106, _107, _108, _109, _110, _111, _112, _113, _114, _115, _116, _117, _118, _119, _120, _121, _122, _123, _124, _125, _126, _127, _128, _129, _130, _131, _132, _133, _134, _135, _136, _137, _138, _139, _140, _141, _142, _143, _144, _145, _146, _147, _148, _149, _150, _151;
 import { OptionalProps } from "@mikro-orm/core";
 import { Entity, Index, PrimaryKey, Property, Unique } from "@mikro-orm/decorators/legacy";
 /**
@@ -1227,8 +1227,28 @@ __decorate([
     __metadata("design:type", Object)
 ], MarketingReferralRedemption.prototype, "convertedAt", void 0);
 __decorate([
+    Property({ name: 'reward_status', type: 'text', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingReferralRedemption.prototype, "rewardStatus", void 0);
+__decorate([
+    Property({ name: 'referred_coupon_code', type: 'text', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingReferralRedemption.prototype, "referredCouponCode", void 0);
+__decorate([
+    Property({ name: 'referrer_coupon_code', type: 'text', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingReferralRedemption.prototype, "referrerCouponCode", void 0);
+__decorate([
+    Property({ name: 'fraud_reason', type: 'text', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingReferralRedemption.prototype, "fraudReason", void 0);
+__decorate([
+    Property({ name: 'hold_until', type: Date, nullable: true }),
+    __metadata("design:type", Object)
+], MarketingReferralRedemption.prototype, "holdUntil", void 0);
+__decorate([
     Property({ name: 'created_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() }),
-    __metadata("design:type", typeof (_34 = typeof Date !== "undefined" && Date) === "function" ? _34 : Object)
+    __metadata("design:type", typeof (_35 = typeof Date !== "undefined" && Date) === "function" ? _35 : Object)
 ], MarketingReferralRedemption.prototype, "createdAt", void 0);
 MarketingReferralRedemption = __decorate([
     Entity({ tableName: 'marketing_referral_redemptions' }),
@@ -1287,11 +1307,11 @@ __decorate([
 ], MarketingSegment.prototype, "reviewedAt", void 0);
 __decorate([
     Property({ name: 'created_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() }),
-    __metadata("design:type", typeof (_37 = typeof Date !== "undefined" && Date) === "function" ? _37 : Object)
+    __metadata("design:type", typeof (_38 = typeof Date !== "undefined" && Date) === "function" ? _38 : Object)
 ], MarketingSegment.prototype, "createdAt", void 0);
 __decorate([
     Property({ name: 'updated_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date(), onUpdate: () => new Date() }),
-    __metadata("design:type", typeof (_38 = typeof Date !== "undefined" && Date) === "function" ? _38 : Object)
+    __metadata("design:type", typeof (_39 = typeof Date !== "undefined" && Date) === "function" ? _39 : Object)
 ], MarketingSegment.prototype, "updatedAt", void 0);
 __decorate([
     Property({ name: 'deleted_at', type: Date, nullable: true }),
@@ -1345,7 +1365,7 @@ __decorate([
 ], MarketingSegmentSnapshot.prototype, "qualifier", void 0);
 __decorate([
     Property({ name: 'taken_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() }),
-    __metadata("design:type", typeof (_40 = typeof Date !== "undefined" && Date) === "function" ? _40 : Object)
+    __metadata("design:type", typeof (_41 = typeof Date !== "undefined" && Date) === "function" ? _41 : Object)
 ], MarketingSegmentSnapshot.prototype, "takenAt", void 0);
 MarketingSegmentSnapshot = __decorate([
     Entity({ tableName: 'marketing_segment_snapshots' }),
@@ -1433,11 +1453,11 @@ __decorate([
 ], MarketingProductWatch.prototype, "notifiedCount", void 0);
 __decorate([
     Property({ name: 'created_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() }),
-    __metadata("design:type", typeof (_43 = typeof Date !== "undefined" && Date) === "function" ? _43 : Object)
+    __metadata("design:type", typeof (_44 = typeof Date !== "undefined" && Date) === "function" ? _44 : Object)
 ], MarketingProductWatch.prototype, "createdAt", void 0);
 __decorate([
     Property({ name: 'updated_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date(), onUpdate: () => new Date() }),
-    __metadata("design:type", typeof (_44 = typeof Date !== "undefined" && Date) === "function" ? _44 : Object)
+    __metadata("design:type", typeof (_45 = typeof Date !== "undefined" && Date) === "function" ? _45 : Object)
 ], MarketingProductWatch.prototype, "updatedAt", void 0);
 __decorate([
     Property({ name: 'deleted_at', type: Date, nullable: true }),
@@ -1497,11 +1517,11 @@ __decorate([
 ], MarketingContactPreference.prototype, "source", void 0);
 __decorate([
     Property({ name: 'created_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() }),
-    __metadata("design:type", typeof (_47 = typeof Date !== "undefined" && Date) === "function" ? _47 : Object)
+    __metadata("design:type", typeof (_48 = typeof Date !== "undefined" && Date) === "function" ? _48 : Object)
 ], MarketingContactPreference.prototype, "createdAt", void 0);
 __decorate([
     Property({ name: 'updated_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date(), onUpdate: () => new Date() }),
-    __metadata("design:type", typeof (_48 = typeof Date !== "undefined" && Date) === "function" ? _48 : Object)
+    __metadata("design:type", typeof (_49 = typeof Date !== "undefined" && Date) === "function" ? _49 : Object)
 ], MarketingContactPreference.prototype, "updatedAt", void 0);
 __decorate([
     Property({ name: 'consent_portal', type: 'text', nullable: true }),
@@ -1560,7 +1580,7 @@ __decorate([
 ], MarketingValueBoundaries.prototype, "tenantId", void 0);
 __decorate([
     Property({ type: 'jsonb' }),
-    __metadata("design:type", typeof (_50 = typeof Record !== "undefined" && Record) === "function" ? _50 : Object)
+    __metadata("design:type", typeof (_51 = typeof Record !== "undefined" && Record) === "function" ? _51 : Object)
 ], MarketingValueBoundaries.prototype, "boundaries", void 0);
 __decorate([
     Property({ name: 'buyer_count', type: 'int', default: 0 }),
@@ -1568,15 +1588,15 @@ __decorate([
 ], MarketingValueBoundaries.prototype, "buyerCount", void 0);
 __decorate([
     Property({ name: 'computed_at', type: Date, defaultRaw: 'now()' }),
-    __metadata("design:type", typeof (_51 = typeof Date !== "undefined" && Date) === "function" ? _51 : Object)
+    __metadata("design:type", typeof (_52 = typeof Date !== "undefined" && Date) === "function" ? _52 : Object)
 ], MarketingValueBoundaries.prototype, "computedAt", void 0);
 __decorate([
     Property({ name: 'created_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() }),
-    __metadata("design:type", typeof (_52 = typeof Date !== "undefined" && Date) === "function" ? _52 : Object)
+    __metadata("design:type", typeof (_53 = typeof Date !== "undefined" && Date) === "function" ? _53 : Object)
 ], MarketingValueBoundaries.prototype, "createdAt", void 0);
 __decorate([
     Property({ name: 'updated_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date(), onUpdate: () => new Date() }),
-    __metadata("design:type", typeof (_53 = typeof Date !== "undefined" && Date) === "function" ? _53 : Object)
+    __metadata("design:type", typeof (_54 = typeof Date !== "undefined" && Date) === "function" ? _54 : Object)
 ], MarketingValueBoundaries.prototype, "updatedAt", void 0);
 MarketingValueBoundaries = __decorate([
     Entity({ tableName: 'marketing_value_boundaries' }),
@@ -1632,11 +1652,11 @@ __decorate([
 ], MarketingScoreRule.prototype, "isEnabled", void 0);
 __decorate([
     Property({ name: 'created_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() }),
-    __metadata("design:type", typeof (_55 = typeof Date !== "undefined" && Date) === "function" ? _55 : Object)
+    __metadata("design:type", typeof (_56 = typeof Date !== "undefined" && Date) === "function" ? _56 : Object)
 ], MarketingScoreRule.prototype, "createdAt", void 0);
 __decorate([
     Property({ name: 'updated_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date(), onUpdate: () => new Date() }),
-    __metadata("design:type", typeof (_56 = typeof Date !== "undefined" && Date) === "function" ? _56 : Object)
+    __metadata("design:type", typeof (_57 = typeof Date !== "undefined" && Date) === "function" ? _57 : Object)
 ], MarketingScoreRule.prototype, "updatedAt", void 0);
 __decorate([
     Property({ name: 'deleted_at', type: Date, nullable: true }),
@@ -1676,7 +1696,7 @@ __decorate([
 ], MarketingSubjectErasure.prototype, "subjectEntityId", void 0);
 __decorate([
     Property({ name: 'erased_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() }),
-    __metadata("design:type", typeof (_58 = typeof Date !== "undefined" && Date) === "function" ? _58 : Object)
+    __metadata("design:type", typeof (_59 = typeof Date !== "undefined" && Date) === "function" ? _59 : Object)
 ], MarketingSubjectErasure.prototype, "erasedAt", void 0);
 MarketingSubjectErasure = __decorate([
     Entity({ tableName: 'marketing_subject_erasures' }),
@@ -1714,11 +1734,11 @@ __decorate([
 ], MarketingEmailIndex.prototype, "subjectEntityId", void 0);
 __decorate([
     Property({ name: 'created_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() }),
-    __metadata("design:type", typeof (_59 = typeof Date !== "undefined" && Date) === "function" ? _59 : Object)
+    __metadata("design:type", typeof (_60 = typeof Date !== "undefined" && Date) === "function" ? _60 : Object)
 ], MarketingEmailIndex.prototype, "createdAt", void 0);
 __decorate([
     Property({ name: 'updated_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date(), onUpdate: () => new Date() }),
-    __metadata("design:type", typeof (_60 = typeof Date !== "undefined" && Date) === "function" ? _60 : Object)
+    __metadata("design:type", typeof (_61 = typeof Date !== "undefined" && Date) === "function" ? _61 : Object)
 ], MarketingEmailIndex.prototype, "updatedAt", void 0);
 MarketingEmailIndex = __decorate([
     Entity({ tableName: 'marketing_email_index' }),
@@ -1746,7 +1766,7 @@ __decorate([
 ], MarketingBrandKit.prototype, "organizationId", void 0);
 __decorate([
     Property({ type: 'jsonb' }),
-    __metadata("design:type", typeof (_61 = typeof Record !== "undefined" && Record) === "function" ? _61 : Object)
+    __metadata("design:type", typeof (_62 = typeof Record !== "undefined" && Record) === "function" ? _62 : Object)
 ], MarketingBrandKit.prototype, "kit", void 0);
 __decorate([
     Property({ name: 'sales_channel_id', type: 'uuid', nullable: true }),
@@ -1754,11 +1774,11 @@ __decorate([
 ], MarketingBrandKit.prototype, "salesChannelId", void 0);
 __decorate([
     Property({ name: 'created_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() }),
-    __metadata("design:type", typeof (_62 = typeof Date !== "undefined" && Date) === "function" ? _62 : Object)
+    __metadata("design:type", typeof (_63 = typeof Date !== "undefined" && Date) === "function" ? _63 : Object)
 ], MarketingBrandKit.prototype, "createdAt", void 0);
 __decorate([
     Property({ name: 'updated_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date(), onUpdate: () => new Date() }),
-    __metadata("design:type", typeof (_63 = typeof Date !== "undefined" && Date) === "function" ? _63 : Object)
+    __metadata("design:type", typeof (_64 = typeof Date !== "undefined" && Date) === "function" ? _64 : Object)
 ], MarketingBrandKit.prototype, "updatedAt", void 0);
 MarketingBrandKit = __decorate([
     Entity({ tableName: 'marketing_brand_kits' }),
@@ -1815,7 +1835,7 @@ __decorate([
 ], MarketingRunWait.prototype, "stepId", void 0);
 __decorate([
     Property({ name: 'timeout_at', type: Date }),
-    __metadata("design:type", typeof (_64 = typeof Date !== "undefined" && Date) === "function" ? _64 : Object)
+    __metadata("design:type", typeof (_65 = typeof Date !== "undefined" && Date) === "function" ? _65 : Object)
 ], MarketingRunWait.prototype, "timeoutAt", void 0);
 __decorate([
     Property({ type: 'text', default: 'waiting' }),
@@ -1823,11 +1843,11 @@ __decorate([
 ], MarketingRunWait.prototype, "status", void 0);
 __decorate([
     Property({ name: 'created_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() }),
-    __metadata("design:type", typeof (_65 = typeof Date !== "undefined" && Date) === "function" ? _65 : Object)
+    __metadata("design:type", typeof (_66 = typeof Date !== "undefined" && Date) === "function" ? _66 : Object)
 ], MarketingRunWait.prototype, "createdAt", void 0);
 __decorate([
     Property({ name: 'updated_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date(), onUpdate: () => new Date() }),
-    __metadata("design:type", typeof (_66 = typeof Date !== "undefined" && Date) === "function" ? _66 : Object)
+    __metadata("design:type", typeof (_67 = typeof Date !== "undefined" && Date) === "function" ? _67 : Object)
 ], MarketingRunWait.prototype, "updatedAt", void 0);
 MarketingRunWait = __decorate([
     Entity({ tableName: 'marketing_run_waits' }),
@@ -1868,7 +1888,7 @@ __decorate([
 ], MarketingEmailTemplate.prototype, "key", void 0);
 __decorate([
     Property({ type: 'jsonb' }),
-    __metadata("design:type", typeof (_67 = typeof Record !== "undefined" && Record) === "function" ? _67 : Object)
+    __metadata("design:type", typeof (_68 = typeof Record !== "undefined" && Record) === "function" ? _68 : Object)
 ], MarketingEmailTemplate.prototype, "document", void 0);
 __decorate([
     Property({ type: 'text', nullable: true }),
@@ -1880,11 +1900,11 @@ __decorate([
 ], MarketingEmailTemplate.prototype, "reviewedAt", void 0);
 __decorate([
     Property({ name: 'created_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() }),
-    __metadata("design:type", typeof (_69 = typeof Date !== "undefined" && Date) === "function" ? _69 : Object)
+    __metadata("design:type", typeof (_70 = typeof Date !== "undefined" && Date) === "function" ? _70 : Object)
 ], MarketingEmailTemplate.prototype, "createdAt", void 0);
 __decorate([
     Property({ name: 'updated_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date(), onUpdate: () => new Date() }),
-    __metadata("design:type", typeof (_70 = typeof Date !== "undefined" && Date) === "function" ? _70 : Object)
+    __metadata("design:type", typeof (_71 = typeof Date !== "undefined" && Date) === "function" ? _71 : Object)
 ], MarketingEmailTemplate.prototype, "updatedAt", void 0);
 __decorate([
     Property({ name: 'deleted_at', type: Date, nullable: true }),
@@ -1935,11 +1955,11 @@ __decorate([
 ], MarketingStaticList.prototype, "origin", void 0);
 __decorate([
     Property({ name: 'created_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() }),
-    __metadata("design:type", typeof (_72 = typeof Date !== "undefined" && Date) === "function" ? _72 : Object)
+    __metadata("design:type", typeof (_73 = typeof Date !== "undefined" && Date) === "function" ? _73 : Object)
 ], MarketingStaticList.prototype, "createdAt", void 0);
 __decorate([
     Property({ name: 'updated_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date(), onUpdate: () => new Date() }),
-    __metadata("design:type", typeof (_73 = typeof Date !== "undefined" && Date) === "function" ? _73 : Object)
+    __metadata("design:type", typeof (_74 = typeof Date !== "undefined" && Date) === "function" ? _74 : Object)
 ], MarketingStaticList.prototype, "updatedAt", void 0);
 __decorate([
     Property({ name: 'deleted_at', type: Date, nullable: true }),
@@ -1990,7 +2010,7 @@ __decorate([
 ], MarketingStaticListMember.prototype, "consentSource", void 0);
 __decorate([
     Property({ name: 'added_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() }),
-    __metadata("design:type", typeof (_75 = typeof Date !== "undefined" && Date) === "function" ? _75 : Object)
+    __metadata("design:type", typeof (_76 = typeof Date !== "undefined" && Date) === "function" ? _76 : Object)
 ], MarketingStaticListMember.prototype, "addedAt", void 0);
 MarketingStaticListMember = __decorate([
     Entity({ tableName: 'marketing_static_list_members' }),
@@ -2083,11 +2103,11 @@ __decorate([
 ], MarketingForm.prototype, "salesChannelId", void 0);
 __decorate([
     Property({ name: 'created_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() }),
-    __metadata("design:type", typeof (_78 = typeof Date !== "undefined" && Date) === "function" ? _78 : Object)
+    __metadata("design:type", typeof (_79 = typeof Date !== "undefined" && Date) === "function" ? _79 : Object)
 ], MarketingForm.prototype, "createdAt", void 0);
 __decorate([
     Property({ name: 'updated_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date(), onUpdate: () => new Date() }),
-    __metadata("design:type", typeof (_79 = typeof Date !== "undefined" && Date) === "function" ? _79 : Object)
+    __metadata("design:type", typeof (_80 = typeof Date !== "undefined" && Date) === "function" ? _80 : Object)
 ], MarketingForm.prototype, "updatedAt", void 0);
 MarketingForm = __decorate([
     Entity({ tableName: 'marketing_forms' }),
@@ -2127,7 +2147,7 @@ __decorate([
 ], MarketingFormSubmission.prototype, "normalizedEmailHash", void 0);
 __decorate([
     Property({ type: 'jsonb' }),
-    __metadata("design:type", typeof (_80 = typeof Record !== "undefined" && Record) === "function" ? _80 : Object)
+    __metadata("design:type", typeof (_81 = typeof Record !== "undefined" && Record) === "function" ? _81 : Object)
 ], MarketingFormSubmission.prototype, "payload", void 0);
 __decorate([
     Property({ type: 'text', default: 'pending_doi' }),
@@ -2147,7 +2167,7 @@ __decorate([
 ], MarketingFormSubmission.prototype, "userAgent", void 0);
 __decorate([
     Property({ name: 'submitted_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() }),
-    __metadata("design:type", typeof (_81 = typeof Date !== "undefined" && Date) === "function" ? _81 : Object)
+    __metadata("design:type", typeof (_82 = typeof Date !== "undefined" && Date) === "function" ? _82 : Object)
 ], MarketingFormSubmission.prototype, "submittedAt", void 0);
 __decorate([
     Property({ name: 'confirmed_at', type: Date, nullable: true }),
@@ -2186,7 +2206,7 @@ __decorate([
 ], MarketingDoiToken.prototype, "email", void 0);
 __decorate([
     Property({ name: 'expires_at', type: Date }),
-    __metadata("design:type", typeof (_83 = typeof Date !== "undefined" && Date) === "function" ? _83 : Object)
+    __metadata("design:type", typeof (_84 = typeof Date !== "undefined" && Date) === "function" ? _84 : Object)
 ], MarketingDoiToken.prototype, "expiresAt", void 0);
 __decorate([
     Property({ name: 'consumed_at', type: Date, nullable: true }),
@@ -2194,7 +2214,7 @@ __decorate([
 ], MarketingDoiToken.prototype, "consumedAt", void 0);
 __decorate([
     Property({ name: 'created_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() }),
-    __metadata("design:type", typeof (_85 = typeof Date !== "undefined" && Date) === "function" ? _85 : Object)
+    __metadata("design:type", typeof (_86 = typeof Date !== "undefined" && Date) === "function" ? _86 : Object)
 ], MarketingDoiToken.prototype, "createdAt", void 0);
 MarketingDoiToken = __decorate([
     Entity({ tableName: 'marketing_doi_tokens' }),
@@ -2229,7 +2249,7 @@ __decorate([
 ], MarketingEmailSuppression.prototype, "source", void 0);
 __decorate([
     Property({ name: 'created_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() }),
-    __metadata("design:type", typeof (_86 = typeof Date !== "undefined" && Date) === "function" ? _86 : Object)
+    __metadata("design:type", typeof (_87 = typeof Date !== "undefined" && Date) === "function" ? _87 : Object)
 ], MarketingEmailSuppression.prototype, "createdAt", void 0);
 MarketingEmailSuppression = __decorate([
     Entity({ tableName: 'marketing_email_suppressions' }),
@@ -2264,7 +2284,7 @@ __decorate([
 ], MarketingEspEvent.prototype, "kind", void 0);
 __decorate([
     Property({ name: 'created_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() }),
-    __metadata("design:type", typeof (_87 = typeof Date !== "undefined" && Date) === "function" ? _87 : Object)
+    __metadata("design:type", typeof (_88 = typeof Date !== "undefined" && Date) === "function" ? _88 : Object)
 ], MarketingEspEvent.prototype, "createdAt", void 0);
 MarketingEspEvent = __decorate([
     Entity({ tableName: 'marketing_esp_events' }),
@@ -2299,7 +2319,7 @@ __decorate([
 ], MarketingRfmSnapshot.prototype, "currentGroup", void 0);
 __decorate([
     Property({ name: 'changed_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() }),
-    __metadata("design:type", typeof (_88 = typeof Date !== "undefined" && Date) === "function" ? _88 : Object)
+    __metadata("design:type", typeof (_89 = typeof Date !== "undefined" && Date) === "function" ? _89 : Object)
 ], MarketingRfmSnapshot.prototype, "changedAt", void 0);
 MarketingRfmSnapshot = __decorate([
     Entity({ tableName: 'marketing_rfm_snapshots' }),
@@ -2358,7 +2378,7 @@ __decorate([
 ], MarketingSalesReplyPause.prototype, "messageUrl", void 0);
 __decorate([
     Property({ name: 'paused_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() }),
-    __metadata("design:type", typeof (_89 = typeof Date !== "undefined" && Date) === "function" ? _89 : Object)
+    __metadata("design:type", typeof (_90 = typeof Date !== "undefined" && Date) === "function" ? _90 : Object)
 ], MarketingSalesReplyPause.prototype, "pausedAt", void 0);
 __decorate([
     Property({ name: 'resume_at', type: Date, nullable: true }),
@@ -2438,7 +2458,7 @@ __decorate([
 ], MarketingIssuedCoupon.prototype, "currencyCode", void 0);
 __decorate([
     Property({ name: 'created_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() }),
-    __metadata("design:type", typeof (_94 = typeof Date !== "undefined" && Date) === "function" ? _94 : Object)
+    __metadata("design:type", typeof (_95 = typeof Date !== "undefined" && Date) === "function" ? _95 : Object)
 ], MarketingIssuedCoupon.prototype, "createdAt", void 0);
 MarketingIssuedCoupon = __decorate([
     Entity({ tableName: 'marketing_issued_coupons' }),
@@ -2530,7 +2550,7 @@ __decorate([
 ], MarketingPortalMessage.prototype, "dismissedAt", void 0);
 __decorate([
     Property({ name: 'created_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() }),
-    __metadata("design:type", typeof (_98 = typeof Date !== "undefined" && Date) === "function" ? _98 : Object)
+    __metadata("design:type", typeof (_99 = typeof Date !== "undefined" && Date) === "function" ? _99 : Object)
 ], MarketingPortalMessage.prototype, "createdAt", void 0);
 MarketingPortalMessage = __decorate([
     Entity({ tableName: 'marketing_portal_messages' }),
@@ -2568,7 +2588,7 @@ __decorate([
 ], MarketingStaffPushThrottle.prototype, "count", void 0);
 __decorate([
     Property({ name: 'sent_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() }),
-    __metadata("design:type", typeof (_99 = typeof Date !== "undefined" && Date) === "function" ? _99 : Object)
+    __metadata("design:type", typeof (_100 = typeof Date !== "undefined" && Date) === "function" ? _100 : Object)
 ], MarketingStaffPushThrottle.prototype, "sentAt", void 0);
 MarketingStaffPushThrottle = __decorate([
     Entity({ tableName: 'marketing_staff_push_throttles' }),
@@ -2635,11 +2655,11 @@ __decorate([
 ], MarketingHoldoutGroup.prototype, "createdBy", void 0);
 __decorate([
     Property({ name: 'created_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() }),
-    __metadata("design:type", typeof (_102 = typeof Date !== "undefined" && Date) === "function" ? _102 : Object)
+    __metadata("design:type", typeof (_103 = typeof Date !== "undefined" && Date) === "function" ? _103 : Object)
 ], MarketingHoldoutGroup.prototype, "createdAt", void 0);
 __decorate([
     Property({ name: 'updated_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date(), onUpdate: () => new Date() }),
-    __metadata("design:type", typeof (_103 = typeof Date !== "undefined" && Date) === "function" ? _103 : Object)
+    __metadata("design:type", typeof (_104 = typeof Date !== "undefined" && Date) === "function" ? _104 : Object)
 ], MarketingHoldoutGroup.prototype, "updatedAt", void 0);
 MarketingHoldoutGroup = __decorate([
     Entity({ tableName: 'marketing_holdout_groups' }),
@@ -2674,7 +2694,7 @@ __decorate([
 ], MarketingHoldoutAssignment.prototype, "bucket", void 0);
 __decorate([
     Property({ name: 'assigned_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() }),
-    __metadata("design:type", typeof (_104 = typeof Date !== "undefined" && Date) === "function" ? _104 : Object)
+    __metadata("design:type", typeof (_105 = typeof Date !== "undefined" && Date) === "function" ? _105 : Object)
 ], MarketingHoldoutAssignment.prototype, "assignedAt", void 0);
 MarketingHoldoutAssignment = __decorate([
     Entity({ tableName: 'marketing_holdout_assignments' }),
@@ -2722,7 +2742,7 @@ __decorate([
 ], MarketingCampaignApproval.prototype, "submittedBy", void 0);
 __decorate([
     Property({ name: 'submitted_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() }),
-    __metadata("design:type", typeof (_105 = typeof Date !== "undefined" && Date) === "function" ? _105 : Object)
+    __metadata("design:type", typeof (_106 = typeof Date !== "undefined" && Date) === "function" ? _106 : Object)
 ], MarketingCampaignApproval.prototype, "submittedAt", void 0);
 __decorate([
     Property({ name: 'reviewed_by', type: 'uuid', nullable: true }),
@@ -2734,7 +2754,7 @@ __decorate([
 ], MarketingCampaignApproval.prototype, "reviewedAt", void 0);
 __decorate([
     Property({ name: 'guardrails_snapshot_json', type: 'jsonb' }),
-    __metadata("design:type", typeof (_107 = typeof Record !== "undefined" && Record) === "function" ? _107 : Object)
+    __metadata("design:type", typeof (_108 = typeof Record !== "undefined" && Record) === "function" ? _108 : Object)
 ], MarketingCampaignApproval.prototype, "guardrailsSnapshotJson", void 0);
 __decorate([
     Property({ name: 'workflow_task_id', type: 'uuid', nullable: true }),
@@ -2778,7 +2798,7 @@ __decorate([
 ], MarketingApprovalComment.prototype, "body", void 0);
 __decorate([
     Property({ name: 'created_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() }),
-    __metadata("design:type", typeof (_108 = typeof Date !== "undefined" && Date) === "function" ? _108 : Object)
+    __metadata("design:type", typeof (_109 = typeof Date !== "undefined" && Date) === "function" ? _109 : Object)
 ], MarketingApprovalComment.prototype, "createdAt", void 0);
 MarketingApprovalComment = __decorate([
     Entity({ tableName: 'marketing_approval_comments' }),
@@ -2805,14 +2825,792 @@ __decorate([
 ], MarketingPredictiveDailySnapshot.prototype, "day", void 0);
 __decorate([
     Property({ type: 'jsonb' }),
-    __metadata("design:type", typeof (_109 = typeof Record !== "undefined" && Record) === "function" ? _109 : Object)
+    __metadata("design:type", typeof (_110 = typeof Record !== "undefined" && Record) === "function" ? _110 : Object)
 ], MarketingPredictiveDailySnapshot.prototype, "payload", void 0);
 __decorate([
     Property({ name: 'computed_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() }),
-    __metadata("design:type", typeof (_110 = typeof Date !== "undefined" && Date) === "function" ? _110 : Object)
+    __metadata("design:type", typeof (_111 = typeof Date !== "undefined" && Date) === "function" ? _111 : Object)
 ], MarketingPredictiveDailySnapshot.prototype, "computedAt", void 0);
 MarketingPredictiveDailySnapshot = __decorate([
     Entity({ tableName: 'marketing_predictive_daily_snapshots' }),
     Unique({ name: 'marketing_predictive_daily_snapshots_uq', properties: ['tenantId', 'organizationId', 'day'] })
 ], MarketingPredictiveDailySnapshot);
 export { MarketingPredictiveDailySnapshot };
+let MarketingQuizConfig = class MarketingQuizConfig {
+    constructor() {
+        this.templateKey = 'blank';
+        this.presentation = 'inline';
+        this.status = 'draft';
+        this.captureMode = 'required';
+        this.crmEntity = 'customers:person';
+        this.overwritePolicy = 'fill_empty';
+        this.fieldMappings = [];
+        this.recommendationRules = [];
+        this.displayConfig = {};
+        this.couponConfig = {};
+    }
+};
+__decorate([
+    PrimaryKey({ type: 'uuid', defaultRaw: 'gen_random_uuid()' }),
+    __metadata("design:type", String)
+], MarketingQuizConfig.prototype, "id", void 0);
+__decorate([
+    Property({ name: 'tenant_id', type: 'uuid' }),
+    __metadata("design:type", String)
+], MarketingQuizConfig.prototype, "tenantId", void 0);
+__decorate([
+    Property({ name: 'organization_id', type: 'uuid' }),
+    __metadata("design:type", String)
+], MarketingQuizConfig.prototype, "organizationId", void 0);
+__decorate([
+    Property({ name: 'sales_channel_id', type: 'uuid', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingQuizConfig.prototype, "salesChannelId", void 0);
+__decorate([
+    Property({ name: 'form_id', type: 'uuid', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingQuizConfig.prototype, "formId", void 0);
+__decorate([
+    Property({ type: 'text' }),
+    __metadata("design:type", String)
+], MarketingQuizConfig.prototype, "slug", void 0);
+__decorate([
+    Property({ type: 'text' }),
+    __metadata("design:type", String)
+], MarketingQuizConfig.prototype, "title", void 0);
+__decorate([
+    Property({ name: 'template_key', type: 'text', default: 'blank' }),
+    __metadata("design:type", String)
+], MarketingQuizConfig.prototype, "templateKey", void 0);
+__decorate([
+    Property({ type: 'text', default: 'inline' }),
+    __metadata("design:type", String)
+], MarketingQuizConfig.prototype, "presentation", void 0);
+__decorate([
+    Property({ type: 'text', default: 'draft' }),
+    __metadata("design:type", String)
+], MarketingQuizConfig.prototype, "status", void 0);
+__decorate([
+    Property({ name: 'capture_mode', type: 'text', default: 'required' }),
+    __metadata("design:type", String)
+], MarketingQuizConfig.prototype, "captureMode", void 0);
+__decorate([
+    Property({ name: 'crm_entity', type: 'text', default: 'customers:person' }),
+    __metadata("design:type", String)
+], MarketingQuizConfig.prototype, "crmEntity", void 0);
+__decorate([
+    Property({ name: 'overwrite_policy', type: 'text', default: 'fill_empty' }),
+    __metadata("design:type", String)
+], MarketingQuizConfig.prototype, "overwritePolicy", void 0);
+__decorate([
+    Property({ name: 'field_mappings', type: 'jsonb' }),
+    __metadata("design:type", typeof (_112 = typeof Array !== "undefined" && Array) === "function" ? _112 : Object)
+], MarketingQuizConfig.prototype, "fieldMappings", void 0);
+__decorate([
+    Property({ name: 'recommendation_rules', type: 'jsonb' }),
+    __metadata("design:type", typeof (_113 = typeof Array !== "undefined" && Array) === "function" ? _113 : Object)
+], MarketingQuizConfig.prototype, "recommendationRules", void 0);
+__decorate([
+    Property({ name: 'display_config', type: 'jsonb' }),
+    __metadata("design:type", typeof (_114 = typeof Record !== "undefined" && Record) === "function" ? _114 : Object)
+], MarketingQuizConfig.prototype, "displayConfig", void 0);
+__decorate([
+    Property({ name: 'coupon_config', type: 'jsonb' }),
+    __metadata("design:type", typeof (_115 = typeof Record !== "undefined" && Record) === "function" ? _115 : Object)
+], MarketingQuizConfig.prototype, "couponConfig", void 0);
+__decorate([
+    Property({ name: 'journey_id', type: 'uuid', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingQuizConfig.prototype, "journeyId", void 0);
+__decorate([
+    Property({ type: 'text', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingQuizConfig.prototype, "origin", void 0);
+__decorate([
+    Property({ name: 'reviewed_at', type: Date, nullable: true }),
+    __metadata("design:type", Object)
+], MarketingQuizConfig.prototype, "reviewedAt", void 0);
+__decorate([
+    Property({ name: 'created_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() }),
+    __metadata("design:type", typeof (_117 = typeof Date !== "undefined" && Date) === "function" ? _117 : Object)
+], MarketingQuizConfig.prototype, "createdAt", void 0);
+__decorate([
+    Property({ name: 'updated_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date(), onUpdate: () => new Date() }),
+    __metadata("design:type", typeof (_118 = typeof Date !== "undefined" && Date) === "function" ? _118 : Object)
+], MarketingQuizConfig.prototype, "updatedAt", void 0);
+MarketingQuizConfig = __decorate([
+    Entity({ tableName: 'marketing_quiz_configs' }),
+    Unique({ name: 'marketing_quiz_configs_slug_uq', properties: ['tenantId', 'organizationId', 'slug'] }),
+    Index({ name: 'marketing_quiz_configs_scope_idx', properties: ['tenantId', 'organizationId', 'status'] })
+], MarketingQuizConfig);
+export { MarketingQuizConfig };
+let MarketingQuizSession = class MarketingQuizSession {
+    constructor() {
+        this.answers = {};
+        this.result = {};
+        this.anonymous = true;
+        this.consentRecorded = false;
+    }
+};
+__decorate([
+    PrimaryKey({ type: 'uuid', defaultRaw: 'gen_random_uuid()' }),
+    __metadata("design:type", String)
+], MarketingQuizSession.prototype, "id", void 0);
+__decorate([
+    Property({ name: 'tenant_id', type: 'uuid' }),
+    __metadata("design:type", String)
+], MarketingQuizSession.prototype, "tenantId", void 0);
+__decorate([
+    Property({ name: 'organization_id', type: 'uuid' }),
+    __metadata("design:type", String)
+], MarketingQuizSession.prototype, "organizationId", void 0);
+__decorate([
+    Property({ name: 'quiz_id', type: 'uuid' }),
+    __metadata("design:type", String)
+], MarketingQuizSession.prototype, "quizId", void 0);
+__decorate([
+    Property({ name: 'subject_entity_id', type: 'uuid', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingQuizSession.prototype, "subjectEntityId", void 0);
+__decorate([
+    Property({ type: 'text', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingQuizSession.prototype, "email", void 0);
+__decorate([
+    Property({ name: 'normalized_email_hash', type: 'text', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingQuizSession.prototype, "normalizedEmailHash", void 0);
+__decorate([
+    Property({ type: 'jsonb' }),
+    __metadata("design:type", typeof (_119 = typeof Record !== "undefined" && Record) === "function" ? _119 : Object)
+], MarketingQuizSession.prototype, "answers", void 0);
+__decorate([
+    Property({ type: 'jsonb' }),
+    __metadata("design:type", typeof (_120 = typeof Record !== "undefined" && Record) === "function" ? _120 : Object)
+], MarketingQuizSession.prototype, "result", void 0);
+__decorate([
+    Property({ type: 'boolean', default: true }),
+    __metadata("design:type", Boolean)
+], MarketingQuizSession.prototype, "anonymous", void 0);
+__decorate([
+    Property({ name: 'consent_recorded', type: 'boolean', default: false }),
+    __metadata("design:type", Boolean)
+], MarketingQuizSession.prototype, "consentRecorded", void 0);
+__decorate([
+    Property({ name: 'completed_at', type: Date, nullable: true }),
+    __metadata("design:type", Object)
+], MarketingQuizSession.prototype, "completedAt", void 0);
+__decorate([
+    Property({ name: 'created_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() }),
+    __metadata("design:type", typeof (_122 = typeof Date !== "undefined" && Date) === "function" ? _122 : Object)
+], MarketingQuizSession.prototype, "createdAt", void 0);
+__decorate([
+    Property({ name: 'updated_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date(), onUpdate: () => new Date() }),
+    __metadata("design:type", typeof (_123 = typeof Date !== "undefined" && Date) === "function" ? _123 : Object)
+], MarketingQuizSession.prototype, "updatedAt", void 0);
+MarketingQuizSession = __decorate([
+    Entity({ tableName: 'marketing_quiz_sessions' }),
+    Index({ name: 'marketing_quiz_sessions_quiz_idx', properties: ['tenantId', 'organizationId', 'quizId', 'createdAt'] }),
+    Index({ name: 'marketing_quiz_sessions_subject_idx', properties: ['tenantId', 'organizationId', 'subjectEntityId'] })
+], MarketingQuizSession);
+export { MarketingQuizSession };
+let MarketingLoyaltyConfig = class MarketingLoyaltyConfig {
+    constructor() {
+        this.status = 'draft';
+        this.currencyNames = {};
+        this.earnRules = [];
+        this.gracePeriodDays = 30;
+        this.protectManualTiers = true;
+        this.qualification = 'spend';
+        this.qualificationWindowMonths = 12;
+        this.referralConfig = {};
+    }
+};
+__decorate([
+    PrimaryKey({ type: 'uuid', defaultRaw: 'gen_random_uuid()' }),
+    __metadata("design:type", String)
+], MarketingLoyaltyConfig.prototype, "id", void 0);
+__decorate([
+    Property({ name: 'tenant_id', type: 'uuid' }),
+    __metadata("design:type", String)
+], MarketingLoyaltyConfig.prototype, "tenantId", void 0);
+__decorate([
+    Property({ name: 'organization_id', type: 'uuid' }),
+    __metadata("design:type", String)
+], MarketingLoyaltyConfig.prototype, "organizationId", void 0);
+__decorate([
+    Property({ name: 'sales_channel_id', type: 'uuid', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingLoyaltyConfig.prototype, "salesChannelId", void 0);
+__decorate([
+    Property({ type: 'text', default: 'draft' }),
+    __metadata("design:type", String)
+], MarketingLoyaltyConfig.prototype, "status", void 0);
+__decorate([
+    Property({ name: 'currency_names', type: 'jsonb' }),
+    __metadata("design:type", typeof (_124 = typeof Record !== "undefined" && Record) === "function" ? _124 : Object)
+], MarketingLoyaltyConfig.prototype, "currencyNames", void 0);
+__decorate([
+    Property({ name: 'earn_rules', type: 'jsonb' }),
+    __metadata("design:type", typeof (_125 = typeof Array !== "undefined" && Array) === "function" ? _125 : Object)
+], MarketingLoyaltyConfig.prototype, "earnRules", void 0);
+__decorate([
+    Property({ name: 'expiry_months', type: 'int', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingLoyaltyConfig.prototype, "expiryMonths", void 0);
+__decorate([
+    Property({ name: 'remind_days_before_expiry', type: 'int', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingLoyaltyConfig.prototype, "remindDaysBeforeExpiry", void 0);
+__decorate([
+    Property({ name: 'grace_period_days', type: 'int', default: 30 }),
+    __metadata("design:type", Number)
+], MarketingLoyaltyConfig.prototype, "gracePeriodDays", void 0);
+__decorate([
+    Property({ name: 'protect_manual_tiers', type: 'boolean', default: true }),
+    __metadata("design:type", Boolean)
+], MarketingLoyaltyConfig.prototype, "protectManualTiers", void 0);
+__decorate([
+    Property({ type: 'text', default: 'spend' }),
+    __metadata("design:type", String)
+], MarketingLoyaltyConfig.prototype, "qualification", void 0);
+__decorate([
+    Property({ name: 'qualification_window_months', type: 'int', default: 12 }),
+    __metadata("design:type", Number)
+], MarketingLoyaltyConfig.prototype, "qualificationWindowMonths", void 0);
+__decorate([
+    Property({ name: 'referral_config', type: 'jsonb' }),
+    __metadata("design:type", typeof (_126 = typeof Record !== "undefined" && Record) === "function" ? _126 : Object)
+], MarketingLoyaltyConfig.prototype, "referralConfig", void 0);
+__decorate([
+    Property({ name: 'created_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() }),
+    __metadata("design:type", typeof (_127 = typeof Date !== "undefined" && Date) === "function" ? _127 : Object)
+], MarketingLoyaltyConfig.prototype, "createdAt", void 0);
+__decorate([
+    Property({ name: 'updated_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date(), onUpdate: () => new Date() }),
+    __metadata("design:type", typeof (_128 = typeof Date !== "undefined" && Date) === "function" ? _128 : Object)
+], MarketingLoyaltyConfig.prototype, "updatedAt", void 0);
+MarketingLoyaltyConfig = __decorate([
+    Entity({ tableName: 'marketing_loyalty_configs' })
+], MarketingLoyaltyConfig);
+export { MarketingLoyaltyConfig };
+let MarketingLoyaltyTier = class MarketingLoyaltyTier {
+    constructor() {
+        this.threshold = '0';
+        this.pointsMultiplier = '1';
+        this.sortOrder = 0;
+    }
+};
+__decorate([
+    PrimaryKey({ type: 'uuid', defaultRaw: 'gen_random_uuid()' }),
+    __metadata("design:type", String)
+], MarketingLoyaltyTier.prototype, "id", void 0);
+__decorate([
+    Property({ name: 'tenant_id', type: 'uuid' }),
+    __metadata("design:type", String)
+], MarketingLoyaltyTier.prototype, "tenantId", void 0);
+__decorate([
+    Property({ name: 'organization_id', type: 'uuid' }),
+    __metadata("design:type", String)
+], MarketingLoyaltyTier.prototype, "organizationId", void 0);
+__decorate([
+    Property({ name: 'config_id', type: 'uuid' }),
+    __metadata("design:type", String)
+], MarketingLoyaltyTier.prototype, "configId", void 0);
+__decorate([
+    Property({ type: 'text' }),
+    __metadata("design:type", String)
+], MarketingLoyaltyTier.prototype, "key", void 0);
+__decorate([
+    Property({ type: 'text' }),
+    __metadata("design:type", String)
+], MarketingLoyaltyTier.prototype, "name", void 0);
+__decorate([
+    Property({ type: 'decimal', default: 0 }),
+    __metadata("design:type", String)
+], MarketingLoyaltyTier.prototype, "threshold", void 0);
+__decorate([
+    Property({ name: 'points_multiplier', type: 'decimal', default: 1 }),
+    __metadata("design:type", String)
+], MarketingLoyaltyTier.prototype, "pointsMultiplier", void 0);
+__decorate([
+    Property({ name: 'customer_group_id', type: 'uuid', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingLoyaltyTier.prototype, "customerGroupId", void 0);
+__decorate([
+    Property({ name: 'sort_order', type: 'int', default: 0 }),
+    __metadata("design:type", Number)
+], MarketingLoyaltyTier.prototype, "sortOrder", void 0);
+__decorate([
+    Property({ name: 'created_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() }),
+    __metadata("design:type", typeof (_129 = typeof Date !== "undefined" && Date) === "function" ? _129 : Object)
+], MarketingLoyaltyTier.prototype, "createdAt", void 0);
+__decorate([
+    Property({ name: 'updated_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date(), onUpdate: () => new Date() }),
+    __metadata("design:type", typeof (_130 = typeof Date !== "undefined" && Date) === "function" ? _130 : Object)
+], MarketingLoyaltyTier.prototype, "updatedAt", void 0);
+MarketingLoyaltyTier = __decorate([
+    Entity({ tableName: 'marketing_loyalty_tiers' }),
+    Unique({ name: 'marketing_loyalty_tiers_key_uq', properties: ['tenantId', 'organizationId', 'configId', 'key'] })
+], MarketingLoyaltyTier);
+export { MarketingLoyaltyTier };
+let MarketingLoyaltyReward = class MarketingLoyaltyReward {
+    constructor() {
+        this.validityDays = 30;
+        this.status = 'active';
+    }
+};
+__decorate([
+    PrimaryKey({ type: 'uuid', defaultRaw: 'gen_random_uuid()' }),
+    __metadata("design:type", String)
+], MarketingLoyaltyReward.prototype, "id", void 0);
+__decorate([
+    Property({ name: 'tenant_id', type: 'uuid' }),
+    __metadata("design:type", String)
+], MarketingLoyaltyReward.prototype, "tenantId", void 0);
+__decorate([
+    Property({ name: 'organization_id', type: 'uuid' }),
+    __metadata("design:type", String)
+], MarketingLoyaltyReward.prototype, "organizationId", void 0);
+__decorate([
+    Property({ name: 'config_id', type: 'uuid' }),
+    __metadata("design:type", String)
+], MarketingLoyaltyReward.prototype, "configId", void 0);
+__decorate([
+    Property({ type: 'text' }),
+    __metadata("design:type", String)
+], MarketingLoyaltyReward.prototype, "name", void 0);
+__decorate([
+    Property({ name: 'points_cost', type: 'int' }),
+    __metadata("design:type", Number)
+], MarketingLoyaltyReward.prototype, "pointsCost", void 0);
+__decorate([
+    Property({ name: 'promotion_id', type: 'uuid', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingLoyaltyReward.prototype, "promotionId", void 0);
+__decorate([
+    Property({ name: 'validity_days', type: 'int', default: 30 }),
+    __metadata("design:type", Number)
+], MarketingLoyaltyReward.prototype, "validityDays", void 0);
+__decorate([
+    Property({ type: 'text', default: 'active' }),
+    __metadata("design:type", String)
+], MarketingLoyaltyReward.prototype, "status", void 0);
+__decorate([
+    Property({ name: 'created_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() }),
+    __metadata("design:type", typeof (_131 = typeof Date !== "undefined" && Date) === "function" ? _131 : Object)
+], MarketingLoyaltyReward.prototype, "createdAt", void 0);
+__decorate([
+    Property({ name: 'updated_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date(), onUpdate: () => new Date() }),
+    __metadata("design:type", typeof (_132 = typeof Date !== "undefined" && Date) === "function" ? _132 : Object)
+], MarketingLoyaltyReward.prototype, "updatedAt", void 0);
+MarketingLoyaltyReward = __decorate([
+    Entity({ tableName: 'marketing_loyalty_rewards' }),
+    Index({ name: 'marketing_loyalty_rewards_config_idx', properties: ['tenantId', 'organizationId', 'configId', 'status'] })
+], MarketingLoyaltyReward);
+export { MarketingLoyaltyReward };
+let MarketingLoyaltyAccount = class MarketingLoyaltyAccount {
+    constructor() {
+        this.availablePoints = 0;
+        this.pendingPoints = 0;
+        this.lifetimePoints = 0;
+        this.tierKey = 'bronze';
+        this.tierLockedManual = false;
+        this.qualifyingSpend = '0';
+    }
+};
+__decorate([
+    PrimaryKey({ type: 'uuid', defaultRaw: 'gen_random_uuid()' }),
+    __metadata("design:type", String)
+], MarketingLoyaltyAccount.prototype, "id", void 0);
+__decorate([
+    Property({ name: 'tenant_id', type: 'uuid' }),
+    __metadata("design:type", String)
+], MarketingLoyaltyAccount.prototype, "tenantId", void 0);
+__decorate([
+    Property({ name: 'organization_id', type: 'uuid' }),
+    __metadata("design:type", String)
+], MarketingLoyaltyAccount.prototype, "organizationId", void 0);
+__decorate([
+    Property({ name: 'subject_entity_id', type: 'uuid' }),
+    __metadata("design:type", String)
+], MarketingLoyaltyAccount.prototype, "subjectEntityId", void 0);
+__decorate([
+    Property({ name: 'available_points', type: 'int', default: 0 }),
+    __metadata("design:type", Number)
+], MarketingLoyaltyAccount.prototype, "availablePoints", void 0);
+__decorate([
+    Property({ name: 'pending_points', type: 'int', default: 0 }),
+    __metadata("design:type", Number)
+], MarketingLoyaltyAccount.prototype, "pendingPoints", void 0);
+__decorate([
+    Property({ name: 'lifetime_points', type: 'int', default: 0 }),
+    __metadata("design:type", Number)
+], MarketingLoyaltyAccount.prototype, "lifetimePoints", void 0);
+__decorate([
+    Property({ name: 'tier_key', type: 'text', default: 'bronze' }),
+    __metadata("design:type", String)
+], MarketingLoyaltyAccount.prototype, "tierKey", void 0);
+__decorate([
+    Property({ name: 'tier_locked_manual', type: 'boolean', default: false }),
+    __metadata("design:type", Boolean)
+], MarketingLoyaltyAccount.prototype, "tierLockedManual", void 0);
+__decorate([
+    Property({ name: 'tier_at_risk_until', type: Date, nullable: true }),
+    __metadata("design:type", Object)
+], MarketingLoyaltyAccount.prototype, "tierAtRiskUntil", void 0);
+__decorate([
+    Property({ name: 'qualifying_spend', type: 'decimal', default: 0 }),
+    __metadata("design:type", String)
+], MarketingLoyaltyAccount.prototype, "qualifyingSpend", void 0);
+__decorate([
+    Property({ name: 'created_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() }),
+    __metadata("design:type", typeof (_134 = typeof Date !== "undefined" && Date) === "function" ? _134 : Object)
+], MarketingLoyaltyAccount.prototype, "createdAt", void 0);
+__decorate([
+    Property({ name: 'updated_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date(), onUpdate: () => new Date() }),
+    __metadata("design:type", typeof (_135 = typeof Date !== "undefined" && Date) === "function" ? _135 : Object)
+], MarketingLoyaltyAccount.prototype, "updatedAt", void 0);
+MarketingLoyaltyAccount = __decorate([
+    Entity({ tableName: 'marketing_loyalty_accounts' }),
+    Unique({ name: 'marketing_loyalty_accounts_subject_uq', properties: ['tenantId', 'organizationId', 'subjectEntityId'] })
+], MarketingLoyaltyAccount);
+export { MarketingLoyaltyAccount };
+let MarketingLoyaltyLedger = class MarketingLoyaltyLedger {
+    constructor() {
+        this.status = 'available';
+    }
+};
+__decorate([
+    PrimaryKey({ type: 'uuid', defaultRaw: 'gen_random_uuid()' }),
+    __metadata("design:type", String)
+], MarketingLoyaltyLedger.prototype, "id", void 0);
+__decorate([
+    Property({ name: 'tenant_id', type: 'uuid' }),
+    __metadata("design:type", String)
+], MarketingLoyaltyLedger.prototype, "tenantId", void 0);
+__decorate([
+    Property({ name: 'organization_id', type: 'uuid' }),
+    __metadata("design:type", String)
+], MarketingLoyaltyLedger.prototype, "organizationId", void 0);
+__decorate([
+    Property({ name: 'account_id', type: 'uuid' }),
+    __metadata("design:type", String)
+], MarketingLoyaltyLedger.prototype, "accountId", void 0);
+__decorate([
+    Property({ name: 'subject_entity_id', type: 'uuid' }),
+    __metadata("design:type", String)
+], MarketingLoyaltyLedger.prototype, "subjectEntityId", void 0);
+__decorate([
+    Property({ type: 'int' }),
+    __metadata("design:type", Number)
+], MarketingLoyaltyLedger.prototype, "delta", void 0);
+__decorate([
+    Property({ name: 'balance_after', type: 'int' }),
+    __metadata("design:type", Number)
+], MarketingLoyaltyLedger.prototype, "balanceAfter", void 0);
+__decorate([
+    Property({ type: 'text' }),
+    __metadata("design:type", String)
+], MarketingLoyaltyLedger.prototype, "kind", void 0);
+__decorate([
+    Property({ type: 'text', default: 'available' }),
+    __metadata("design:type", String)
+], MarketingLoyaltyLedger.prototype, "status", void 0);
+__decorate([
+    Property({ type: 'text', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingLoyaltyLedger.prototype, "reason", void 0);
+__decorate([
+    Property({ name: 'order_id', type: 'uuid', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingLoyaltyLedger.prototype, "orderId", void 0);
+__decorate([
+    Property({ name: 'actor_user_id', type: 'uuid', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingLoyaltyLedger.prototype, "actorUserId", void 0);
+__decorate([
+    Property({ name: 'available_at', type: Date, nullable: true }),
+    __metadata("design:type", Object)
+], MarketingLoyaltyLedger.prototype, "availableAt", void 0);
+__decorate([
+    Property({ name: 'expires_at', type: Date, nullable: true }),
+    __metadata("design:type", Object)
+], MarketingLoyaltyLedger.prototype, "expiresAt", void 0);
+__decorate([
+    Property({ name: 'created_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() }),
+    __metadata("design:type", typeof (_138 = typeof Date !== "undefined" && Date) === "function" ? _138 : Object)
+], MarketingLoyaltyLedger.prototype, "createdAt", void 0);
+MarketingLoyaltyLedger = __decorate([
+    Entity({ tableName: 'marketing_loyalty_ledger' }),
+    Index({ name: 'marketing_loyalty_ledger_account_idx', properties: ['tenantId', 'organizationId', 'accountId', 'createdAt'] })
+], MarketingLoyaltyLedger);
+export { MarketingLoyaltyLedger };
+let MarketingLoyaltyRedemption = class MarketingLoyaltyRedemption {
+    constructor() {
+        this.status = 'issued';
+    }
+};
+__decorate([
+    PrimaryKey({ type: 'uuid', defaultRaw: 'gen_random_uuid()' }),
+    __metadata("design:type", String)
+], MarketingLoyaltyRedemption.prototype, "id", void 0);
+__decorate([
+    Property({ name: 'tenant_id', type: 'uuid' }),
+    __metadata("design:type", String)
+], MarketingLoyaltyRedemption.prototype, "tenantId", void 0);
+__decorate([
+    Property({ name: 'organization_id', type: 'uuid' }),
+    __metadata("design:type", String)
+], MarketingLoyaltyRedemption.prototype, "organizationId", void 0);
+__decorate([
+    Property({ name: 'account_id', type: 'uuid' }),
+    __metadata("design:type", String)
+], MarketingLoyaltyRedemption.prototype, "accountId", void 0);
+__decorate([
+    Property({ name: 'subject_entity_id', type: 'uuid' }),
+    __metadata("design:type", String)
+], MarketingLoyaltyRedemption.prototype, "subjectEntityId", void 0);
+__decorate([
+    Property({ name: 'reward_id', type: 'uuid' }),
+    __metadata("design:type", String)
+], MarketingLoyaltyRedemption.prototype, "rewardId", void 0);
+__decorate([
+    Property({ name: 'points_spent', type: 'int' }),
+    __metadata("design:type", Number)
+], MarketingLoyaltyRedemption.prototype, "pointsSpent", void 0);
+__decorate([
+    Property({ name: 'coupon_code', type: 'text', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingLoyaltyRedemption.prototype, "couponCode", void 0);
+__decorate([
+    Property({ type: 'text', default: 'issued' }),
+    __metadata("design:type", String)
+], MarketingLoyaltyRedemption.prototype, "status", void 0);
+__decorate([
+    Property({ name: 'expires_at', type: Date, nullable: true }),
+    __metadata("design:type", Object)
+], MarketingLoyaltyRedemption.prototype, "expiresAt", void 0);
+__decorate([
+    Property({ name: 'created_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() }),
+    __metadata("design:type", typeof (_140 = typeof Date !== "undefined" && Date) === "function" ? _140 : Object)
+], MarketingLoyaltyRedemption.prototype, "createdAt", void 0);
+MarketingLoyaltyRedemption = __decorate([
+    Entity({ tableName: 'marketing_loyalty_redemptions' }),
+    Index({ name: 'marketing_loyalty_redemptions_subject_idx', properties: ['tenantId', 'organizationId', 'subjectEntityId', 'createdAt'] })
+], MarketingLoyaltyRedemption);
+export { MarketingLoyaltyRedemption };
+let MarketingGrowthRecommendation = class MarketingGrowthRecommendation {
+    constructor() {
+        this.priority = 'high';
+        this.evidence = {};
+        this.status = 'open';
+        this.plan = {};
+        this.draftIds = [];
+    }
+};
+__decorate([
+    PrimaryKey({ type: 'uuid', defaultRaw: 'gen_random_uuid()' }),
+    __metadata("design:type", String)
+], MarketingGrowthRecommendation.prototype, "id", void 0);
+__decorate([
+    Property({ name: 'tenant_id', type: 'uuid' }),
+    __metadata("design:type", String)
+], MarketingGrowthRecommendation.prototype, "tenantId", void 0);
+__decorate([
+    Property({ name: 'organization_id', type: 'uuid' }),
+    __metadata("design:type", String)
+], MarketingGrowthRecommendation.prototype, "organizationId", void 0);
+__decorate([
+    Property({ name: 'sales_channel_id', type: 'uuid', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingGrowthRecommendation.prototype, "salesChannelId", void 0);
+__decorate([
+    Property({ type: 'text' }),
+    __metadata("design:type", String)
+], MarketingGrowthRecommendation.prototype, "kind", void 0);
+__decorate([
+    Property({ type: 'text', default: 'high' }),
+    __metadata("design:type", String)
+], MarketingGrowthRecommendation.prototype, "priority", void 0);
+__decorate([
+    Property({ type: 'text' }),
+    __metadata("design:type", String)
+], MarketingGrowthRecommendation.prototype, "title", void 0);
+__decorate([
+    Property({ type: 'jsonb' }),
+    __metadata("design:type", typeof (_141 = typeof Record !== "undefined" && Record) === "function" ? _141 : Object)
+], MarketingGrowthRecommendation.prototype, "evidence", void 0);
+__decorate([
+    Property({ name: 'estimated_impact', type: 'decimal', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingGrowthRecommendation.prototype, "estimatedImpact", void 0);
+__decorate([
+    Property({ type: 'text', default: 'open' }),
+    __metadata("design:type", String)
+], MarketingGrowthRecommendation.prototype, "status", void 0);
+__decorate([
+    Property({ name: 'snoozed_until', type: Date, nullable: true }),
+    __metadata("design:type", Object)
+], MarketingGrowthRecommendation.prototype, "snoozedUntil", void 0);
+__decorate([
+    Property({ type: 'jsonb' }),
+    __metadata("design:type", typeof (_143 = typeof Record !== "undefined" && Record) === "function" ? _143 : Object)
+], MarketingGrowthRecommendation.prototype, "plan", void 0);
+__decorate([
+    Property({ name: 'draft_ids', type: 'jsonb' }),
+    __metadata("design:type", Array)
+], MarketingGrowthRecommendation.prototype, "draftIds", void 0);
+__decorate([
+    Property({ name: 'detected_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() }),
+    __metadata("design:type", typeof (_144 = typeof Date !== "undefined" && Date) === "function" ? _144 : Object)
+], MarketingGrowthRecommendation.prototype, "detectedAt", void 0);
+__decorate([
+    Property({ name: 'created_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() }),
+    __metadata("design:type", typeof (_145 = typeof Date !== "undefined" && Date) === "function" ? _145 : Object)
+], MarketingGrowthRecommendation.prototype, "createdAt", void 0);
+__decorate([
+    Property({ name: 'updated_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date(), onUpdate: () => new Date() }),
+    __metadata("design:type", typeof (_146 = typeof Date !== "undefined" && Date) === "function" ? _146 : Object)
+], MarketingGrowthRecommendation.prototype, "updatedAt", void 0);
+MarketingGrowthRecommendation = __decorate([
+    Entity({ tableName: 'marketing_growth_recommendations' }),
+    Index({ name: 'marketing_growth_recommendations_inbox_idx', properties: ['tenantId', 'organizationId', 'status', 'detectedAt'] })
+], MarketingGrowthRecommendation);
+export { MarketingGrowthRecommendation };
+let MarketingFatiguePolicy = class MarketingFatiguePolicy {
+    constructor() {
+        this.enabled = false;
+        this.scope = 'tenant';
+        this.max24h = 2;
+        this.max7d = 5;
+        this.channelCaps = {};
+        this.allowHighPriorityOverflow = false;
+        this.onLimit = 'defer_until_slot';
+        this.maxDeferHours = 48;
+        this.respectQuietHours = true;
+    }
+};
+__decorate([
+    PrimaryKey({ type: 'uuid', defaultRaw: 'gen_random_uuid()' }),
+    __metadata("design:type", String)
+], MarketingFatiguePolicy.prototype, "id", void 0);
+__decorate([
+    Property({ name: 'tenant_id', type: 'uuid' }),
+    __metadata("design:type", String)
+], MarketingFatiguePolicy.prototype, "tenantId", void 0);
+__decorate([
+    Property({ name: 'organization_id', type: 'uuid' }),
+    __metadata("design:type", String)
+], MarketingFatiguePolicy.prototype, "organizationId", void 0);
+__decorate([
+    Property({ name: 'sales_channel_id', type: 'uuid', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingFatiguePolicy.prototype, "salesChannelId", void 0);
+__decorate([
+    Property({ type: 'boolean', default: false }),
+    __metadata("design:type", Boolean)
+], MarketingFatiguePolicy.prototype, "enabled", void 0);
+__decorate([
+    Property({ type: 'text', default: 'tenant' }),
+    __metadata("design:type", String)
+], MarketingFatiguePolicy.prototype, "scope", void 0);
+__decorate([
+    Property({ name: 'max_24h', type: 'int', default: 2 }),
+    __metadata("design:type", Number)
+], MarketingFatiguePolicy.prototype, "max24h", void 0);
+__decorate([
+    Property({ name: 'max_7d', type: 'int', default: 5 }),
+    __metadata("design:type", Number)
+], MarketingFatiguePolicy.prototype, "max7d", void 0);
+__decorate([
+    Property({ name: 'max_30d', type: 'int', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingFatiguePolicy.prototype, "max30d", void 0);
+__decorate([
+    Property({ name: 'channel_caps', type: 'jsonb' }),
+    __metadata("design:type", typeof (_147 = typeof Record !== "undefined" && Record) === "function" ? _147 : Object)
+], MarketingFatiguePolicy.prototype, "channelCaps", void 0);
+__decorate([
+    Property({ name: 'allow_high_priority_overflow', type: 'boolean', default: false }),
+    __metadata("design:type", Boolean)
+], MarketingFatiguePolicy.prototype, "allowHighPriorityOverflow", void 0);
+__decorate([
+    Property({ name: 'on_limit', type: 'text', default: 'defer_until_slot' }),
+    __metadata("design:type", String)
+], MarketingFatiguePolicy.prototype, "onLimit", void 0);
+__decorate([
+    Property({ name: 'max_defer_hours', type: 'int', default: 48 }),
+    __metadata("design:type", Number)
+], MarketingFatiguePolicy.prototype, "maxDeferHours", void 0);
+__decorate([
+    Property({ name: 'respect_quiet_hours', type: 'boolean', default: true }),
+    __metadata("design:type", Boolean)
+], MarketingFatiguePolicy.prototype, "respectQuietHours", void 0);
+__decorate([
+    Property({ name: 'created_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() }),
+    __metadata("design:type", typeof (_148 = typeof Date !== "undefined" && Date) === "function" ? _148 : Object)
+], MarketingFatiguePolicy.prototype, "createdAt", void 0);
+__decorate([
+    Property({ name: 'updated_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date(), onUpdate: () => new Date() }),
+    __metadata("design:type", typeof (_149 = typeof Date !== "undefined" && Date) === "function" ? _149 : Object)
+], MarketingFatiguePolicy.prototype, "updatedAt", void 0);
+MarketingFatiguePolicy = __decorate([
+    Entity({ tableName: 'marketing_fatigue_policies' })
+], MarketingFatiguePolicy);
+export { MarketingFatiguePolicy };
+let MarketingFatigueDecision = class MarketingFatigueDecision {
+};
+__decorate([
+    PrimaryKey({ type: 'uuid', defaultRaw: 'gen_random_uuid()' }),
+    __metadata("design:type", String)
+], MarketingFatigueDecision.prototype, "id", void 0);
+__decorate([
+    Property({ name: 'tenant_id', type: 'uuid' }),
+    __metadata("design:type", String)
+], MarketingFatigueDecision.prototype, "tenantId", void 0);
+__decorate([
+    Property({ name: 'organization_id', type: 'uuid' }),
+    __metadata("design:type", String)
+], MarketingFatigueDecision.prototype, "organizationId", void 0);
+__decorate([
+    Property({ name: 'subject_entity_id', type: 'uuid' }),
+    __metadata("design:type", String)
+], MarketingFatigueDecision.prototype, "subjectEntityId", void 0);
+__decorate([
+    Property({ name: 'campaign_id', type: 'uuid', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingFatigueDecision.prototype, "campaignId", void 0);
+__decorate([
+    Property({ name: 'run_id', type: 'uuid', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingFatigueDecision.prototype, "runId", void 0);
+__decorate([
+    Property({ type: 'text' }),
+    __metadata("design:type", String)
+], MarketingFatigueDecision.prototype, "channel", void 0);
+__decorate([
+    Property({ type: 'text' }),
+    __metadata("design:type", String)
+], MarketingFatigueDecision.prototype, "priority", void 0);
+__decorate([
+    Property({ type: 'text' }),
+    __metadata("design:type", String)
+], MarketingFatigueDecision.prototype, "action", void 0);
+__decorate([
+    Property({ type: 'text' }),
+    __metadata("design:type", String)
+], MarketingFatigueDecision.prototype, "reason", void 0);
+__decorate([
+    Property({ name: 'deferred_until', type: Date, nullable: true }),
+    __metadata("design:type", Object)
+], MarketingFatigueDecision.prototype, "deferredUntil", void 0);
+__decorate([
+    Property({ name: 'created_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() }),
+    __metadata("design:type", typeof (_151 = typeof Date !== "undefined" && Date) === "function" ? _151 : Object)
+], MarketingFatigueDecision.prototype, "createdAt", void 0);
+MarketingFatigueDecision = __decorate([
+    Entity({ tableName: 'marketing_fatigue_decisions' }),
+    Index({ name: 'marketing_fatigue_decisions_subject_idx', properties: ['tenantId', 'organizationId', 'subjectEntityId', 'createdAt'] })
+], MarketingFatigueDecision);
+export { MarketingFatigueDecision };

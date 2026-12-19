@@ -2,6 +2,7 @@ import type { EntityManager } from "@mikro-orm/postgresql";
 import { forwardEventToCampaigns } from "../lib/subscriber-forward.js";
 import type { SubscriberContext } from "../lib/subscriber-forward.js";
 import { markCouponRedeemed } from "../lib/coupons.js";
+import { MarketingLoyaltyRedemption } from "../data/entities.js";
 export const metadata = {
     event: 'promotions.code.used',
     persistent: true,
@@ -15,6 +16,11 @@ export default async function handle(payload: Record<string, unknown>, ctx: Subs
         try {
             const em = ctx.resolve<EntityManager>('em');
             await markCouponRedeemed(em, { tenantId, organizationId }, code, typeof payload.orderId === 'string' ? payload.orderId : null, null, null, new Date());
+            const redemption = await em.findOne(MarketingLoyaltyRedemption, { tenantId, organizationId, couponCode: code });
+            if (redemption) {
+                redemption.status = 'used';
+                await em.flush();
+            }
         }
         catch {
             // Redemption bookkeeping must not block campaign dispatch.

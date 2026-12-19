@@ -4,7 +4,7 @@ import { defaultEncryptionMaps } from '../encryption'
 
 const MIGRATION = path.join(
   __dirname,
-  '../migrations/Migration20261220120000_marketing_encryption_backfill.ts',
+  '../migrations/Migration20261221130000_marketing_v080_encryption_backfill.ts',
 )
 
 describe('encryption-backfill-check', () => {
@@ -17,6 +17,6 @@ describe('encryption-backfill-check', () => {
     for (const map of defaultEncryptionMaps) {
       expect(map.fields.length).toBeGreaterThan(0)
     }
-    expect(defaultEncryptionMaps).toHaveLength(10)
+    expect(defaultEncryptionMaps).toHaveLength(12)
   })
 })

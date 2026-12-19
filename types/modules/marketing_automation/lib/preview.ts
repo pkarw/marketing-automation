@@ -41,7 +41,7 @@ export type PreviewEntry = {
     at: string;
     /** When the journey would carry on. */
     until: string;
-    reason: 'wait' | 'quiet_hours' | 'send_time' | 'paused' | 'event' | 'open_deal' | 'service_guard';
+    reason: 'wait' | 'quiet_hours' | 'send_time' | 'paused' | 'event' | 'open_deal' | 'service_guard' | 'fatigue_cap';
 };
 export type PreviewResult = {
     /** False when the audience would turn this customer away; the timeline is then empty. */

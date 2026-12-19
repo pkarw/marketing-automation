@@ -54,6 +54,18 @@ export const defaultEncryptionMaps = [
         entityId: 'marketing_automation:marketing_sales_reply_pause',
         fields: [{ field: 'message_url' }, { field: 'explain' }],
     },
+    {
+        entityId: 'marketing_automation:marketing_quiz_session',
+        fields: [
+            { field: 'email', hashField: 'normalized_email_hash', requireKeyedHash: true },
+            { field: 'answers' },
+            { field: 'result' },
+        ],
+    },
+    {
+        entityId: 'marketing_automation:marketing_loyalty_ledger',
+        fields: [{ field: 'reason' }],
+    },
 ];
 export const ENCRYPTION_NON_PII_TABLES = {
     marketing_campaigns: 'Authored campaign definitions; no customer free text.',
@@ -91,5 +103,14 @@ export const ENCRYPTION_NON_PII_TABLES = {
     marketing_holdout_assignments: 'Subject UUID and treated/holdout bucket.',
     marketing_campaign_approvals: 'Approval workflow ids and staff actor ids.',
     marketing_predictive_daily_snapshots: 'Organization-level daily aggregates.',
+    marketing_quiz_configs: 'Authored quiz and popup definitions.',
+    marketing_loyalty_configs: 'Loyalty program configuration.',
+    marketing_loyalty_tiers: 'VIP tier thresholds.',
+    marketing_loyalty_rewards: 'Reward catalog names and promotion ids.',
+    marketing_loyalty_accounts: 'Point balances keyed to a subject UUID.',
+    marketing_loyalty_redemptions: 'Coupon codes and point costs.',
+    marketing_growth_recommendations: 'Organization-level anomaly briefings.',
+    marketing_fatigue_policies: 'Frequency governance configuration.',
+    marketing_fatigue_decisions: 'Cap decisions keyed to a subject UUID.',
 };
 export default defaultEncryptionMaps;

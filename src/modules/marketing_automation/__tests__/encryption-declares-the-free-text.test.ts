@@ -14,6 +14,8 @@ const ENCRYPTED_ENTITY_IDS = [
   'marketing_automation:marketing_portal_message',
   'marketing_automation:marketing_approval_comment',
   'marketing_automation:marketing_sales_reply_pause',
+  'marketing_automation:marketing_quiz_session',
+  'marketing_automation:marketing_loyalty_ledger',
 ]
 
 const ENCRYPTED_CLASSES = [
@@ -27,6 +29,8 @@ const ENCRYPTED_CLASSES = [
   'MarketingPortalMessage',
   'MarketingApprovalComment',
   'MarketingSalesReplyPause',
+  'MarketingQuizSession',
+  'MarketingLoyaltyLedger',
 ]
 
 describe('the module encryption declaration', () => {
@@ -75,7 +79,7 @@ describe('the module encryption declaration', () => {
   it('accounts for every module table as encrypted or explicitly non-PII', () => {
     const entities = fs.readFileSync(path.join(__dirname, '../data/entities.ts'), 'utf8')
     const tables = [...entities.matchAll(/tableName: '([^']+)'/g)].map((match) => match[1])
-    expect(tables).toHaveLength(45)
+    expect(tables).toHaveLength(56)
     const encryptedTables = new Set([
       'marketing_survey_prompts',
       'marketing_campaign_runs',
@@ -87,6 +91,8 @@ describe('the module encryption declaration', () => {
       'marketing_portal_messages',
       'marketing_approval_comments',
       'marketing_sales_reply_pauses',
+      'marketing_quiz_sessions',
+      'marketing_loyalty_ledger',
     ])
     for (const table of tables) {
       expect(encryptedTables.has(table) || Boolean(ENCRYPTION_NON_PII_TABLES[table])).toBe(true)

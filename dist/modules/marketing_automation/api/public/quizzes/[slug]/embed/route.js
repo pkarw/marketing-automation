@@ -1,0 +1,23 @@
+import { NextResponse } from "next/server";
+import { createRequestContainer } from "@open-mercato/shared/lib/di/container";
+import { enforceMarketingRateLimit, optOutRateLimitConfig } from "../../../../../lib/rate-limit.js";
+import { embedScript } from "../../../../../lib/quizzes.js";
+export const metadata = { GET: { requireAuth: false } };
+export async function GET(req) {
+    const limited = await enforceMarketingRateLimit({
+        req,
+        container: await createRequestContainer(),
+        config: optOutRateLimitConfig,
+        namespace: 'quiz-embed',
+        credential: new URL(req.url).pathname,
+        errorMessage: 'Too many requests',
+        posture: 'fail-open',
+    });
+    if (limited)
+        return limited;
+    const parts = new URL(req.url).pathname.split('/').filter(Boolean);
+    const slug = parts[parts.indexOf('quizzes') + 1] ?? '';
+    return new NextResponse(embedScript(decodeURIComponent(slug)), {
+        headers: { 'content-type': 'application/javascript; charset=utf-8', 'cache-control': 'public, max-age=60' },
+    });
+}

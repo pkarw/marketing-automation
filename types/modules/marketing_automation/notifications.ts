@@ -79,5 +79,19 @@ export const notificationTypes: NotificationTypeDefinition[] = [
          */
         expiresAfterHours: 336,
     },
+    {
+        type: 'marketing_automation.growth_anomaly',
+        channels: ['in_app'],
+        module: 'marketing_automation',
+        titleKey: 'marketing_automation.notifications.growthAnomaly.title',
+        bodyKey: 'marketing_automation.notifications.growthAnomaly.body',
+        icon: 'alert-triangle',
+        severity: 'warning',
+        actions: [],
+        labelKey: 'marketing_automation.notifications.growthAnomaly.label',
+        descriptionKey: 'marketing_automation.notifications.growthAnomaly.description',
+        category: 'marketing',
+        silent: false,
+    },
 ];
 export default notificationTypes;

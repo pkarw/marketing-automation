@@ -13,11 +13,13 @@ import { marketingGrowthAiTools } from "./ai-tools/growth-pack.js";
 import { marketingAnalyticsAiTools } from "./ai-tools/analytics-pack.js";
 import { marketingCommerceAiTools } from "./ai-tools/commerce-pack.js";
 import { marketingEnterpriseAiTools } from "./ai-tools/enterprise-pack.js";
+import { marketingStrategistAiTools } from "./ai-tools/strategist-pack.js";
 export const aiTools = [
     ...marketingAuthoringAiTools,
     ...marketingGrowthAiTools,
     ...marketingAnalyticsAiTools,
     ...marketingCommerceAiTools,
     ...marketingEnterpriseAiTools,
+    ...marketingStrategistAiTools,
 ];
 export default aiTools;

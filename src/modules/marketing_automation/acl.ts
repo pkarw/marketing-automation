@@ -69,6 +69,48 @@ export const features = [
     module: 'marketing_automation',
     dependsOn: ['marketing_automation.campaigns.manage'],
   },
+  {
+    id: 'marketing_automation.forms.manage',
+    title: 'Manage quizzes, popups and CRM field mapping',
+    module: 'marketing_automation',
+    dependsOn: ['marketing_automation.campaigns.view'],
+  },
+  {
+    id: 'marketing_automation.loyalty.view',
+    title: 'View loyalty, VIP tiers and referral reports',
+    module: 'marketing_automation',
+    dependsOn: ['marketing_automation.campaigns.view'],
+  },
+  {
+    id: 'marketing_automation.loyalty.manage',
+    title: 'Manage loyalty rules, VIP tiers and Referral 2.0',
+    module: 'marketing_automation',
+    dependsOn: ['marketing_automation.loyalty.view'],
+  },
+  {
+    id: 'marketing_automation.loyalty.adjust',
+    title: 'Adjust a customer loyalty balance with a reason',
+    module: 'marketing_automation',
+    dependsOn: ['marketing_automation.loyalty.view'],
+  },
+  {
+    id: 'marketing_automation.growth.view',
+    title: 'View AI Growth Briefings',
+    module: 'marketing_automation',
+    dependsOn: ['marketing_automation.campaigns.view'],
+  },
+  {
+    id: 'marketing_automation.growth.manage',
+    title: 'Scan, snooze and draft from AI Growth Briefings',
+    module: 'marketing_automation',
+    dependsOn: ['marketing_automation.growth.view'],
+  },
+  {
+    id: 'marketing_automation.settings.manage',
+    title: 'Configure Frequency Governance and Fatigue Cap',
+    module: 'marketing_automation',
+    dependsOn: ['marketing_automation.campaigns.manage'],
+  },
 ]
 
 export default features

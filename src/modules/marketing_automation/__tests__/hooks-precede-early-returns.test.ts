@@ -87,7 +87,7 @@ describe('React hook order', () => {
   let scanned = 0
 
   beforeAll(() => {
-    for (const dir of ['backend', 'frontend', 'components']) {
+    for (const dir of ['backend', 'frontend', 'components', 'widgets']) {
       const root = path.join(MODULE_ROOT, dir)
       if (!fs.existsSync(root)) continue
       for (const file of componentFiles(root)) {

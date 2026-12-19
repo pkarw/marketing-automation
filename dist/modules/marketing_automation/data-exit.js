@@ -32,6 +32,7 @@ export const dataExit = {
         'marketing_automation:marketing_form_submission': ['normalized_email_hash', 'ip_hash'],
         'marketing_automation:marketing_doi_token': ['token_hash'],
         'marketing_automation:marketing_email_suppression': ['email_hash'],
+        'marketing_automation:marketing_quiz_session': ['normalized_email_hash'],
     },
     exclude: {
         'marketing_automation:marketing_email_index': { reason: 'Derived HMAC blind index; not part of a tenant offboarding package.' },
@@ -110,7 +111,7 @@ export const dataExit = {
                 allowFields: ['id', 'organization_id', 'tenant_id', 'referrer_entity_id', 'code', 'created_at', 'updated_at', 'deleted_at'],
             },
             'marketing_automation:marketing_referral_redemption': {
-                allowFields: ['id', 'organization_id', 'tenant_id', 'code_id', 'referrer_entity_id', 'referred_entity_id', 'status', 'order_id', 'order_total', 'converted_at', 'created_at'],
+                allowFields: ['id', 'organization_id', 'tenant_id', 'code_id', 'referrer_entity_id', 'referred_entity_id', 'status', 'order_id', 'order_total', 'converted_at', 'reward_status', 'referred_coupon_code', 'referrer_coupon_code', 'fraud_reason', 'hold_until', 'created_at'],
             },
             'marketing_automation:marketing_segment': {
                 allowFields: ['id', 'organization_id', 'tenant_id', 'slug', 'name', 'description', 'origin', 'reviewed_at', 'created_at', 'updated_at', 'deleted_at'],
@@ -219,6 +220,49 @@ export const dataExit = {
                 allowNestedPaths: {
                     payload: ['email', 'firstName', 'lastName', 'phone', 'company', 'consent'],
                 },
+            },
+            'marketing_automation:marketing_quiz_config': {
+                allowFields: ['id', 'tenant_id', 'organization_id', 'sales_channel_id', 'form_id', 'slug', 'title', 'template_key', 'presentation', 'status', 'capture_mode', 'crm_entity', 'overwrite_policy', 'journey_id', 'origin', 'reviewed_at', 'created_at', 'updated_at'],
+                dynamicNestedColumns: ['field_mappings', 'recommendation_rules', 'display_config', 'coupon_config'],
+                resolveDynamicNestedPaths: resolveRowNestedPaths,
+            },
+            'marketing_automation:marketing_quiz_session': {
+                allowFields: ['id', 'tenant_id', 'organization_id', 'quiz_id', 'subject_entity_id', 'email', 'anonymous', 'consent_recorded', 'completed_at', 'created_at', 'updated_at'],
+                dynamicNestedColumns: ['answers', 'result'],
+                resolveDynamicNestedPaths: resolveRowNestedPaths,
+            },
+            'marketing_automation:marketing_loyalty_config': {
+                allowFields: ['id', 'tenant_id', 'organization_id', 'sales_channel_id', 'status', 'expiry_months', 'remind_days_before_expiry', 'grace_period_days', 'protect_manual_tiers', 'qualification', 'qualification_window_months', 'created_at', 'updated_at'],
+                dynamicNestedColumns: ['currency_names', 'earn_rules', 'referral_config'],
+                resolveDynamicNestedPaths: resolveRowNestedPaths,
+            },
+            'marketing_automation:marketing_loyalty_tier': {
+                allowFields: ['id', 'tenant_id', 'organization_id', 'config_id', 'key', 'name', 'threshold', 'points_multiplier', 'customer_group_id', 'sort_order', 'created_at', 'updated_at'],
+            },
+            'marketing_automation:marketing_loyalty_reward': {
+                allowFields: ['id', 'tenant_id', 'organization_id', 'config_id', 'name', 'points_cost', 'promotion_id', 'validity_days', 'status', 'created_at', 'updated_at'],
+            },
+            'marketing_automation:marketing_loyalty_account': {
+                allowFields: ['id', 'tenant_id', 'organization_id', 'subject_entity_id', 'available_points', 'pending_points', 'lifetime_points', 'tier_key', 'tier_locked_manual', 'tier_at_risk_until', 'qualifying_spend', 'created_at', 'updated_at'],
+            },
+            'marketing_automation:marketing_loyalty_ledger': {
+                allowFields: ['id', 'tenant_id', 'organization_id', 'account_id', 'subject_entity_id', 'delta', 'balance_after', 'kind', 'status', 'reason', 'order_id', 'actor_user_id', 'available_at', 'expires_at', 'created_at'],
+            },
+            'marketing_automation:marketing_loyalty_redemption': {
+                allowFields: ['id', 'tenant_id', 'organization_id', 'account_id', 'subject_entity_id', 'reward_id', 'points_spent', 'coupon_code', 'status', 'expires_at', 'created_at'],
+            },
+            'marketing_automation:marketing_growth_recommendation': {
+                allowFields: ['id', 'tenant_id', 'organization_id', 'sales_channel_id', 'kind', 'priority', 'title', 'estimated_impact', 'status', 'snoozed_until', 'detected_at', 'created_at', 'updated_at'],
+                dynamicNestedColumns: ['evidence', 'plan', 'draft_ids'],
+                resolveDynamicNestedPaths: resolveRowNestedPaths,
+            },
+            'marketing_automation:marketing_fatigue_policy': {
+                allowFields: ['id', 'tenant_id', 'organization_id', 'sales_channel_id', 'enabled', 'scope', 'max_24h', 'max_7d', 'max_30d', 'allow_high_priority_overflow', 'on_limit', 'max_defer_hours', 'respect_quiet_hours', 'created_at', 'updated_at'],
+                dynamicNestedColumns: ['channel_caps'],
+                resolveDynamicNestedPaths: resolveRowNestedPaths,
+            },
+            'marketing_automation:marketing_fatigue_decision': {
+                allowFields: ['id', 'tenant_id', 'organization_id', 'subject_entity_id', 'campaign_id', 'run_id', 'channel', 'priority', 'action', 'reason', 'deferred_until', 'created_at'],
             },
         },
     },

@@ -68,6 +68,7 @@ export default function CrmEngagementWidget({
   const [data, setData] = React.useState<Engagement | null>(null)
   const [loading, setLoading] = React.useState(true)
   const [failed, setFailed] = React.useState(false)
+  const [loyalty, setLoyalty] = React.useState<{ loyalty?: { account?: { availablePoints?: number; tierKey?: string } }; fatigue?: { used7d?: number; max7d?: number; email?: number; sms?: number; portal?: number }; zeroParty?: Array<{ id: string }> } | null>(null)
 
   const load = React.useCallback(async () => {
     if (!target) {
@@ -85,6 +86,12 @@ export default function CrmEngagementWidget({
   }, [target?.entityType, target?.entityId])
 
   React.useEffect(() => { void load() }, [load])
+  React.useEffect(() => {
+    if (!target || target.entityType !== 'person') return
+    void apiCall<typeof loyalty>(`/api/marketing_automation/loyalty/customers/${target.entityId}`).then((result) => {
+      if (result.ok && result.result) setLoyalty(result.result)
+    })
+  }, [target?.entityId, target?.entityType])
 
   if (!target) {
     return <EmptyState title={t('marketing_automation.crmWidget.noPerson', 'Link a person to see marketing activity.')} />
@@ -107,6 +114,16 @@ export default function CrmEngagementWidget({
     <div className="space-y-4">
       {data.entityType === 'deal' && data.openDeal ? (
         <Alert status="warning"><AlertDescription>{t('marketing_automation.crmWidget.dealGuard', 'Smart Guard can pause promotional marketing for people on this deal.')}</AlertDescription></Alert>
+      ) : null}
+      {loyalty?.loyalty?.account ? (
+        <div className="rounded-lg border p-4 text-sm">
+          <div className="font-medium">{t('marketing_automation.v08.loyalty.crmTitle', 'Loyalty and VIP tier')}</div>
+          <p>{loyalty.loyalty.account.availablePoints ?? 0} · {loyalty.loyalty.account.tierKey}</p>
+          {loyalty.fatigue ? (
+            <p>{t('marketing_automation.v08.fatigue.crmUsageSummary', 'Communication budget')}: {loyalty.fatigue.used7d ?? 0}/{loyalty.fatigue.max7d ?? 0}</p>
+          ) : null}
+          {(loyalty.zeroParty ?? []).length > 0 ? <p>{t('marketing_automation.v08.quiz.crmAnswers', 'Zero-party answers')}: {loyalty.zeroParty?.length}</p> : null}
+        </div>
       ) : null}
       {data.holdout?.active ? (
         <StatusBadge variant="warning">{t('marketing_automation.crmWidget.holdout', 'Holdout')}: {data.holdout.name}{data.holdout.endsAt ? ` (${data.holdout.endsAt.slice(0, 10)})` : ''}</StatusBadge>

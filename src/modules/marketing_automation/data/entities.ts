@@ -1197,6 +1197,21 @@ export class MarketingReferralRedemption {
   @Property({ name: 'converted_at', type: Date, nullable: true })
   convertedAt?: Date | null
 
+  @Property({ name: 'reward_status', type: 'text', nullable: true })
+  rewardStatus?: string | null
+
+  @Property({ name: 'referred_coupon_code', type: 'text', nullable: true })
+  referredCouponCode?: string | null
+
+  @Property({ name: 'referrer_coupon_code', type: 'text', nullable: true })
+  referrerCouponCode?: string | null
+
+  @Property({ name: 'fraud_reason', type: 'text', nullable: true })
+  fraudReason?: string | null
+
+  @Property({ name: 'hold_until', type: Date, nullable: true })
+  holdUntil?: Date | null
+
   @Property({ name: 'created_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() })
   createdAt!: Date
 }
@@ -2452,4 +2467,544 @@ export class MarketingPredictiveDailySnapshot {
 
   @Property({ name: 'computed_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() })
   computedAt!: Date
+}
+
+@Entity({ tableName: 'marketing_quiz_configs' })
+@Unique({ name: 'marketing_quiz_configs_slug_uq', properties: ['tenantId', 'organizationId', 'slug'] })
+@Index({ name: 'marketing_quiz_configs_scope_idx', properties: ['tenantId', 'organizationId', 'status'] })
+export class MarketingQuizConfig {
+  [OptionalProps]?: 'createdAt' | 'updatedAt' | 'status' | 'presentation' | 'captureMode' | 'crmEntity' | 'overwritePolicy' | 'templateKey' | 'fieldMappings' | 'recommendationRules' | 'displayConfig' | 'couponConfig' | 'salesChannelId' | 'formId' | 'journeyId' | 'origin' | 'reviewedAt'
+
+  @PrimaryKey({ type: 'uuid', defaultRaw: 'gen_random_uuid()' })
+  id!: string
+
+  @Property({ name: 'tenant_id', type: 'uuid' })
+  tenantId!: string
+
+  @Property({ name: 'organization_id', type: 'uuid' })
+  organizationId!: string
+
+  @Property({ name: 'sales_channel_id', type: 'uuid', nullable: true })
+  salesChannelId?: string | null
+
+  @Property({ name: 'form_id', type: 'uuid', nullable: true })
+  formId?: string | null
+
+  @Property({ type: 'text' })
+  slug!: string
+
+  @Property({ type: 'text' })
+  title!: string
+
+  @Property({ name: 'template_key', type: 'text', default: 'blank' })
+  templateKey: string = 'blank'
+
+  @Property({ type: 'text', default: 'inline' })
+  presentation: 'inline' | 'lp' | 'popup' | 'slide_in' = 'inline'
+
+  @Property({ type: 'text', default: 'draft' })
+  status: 'draft' | 'in_review' | 'published' | 'archived' = 'draft'
+
+  @Property({ name: 'capture_mode', type: 'text', default: 'required' })
+  captureMode: 'required' | 'optional' = 'required'
+
+  @Property({ name: 'crm_entity', type: 'text', default: 'customers:person' })
+  crmEntity: 'customers:person' | 'customers:company' = 'customers:person'
+
+  @Property({ name: 'overwrite_policy', type: 'text', default: 'fill_empty' })
+  overwritePolicy: 'fill_empty' | 'always' = 'fill_empty'
+
+  @Property({ name: 'field_mappings', type: 'jsonb' })
+  fieldMappings: Array<Record<string, unknown>> = []
+
+  @Property({ name: 'recommendation_rules', type: 'jsonb' })
+  recommendationRules: Array<Record<string, unknown>> = []
+
+  @Property({ name: 'display_config', type: 'jsonb' })
+  displayConfig: Record<string, unknown> = {}
+
+  @Property({ name: 'coupon_config', type: 'jsonb' })
+  couponConfig: Record<string, unknown> = {}
+
+  @Property({ name: 'journey_id', type: 'uuid', nullable: true })
+  journeyId?: string | null
+
+  @Property({ type: 'text', nullable: true })
+  origin?: 'ai' | 'mcp' | null
+
+  @Property({ name: 'reviewed_at', type: Date, nullable: true })
+  reviewedAt?: Date | null
+
+  @Property({ name: 'created_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() })
+  createdAt!: Date
+
+  @Property({ name: 'updated_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date(), onUpdate: () => new Date() })
+  updatedAt!: Date
+}
+
+@Entity({ tableName: 'marketing_quiz_sessions' })
+@Index({ name: 'marketing_quiz_sessions_quiz_idx', properties: ['tenantId', 'organizationId', 'quizId', 'createdAt'] })
+@Index({ name: 'marketing_quiz_sessions_subject_idx', properties: ['tenantId', 'organizationId', 'subjectEntityId'] })
+export class MarketingQuizSession {
+  [OptionalProps]?: 'createdAt' | 'updatedAt' | 'anonymous' | 'consentRecorded' | 'answers' | 'result' | 'subjectEntityId' | 'email' | 'normalizedEmailHash' | 'completedAt'
+
+  @PrimaryKey({ type: 'uuid', defaultRaw: 'gen_random_uuid()' })
+  id!: string
+
+  @Property({ name: 'tenant_id', type: 'uuid' })
+  tenantId!: string
+
+  @Property({ name: 'organization_id', type: 'uuid' })
+  organizationId!: string
+
+  @Property({ name: 'quiz_id', type: 'uuid' })
+  quizId!: string
+
+  @Property({ name: 'subject_entity_id', type: 'uuid', nullable: true })
+  subjectEntityId?: string | null
+
+  @Property({ type: 'text', nullable: true })
+  email?: string | null
+
+  @Property({ name: 'normalized_email_hash', type: 'text', nullable: true })
+  normalizedEmailHash?: string | null
+
+  @Property({ type: 'jsonb' })
+  answers: Record<string, unknown> = {}
+
+  @Property({ type: 'jsonb' })
+  result: Record<string, unknown> = {}
+
+  @Property({ type: 'boolean', default: true })
+  anonymous: boolean = true
+
+  @Property({ name: 'consent_recorded', type: 'boolean', default: false })
+  consentRecorded: boolean = false
+
+  @Property({ name: 'completed_at', type: Date, nullable: true })
+  completedAt?: Date | null
+
+  @Property({ name: 'created_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() })
+  createdAt!: Date
+
+  @Property({ name: 'updated_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date(), onUpdate: () => new Date() })
+  updatedAt!: Date
+}
+
+@Entity({ tableName: 'marketing_loyalty_configs' })
+export class MarketingLoyaltyConfig {
+  [OptionalProps]?: 'createdAt' | 'updatedAt' | 'status' | 'currencyNames' | 'earnRules' | 'gracePeriodDays' | 'protectManualTiers' | 'qualification' | 'qualificationWindowMonths' | 'referralConfig' | 'salesChannelId' | 'expiryMonths' | 'remindDaysBeforeExpiry'
+
+  @PrimaryKey({ type: 'uuid', defaultRaw: 'gen_random_uuid()' })
+  id!: string
+
+  @Property({ name: 'tenant_id', type: 'uuid' })
+  tenantId!: string
+
+  @Property({ name: 'organization_id', type: 'uuid' })
+  organizationId!: string
+
+  @Property({ name: 'sales_channel_id', type: 'uuid', nullable: true })
+  salesChannelId?: string | null
+
+  @Property({ type: 'text', default: 'draft' })
+  status: 'draft' | 'active' | 'paused' = 'draft'
+
+  @Property({ name: 'currency_names', type: 'jsonb' })
+  currencyNames: Record<string, string> = {}
+
+  @Property({ name: 'earn_rules', type: 'jsonb' })
+  earnRules: Array<Record<string, unknown>> = []
+
+  @Property({ name: 'expiry_months', type: 'int', nullable: true })
+  expiryMonths?: number | null
+
+  @Property({ name: 'remind_days_before_expiry', type: 'int', nullable: true })
+  remindDaysBeforeExpiry?: number | null
+
+  @Property({ name: 'grace_period_days', type: 'int', default: 30 })
+  gracePeriodDays: number = 30
+
+  @Property({ name: 'protect_manual_tiers', type: 'boolean', default: true })
+  protectManualTiers: boolean = true
+
+  @Property({ type: 'text', default: 'spend' })
+  qualification: 'spend' | 'points' = 'spend'
+
+  @Property({ name: 'qualification_window_months', type: 'int', default: 12 })
+  qualificationWindowMonths: number = 12
+
+  @Property({ name: 'referral_config', type: 'jsonb' })
+  referralConfig: Record<string, unknown> = {}
+
+  @Property({ name: 'created_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() })
+  createdAt!: Date
+
+  @Property({ name: 'updated_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date(), onUpdate: () => new Date() })
+  updatedAt!: Date
+}
+
+@Entity({ tableName: 'marketing_loyalty_tiers' })
+@Unique({ name: 'marketing_loyalty_tiers_key_uq', properties: ['tenantId', 'organizationId', 'configId', 'key'] })
+export class MarketingLoyaltyTier {
+  [OptionalProps]?: 'createdAt' | 'updatedAt' | 'threshold' | 'pointsMultiplier' | 'sortOrder' | 'customerGroupId'
+
+  @PrimaryKey({ type: 'uuid', defaultRaw: 'gen_random_uuid()' })
+  id!: string
+
+  @Property({ name: 'tenant_id', type: 'uuid' })
+  tenantId!: string
+
+  @Property({ name: 'organization_id', type: 'uuid' })
+  organizationId!: string
+
+  @Property({ name: 'config_id', type: 'uuid' })
+  configId!: string
+
+  @Property({ type: 'text' })
+  key!: string
+
+  @Property({ type: 'text' })
+  name!: string
+
+  @Property({ type: 'decimal', default: 0 })
+  threshold: string = '0'
+
+  @Property({ name: 'points_multiplier', type: 'decimal', default: 1 })
+  pointsMultiplier: string = '1'
+
+  @Property({ name: 'customer_group_id', type: 'uuid', nullable: true })
+  customerGroupId?: string | null
+
+  @Property({ name: 'sort_order', type: 'int', default: 0 })
+  sortOrder: number = 0
+
+  @Property({ name: 'created_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() })
+  createdAt!: Date
+
+  @Property({ name: 'updated_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date(), onUpdate: () => new Date() })
+  updatedAt!: Date
+}
+
+@Entity({ tableName: 'marketing_loyalty_rewards' })
+@Index({ name: 'marketing_loyalty_rewards_config_idx', properties: ['tenantId', 'organizationId', 'configId', 'status'] })
+export class MarketingLoyaltyReward {
+  [OptionalProps]?: 'createdAt' | 'updatedAt' | 'validityDays' | 'status' | 'promotionId'
+
+  @PrimaryKey({ type: 'uuid', defaultRaw: 'gen_random_uuid()' })
+  id!: string
+
+  @Property({ name: 'tenant_id', type: 'uuid' })
+  tenantId!: string
+
+  @Property({ name: 'organization_id', type: 'uuid' })
+  organizationId!: string
+
+  @Property({ name: 'config_id', type: 'uuid' })
+  configId!: string
+
+  @Property({ type: 'text' })
+  name!: string
+
+  @Property({ name: 'points_cost', type: 'int' })
+  pointsCost!: number
+
+  @Property({ name: 'promotion_id', type: 'uuid', nullable: true })
+  promotionId?: string | null
+
+  @Property({ name: 'validity_days', type: 'int', default: 30 })
+  validityDays: number = 30
+
+  @Property({ type: 'text', default: 'active' })
+  status: 'active' | 'paused' = 'active'
+
+  @Property({ name: 'created_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() })
+  createdAt!: Date
+
+  @Property({ name: 'updated_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date(), onUpdate: () => new Date() })
+  updatedAt!: Date
+}
+
+@Entity({ tableName: 'marketing_loyalty_accounts' })
+@Unique({ name: 'marketing_loyalty_accounts_subject_uq', properties: ['tenantId', 'organizationId', 'subjectEntityId'] })
+export class MarketingLoyaltyAccount {
+  [OptionalProps]?: 'createdAt' | 'updatedAt' | 'availablePoints' | 'pendingPoints' | 'lifetimePoints' | 'tierKey' | 'tierLockedManual' | 'tierAtRiskUntil' | 'qualifyingSpend'
+
+  @PrimaryKey({ type: 'uuid', defaultRaw: 'gen_random_uuid()' })
+  id!: string
+
+  @Property({ name: 'tenant_id', type: 'uuid' })
+  tenantId!: string
+
+  @Property({ name: 'organization_id', type: 'uuid' })
+  organizationId!: string
+
+  @Property({ name: 'subject_entity_id', type: 'uuid' })
+  subjectEntityId!: string
+
+  @Property({ name: 'available_points', type: 'int', default: 0 })
+  availablePoints: number = 0
+
+  @Property({ name: 'pending_points', type: 'int', default: 0 })
+  pendingPoints: number = 0
+
+  @Property({ name: 'lifetime_points', type: 'int', default: 0 })
+  lifetimePoints: number = 0
+
+  @Property({ name: 'tier_key', type: 'text', default: 'bronze' })
+  tierKey: string = 'bronze'
+
+  @Property({ name: 'tier_locked_manual', type: 'boolean', default: false })
+  tierLockedManual: boolean = false
+
+  @Property({ name: 'tier_at_risk_until', type: Date, nullable: true })
+  tierAtRiskUntil?: Date | null
+
+  @Property({ name: 'qualifying_spend', type: 'decimal', default: 0 })
+  qualifyingSpend: string = '0'
+
+  @Property({ name: 'created_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() })
+  createdAt!: Date
+
+  @Property({ name: 'updated_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date(), onUpdate: () => new Date() })
+  updatedAt!: Date
+}
+
+@Entity({ tableName: 'marketing_loyalty_ledger' })
+@Index({ name: 'marketing_loyalty_ledger_account_idx', properties: ['tenantId', 'organizationId', 'accountId', 'createdAt'] })
+export class MarketingLoyaltyLedger {
+  [OptionalProps]?: 'createdAt' | 'status' | 'reason' | 'orderId' | 'actorUserId' | 'availableAt' | 'expiresAt'
+
+  @PrimaryKey({ type: 'uuid', defaultRaw: 'gen_random_uuid()' })
+  id!: string
+
+  @Property({ name: 'tenant_id', type: 'uuid' })
+  tenantId!: string
+
+  @Property({ name: 'organization_id', type: 'uuid' })
+  organizationId!: string
+
+  @Property({ name: 'account_id', type: 'uuid' })
+  accountId!: string
+
+  @Property({ name: 'subject_entity_id', type: 'uuid' })
+  subjectEntityId!: string
+
+  @Property({ type: 'int' })
+  delta!: number
+
+  @Property({ name: 'balance_after', type: 'int' })
+  balanceAfter!: number
+
+  @Property({ type: 'text' })
+  kind!: string
+
+  @Property({ type: 'text', default: 'available' })
+  status: 'pending' | 'available' | 'expired' = 'available'
+
+  @Property({ type: 'text', nullable: true })
+  reason?: string | null
+
+  @Property({ name: 'order_id', type: 'uuid', nullable: true })
+  orderId?: string | null
+
+  @Property({ name: 'actor_user_id', type: 'uuid', nullable: true })
+  actorUserId?: string | null
+
+  @Property({ name: 'available_at', type: Date, nullable: true })
+  availableAt?: Date | null
+
+  @Property({ name: 'expires_at', type: Date, nullable: true })
+  expiresAt?: Date | null
+
+  @Property({ name: 'created_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() })
+  createdAt!: Date
+}
+
+@Entity({ tableName: 'marketing_loyalty_redemptions' })
+@Index({ name: 'marketing_loyalty_redemptions_subject_idx', properties: ['tenantId', 'organizationId', 'subjectEntityId', 'createdAt'] })
+export class MarketingLoyaltyRedemption {
+  [OptionalProps]?: 'createdAt' | 'status' | 'couponCode' | 'expiresAt'
+
+  @PrimaryKey({ type: 'uuid', defaultRaw: 'gen_random_uuid()' })
+  id!: string
+
+  @Property({ name: 'tenant_id', type: 'uuid' })
+  tenantId!: string
+
+  @Property({ name: 'organization_id', type: 'uuid' })
+  organizationId!: string
+
+  @Property({ name: 'account_id', type: 'uuid' })
+  accountId!: string
+
+  @Property({ name: 'subject_entity_id', type: 'uuid' })
+  subjectEntityId!: string
+
+  @Property({ name: 'reward_id', type: 'uuid' })
+  rewardId!: string
+
+  @Property({ name: 'points_spent', type: 'int' })
+  pointsSpent!: number
+
+  @Property({ name: 'coupon_code', type: 'text', nullable: true })
+  couponCode?: string | null
+
+  @Property({ type: 'text', default: 'issued' })
+  status: 'issued' | 'used' | 'expired' | 'review' = 'issued'
+
+  @Property({ name: 'expires_at', type: Date, nullable: true })
+  expiresAt?: Date | null
+
+  @Property({ name: 'created_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() })
+  createdAt!: Date
+}
+
+@Entity({ tableName: 'marketing_growth_recommendations' })
+@Index({ name: 'marketing_growth_recommendations_inbox_idx', properties: ['tenantId', 'organizationId', 'status', 'detectedAt'] })
+export class MarketingGrowthRecommendation {
+  [OptionalProps]?: 'createdAt' | 'updatedAt' | 'priority' | 'evidence' | 'estimatedImpact' | 'status' | 'snoozedUntil' | 'plan' | 'draftIds' | 'detectedAt' | 'salesChannelId'
+
+  @PrimaryKey({ type: 'uuid', defaultRaw: 'gen_random_uuid()' })
+  id!: string
+
+  @Property({ name: 'tenant_id', type: 'uuid' })
+  tenantId!: string
+
+  @Property({ name: 'organization_id', type: 'uuid' })
+  organizationId!: string
+
+  @Property({ name: 'sales_channel_id', type: 'uuid', nullable: true })
+  salesChannelId?: string | null
+
+  @Property({ type: 'text' })
+  kind!: 'revenue' | 'deliverability' | 'rfm_at_risk' | 'wms_overstock'
+
+  @Property({ type: 'text', default: 'high' })
+  priority: 'critical' | 'high' | 'opportunity' = 'high'
+
+  @Property({ type: 'text' })
+  title!: string
+
+  @Property({ type: 'jsonb' })
+  evidence: Record<string, unknown> = {}
+
+  @Property({ name: 'estimated_impact', type: 'decimal', nullable: true })
+  estimatedImpact?: string | null
+
+  @Property({ type: 'text', default: 'open' })
+  status: 'open' | 'snoozed' | 'dismissed' | 'drafted' = 'open'
+
+  @Property({ name: 'snoozed_until', type: Date, nullable: true })
+  snoozedUntil?: Date | null
+
+  @Property({ type: 'jsonb' })
+  plan: Record<string, unknown> = {}
+
+  @Property({ name: 'draft_ids', type: 'jsonb' })
+  draftIds: string[] = []
+
+  @Property({ name: 'detected_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() })
+  detectedAt!: Date
+
+  @Property({ name: 'created_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() })
+  createdAt!: Date
+
+  @Property({ name: 'updated_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date(), onUpdate: () => new Date() })
+  updatedAt!: Date
+}
+
+@Entity({ tableName: 'marketing_fatigue_policies' })
+export class MarketingFatiguePolicy {
+  [OptionalProps]?: 'createdAt' | 'updatedAt' | 'enabled' | 'scope' | 'max24h' | 'max7d' | 'max30d' | 'channelCaps' | 'allowHighPriorityOverflow' | 'onLimit' | 'maxDeferHours' | 'respectQuietHours' | 'salesChannelId'
+
+  @PrimaryKey({ type: 'uuid', defaultRaw: 'gen_random_uuid()' })
+  id!: string
+
+  @Property({ name: 'tenant_id', type: 'uuid' })
+  tenantId!: string
+
+  @Property({ name: 'organization_id', type: 'uuid' })
+  organizationId!: string
+
+  @Property({ name: 'sales_channel_id', type: 'uuid', nullable: true })
+  salesChannelId?: string | null
+
+  @Property({ type: 'boolean', default: false })
+  enabled: boolean = false
+
+  @Property({ type: 'text', default: 'tenant' })
+  scope: 'tenant' | 'sales_channel' = 'tenant'
+
+  @Property({ name: 'max_24h', type: 'int', default: 2 })
+  max24h: number = 2
+
+  @Property({ name: 'max_7d', type: 'int', default: 5 })
+  max7d: number = 5
+
+  @Property({ name: 'max_30d', type: 'int', nullable: true })
+  max30d?: number | null
+
+  @Property({ name: 'channel_caps', type: 'jsonb' })
+  channelCaps: Record<string, number> = {}
+
+  @Property({ name: 'allow_high_priority_overflow', type: 'boolean', default: false })
+  allowHighPriorityOverflow: boolean = false
+
+  @Property({ name: 'on_limit', type: 'text', default: 'defer_until_slot' })
+  onLimit: 'defer_until_slot' | 'skip' = 'defer_until_slot'
+
+  @Property({ name: 'max_defer_hours', type: 'int', default: 48 })
+  maxDeferHours: number = 48
+
+  @Property({ name: 'respect_quiet_hours', type: 'boolean', default: true })
+  respectQuietHours: boolean = true
+
+  @Property({ name: 'created_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() })
+  createdAt!: Date
+
+  @Property({ name: 'updated_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date(), onUpdate: () => new Date() })
+  updatedAt!: Date
+}
+
+@Entity({ tableName: 'marketing_fatigue_decisions' })
+@Index({ name: 'marketing_fatigue_decisions_subject_idx', properties: ['tenantId', 'organizationId', 'subjectEntityId', 'createdAt'] })
+export class MarketingFatigueDecision {
+  [OptionalProps]?: 'createdAt' | 'campaignId' | 'runId' | 'deferredUntil'
+
+  @PrimaryKey({ type: 'uuid', defaultRaw: 'gen_random_uuid()' })
+  id!: string
+
+  @Property({ name: 'tenant_id', type: 'uuid' })
+  tenantId!: string
+
+  @Property({ name: 'organization_id', type: 'uuid' })
+  organizationId!: string
+
+  @Property({ name: 'subject_entity_id', type: 'uuid' })
+  subjectEntityId!: string
+
+  @Property({ name: 'campaign_id', type: 'uuid', nullable: true })
+  campaignId?: string | null
+
+  @Property({ name: 'run_id', type: 'uuid', nullable: true })
+  runId?: string | null
+
+  @Property({ type: 'text' })
+  channel!: string
+
+  @Property({ type: 'text' })
+  priority!: string
+
+  @Property({ type: 'text' })
+  action!: 'allow' | 'defer' | 'skip'
+
+  @Property({ type: 'text' })
+  reason!: string
+
+  @Property({ name: 'deferred_until', type: Date, nullable: true })
+  deferredUntil?: Date | null
+
+  @Property({ name: 'created_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() })
+  createdAt!: Date
 }
