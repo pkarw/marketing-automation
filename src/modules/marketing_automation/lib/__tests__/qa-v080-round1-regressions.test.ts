@@ -186,4 +186,25 @@ describe('v0.8 QA round 1 regressions', () => {
     expect(page).toContain('exitIntent')
     expect(page).toContain('embedSnippet')
   })
+
+  test('R2-P0-1 quiz editor steps stay clickable and expose Back/Next', () => {
+    const page = read('backend/marketing/quizzes/[id]/page.tsx')
+    expect(page).toContain("clickableStatuses={['complete', 'current', 'pending']}")
+    expect(page).toContain("t('marketing_automation.v08.quiz.back'")
+    expect(page).toContain("t('marketing_automation.v08.quiz.next'")
+    expect(page).toContain('setStep(Math.min(4, step + 1))')
+    expect(page).toContain('setStep(Math.max(1, step - 1))')
+  })
+
+  test('R2-P0-2 CRM marketing widget declares loyalty hooks before the spinner return', () => {
+    const widget = read('widgets/injection/crm-engagement/widget.client.tsx')
+    const loadingReturn = widget.indexOf('if (loading) return <Spinner />')
+    const loyaltyState = widget.indexOf('const [loyalty, setLoyalty]')
+    const loyaltyEffect = widget.indexOf('/api/marketing_automation/loyalty/customers/')
+    expect(loadingReturn).toBeGreaterThan(-1)
+    expect(loyaltyState).toBeGreaterThan(-1)
+    expect(loyaltyEffect).toBeGreaterThan(-1)
+    expect(loyaltyState).toBeLessThan(loadingReturn)
+    expect(loyaltyEffect).toBeLessThan(loadingReturn)
+  })
 })

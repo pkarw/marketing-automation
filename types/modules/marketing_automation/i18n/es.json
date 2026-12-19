@@ -2373,5 +2373,7 @@
   "marketing_automation.v08.fatigue.channel.email": "Correo",
   "marketing_automation.v08.fatigue.channel.sms": "Mensaje SMS",
   "marketing_automation.v08.fatigue.channel.portal": "Portal del cliente",
-  "marketing_automation.v08.fatigue.channel.push": "Aviso push"
+  "marketing_automation.v08.fatigue.channel.push": "Aviso push",
+  "marketing_automation.v08.quiz.back": "Atrás",
+  "marketing_automation.v08.quiz.next": "Siguiente"
 }

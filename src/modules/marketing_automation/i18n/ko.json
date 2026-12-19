@@ -2373,5 +2373,7 @@
   "marketing_automation.v08.fatigue.channel.email": "이메일",
   "marketing_automation.v08.fatigue.channel.sms": "문자 메시지",
   "marketing_automation.v08.fatigue.channel.portal": "포털",
-  "marketing_automation.v08.fatigue.channel.push": "푸시"
+  "marketing_automation.v08.fatigue.channel.push": "푸시",
+  "marketing_automation.v08.quiz.back": "뒤로",
+  "marketing_automation.v08.quiz.next": "다음"
 }

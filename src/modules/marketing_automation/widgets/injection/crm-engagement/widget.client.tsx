@@ -68,6 +68,7 @@ export default function CrmEngagementWidget({
   const [data, setData] = React.useState<Engagement | null>(null)
   const [loading, setLoading] = React.useState(true)
   const [failed, setFailed] = React.useState(false)
+  const [loyalty, setLoyalty] = React.useState<{ loyalty?: { account?: { availablePoints?: number; tierKey?: string } }; fatigue?: { used7d?: number; max7d?: number; email?: number; sms?: number; portal?: number }; zeroParty?: Array<{ id: string }> } | null>(null)
 
   const load = React.useCallback(async () => {
     if (!target) {
@@ -85,6 +86,12 @@ export default function CrmEngagementWidget({
   }, [target?.entityType, target?.entityId])
 
   React.useEffect(() => { void load() }, [load])
+  React.useEffect(() => {
+    if (!target || target.entityType !== 'person') return
+    void apiCall<typeof loyalty>(`/api/marketing_automation/loyalty/customers/${target.entityId}`).then((result) => {
+      if (result.ok && result.result) setLoyalty(result.result)
+    })
+  }, [target?.entityId, target?.entityType])
 
   if (!target) {
     return <EmptyState title={t('marketing_automation.crmWidget.noPerson', 'Link a person to see marketing activity.')} />
@@ -98,14 +105,6 @@ export default function CrmEngagementWidget({
       </div>
     )
   }
-
-  const [loyalty, setLoyalty] = React.useState<{ loyalty?: { account?: { availablePoints?: number; tierKey?: string } }; fatigue?: { used7d?: number; max7d?: number; email?: number; sms?: number; portal?: number }; zeroParty?: Array<{ id: string }> } | null>(null)
-  React.useEffect(() => {
-    if (!target || target.entityType !== 'person') return
-    void apiCall<typeof loyalty>(`/api/marketing_automation/loyalty/customers/${target.entityId}`).then((result) => {
-      if (result.ok && result.result) setLoyalty(result.result)
-    })
-  }, [target?.entityId, target?.entityType])
 
   const score = Math.max(0, Math.min(100, data.score ?? 0))
   const email = data.consent.find((row) => row.channel === 'email')

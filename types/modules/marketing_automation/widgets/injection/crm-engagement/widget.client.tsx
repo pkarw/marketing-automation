@@ -132,32 +132,6 @@ export default function CrmEngagementWidget({ context, }: InjectionWidgetCompone
     const [data, setData] = React.useState<Engagement | null>(null);
     const [loading, setLoading] = React.useState(true);
     const [failed, setFailed] = React.useState(false);
-    const load = React.useCallback(async () => {
-        if (!target) {
-            setLoading(false);
-            return;
-        }
-        setLoading(true);
-        setFailed(false);
-        const result = await apiCall<Engagement>(`/api/marketing_automation/crm/engagement?entityType=${target.entityType}&entityId=${target.entityId}`);
-        if (result.ok && result.result)
-            setData(result.result);
-        else
-            setFailed(true);
-        setLoading(false);
-    }, [target?.entityType, target?.entityId]);
-    React.useEffect(() => { void load(); }, [load]);
-    if (!target) {
-        return <EmptyState title={t('marketing_automation.crmWidget.noPerson', 'Link a person to see marketing activity.')}/>;
-    }
-    if (loading)
-        return <Spinner />;
-    if (failed || !data) {
-        return (<div className="space-y-2">
-        <p className="text-sm text-muted-foreground">{t('marketing_automation.crmWidget.loadFailed', 'Could not load marketing activity.')}</p>
-        <Button variant="outline" size="sm" onClick={() => { void load(); }}>{t('marketing_automation.runs.retry', 'Try again')}</Button>
-      </div>);
-    }
     const [loyalty, setLoyalty] = React.useState<{
         loyalty?: {
             account?: {
@@ -176,6 +150,21 @@ export default function CrmEngagementWidget({ context, }: InjectionWidgetCompone
             id: string;
         }>;
     } | null>(null);
+    const load = React.useCallback(async () => {
+        if (!target) {
+            setLoading(false);
+            return;
+        }
+        setLoading(true);
+        setFailed(false);
+        const result = await apiCall<Engagement>(`/api/marketing_automation/crm/engagement?entityType=${target.entityType}&entityId=${target.entityId}`);
+        if (result.ok && result.result)
+            setData(result.result);
+        else
+            setFailed(true);
+        setLoading(false);
+    }, [target?.entityType, target?.entityId]);
+    React.useEffect(() => { void load(); }, [load]);
     React.useEffect(() => {
         if (!target || target.entityType !== 'person')
             return;
@@ -184,6 +173,17 @@ export default function CrmEngagementWidget({ context, }: InjectionWidgetCompone
                 setLoyalty(result.result);
         });
     }, [target?.entityId, target?.entityType]);
+    if (!target) {
+        return <EmptyState title={t('marketing_automation.crmWidget.noPerson', 'Link a person to see marketing activity.')}/>;
+    }
+    if (loading)
+        return <Spinner />;
+    if (failed || !data) {
+        return (<div className="space-y-2">
+        <p className="text-sm text-muted-foreground">{t('marketing_automation.crmWidget.loadFailed', 'Could not load marketing activity.')}</p>
+        <Button variant="outline" size="sm" onClick={() => { void load(); }}>{t('marketing_automation.runs.retry', 'Try again')}</Button>
+      </div>);
+    }
     const score = Math.max(0, Math.min(100, data.score ?? 0));
     const email = data.consent.find((row) => row.channel === 'email');
     const sms = data.consent.find((row) => row.channel === 'sms');

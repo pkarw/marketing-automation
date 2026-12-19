@@ -149,7 +149,11 @@ export default function QuizEditorPage({ params }: { params: { id: string } }) {
       <PageBody>
         <MarketingSubNav items={ACQUISITION_TABS} />
         <div className="mb-4">
-          <StepIndicator steps={steps} onStepClick={(id) => setStep(Number(id))} />
+          <StepIndicator
+            steps={steps}
+            clickableStatuses={['complete', 'current', 'pending']}
+            onStepClick={(id) => setStep(Number(id))}
+          />
         </div>
         {step === 1 ? (
           <div className="space-y-3">
@@ -477,7 +481,15 @@ export default function QuizEditorPage({ params }: { params: { id: string } }) {
             />
           </div>
         ) : null}
-        <div className="mt-4 flex gap-2">
+        <div className="mt-4 flex flex-wrap gap-2">
+          <Button variant="outline" disabled={step === 1} onClick={() => setStep(Math.max(1, step - 1))}>
+            {t('marketing_automation.v08.quiz.back', 'Back')}
+          </Button>
+          {step < 4 ? (
+            <Button onClick={() => setStep(Math.min(4, step + 1))}>
+              {t('marketing_automation.v08.quiz.next', 'Next')}
+            </Button>
+          ) : null}
           <Button variant="outline" onClick={() => { void save('draft') }}>{t('marketing_automation.v08.quiz.saveDraft', 'Save draft')}</Button>
           <Button onClick={() => { void save('published') }}>{t('marketing_automation.v08.quiz.publish', 'Publish quiz')}</Button>
         </div>

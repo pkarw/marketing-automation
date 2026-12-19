@@ -44,6 +44,7 @@ export default function CrmEngagementWidget({ context, }) {
     const [data, setData] = React.useState(null);
     const [loading, setLoading] = React.useState(true);
     const [failed, setFailed] = React.useState(false);
+    const [loyalty, setLoyalty] = React.useState(null);
     const load = React.useCallback(async () => {
         if (!target) {
             setLoading(false);
@@ -59,15 +60,6 @@ export default function CrmEngagementWidget({ context, }) {
         setLoading(false);
     }, [target?.entityType, target?.entityId]);
     React.useEffect(() => { void load(); }, [load]);
-    if (!target) {
-        return _jsx(EmptyState, { title: t('marketing_automation.crmWidget.noPerson', 'Link a person to see marketing activity.') });
-    }
-    if (loading)
-        return _jsx(Spinner, {});
-    if (failed || !data) {
-        return (_jsxs("div", { className: "space-y-2", children: [_jsx("p", { className: "text-sm text-muted-foreground", children: t('marketing_automation.crmWidget.loadFailed', 'Could not load marketing activity.') }), _jsx(Button, { variant: "outline", size: "sm", onClick: () => { void load(); }, children: t('marketing_automation.runs.retry', 'Try again') })] }));
-    }
-    const [loyalty, setLoyalty] = React.useState(null);
     React.useEffect(() => {
         if (!target || target.entityType !== 'person')
             return;
@@ -76,6 +68,14 @@ export default function CrmEngagementWidget({ context, }) {
                 setLoyalty(result.result);
         });
     }, [target?.entityId, target?.entityType]);
+    if (!target) {
+        return _jsx(EmptyState, { title: t('marketing_automation.crmWidget.noPerson', 'Link a person to see marketing activity.') });
+    }
+    if (loading)
+        return _jsx(Spinner, {});
+    if (failed || !data) {
+        return (_jsxs("div", { className: "space-y-2", children: [_jsx("p", { className: "text-sm text-muted-foreground", children: t('marketing_automation.crmWidget.loadFailed', 'Could not load marketing activity.') }), _jsx(Button, { variant: "outline", size: "sm", onClick: () => { void load(); }, children: t('marketing_automation.runs.retry', 'Try again') })] }));
+    }
     const score = Math.max(0, Math.min(100, data.score ?? 0));
     const email = data.consent.find((row) => row.channel === 'email');
     const sms = data.consent.find((row) => row.channel === 'sms');
