@@ -23,6 +23,7 @@ export async function loadContactPreference(em: EntityManager, scope: Preference
     return {
         maxPerWeek: row.maxPerWeek ?? null,
         pausedUntil: row.pausedUntil ?? null,
+        snoozedUntil: row.snoozedUntil ?? null,
         locale: row.locale ?? null,
     };
 }

@@ -8,6 +8,7 @@ import { getCustomerAuthFromRequest } from "@open-mercato/core/modules/customer_
 import { loadConsentState, recordConsent } from "../../../lib/consent.js";
 import { loadPreferenceSummary, normalizeLocale, saveContactPreference, MAX_PER_WEEK } from "../../../lib/preferences.js";
 import { MarketingContactPreference } from "../../../data/entities.js";
+import { recordSnoozeAudit } from "../../../lib/snooze.js";
 import { MAX_PAUSE_DAYS } from "../../../lib/engine/gates.js";
 /**
  * The preference centre, for the recipient themselves.
@@ -167,10 +168,17 @@ export async function PATCH(req: Request) {
     }
     if (parsed.data.consentPortal !== undefined)
         row.consentPortal = parsed.data.consentPortal ? 'subscribed' : 'unsubscribed';
-    if (parsed.data.snoozeDays === null || parsed.data.snoozeDays === 0)
+    if (parsed.data.snoozeDays === null || parsed.data.snoozeDays === 0) {
         row.snoozedUntil = null;
-    else if (typeof parsed.data.snoozeDays === 'number')
-        row.snoozedUntil = new Date(now.getTime() + parsed.data.snoozeDays * 86400000);
+        row.pausedUntil = null;
+        await recordSnoozeAudit(em, scope, subjectEntityId, false, now);
+    }
+    else if (typeof parsed.data.snoozeDays === 'number') {
+        const until = new Date(now.getTime() + parsed.data.snoozeDays * 86400000);
+        row.snoozedUntil = until;
+        row.pausedUntil = until;
+        await recordSnoozeAudit(em, scope, subjectEntityId, true, now);
+    }
     if (parsed.data.preferredLocale !== undefined)
         row.preferredLocale = parsed.data.preferredLocale;
     if (parsed.data.subscribedTopicListIds)

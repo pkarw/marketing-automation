@@ -335,6 +335,7 @@ const saveCampaignGraphTool = {
                     const typed = step;
                     return { index: index + 1, type: typed.type ?? 'step', label: typed.type ?? 'step' };
                 }),
+                serviceGuard: input.definition.sendPolicy?.serviceGuard !== false,
                 reviewUrl,
                 diff: diffStepLists(before?.definition, input.definition),
             });

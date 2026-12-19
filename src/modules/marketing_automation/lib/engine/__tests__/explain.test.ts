@@ -121,7 +121,7 @@ describe('explainDelivery', () => {
   test('every gate is reported, so a screen can show the whole chain', () => {
     const answer = explain()
     expect(answer.gates.map((gate) => gate.gate)).toEqual([
-      'audience', 'consent', 'pause', 'preferenceCap', 'sendHour', 'quietHours', 'frequencyCap',
+      'audience', 'consent', 'serviceGuard', 'pause', 'preferenceCap', 'sendHour', 'quietHours', 'frequencyCap',
     ])
   })
 

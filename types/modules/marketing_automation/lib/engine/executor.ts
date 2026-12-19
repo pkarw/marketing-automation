@@ -1,7 +1,7 @@
 import { planSteps } from "./chain-planner.js";
 import { flattenSteps, resolveResumeIndex } from "./split.js";
 import type { BranchResolutions } from "./split.js";
-import { isFrequencyCapped, isPaused, isWithinQuietHours, nextAllowedSendTime, nextOccurrenceOfHour, preferenceCap, } from "./gates.js";
+import { isFrequencyCapped, isPaused, pauseUntil, isWithinQuietHours, nextAllowedSendTime, nextOccurrenceOfHour, preferenceCap, } from "./gates.js";
 import type { ContactPreference } from "./gates.js";
 import type { FrequencyCap, QuietHoursWindow } from "./gates.js";
 import type { StepHandler } from "./registry.js";
@@ -465,8 +465,9 @@ export async function executeRun<TDeps>(run: RunState, steps: CampaignStep[], po
              * still must not arrive at 3am, and taking the later of the two instants is the only reading that keeps
              * both promises.
              */
-            if (isPaused(preference, sendAt) && preference?.pausedUntil) {
-                sendAt = new Date(Math.max(sendAt.getTime(), preference.pausedUntil.getTime()));
+            const pausedUntil = pauseUntil(preference);
+            if (isPaused(preference, sendAt) && pausedUntil) {
+                sendAt = new Date(Math.max(sendAt.getTime(), pausedUntil.getTime()));
                 sendAt = nextAllowedSendTime(policy.quietHours, timeZone, sendAt);
             }
             if (sendAt.getTime() > now.getTime()) {

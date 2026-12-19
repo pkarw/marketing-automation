@@ -4,6 +4,7 @@ import type { BranchResolutions } from './split.js'
 import {
   isFrequencyCapped,
   isPaused,
+  pauseUntil,
   isWithinQuietHours,
   nextAllowedSendTime,
   nextOccurrenceOfHour,
@@ -464,8 +465,9 @@ export async function executeRun<TDeps>(
        * still must not arrive at 3am, and taking the later of the two instants is the only reading that keeps
        * both promises.
        */
-      if (isPaused(preference, sendAt) && preference?.pausedUntil) {
-        sendAt = new Date(Math.max(sendAt.getTime(), preference.pausedUntil.getTime()))
+      const pausedUntil = pauseUntil(preference)
+      if (isPaused(preference, sendAt) && pausedUntil) {
+        sendAt = new Date(Math.max(sendAt.getTime(), pausedUntil.getTime()))
         sendAt = nextAllowedSendTime(policy.quietHours, timeZone, sendAt)
       }
 

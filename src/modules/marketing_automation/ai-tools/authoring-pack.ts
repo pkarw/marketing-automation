@@ -360,6 +360,7 @@ const saveCampaignGraphTool: MarketingAiToolDefinition<z.infer<typeof saveInput>
             const typed = step as { type?: string }
             return { index: index + 1, type: typed.type ?? 'step', label: typed.type ?? 'step' }
           }),
+          serviceGuard: (input.definition as { sendPolicy?: { serviceGuard?: boolean } }).sendPolicy?.serviceGuard !== false,
           reviewUrl,
           diff: diffStepLists(before?.definition, input.definition),
         })

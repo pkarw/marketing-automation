@@ -1,6 +1,6 @@
 import { planSteps } from "./chain-planner.js";
 import { flattenSteps, resolveResumeIndex } from "./split.js";
-import { isPaused, isWithinQuietHours, nextAllowedSendTime, nextOccurrenceOfHour, preferenceCap, } from "./gates.js";
+import { isPaused, pauseUntil, isWithinQuietHours, nextAllowedSendTime, nextOccurrenceOfHour, preferenceCap, } from "./gates.js";
 import { redactEmails } from "../redact.js";
 function outcome(step, status, at, detail) {
     return { stepId: step.id, type: step.type, status, at: at.toISOString(), detail };
@@ -263,8 +263,9 @@ export async function executeRun(run, steps, policy, deps, effects) {
              * still must not arrive at 3am, and taking the later of the two instants is the only reading that keeps
              * both promises.
              */
-            if (isPaused(preference, sendAt) && preference?.pausedUntil) {
-                sendAt = new Date(Math.max(sendAt.getTime(), preference.pausedUntil.getTime()));
+            const pausedUntil = pauseUntil(preference);
+            if (isPaused(preference, sendAt) && pausedUntil) {
+                sendAt = new Date(Math.max(sendAt.getTime(), pausedUntil.getTime()));
                 sendAt = nextAllowedSendTime(policy.quietHours, timeZone, sendAt);
             }
             if (sendAt.getTime() > now.getTime()) {

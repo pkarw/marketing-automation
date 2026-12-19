@@ -22,6 +22,7 @@ export function MediaPickerDialog({ open, onOpenChange, onPick, emailContext = f
     const [error, setError] = React.useState(null);
     const [progress, setProgress] = React.useState(null);
     const [external, setExternal] = React.useState('');
+    const fileRef = React.useRef(null);
     const load = React.useCallback(async () => {
         const result = await apiCall(`/api/attachments/library?page=1&pageSize=24&search=${encodeURIComponent(search)}&sortField=${sort}&sortDir=desc`);
         if (!result.ok) {
@@ -56,8 +57,9 @@ export function MediaPickerDialog({ open, onOpenChange, onPick, emailContext = f
                         const file = event.dataTransfer.files?.[0];
                         if (file)
                             void upload(file);
-                    }, children: [t('marketing_automation.mediaPicker.dropzoneHint', 'Drop a file here or click to upload (PNG, JPG, WebP, SVG ≤ 5 MB)'), _jsx("input", { className: "mt-2 block w-full text-xs", type: "file", accept: ACCEPT.join(','), onChange: (event) => {
+                    }, children: [t('marketing_automation.mediaPicker.dropzoneHint', 'Drop a file here or click to upload (PNG, JPG, WebP, SVG ≤ 5 MB)'), _jsx("div", { className: "mt-2", children: _jsx(Button, { type: "button", variant: "outline", size: "sm", onClick: () => fileRef.current?.click(), children: t('marketing_automation.mediaPicker.upload', 'Upload file') }) }), _jsx("input", { ref: fileRef, className: "sr-only", type: "file", accept: ACCEPT.join(','), onChange: (event) => {
                                 const file = event.target.files?.[0];
+                                event.target.value = '';
                                 if (file)
                                     void upload(file);
                             } }), progress !== null ? _jsx(Progress, { value: progress }) : null] }), items.length === 0 ? (_jsx(EmptyState, { title: t('marketing_automation.mediaPicker.empty', 'Upload the first image to the library') })) : (_jsx("div", { className: "grid max-h-72 grid-cols-4 gap-2 overflow-auto", children: items.map((item) => (_jsxs("button", { type: "button", className: ['rounded-md border p-1 text-left text-xs', selected?.id === item.id ? 'border-primary' : 'border-border'].join(' '), onClick: () => { setSelected(item); setAlt(item.fileName); }, children: [_jsx("img", { src: item.thumbnailUrl ?? item.url, alt: "", className: "mb-1 h-16 w-full object-cover" }), _jsx("span", { className: "block truncate", children: item.fileName })] }, item.id))) })), selected ? (_jsxs("div", { className: "space-y-2 text-sm", children: [_jsx("div", { children: selected.fileName }), _jsx(Input, { value: alt, onChange: (event) => setAlt(event.target.value), "aria-label": t('marketing_automation.mediaPicker.alt', 'Alternative text') }), emailContext && selected.mimeType === 'image/svg+xml' ? (_jsx("p", { className: "text-xs text-muted-foreground", children: t('marketing_automation.mediaPicker.svgEmailWarning', 'Some email clients, such as Outlook, do not display SVG. PNG or JPG is safer.') })) : null] })) : null, _jsx(Input, { value: external, onChange: (event) => setExternal(event.target.value), placeholder: t('marketing_automation.mediaPicker.externalUrl', 'Paste an external URL') }), _jsxs("div", { className: "flex justify-end gap-2", children: [_jsx(Button, { type: "button", variant: "outline", onClick: () => onOpenChange(false), children: t('marketing_automation.action.cancel', 'Cancel') }), _jsx(Button, { type: "button", onClick: () => {

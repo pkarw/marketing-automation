@@ -44,6 +44,7 @@ export function MediaPickerDialog({
   const [error, setError] = React.useState<string | null>(null)
   const [progress, setProgress] = React.useState<number | null>(null)
   const [external, setExternal] = React.useState('')
+  const fileRef = React.useRef<HTMLInputElement>(null)
 
   const load = React.useCallback(async () => {
     const result = await apiCall<{ items?: LibraryItem[] }>(
@@ -103,8 +104,12 @@ export function MediaPickerDialog({
           }}
         >
           {t('marketing_automation.mediaPicker.dropzoneHint', 'Drop a file here or click to upload (PNG, JPG, WebP, SVG ≤ 5 MB)')}
-          <input className="mt-2 block w-full text-xs" type="file" accept={ACCEPT.join(',')} onChange={(event) => {
+          <div className="mt-2">
+            <Button type="button" variant="outline" size="sm" onClick={() => fileRef.current?.click()}>{t('marketing_automation.mediaPicker.upload', 'Upload file')}</Button>
+          </div>
+          <input ref={fileRef} className="sr-only" type="file" accept={ACCEPT.join(',')} onChange={(event) => {
             const file = event.target.files?.[0]
+            event.target.value = ''
             if (file) void upload(file)
           }} />
           {progress !== null ? <Progress value={progress} /> : null}

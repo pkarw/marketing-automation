@@ -14,6 +14,8 @@ import { frequencyWindowStart, preferenceCap } from "../../../../lib/engine/gate
 import { buildSubjectDocument, loadSubjectTimeZone } from "../../../../lib/subject-document.js";
 import { loadTierThresholds } from "../../../../lib/tiers.js";
 import { loadContactPreference } from "../../../../lib/preferences.js";
+import { loadOpenServiceCases } from "../../../../lib/service-guard-read.js";
+import { matchingServiceCases, resolveServiceGuard } from "../../../../lib/engine/service-guard.js";
 import { isSuppressedByConsent } from "../../../../lib/consent.js";
 import { loadConsentPolicy } from "../../../../lib/consent-policy.js";
 import { countSendsSince } from "../../../../lib/runs.js";
@@ -125,11 +127,27 @@ export async function POST(req: Request) {
         ...scope,
         resumedAt: null,
     }, { orderBy: { pausedAt: 'DESC' } });
+    const servicePolicy = resolveServiceGuard(null, {
+        enabled: definition.sendPolicy?.serviceGuard,
+        holdDays: definition.sendPolicy?.serviceGuardHoldDays,
+        behavior: definition.sendPolicy?.serviceGuardBehavior,
+    });
+    const openCases = matchingServiceCases(servicePolicy, await loadOpenServiceCases(em, scope, customer.id));
+    const serviceCase = openCases[0] ?? null;
     const explanation = explainDelivery({
         subject,
         audience: (definition.audience ?? null) as ConditionExpression | null,
         policy,
-        facts: { suppressed, preference, sentInCampaignWindow, sentInPreferenceWindow, timeZone },
+        facts: {
+            suppressed,
+            preference,
+            sentInCampaignWindow,
+            sentInPreferenceWindow,
+            timeZone,
+            serviceGuard: serviceCase
+                ? { active: true, label: serviceCase.label, kind: serviceCase.kind, openedAt: serviceCase.openedAt }
+                : { active: false },
+        },
         now,
         logger,
         exit: exitedRun
@@ -151,10 +169,22 @@ export async function POST(req: Request) {
          * technically correct and actively misleading.
          */
         ...explanation,
-        wouldSend: explanation.wouldSend && campaign.isEnabled && !salesReplyPause,
-        decidedBy: salesReplyPause
-            ? 'salesReplyPause'
-            : campaign.isEnabled ? explanation.decidedBy : 'campaignDisabled',
+        wouldSend: explanation.wouldSend && campaign.isEnabled && !salesReplyPause && !serviceCase,
+        decidedBy: serviceCase
+            ? 'serviceGuard'
+            : salesReplyPause
+                ? 'salesReplyPause'
+                : campaign.isEnabled ? explanation.decidedBy : 'campaignDisabled',
+        serviceGuard: serviceCase
+            ? {
+                active: true,
+                reason: 'serviceGuard',
+                kind: serviceCase.kind,
+                label: serviceCase.label,
+                openedAt: serviceCase.openedAt,
+                href: serviceCase.href,
+            }
+            : { active: false },
         salesReplyPause: salesReplyPause
             ? {
                 paused: true,

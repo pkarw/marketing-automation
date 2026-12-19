@@ -53,3 +53,40 @@ export async function loadOpenServiceCases(em, scope, subjectEntityId) {
     }
     return cases;
 }
+export async function countServiceGuardSubjects(em, scope) {
+    const capabilities = await readCapabilities(em);
+    const ids = new Set();
+    if (capabilities.sales) {
+        try {
+            const rows = await em.execute(`select o.customer_entity_id, r.status
+           from ${SALES_RETURNS} r
+           join ${SALES_ORDERS} o on o.id = r.order_id
+          where r.tenant_id = ? and r.organization_id = ? and r.deleted_at is null`, [scope.tenantId, scope.organizationId]);
+            for (const row of rows) {
+                const status = (row.status ?? '').toLowerCase();
+                if (CLOSED_RETURN.has(status) || !row.customer_entity_id)
+                    continue;
+                ids.add(row.customer_entity_id);
+            }
+        }
+        catch {
+            // Soft-fail when sales is mid-migrate.
+        }
+    }
+    if (capabilities.warranty_claims) {
+        try {
+            const rows = await em.execute(`select customer_id, status from ${WARRANTY_CLAIMS}
+          where tenant_id = ? and organization_id = ? and deleted_at is null`, [scope.tenantId, scope.organizationId]);
+            for (const row of rows) {
+                const status = (row.status ?? '').toLowerCase();
+                if (CLOSED_CLAIM.has(status) || !row.customer_id)
+                    continue;
+                ids.add(row.customer_id);
+            }
+        }
+        catch {
+            // Soft-fail when warranty claims is mid-migrate.
+        }
+    }
+    return ids.size;
+}

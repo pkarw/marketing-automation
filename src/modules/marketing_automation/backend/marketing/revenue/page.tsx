@@ -57,10 +57,22 @@ function rangeFromPreset(preset: Exclude<RangePreset, 'custom'>): { from: Date; 
 
 function CouponAttributionCard() {
   const t = useT()
-  const [data, setData] = React.useState<{ available?: boolean; issued?: number; redeemed?: number; redemptionRate?: number; trueNetRevenue?: number; effectivePromoCost?: number } | null>(null)
+  const [data, setData] = React.useState<{
+    available?: boolean
+    baseCurrency?: string
+    issued?: number
+    redeemed?: number
+    redemptionRate?: number
+    trueNetRevenue?: number
+    effectivePromoCost?: number
+    aovWithCode?: number
+    aovWithoutCode?: number
+    averageRedeemHours?: number | null
+    campaigns?: Array<{ campaignId: string; campaignName: string; issued: number; redeemed: number; redemptionRate: number; trueNetRevenue: number; aovWithCode: number; aovWithoutCode: number; averageRedeemHours: number | null }>
+  } | null>(null)
   const [error, setError] = React.useState(false)
   React.useEffect(() => {
-    void apiCall<{ available?: boolean; issued?: number; redeemed?: number; redemptionRate?: number; trueNetRevenue?: number; effectivePromoCost?: number }>('/api/marketing_automation/revenue/coupons').then((result) => {
+    void apiCall<NonNullable<typeof data>>('/api/marketing_automation/revenue/coupons').then((result) => {
       if (result.ok) setData(result.result ?? null)
       else setError(true)
     })
@@ -70,12 +82,49 @@ function CouponAttributionCard() {
   if ((data.issued ?? 0) === 0) {
     return <p className="mt-4 text-sm text-muted-foreground">{t('marketing_automation.revenue.coupons.empty', 'No one-to-one codes issued in this period.')}</p>
   }
+  const currency = data.baseCurrency ?? 'PLN'
+  const money = (value: number) => new Intl.NumberFormat(undefined, { style: 'currency', currency }).format(value)
   return (
-    <div className="mt-6 grid gap-3 md:grid-cols-4">
-      <KpiCard title={t('marketing_automation.revenue.coupons.issued', 'Issued 1:1 codes')} value={data.issued ?? 0} />
-      <KpiCard title={t('marketing_automation.revenue.coupons.redemptionRate', 'Redemption rate')} value={(data.redemptionRate ?? 0) * 100} formatValue={(value) => `${value.toFixed(1)}%`} />
-      <KpiCard title={t('marketing_automation.revenue.coupons.net', 'True net revenue')} value={data.trueNetRevenue ?? 0} />
-      <KpiCard title={t('marketing_automation.revenue.coupons.effectivePromoCost', 'Effective promo cost')} value={(data.effectivePromoCost ?? 0) * 100} formatValue={(value) => `${value.toFixed(1)}%`} />
+    <div className="mt-6 space-y-3">
+      <div className="grid gap-3 md:grid-cols-4">
+        <KpiCard title={t('marketing_automation.revenue.coupons.issued', 'Issued 1:1 codes')} value={data.issued ?? 0} />
+        <KpiCard title={t('marketing_automation.revenue.coupons.redemptionRate', 'Redemption rate')} value={(data.redemptionRate ?? 0) * 100} formatValue={(value) => `${value.toFixed(1)}%`} />
+        <KpiCard title={t('marketing_automation.revenue.coupons.net', 'True net revenue')} value={data.trueNetRevenue ?? 0} formatValue={money} />
+        <KpiCard title={t('marketing_automation.revenue.coupons.effectivePromoCost', 'Effective promo cost')} value={(data.effectivePromoCost ?? 0) * 100} formatValue={(value) => `${value.toFixed(1)}%`} />
+      </div>
+      <div className="grid gap-3 md:grid-cols-3">
+        <KpiCard title={t('marketing_automation.revenue.coupons.aovWith', 'AOV with code')} value={data.aovWithCode ?? 0} formatValue={money} />
+        <KpiCard title={t('marketing_automation.revenue.coupons.aovWithout', 'AOV without code')} value={data.aovWithoutCode ?? 0} formatValue={money} />
+        <KpiCard title={t('marketing_automation.revenue.coupons.redeemHours', 'Average redeem time (hours)')} value={data.averageRedeemHours ?? 0} formatValue={(value) => value.toFixed(1)} />
+      </div>
+      <div className="overflow-auto rounded-md border border-border">
+        <table className="w-full text-sm">
+          <thead>
+            <tr className="border-b border-border text-left">
+              <th className="p-2">{t('marketing_automation.revenue.coupons.campaign', 'Campaign')}</th>
+              <th className="p-2">{t('marketing_automation.revenue.coupons.issued', 'Issued 1:1 codes')}</th>
+              <th className="p-2">{t('marketing_automation.revenue.coupons.redemptionRate', 'Redemption rate')}</th>
+              <th className="p-2">{t('marketing_automation.revenue.coupons.net', 'True net revenue')}</th>
+              <th className="p-2">{t('marketing_automation.revenue.coupons.aovWith', 'AOV with code')}</th>
+              <th className="p-2">{t('marketing_automation.revenue.coupons.aovWithout', 'AOV without code')}</th>
+              <th className="p-2">{t('marketing_automation.revenue.coupons.redeemHours', 'Average redeem time (hours)')}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {(data.campaigns ?? []).map((row) => (
+              <tr key={row.campaignId} className="border-b border-border">
+                <td className="p-2">{row.campaignName}</td>
+                <td className="p-2">{row.issued}</td>
+                <td className="p-2">{(row.redemptionRate * 100).toFixed(1)}%</td>
+                <td className="p-2">{money(row.trueNetRevenue)}</td>
+                <td className="p-2">{money(row.aovWithCode)}</td>
+                <td className="p-2">{money(row.aovWithoutCode)}</td>
+                <td className="p-2">{row.averageRedeemHours == null ? '—' : row.averageRedeemHours.toFixed(1)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </div>
   )
 }
