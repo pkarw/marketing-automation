@@ -119,11 +119,11 @@ test.describe('TC-MA-055 v0.10.0 One-Click Integrations, Ecosystem Connectors, S
     await expect(page.locator('main')).toBeVisible({ timeout: 20_000 })
 
     // Verify P1-2 (neutral badge for All brands), P1-3 (localized EN sample URL, zero Polish hardcode), P2-1 (plain Variable buttons)
+    await expect(page.getByText(/Default for all brands/i).first()).toBeVisible({ timeout: 15_000 })
     const mainText = await page.locator('main').innerText()
     expect(mainText).not.toContain('sklep.pl')
     expect(mainText).not.toContain('wiosna_2026')
     expect(mainText).toMatch(/Google Analytics|GA4|PostHog/i)
-    await expect(page.getByText(/Default for all brands/i).first()).toBeVisible({ timeout: 15_000 })
     expect(pageErrors).toEqual([])
   })
 })

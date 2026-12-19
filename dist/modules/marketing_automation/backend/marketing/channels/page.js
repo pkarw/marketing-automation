@@ -203,7 +203,9 @@ export default function ChannelsPage() {
                                             if (!inboundActive) {
                                                 return _jsx(EmptyState, { title: t('marketing_automation.v10.noInbound', 'Generate a signed inbound endpoint to trigger journeys from n8n, Make or Zapier.') });
                                             }
-                                            return (_jsxs("div", { className: "space-y-2", children: [_jsx(StatusBadge, { variant: "success", children: t('marketing_automation.v10.status.active', 'Active') }), _jsx("p", { className: "break-all text-sm", children: maskedUrl })] }));
+                                            const inboundMask = inboundConnector?.inboundMask
+                                                ?? (inboundOnce ? `••••${inboundOnce.slice(-4)}` : null);
+                                            return (_jsxs("div", { className: "space-y-2", children: [_jsx(StatusBadge, { variant: "success", children: t('marketing_automation.v10.status.active', 'Active') }), _jsx("p", { className: "break-all text-sm", children: maskedUrl }), inboundMask ? _jsx("p", { className: "text-sm text-muted-foreground", children: inboundMask }) : null] }));
                                         })(), _jsxs("div", { className: "mt-3 flex flex-wrap gap-2", children: [connectors.some((item) => item.inboundConfigured) || inboundUrl ? (_jsxs(_Fragment, { children: [_jsx(Button, { onClick: () => {
                                                                 void runMutation(() => apiCall('/api/marketing_automation/connectors/inbound-token', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ connectorType: 'n8n', action: 'generate' }) })).then((result) => {
                                                                     setInboundUrl(result.result?.url ?? null);

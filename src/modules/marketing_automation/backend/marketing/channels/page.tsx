@@ -332,10 +332,13 @@ export default function ChannelsPage() {
                 if (!inboundActive) {
                   return <EmptyState title={t('marketing_automation.v10.noInbound', 'Generate a signed inbound endpoint to trigger journeys from n8n, Make or Zapier.')} />
                 }
+                const inboundMask = inboundConnector?.inboundMask
+                  ?? (inboundOnce ? `••••${inboundOnce.slice(-4)}` : null)
                 return (
                   <div className="space-y-2">
                     <StatusBadge variant="success">{t('marketing_automation.v10.status.active', 'Active')}</StatusBadge>
                     <p className="break-all text-sm">{maskedUrl}</p>
+                    {inboundMask ? <p className="text-sm text-muted-foreground">{inboundMask}</p> : null}
                   </div>
                 )
               })()}
