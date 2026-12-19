@@ -53,7 +53,7 @@ describe('the public routes', () => {
     const unauthenticated = routeFiles(API_ROOT).filter((path) => {
       const source = readFileSync(path, 'utf8')
       if (/requireAuth:\s*true/.test(source)) return false
-      if (source.includes('getCustomerAuthFromRequest')) return false
+      if (source.includes('getCustomerAuthFromRequest') || source.includes('resolvePortalCustomer')) return false
       return /export async function (GET|POST)/.test(source)
     })
     const relative = unauthenticated.map((path) => path.slice(API_ROOT.length + 1)).sort()

@@ -79,7 +79,9 @@ describe('organization scope', () => {
     for (const relative of CUSTOMER_SESSION_ROUTES) {
       const route = routes.find((candidate) => candidate.relative === relative)
       expect(route).toBeDefined()
-      expect(route?.source).toContain('getCustomerAuthFromRequest')
+      expect(
+        route?.source.includes('getCustomerAuthFromRequest') || route?.source.includes('resolvePortalCustomer'),
+      ).toBe(true)
     }
   })
 })

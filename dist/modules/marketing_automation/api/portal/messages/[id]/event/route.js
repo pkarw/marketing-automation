@@ -1,32 +1,33 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { getCustomerAuthFromRequest } from "@open-mercato/core/modules/customer_accounts/lib/customerAuth";
-import { createRequestContainer } from "@open-mercato/shared/lib/di/container";
 import { findOneWithDecryption } from "@open-mercato/shared/lib/encryption/find";
 import { MarketingPortalMessage } from "../../../../../data/entities.js";
 import { enforceMarketingRateLimit, portalRateLimitConfig } from "../../../../../lib/rate-limit.js";
 import { readBoundedJson } from "../../../../../lib/bounded-json.js";
+import { resolvePortalCustomer } from "../../../../../lib/portal-auth.js";
 const routeMetadata = {
-    POST: { requireCustomerAuth: true, requireCustomerFeatures: ['portal.marketing.messages.manage'] },
+    POST: {
+        requireAuth: false,
+        requireCustomerAuth: true,
+        requireCustomerFeatures: ['portal.marketing.messages.manage'],
+    },
 };
 export const metadata = routeMetadata;
 const bodySchema = z.object({
     type: z.enum(['impression', 'click', 'dismiss']),
 });
 export async function POST(req, context) {
-    const auth = await getCustomerAuthFromRequest(req);
-    if (!auth)
-        return NextResponse.json({ ok: false, error: 'Unauthorized' }, { status: 401 });
-    if (!auth.personEntityId || !auth.tenantId || !auth.orgId) {
-        return NextResponse.json({ ok: false, error: 'This account is not linked to a person record' }, { status: 403 });
+    const resolved = await resolvePortalCustomer(req, ['portal.marketing.messages.manage']);
+    if ('error' in resolved) {
+        const status = resolved.error.status;
+        return NextResponse.json({ ok: false, error: status === 401 ? 'Unauthorized' : 'This account is not linked to a person record' }, { status });
     }
-    const container = await createRequestContainer();
     const limited = await enforceMarketingRateLimit({
         req,
-        container,
+        container: resolved.container,
         config: portalRateLimitConfig,
         namespace: 'portal-message-event',
-        credential: auth.personEntityId,
+        credential: resolved.subjectEntityId,
         errorMessage: 'Too many message events',
         posture: 'fail-closed',
     });
@@ -39,13 +40,12 @@ export async function POST(req, context) {
     if (!parsed.success)
         return NextResponse.json({ ok: false, error: 'Invalid payload' }, { status: 400 });
     const { id } = await context.params;
-    const em = container.resolve('em');
-    const scope = { tenantId: auth.tenantId, organizationId: auth.orgId };
+    const em = resolved.container.resolve('em');
     const row = await findOneWithDecryption(em, MarketingPortalMessage, {
         id,
-        ...scope,
-        customerId: auth.personEntityId,
-    }, undefined, scope);
+        ...resolved.scope,
+        customerId: resolved.subjectEntityId,
+    }, undefined, resolved.scope);
     if (!row)
         return NextResponse.json({ ok: false, error: 'Not found' }, { status: 404 });
     const now = new Date();

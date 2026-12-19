@@ -1,31 +1,32 @@
 import { NextResponse } from 'next/server'
 import type { EntityManager } from '@mikro-orm/postgresql'
-import { getCustomerAuthFromRequest } from '@open-mercato/core/modules/customer_accounts/lib/customerAuth'
-import { createRequestContainer } from '@open-mercato/shared/lib/di/container'
 import { findWithDecryption } from '@open-mercato/shared/lib/encryption/find'
 import { MarketingPortalMessage } from '../../../data/entities.js'
 import { pickPortalMessage } from '../../../lib/engine/portal-message.js'
+import { resolvePortalCustomer } from '../../../lib/portal-auth.js'
 
 const routeMetadata = {
-  GET: { requireCustomerAuth: true, requireCustomerFeatures: ['portal.marketing.messages.view'] },
+  GET: {
+    requireAuth: false,
+    requireCustomerAuth: true,
+    requireCustomerFeatures: ['portal.marketing.messages.view'],
+  },
 }
 
 export const metadata = routeMetadata
 
 export async function GET(req: Request) {
-  const auth = await getCustomerAuthFromRequest(req)
-  if (!auth) return NextResponse.json({ ok: false, error: 'Unauthorized' }, { status: 401 })
-  if (!auth.personEntityId || !auth.tenantId || !auth.orgId) {
-    return NextResponse.json({ ok: false, error: 'This account is not linked to a person record' }, { status: 403 })
+  const resolved = await resolvePortalCustomer(req, ['portal.marketing.messages.view'])
+  if ('error' in resolved) {
+    const status = resolved.error.status
+    return NextResponse.json({ ok: false, error: status === 401 ? 'Unauthorized' : 'This account is not linked to a person record' }, { status })
   }
   const placement = new URL(req.url).searchParams.get('placement') === 'home' ? 'home' : 'dashboard'
-  const container = await createRequestContainer()
-  const em = container.resolve<EntityManager>('em')
-  const scope = { tenantId: auth.tenantId, organizationId: auth.orgId }
+  const em = resolved.container.resolve<EntityManager>('em')
   const rows = await findWithDecryption(em, MarketingPortalMessage, {
-    ...scope,
-    customerId: auth.personEntityId,
-  }, { orderBy: { createdAt: 'DESC' }, limit: 50 }, scope)
+    ...resolved.scope,
+    customerId: resolved.subjectEntityId,
+  }, { orderBy: { createdAt: 'DESC' }, limit: 50 }, resolved.scope)
   const picked = pickPortalMessage(rows.map((row) => ({
     id: row.id,
     priority: row.priority,

@@ -12,14 +12,20 @@ const PORTAL_ROUTES = [
 ]
 
 describe('SEC-05 portal customer auth', () => {
-  it.each(PORTAL_ROUTES)('%s declares requireCustomerAuth and requireCustomerFeatures', (file) => {
+  it.each(PORTAL_ROUTES)('%s opts out of staff auth and enforces the customer session', (file) => {
     const source = fs.readFileSync(path.join(MODULE_ROOT, file), 'utf8')
+    const helper = fs.readFileSync(path.join(MODULE_ROOT, 'lib/portal-auth.ts'), 'utf8')
+    // OM v0.12 catch-all dispatcher treats missing/true requireAuth as staff auth.
+    expect(source).toMatch(/requireAuth:\s*false/)
     expect(source).toContain('requireCustomerAuth: true')
     expect(source).toContain('requireCustomerFeatures:')
-    expect(source).not.toMatch(/requireAuth:\s*false/)
-    expect(source).toContain('getCustomerAuthFromRequest')
-    expect(source).toContain('auth.personEntityId')
-    expect(source).toContain('auth.orgId')
+    expect(source.includes('getCustomerAuthFromRequest') || source.includes('resolvePortalCustomer')).toBe(true)
+    expect(helper).toContain('getCustomerAuthFromRequest')
+    expect(helper).toContain('throwOnPortalUnavailable: true')
+    expect(helper).toContain('requireCustomerFeature')
+    expect(helper).toContain('status: 401')
+    expect(source).toContain('subjectEntityId')
+    expect(source).not.toMatch(/searchParams\.get\(['"]customerId['"]\)/)
   })
 
   it('loyalty queries keep tenant and organization scope', () => {
