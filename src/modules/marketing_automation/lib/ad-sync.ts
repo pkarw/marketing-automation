@@ -20,6 +20,7 @@ import { createRequestContainer } from '@open-mercato/shared/lib/di/container'
 import type { ConditionExpression } from '@open-mercato/core/modules/business_rules/lib/expression-evaluator'
 import { assertPublicHttpUrl, SsrfError } from './ssrf-guard.js'
 import { fetchPublicHttp } from './safe-fetch.js'
+import { markPrimarySticky, withMarketingXactLock } from './concurrency.js'
 
 type Scope = { tenantId: string; organizationId: string }
 
@@ -112,11 +113,14 @@ export async function saveAdSyncRuleDraft(
 }
 
 export async function activateAdSyncRule(em: EntityManager, scope: Scope, ruleId: string) {
-  const rule = await findOneWithDecryption(em, MarketingAdSyncRule, { ...scope, id: ruleId }, undefined, scope)
-  if (!rule) return null
-  rule.status = 'active'
-  await em.flush()
-  return rule
+  return withMarketingXactLock(em, `ad_sync:${ruleId}`, async (tx) => {
+    const rule = await findOneWithDecryption(tx, MarketingAdSyncRule, { ...scope, id: ruleId }, undefined, scope)
+    if (!rule) return null
+    rule.status = 'active'
+    await tx.flush()
+    markPrimarySticky()
+    return rule
+  })
 }
 
 async function eligibleHashes(
@@ -205,6 +209,10 @@ async function deliverDelta(
 }
 
 export async function runAdSyncDelta(em: EntityManager, scope: Scope, ruleId: string, now: Date) {
+  return withMarketingXactLock(em, `ad_sync:${ruleId}`, (tx) => runAdSyncDeltaLocked(tx, scope, ruleId, now))
+}
+
+async function runAdSyncDeltaLocked(em: EntityManager, scope: Scope, ruleId: string, now: Date) {
   const rule = await findOneWithDecryption(em, MarketingAdSyncRule, { ...scope, id: ruleId }, undefined, scope)
   if (!rule) return null
   const connection = await findOneWithDecryption(em, MarketingAdSyncConnection, { ...scope, platform: rule.platform }, undefined, scope)

@@ -4,9 +4,8 @@ import type { EntityManager } from "@mikro-orm/postgresql";
 import { getAuthFromRequest } from "@open-mercato/shared/lib/auth/server";
 import { organizationScopeRequiredResponse, resolveActiveOrganizationId } from "@open-mercato/shared/lib/auth/organizationScope";
 import { createRequestContainer } from "@open-mercato/shared/lib/di/container";
-import { MarketingBrandKit } from "../../data/entities.js";
 import { listBrandMappings } from "../../lib/brands.js";
-import { findOneWithDecryption } from "@open-mercato/shared/lib/encryption/find";
+import { commandJsonResponse, executeMarketingCommand } from "../command-route.js";
 const routeMetadata = {
     GET: { requireAuth: true, requireFeatures: ['marketing_automation.campaigns.view'] },
     PUT: { requireAuth: true, requireFeatures: ['marketing_automation.brands.manage'] },
@@ -38,25 +37,19 @@ export async function PUT(req: Request) {
     if (!parsed.success) {
         return NextResponse.json({ error: 'Invalid payload', code: 'marketing_automation.validation.invalidPayload' }, { status: 400 });
     }
-    const em = (await createRequestContainer()).resolve<EntityManager>('em');
-    const scope = { tenantId: auth.tenantId, organizationId };
-    let kit = parsed.data.brandKitId
-        ? await findOneWithDecryption(em, MarketingBrandKit, { id: parsed.data.brandKitId, ...scope }, undefined, scope)
-        : await findOneWithDecryption(em, MarketingBrandKit, { ...scope, salesChannelId: parsed.data.salesChannelId }, undefined, scope);
-    if (!kit) {
-        const fallback = await findOneWithDecryption(em, MarketingBrandKit, { ...scope, salesChannelId: null }, undefined, scope);
-        kit = em.create(MarketingBrandKit, {
-            ...scope,
-            salesChannelId: parsed.data.salesChannelId,
-            kit: parsed.data.kit ?? fallback?.kit ?? {},
-        });
-        em.persist(kit);
-    }
-    else {
-        kit.salesChannelId = parsed.data.salesChannelId;
-        if (parsed.data.kit)
-            kit.kit = parsed.data.kit;
-    }
-    await em.flush();
-    return NextResponse.json({ id: kit.id, salesChannelId: kit.salesChannelId });
+    const container = await createRequestContainer();
+    const executed = await executeMarketingCommand<{
+        id: string;
+        salesChannelId: string | null;
+    }>({
+        req, container, auth,
+        commandId: 'marketing_automation.brands.upsert',
+        input: parsed.data,
+        resourceKind: 'marketing_automation.brand',
+        resourceId: parsed.data.brandKitId ?? parsed.data.salesChannelId,
+        operation: 'update',
+    });
+    if ('response' in executed)
+        return executed.response;
+    return commandJsonResponse(executed.result, 200, executed.logEntry);
 }

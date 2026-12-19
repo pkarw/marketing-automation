@@ -8,11 +8,10 @@ import { describeNarrowing, planNarrowing } from "../lib/engine/narrowing.js";
 import { createSqlCandidateSource, resolveCandidates } from "../lib/audience/set-resolver.js";
 import { buildCampaignCommandContext } from "../lib/command-context.js";
 import { requireToolScope } from "./types.js";
+import { executeAiToolCommand } from "./command.js";
 import { marketingStudioAiTools } from "./studio-pack.js";
 import { enqueuePreview, markdownFallback } from "../lib/ai/enqueue-preview.js";
 import { diffStepLists } from "../lib/ai/preview-diff.js";
-import { MarketingSegment } from "../data/entities.js";
-import { slugifySegmentName } from "../lib/engine/segment-expression.js";
 import { findOneWithDecryption, findWithDecryption } from "@open-mercato/shared/lib/encryption/find";
 /**
  * `marketing_automation.*` authoring tools for an agent.
@@ -384,24 +383,16 @@ const createSegmentDraftTool = {
     requiredFeatures: ['marketing_automation.campaigns.manage'],
     isMutation: true,
     async handler(input, context) {
-        const scope = requireToolScope(context);
         const typed = input;
-        const em = context.container.resolve('em');
-        const slug = slugifySegmentName(typed.name);
-        const segment = em.create(MarketingSegment, {
-            ...scope,
-            slug,
+        const created = await executeAiToolCommand(context, 'marketing_automation.segments.create', {
             name: typed.name,
-            description: null,
-            expression: (typed.expression ?? null),
+            expression: typed.expression ?? null,
             origin: 'ai',
         });
-        em.persist(segment);
-        await em.flush();
         const reviewUrl = '/backend/marketing/segments';
         enqueuePreview(context, 'marketing_automation:segment-preview-card', {
-            segmentId: segment.id,
-            name: segment.name,
+            segmentId: created.id,
+            name: typed.name,
             status: 'draft',
             matchedCount: 0,
             totalContacts: 0,
@@ -411,7 +402,7 @@ const createSegmentDraftTool = {
             diff: { added: [typed.name] },
         });
         return {
-            id: segment.id,
+            id: created.id,
             status: 'draft',
             reviewUrl,
             markdown: markdownFallback(typed.name, reviewUrl, ['Segment draft saved.']),

@@ -4,7 +4,8 @@ import { z } from "zod";
 import { getAuthFromRequest } from "@open-mercato/shared/lib/auth/server";
 import { organizationScopeRequiredResponse, resolveActiveOrganizationId } from "@open-mercato/shared/lib/auth/organizationScope";
 import { createRequestContainer } from "@open-mercato/shared/lib/di/container";
-import { listWinbackCampaigns, loadSunsetPolicy, previewSunsetImpact, saveSunsetPolicy } from "../../../lib/sunset.js";
+import { listWinbackCampaigns, loadSunsetPolicy, previewSunsetImpact } from "../../../lib/sunset.js";
+import { commandJsonResponse, executeMarketingCommand } from "../../command-route.js";
 export const metadata = {
     GET: { requireAuth: true, requireFeatures: ['marketing_automation.campaigns.view'] },
     PUT: { requireAuth: true, requireFeatures: ['marketing_automation.settings.manage'] },
@@ -60,7 +61,18 @@ export async function PUT(req: Request) {
     if (!parsed.success) {
         return NextResponse.json({ error: 'Invalid payload', code: 'marketing_automation.validation.invalidPayload' }, { status: 400 });
     }
-    const em = (await createRequestContainer()).resolve<EntityManager>('em');
-    await saveSunsetPolicy(em, { tenantId: auth.tenantId, organizationId }, parsed.data);
-    return GET(req);
+    const container = await createRequestContainer();
+    const executed = await executeMarketingCommand<{
+        id: string;
+    }>({
+        req, container, auth,
+        commandId: 'marketing_automation.deliverability.update_sunset',
+        input: parsed.data,
+        resourceKind: 'marketing_automation.sunset_policy',
+        operation: 'update',
+    });
+    if ('response' in executed)
+        return executed.response;
+    const response = await GET(req);
+    return commandJsonResponse(await response.json(), response.status, executed.logEntry);
 }

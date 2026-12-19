@@ -8,8 +8,8 @@ import { generateReferralCode, isValidReferralCode, normalizeReferralCode, refer
 import { SALES_ORDERS } from "./external/tables.js";
 import { hasSales } from "./capabilities.js";
 import { findOneWithDecryption, findWithDecryption } from "@open-mercato/shared/lib/encryption/find";
-/** Postgres unique violation — losing a race against a concurrent claim, which the index is there to win. */
-const POSTGRES_UNIQUE_VIOLATION = '23505';
+import { isUniqueViolation } from "@open-mercato/shared/lib/db/pg-errors";
+import { markPrimarySticky, withMarketingXactLock } from "./concurrency.js";
 /**
  * The referral programme: issuing a code, claiming one, and converting it on a first order.
  *
@@ -126,6 +126,12 @@ export async function claimReferral(em: EntityManager, scope: ReferralScope, inp
     code: string;
     referredEntityId: string;
 }): Promise<ClaimOutcome> {
+    return withMarketingXactLock(em, `referrals:claim:${scope.tenantId}:${scope.organizationId}:${input.referredEntityId}`, (tx) => claimReferralLocked(tx, scope, input));
+}
+async function claimReferralLocked(em: EntityManager, scope: ReferralScope, input: {
+    code: string;
+    referredEntityId: string;
+}): Promise<ClaimOutcome> {
     const normalized = normalizeReferralCode(input.code);
     if (!isValidReferralCode(normalized))
         return { status: 'unknown_code' };
@@ -198,13 +204,11 @@ export async function claimReferral(em: EntityManager, scope: ReferralScope, inp
          * code had been used and the real error was never reported.
          */
         em.clear();
-        const code = (error as {
-            code?: unknown;
-        })?.code;
-        if (code !== POSTGRES_UNIQUE_VIOLATION)
+        if (!isUniqueViolation(error))
             throw error;
         return { status: 'already_referred' };
     }
+    markPrimarySticky();
     return { status: 'claimed', referrerEntityId: code.referrerEntityId, code: normalized };
 }
 export type ConversionOutcome = {
@@ -222,6 +226,14 @@ export type ConversionOutcome = {
  * conditional UPDATE: two orders arriving at once would otherwise both see `pending` and both emit a reward.
  */
 export async function convertPendingReferral(em: EntityManager, scope: ReferralScope, input: {
+    referredEntityId: string;
+    orderId: string;
+    orderTotal?: string | null;
+    now: Date;
+}): Promise<ConversionOutcome> {
+    return withMarketingXactLock(em, `referrals:convert:${scope.tenantId}:${scope.organizationId}:${input.referredEntityId}`, (tx) => convertPendingReferralLocked(tx, scope, input));
+}
+async function convertPendingReferralLocked(em: EntityManager, scope: ReferralScope, input: {
     referredEntityId: string;
     orderId: string;
     orderTotal?: string | null;

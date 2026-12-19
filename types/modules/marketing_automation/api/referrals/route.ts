@@ -8,7 +8,8 @@ import { findOneWithDecryption, findWithDecryption } from "@open-mercato/shared/
 import { CustomerEntity } from "@open-mercato/core/modules/customers/data/entities";
 import type { RbacService } from "@open-mercato/core/modules/auth/services/rbacService";
 import { MarketingReferralCode } from "../../data/entities.js";
-import { ensureReferralCode, loadReferralUrlTemplate } from "../../lib/referrals.js";
+import { loadReferralUrlTemplate } from "../../lib/referrals.js";
+import { commandJsonResponse, executeMarketingCommand } from "../command-route.js";
 import { referralUrlFor } from "../../lib/engine/referral-code.js";
 import { CUSTOMER_ENTITIES } from "../../lib/external/tables.js";
 /**
@@ -137,16 +138,21 @@ export async function POST(req: Request) {
         return NextResponse.json({ error: 'customerId is required', code: 'marketing_automation.validation.invalidPayload' }, { status: 400 });
     }
     const container = await createRequestContainer();
-    const em = container.resolve<EntityManager>('em');
-    const scope = { tenantId: auth.tenantId, organizationId };
-    const customer = await findOneWithDecryption(em, CustomerEntity, { id: parsed.data.customerId, ...scope, deletedAt: null }, undefined, scope);
-    if (!customer)
-        return NextResponse.json({ error: 'Not found' }, { status: 404 });
-    // Idempotent: a customer has one code, and asking twice returns it rather than replacing it. A replaced
-    // code would break every message that already printed the old one.
-    const code = await ensureReferralCode(em, scope, customer.id);
-    const template = await loadReferralUrlTemplate(container, scope);
-    return NextResponse.json({ customerId: customer.id, code, url: referralUrlFor(template, code) });
+    const executed = await executeMarketingCommand<{
+        customerId: string;
+        code: string;
+        url: string;
+    }>({
+        req, container, auth,
+        commandId: 'marketing_automation.referrals.issue',
+        input: parsed.data,
+        resourceKind: 'marketing_automation.referral_code',
+        resourceId: parsed.data.customerId,
+        operation: 'create',
+    });
+    if ('response' in executed)
+        return executed.response;
+    return commandJsonResponse(executed.result, 200, executed.logEntry);
 }
 export const openApi = {
     GET: {

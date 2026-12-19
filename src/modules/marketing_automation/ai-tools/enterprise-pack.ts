@@ -1,15 +1,16 @@
 import { z } from 'zod'
 import type { EntityManager } from '@mikro-orm/postgresql'
-import { MarketingHoldoutGroup, MarketingCampaignApproval } from '../data/entities.js'
+import { MarketingCampaignApproval } from '../data/entities.js'
 import { loadIncrementalLift } from '../lib/analytics/lift.js'
 import { loadCohortRetention } from '../lib/analytics/cohort-read.js'
 import { loadPredictiveSummary } from '../lib/analytics/predictive-read.js'
 import { loadExplainableSto } from '../lib/analytics/sto.js'
 import { listBrandMappings } from '../lib/brands.js'
-import { buildCampaignPreflight, submitForReview } from '../lib/approvals.js'
+import { buildCampaignPreflight } from '../lib/approvals.js'
 import { MarketingCampaign } from '../data/entities.js'
 import { clampHoldoutPercent } from '../lib/engine/holdout.js'
 import { requireToolScope } from './types.js'
+import { executeAiToolCommand } from './command.js'
 import type { MarketingAiToolDefinition } from './types.js'
 import { findOneWithDecryption, findWithDecryption } from '@open-mercato/shared/lib/encryption/find'
 
@@ -24,20 +25,13 @@ export const marketingEnterpriseAiTools: MarketingAiToolDefinition[] = [
     }),
     requiredFeatures: ['marketing_automation.holdout.manage'],
     async handler(input, context) {
-      const scope = requireToolScope(context)
-      const em = context.container.resolve<EntityManager>('em')
       const typed = input as { name: string; holdoutPercent?: number; salesChannelId?: string | null }
-      const row = em.create(MarketingHoldoutGroup, {
-        ...scope,
+      const row = await executeAiToolCommand<{ id: string; status: string }>(context, 'marketing_automation.holdouts.create', {
         name: typed.name,
         scope: 'global',
         holdoutPercent: clampHoldoutPercent(typed.holdoutPercent ?? 10),
         salesChannelId: typed.salesChannelId ?? null,
-        status: 'draft',
-        createdBy: context.userId,
       })
-      em.persist(row)
-      await em.flush()
       const reviewUrl = '/backend/marketing/experiments'
       context.uiParts?.enqueue({ componentId: 'marketing_automation:holdout_lift', payload: { holdoutId: row.id, reviewUrl, draft: true } })
       return { id: row.id, status: row.status, reviewUrl }
@@ -127,16 +121,13 @@ export const marketingEnterpriseAiTools: MarketingAiToolDefinition[] = [
     inputSchema: z.object({ resourceType: z.enum(['campaign', 'form']), resourceId: z.string().uuid(), comment: z.string().optional() }),
     requiredFeatures: ['marketing_automation.campaigns.manage'],
     async handler(input, context) {
-      const scope = requireToolScope(context)
-      const em = context.container.resolve<EntityManager>('em')
       const typed = input as { resourceType: 'campaign' | 'form'; resourceId: string; comment?: string }
       if (!context.userId) return { error: 'user_required' }
-      const approval = await submitForReview(em, scope, {
+      const approval = await executeAiToolCommand<{ id: string; status: string }>(context, 'marketing_automation.approvals.submit', {
         resourceType: typed.resourceType,
         resourceId: typed.resourceId,
-        submittedBy: context.userId,
         comment: typed.comment,
-        now: new Date(),
+        submittedBy: context.userId,
       })
       const reviewUrl = `/backend/marketing/approvals/${approval.id}`
       context.uiParts?.enqueue({ componentId: 'marketing_automation:approval_review', payload: { id: approval.id, reviewUrl, status: approval.status } })

@@ -105,12 +105,14 @@ const createSegment: CommandHandler<Record<string, unknown>, Record<string, unkn
       }
       let candidate = slug
       for (let attempt = 0; attempt < SLUG_INSERT_ATTEMPTS; attempt += 1) {
+        const requestedOrigin = raw.origin === 'ai' || raw.origin === 'mcp' ? raw.origin : null
         const segment = em.create(MarketingSegment, {
           ...scope,
           slug: candidate,
           name: parsed.data.name,
           description: parsed.data.description ?? null,
           expression: (parsed.data.expression ?? null) as Record<string, unknown> | null,
+          ...(requestedOrigin ? { origin: requestedOrigin } : {}),
         })
         try {
           em.persist(segment)

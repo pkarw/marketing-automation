@@ -1,9 +1,8 @@
 import { NextResponse } from 'next/server'
-import type { EntityManager } from '@mikro-orm/postgresql'
 import { getAuthFromRequest } from '@open-mercato/shared/lib/auth/server'
 import { organizationScopeRequiredResponse, resolveActiveOrganizationId } from '@open-mercato/shared/lib/auth/organizationScope'
 import { createRequestContainer } from '@open-mercato/shared/lib/di/container'
-import { processBackInStockWatches } from '../../../lib/back-in-stock.js'
+import { commandJsonResponse, executeMarketingCommand } from '../../command-route.js'
 
 const routeMetadata = {
   POST: { requireAuth: true, requireFeatures: ['marketing_automation.campaigns.manage'] },
@@ -17,12 +16,13 @@ export async function POST(req: Request) {
   const organizationId = resolveActiveOrganizationId(auth)
   if (!organizationId) return organizationScopeRequiredResponse()
   const container = await createRequestContainer()
-  const em = container.resolve<EntityManager>('em')
-  const result = await processBackInStockWatches(
-    em,
-    { tenantId: auth.tenantId, organizationId },
-    new Date(),
-    { container },
-  )
-  return NextResponse.json(result)
+  const executed = await executeMarketingCommand<Record<string, unknown>>({
+    req, container, auth,
+    commandId: 'marketing_automation.demand.send_batch',
+    input: {},
+    resourceKind: 'marketing_automation.demand_batch',
+    operation: 'custom',
+  })
+  if ('response' in executed) return executed.response
+  return commandJsonResponse(executed.result, 200, executed.logEntry)
 }

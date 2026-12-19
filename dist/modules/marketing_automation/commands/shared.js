@@ -121,3 +121,9 @@ export function restoreDates(snapshot, fields) {
 export function withAtomicReplay(handler) {
     return { ...handler, atomicReplay: true };
 }
+export function invalidMarketingPayload(message = 'Invalid payload') {
+    throw new CrudHttpError(400, { error: message, code: 'marketing_automation.validation.invalidPayload' });
+}
+export function actorUserId(ctx) {
+    return ctx.auth?.sub ?? '00000000-0000-4000-8000-000000000000';
+}

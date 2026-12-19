@@ -1,5 +1,6 @@
 import type { EntityManager } from '@mikro-orm/postgresql'
 import { findOneWithDecryption, findWithDecryption } from '@open-mercato/shared/lib/encryption/find'
+import { withMarketingXactLock } from './concurrency.js'
 import {
   MarketingCampaignRun,
   MarketingConsent,
@@ -339,7 +340,7 @@ export async function eraseSubjectData(
    *
    * One transaction makes the report true by construction: every number in it describes committed state.
    */
-  return em.transactional((tx) => eraseWithin(tx, subjectEntityId, scope, now))
+  return withMarketingXactLock(em, `gdpr:${scope.tenantId}:${scope.organizationId}:${subjectEntityId}`, (tx) => eraseWithin(tx, subjectEntityId, scope, now))
 }
 
 async function eraseWithin(

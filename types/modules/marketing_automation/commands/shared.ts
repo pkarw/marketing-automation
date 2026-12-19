@@ -169,3 +169,13 @@ type UndoableHandler<TInput, TResult> = CommandHandler<TInput, TResult> & {
 export function withAtomicReplay<TInput, TResult>(handler: CommandHandler<TInput, TResult>): UndoableHandler<TInput, TResult> {
     return { ...handler, atomicReplay: true };
 }
+export function invalidMarketingPayload(message = 'Invalid payload'): never {
+    throw new CrudHttpError(400, { error: message, code: 'marketing_automation.validation.invalidPayload' });
+}
+export function actorUserId(ctx: {
+    auth?: {
+        sub?: string | null;
+    } | null;
+}): string {
+    return ctx.auth?.sub ?? '00000000-0000-4000-8000-000000000000';
+}

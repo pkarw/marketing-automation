@@ -698,7 +698,9 @@ export default async function handle(job: QueuedJob<SweepJob>, ctx: HandlerConte
   }
 
   try {
-    await runGrowthScan(deps.em, scope, deps.now, deps.container)
+    await deps.em.transactional(async (tx) => {
+      await runGrowthScan(tx, scope, deps.now, deps.container)
+    })
   } catch (error) {
     logger.warn('[internal] marketing growth scan failed', {
       error: error instanceof Error ? error.message : String(error),
@@ -707,7 +709,9 @@ export default async function handle(job: QueuedJob<SweepJob>, ctx: HandlerConte
 
   try {
     const { sweepInvoiceGuard } = await import('../lib/invoice-guard.js')
-    await sweepInvoiceGuard(deps.em, scope, deps.now)
+    await deps.em.transactional(async (tx) => {
+      await sweepInvoiceGuard(tx, scope, deps.now)
+    })
   } catch (error) {
     logger.warn('[internal] marketing invoice guard sweep failed', {
       error: error instanceof Error ? error.message : String(error),
@@ -715,7 +719,9 @@ export default async function handle(job: QueuedJob<SweepJob>, ctx: HandlerConte
   }
   try {
     const { recalculateAllBandits } = await import('../lib/bandit.js')
-    await recalculateAllBandits(deps.em, scope, deps.now)
+    await deps.em.transactional(async (tx) => {
+      await recalculateAllBandits(tx, scope, deps.now)
+    })
   } catch (error) {
     logger.warn('[internal] marketing bandit recalculation failed', {
       error: error instanceof Error ? error.message : String(error),
@@ -723,7 +729,9 @@ export default async function handle(job: QueuedJob<SweepJob>, ctx: HandlerConte
   }
   try {
     const { rollupWarmupDay } = await import('../lib/warmup.js')
-    await rollupWarmupDay(deps.em, scope, deps.now)
+    await deps.em.transactional(async (tx) => {
+      await rollupWarmupDay(tx, scope, deps.now)
+    })
   } catch (error) {
     logger.warn('[internal] marketing warmup rollup failed', {
       error: error instanceof Error ? error.message : String(error),
@@ -739,7 +747,9 @@ export default async function handle(job: QueuedJob<SweepJob>, ctx: HandlerConte
   }
   try {
     const { runDueAdSync } = await import('../lib/ad-sync.js')
-    await runDueAdSync(deps.em, scope, deps.now)
+    await deps.em.transactional(async (tx) => {
+      await runDueAdSync(tx, scope, deps.now)
+    })
   } catch (error) {
     logger.warn('[internal] marketing ad sync failed', {
       error: error instanceof Error ? error.message : String(error),

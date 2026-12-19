@@ -5,6 +5,7 @@ import { organizationScopeRequiredResponse, resolveActiveOrganizationId } from "
 import { createRequestContainer } from "@open-mercato/shared/lib/di/container";
 import { analyzeSms } from "../../lib/engine/sms-segments.js";
 import { substitutePreviewSamples } from "../../lib/email/preview-samples.js";
+import { commandJsonResponse, executeMarketingCommand } from "../command-route.js";
 export const metadata = {
     GET: { requireAuth: true, requireFeatures: ['marketing_automation.campaigns.view'] },
     PUT: { requireAuth: true, requireFeatures: ['marketing_automation.campaigns.manage'] },
@@ -61,11 +62,18 @@ export async function PUT(req: Request) {
     if (!parsed.success)
         return NextResponse.json({ error: 'Invalid request body' }, { status: 400 });
     const container = await createRequestContainer();
-    const service = container.resolve<ModuleConfigLike>('moduleConfigService');
-    if (service.setValue) {
-        await service.setValue('marketing_automation', CONFIG, parsed.data, { tenantId: ctx.auth.tenantId, organizationId: ctx.organizationId });
-    }
-    return NextResponse.json({ ok: true });
+    const executed = await executeMarketingCommand<{
+        ok: true;
+    }>({
+        req, container, auth: ctx.auth,
+        commandId: 'marketing_automation.channels.update',
+        input: parsed.data,
+        resourceKind: 'marketing_automation.sms_channel',
+        operation: 'update',
+    });
+    if ('response' in executed)
+        return executed.response;
+    return commandJsonResponse(executed.result, 200, executed.logEntry);
 }
 export async function POST(req: Request) {
     const ctx = await scopeOf(req);

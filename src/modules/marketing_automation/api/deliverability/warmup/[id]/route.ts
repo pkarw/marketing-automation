@@ -1,10 +1,9 @@
 import { NextResponse } from 'next/server'
-import type { EntityManager } from '@mikro-orm/postgresql'
 import { z } from 'zod'
 import { getAuthFromRequest } from '@open-mercato/shared/lib/auth/server'
 import { organizationScopeRequiredResponse, resolveActiveOrganizationId } from '@open-mercato/shared/lib/auth/organizationScope'
 import { createRequestContainer } from '@open-mercato/shared/lib/di/container'
-import { activateWarmupPlan, pauseWarmupPlan, resumeWarmupPlan } from '../../../../lib/warmup.js'
+import { commandJsonResponse, executeMarketingCommand } from '../../../command-route.js'
 
 export const metadata = {
   POST: { requireAuth: true, requireFeatures: ['marketing_automation.campaigns.publish'] },
@@ -24,13 +23,15 @@ export async function POST(req: Request) {
   if (!parsed.success) {
     return NextResponse.json({ error: 'Invalid payload', code: 'marketing_automation.validation.invalidPayload' }, { status: 400 })
   }
-  const em = (await createRequestContainer()).resolve<EntityManager>('em')
-  const scope = { tenantId: auth.tenantId, organizationId }
-  const plan = parsed.data.action === 'activate'
-    ? await activateWarmupPlan(em, scope, id)
-    : parsed.data.action === 'pause'
-      ? await pauseWarmupPlan(em, scope, id)
-      : await resumeWarmupPlan(em, scope, id, parsed.data.action === 'step_down' ? 'step_down' : 'same')
-  if (!plan) return NextResponse.json({ error: 'Not found' }, { status: 404 })
-  return NextResponse.json({ id: plan.id, status: plan.status, dayIndex: plan.dayIndex })
+  const container = await createRequestContainer()
+  const executed = await executeMarketingCommand<{ id: string; status: string; dayIndex: number }>({
+    req, container, auth,
+    commandId: 'marketing_automation.deliverability.step_warmup',
+    input: { id, action: parsed.data.action },
+    resourceKind: 'marketing_automation.warmup_plan',
+    resourceId: id,
+    operation: 'custom',
+  })
+  if ('response' in executed) return executed.response
+  return commandJsonResponse(executed.result, 200, executed.logEntry)
 }

@@ -10,10 +10,22 @@ import {
   type BanditGoal,
 } from './engine/bandit.js'
 import { findOneWithDecryption, findWithDecryption } from '@open-mercato/shared/lib/encryption/find'
+import { isUniqueViolation } from '@open-mercato/shared/lib/db/pg-errors'
+import { markPrimarySticky, withMarketingXactLock } from './concurrency.js'
 
 type Scope = { tenantId: string; organizationId: string }
 
 export async function loadOrCreateBanditState(
+  em: EntityManager,
+  scope: Scope,
+  campaignId: string,
+  stepId: string,
+  goal: BanditGoal = 'net_revenue',
+): Promise<MarketingBanditState> {
+  return withMarketingXactLock(em, `bandit:${campaignId}`, (tx) => loadOrCreateBanditStateUnlocked(tx, scope, campaignId, stepId, goal))
+}
+
+async function loadOrCreateBanditStateUnlocked(
   em: EntityManager,
   scope: Scope,
   campaignId: string,
@@ -34,7 +46,14 @@ export async function loadOrCreateBanditState(
     stats: {},
   })
   em.persist(created)
-  await em.flush()
+  try {
+    await em.flush()
+  } catch (error) {
+    if (!isUniqueViolation(error)) throw error
+    const raced = await findOneWithDecryption(em, MarketingBanditState, { ...scope, campaignId, stepId }, undefined, scope)
+    if (raced) return raced
+    throw error
+  }
   return created
 }
 
@@ -82,7 +101,20 @@ export async function recalculateBandit(
   keys: string[],
   now: Date,
 ): Promise<MarketingBanditState> {
-  const state = await loadOrCreateBanditState(em, scope, campaignId, stepId)
+  return withMarketingXactLock(em, `bandit:${campaignId}`, async (tx) => {
+    return recalculateBanditLocked(tx, scope, campaignId, stepId, keys, now)
+  })
+}
+
+async function recalculateBanditLocked(
+  em: EntityManager,
+  scope: Scope,
+  campaignId: string,
+  stepId: string,
+  keys: string[],
+  now: Date,
+): Promise<MarketingBanditState> {
+  const state = await loadOrCreateBanditStateUnlocked(em, scope, campaignId, stepId)
   if (state.lockedWinner) {
     const weights = Object.fromEntries(keys.map((key) => [key, key === state.lockedWinner ? 1 : 0]))
     state.weights = weights
@@ -117,6 +149,7 @@ export async function recalculateBandit(
     stats: state.stats,
   }))
   await em.flush()
+  markPrimarySticky()
   return state
 }
 
@@ -171,13 +204,16 @@ export async function lockBanditWinner(
   stepId: string,
   winner: string,
 ): Promise<MarketingBanditState> {
-  const state = await loadOrCreateBanditState(em, scope, campaignId, stepId)
-  state.lockedWinner = winner
-  const keys = Object.keys(state.weights)
-  state.weights = Object.fromEntries((keys.length ? keys : [winner]).map((key) => [key, key === winner ? 1 : 0]))
-  state.coldStart = false
-  await em.flush()
-  return state
+  return withMarketingXactLock(em, `bandit:${campaignId}`, async (tx) => {
+    const state = await loadOrCreateBanditStateUnlocked(tx, scope, campaignId, stepId)
+    state.lockedWinner = winner
+    const keys = Object.keys(state.weights)
+    state.weights = Object.fromEntries((keys.length ? keys : [winner]).map((key) => [key, key === winner ? 1 : 0]))
+    state.coldStart = false
+    await tx.flush()
+    markPrimarySticky()
+    return state
+  })
 }
 
 export async function banditPerformance(em: EntityManager, scope: Scope, campaignId: string, stepId?: string) {
