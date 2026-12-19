@@ -65,6 +65,7 @@ export const emailBlockSchema = z.discriminatedUnion('type', [
         ...blockBase,
         type: z.literal('product_card'),
         productId: z.string().max(80).nullable().optional(),
+        variantId: z.string().max(80).nullable().optional(),
         title: z.string().max(300),
         priceText: z.string().max(80),
         compareAtPriceText: z.string().max(80).optional(),
@@ -72,6 +73,18 @@ export const emailBlockSchema = z.discriminatedUnion('type', [
         ctaLabel: z.string().max(200),
         ctaUrl: z.string().max(2000),
         showPrice: z.boolean().optional(),
+        stockGuardrail: z.object({
+            enabled: z.boolean(),
+            onOutOfStock: z.enum(['hide', 'substitute', 'skip_email']),
+            substituteRule: z.enum(['relations', 'category_bestsellers', 'similar_price', 'manual']).optional(),
+            fallbackProductIds: z.array(z.string().max(80)).max(8).optional(),
+            lowStockBadge: z.object({
+                enabled: z.boolean(),
+                threshold: z.number().int().min(1).max(100),
+                label: z.string().max(80),
+                tone: z.enum(['warning', 'danger', 'neutral']),
+            }).optional(),
+        }).optional(),
     }),
     z.object({
         ...blockBase,
@@ -221,7 +234,8 @@ export const broadcastConfigSchema = z.object({
     pauseOnOpenDeal: z.boolean().optional(),
     abTest: z.object({
         enabled: z.boolean(),
-        metric: z.enum(['open_rate', 'click_rate', 'conversion_rate']),
+        metric: z.enum(['open_rate', 'click_rate', 'conversion_rate', 'true_net_paid_revenue']),
+        conversionWindowHours: z.union([z.literal(24), z.literal(48), z.literal(72), z.literal(168)]).optional(),
         samplePercent: z.number().positive().max(100),
         evaluationWindowMinutes: z.number().int().positive().max(60 * 24 * 30),
         variants: z.array(broadcastVariantSchema).min(2).max(4),

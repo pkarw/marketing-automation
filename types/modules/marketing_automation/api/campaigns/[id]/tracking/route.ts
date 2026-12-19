@@ -231,6 +231,11 @@ async function loadBroadcastVariantStats(em: EntityManager, campaignId: string, 
     reached: number;
     opened: number;
     clicked: number;
+    revenueNetPaid: number;
+    revenueGross: number;
+    ordersCount: number;
+    rpr: number;
+    liftPercent: number;
 }>> {
     const rows = await em.execute<Array<{
         variant_id: string;
@@ -257,6 +262,11 @@ async function loadBroadcastVariantStats(em: EntityManager, campaignId: string, 
         reached: Number(row.reached) || 0,
         opened: Number(row.opened) || 0,
         clicked: Number(row.clicked) || 0,
+        revenueNetPaid: 0,
+        revenueGross: 0,
+        ordersCount: 0,
+        rpr: 0,
+        liftPercent: 0,
     }));
 }
 function variantLabel(steps: CampaignStep[], stepId: string, key: string, depth = 0): string | undefined {

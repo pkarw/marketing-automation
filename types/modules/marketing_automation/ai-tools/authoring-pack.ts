@@ -12,6 +12,9 @@ import { buildCampaignCommandContext } from "../lib/command-context.js";
 import { requireToolScope } from "./types.js";
 import type { MarketingAiToolDefinition } from "./types.js";
 import { marketingStudioAiTools } from "./studio-pack.js";
+import { enqueuePreview, markdownFallback } from "../lib/ai/enqueue-preview.js";
+import { MarketingSegment } from "../data/entities.js";
+import { slugifySegmentName } from "../lib/engine/segment-expression.js";
 /**
  * `marketing_automation.*` authoring tools for an agent.
  *
@@ -222,6 +225,16 @@ const createCampaignTool: MarketingAiToolDefinition<z.infer<typeof createInput>>
             ctx: buildCampaignCommandContext(context.container, scope),
         });
         const id = result?.id ?? '';
+        const reviewUrl = `/backend/marketing/campaigns/${id}?review=ai`;
+        enqueuePreview(context, 'marketing_automation:campaign-preview-card', {
+            campaignId: id,
+            name: input.name,
+            status: 'draft',
+            triggerLabel: 'Draft',
+            estimatedAudience: 0,
+            stepsPreview: [],
+            reviewUrl,
+        });
         return {
             entityType: 'campaign' as const,
             entityId: id,
@@ -229,7 +242,8 @@ const createCampaignTool: MarketingAiToolDefinition<z.infer<typeof createInput>>
             summary: `Saved a disabled campaign draft${input.name ? ` “${input.name}”` : ''}.`,
             highlights: ['The campaign is not published.', 'Nothing is sent until a person enables it.'],
             warnings: [],
-            reviewUrl: `/backend/marketing/campaigns/${id}?review=ai`,
+            reviewUrl,
+            markdown: markdownFallback(input.name, reviewUrl, ['Campaign draft saved.', 'Nothing is sent until a person enables it.']),
         };
     },
 };
@@ -317,6 +331,21 @@ const saveCampaignGraphTool: MarketingAiToolDefinition<z.infer<typeof saveInput>
                 ctx: buildCampaignCommandContext(context.container, scope),
             });
             const waiting = result?.waitingCount ?? result?.waitingRuns ?? 0;
+            const reviewUrl = `/backend/marketing/campaigns/${input.campaignId}?review=ai${result?.revisionId ? `&revisionId=${result.revisionId}` : ''}`;
+            enqueuePreview(context, 'marketing_automation:campaign-preview-card', {
+                campaignId: input.campaignId,
+                name: input.name,
+                status: 'draft',
+                triggerLabel: 'Saved graph',
+                estimatedAudience: 0,
+                stepsPreview: (Array.isArray(input.definition.steps) ? input.definition.steps : []).map((step, index) => {
+                    const typed = step as {
+                        type?: string;
+                    };
+                    return { index: index + 1, type: typed.type ?? 'step', label: typed.type ?? 'step' };
+                }),
+                reviewUrl,
+            });
             return {
                 entityType: 'campaign' as const,
                 entityId: input.campaignId,
@@ -327,7 +356,8 @@ const saveCampaignGraphTool: MarketingAiToolDefinition<z.infer<typeof saveInput>
                     : 'Saved the campaign draft. It is not published.',
                 highlights: ['Publishing stays with a person.', `Waiting runs: ${waiting}.`],
                 warnings: waiting > 0 ? ['Saving an exit condition evaluates it against journeys already in flight.'] : [],
-                reviewUrl: `/backend/marketing/campaigns/${input.campaignId}?review=ai${result?.revisionId ? `&revisionId=${result.revisionId}` : ''}`,
+                reviewUrl,
+                markdown: markdownFallback(input.name, reviewUrl, ['Campaign graph saved as a draft.']),
             };
         }
         catch (error) {
@@ -355,6 +385,53 @@ const saveCampaignGraphTool: MarketingAiToolDefinition<z.infer<typeof saveInput>
  * handler is fully checked — and only the ARRAY is erased, because the registry merely carries tools and
  * cannot be generic over six different input shapes.
  */
+const createSegmentDraftTool: MarketingAiToolDefinition = {
+    name: 'marketing_automation.create_segment_draft',
+    displayName: 'Create a segment draft',
+    description: 'Creates a saved segment draft from a name and audience expression. Does not enrol anyone or start a campaign.',
+    inputSchema: z.object({
+        name: z.string().min(1).max(120),
+        expression: z.unknown().optional(),
+    }),
+    requiredFeatures: ['marketing_automation.campaigns.manage'],
+    isMutation: true,
+    async handler(input, context) {
+        const scope = requireToolScope(context);
+        const typed = input as {
+            name: string;
+            expression?: unknown;
+        };
+        const em = context.container.resolve<EntityManager>('em');
+        const slug = slugifySegmentName(typed.name);
+        const segment = em.create(MarketingSegment, {
+            ...scope,
+            slug,
+            name: typed.name,
+            description: null,
+            expression: (typed.expression ?? null) as Record<string, unknown> | null,
+            origin: 'ai',
+        });
+        em.persist(segment);
+        await em.flush();
+        const reviewUrl = '/backend/marketing/segments';
+        enqueuePreview(context, 'marketing_automation:segment-preview-card', {
+            segmentId: segment.id,
+            name: segment.name,
+            status: 'draft',
+            matchedCount: 0,
+            totalContacts: 0,
+            rulePills: [],
+            sampleContacts: [],
+            reviewUrl,
+        });
+        return {
+            id: segment.id,
+            status: 'draft',
+            reviewUrl,
+            markdown: markdownFallback(typed.name, reviewUrl, ['Segment draft saved.']),
+        };
+    },
+};
 export const marketingAuthoringAiTools = [
     describeBuildingBlocksTool,
     listCampaignsTool,
@@ -362,6 +439,7 @@ export const marketingAuthoringAiTools = [
     estimateAudienceTool,
     createCampaignTool,
     saveCampaignGraphTool,
+    createSegmentDraftTool,
     ...marketingStudioAiTools,
 ] as unknown as MarketingAiToolDefinition<never, never>[];
 export default marketingAuthoringAiTools;

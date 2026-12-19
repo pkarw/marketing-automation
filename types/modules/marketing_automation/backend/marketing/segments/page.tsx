@@ -386,6 +386,21 @@ export default function SegmentsPage() {
     return (<Page>
       <PageBody>
         <MarketingSubNav items={AUDIENCE_TABS}/>
+        <div className="mb-4 flex flex-wrap gap-2">
+          {(['champions', 'at_risk', 'needs_attention'] as const).map((group) => (<Button key={group} type="button" size="sm" variant="outline" onClick={() => {
+                applyDraft({
+                    name: group === 'champions' ? 'VIP' : group === 'at_risk' ? 'At-Risk' : 'Needs Attention',
+                    description: '',
+                    expression: (group === 'champions'
+                        ? { operator: 'AND', rules: [{ field: 'rfm.total', operator: '>=', value: 12 }] }
+                        : group === 'at_risk'
+                            ? { operator: 'AND', rules: [{ field: 'rfm.recency', operator: '<=', value: 2 }] }
+                            : { operator: 'AND', rules: [{ field: 'rfm.recency', operator: '=', value: 3 }] }) as unknown as GroupCondition,
+                });
+            }}>
+              {group === 'champions' ? t('marketing_automation.rfm.vip', 'VIP') : group === 'at_risk' ? t('marketing_automation.rfm.atRisk', 'At-Risk') : t('marketing_automation.rfm.needsAttention', 'Needs Attention')}
+            </Button>))}
+        </div>
         {ConfirmDialogElement}
         {loadFailed ? (<div className="mb-3">
             <ErrorMessage label={t('marketing_automation.segments.loadFailed', 'Could not load the segments.')} action={(<Button variant="outline" size="sm" onClick={() => { void load(); }}>

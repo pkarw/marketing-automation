@@ -17,6 +17,8 @@ import { pruneSegmentSnapshots, takeSegmentSnapshots } from "../lib/segment-snap
 import { loadValueBoundaries, refreshValueBoundariesIfStale } from "../lib/value-boundaries.js";
 import { loadValueHorizonYears } from "../lib/value-horizon.js";
 import { scanPriceWatches } from "../lib/product-watches.js";
+import { processBackInStockWatches } from "../lib/back-in-stock.js";
+import { refreshRfmSnapshots } from "../lib/rfm-snapshots.js";
 import { leadDigestIsDue, sendWeeklyLeadDigests, DIGEST_JOB_KIND } from "../lib/lead-digest.js";
 import { announceBreaker, applyDeliverabilityGuardrails } from "../lib/deliverability.js";
 import { announceAppliedWinner, applyEarnedWinners } from "../lib/auto-winner.js";
@@ -365,6 +367,7 @@ export default async function handle(job, ctx) {
         const { refreshed, boundaries } = await refreshValueBoundariesIfStale(deps.em, scope, deps.now);
         if (refreshed)
             logger.info('marketing value boundaries refreshed', { buyers: boundaries.buyerCount });
+        await refreshRfmSnapshots(deps.em, scope, deps.now);
     }
     catch (error) {
         logger.warn('[internal] marketing value boundaries refresh failed', {
@@ -538,6 +541,16 @@ export default async function handle(job, ctx) {
     }
     catch (error) {
         logger.warn('[internal] marketing price watch scan failed', {
+            error: error instanceof Error ? error.message : String(error),
+        });
+    }
+    try {
+        const restock = await processBackInStockWatches(deps.em, scope, deps.now, { container: deps.container });
+        if (restock.notified > 0)
+            logger.info('marketing back-in-stock announced', restock);
+    }
+    catch (error) {
+        logger.warn('[internal] marketing back-in-stock scan failed', {
             error: error instanceof Error ? error.message : String(error),
         });
     }

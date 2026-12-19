@@ -7,7 +7,7 @@ var __decorate = (this && this.__decorate) || function (decorators, target, key,
 var __metadata = (this && this.__metadata) || function (k, v) {
     if (typeof Reflect === "object" && typeof Reflect.metadata === "function") return Reflect.metadata(k, v);
 };
-var _a, _b, _c, _d, _e, _f, _g, _h, _j, _k, _l, _m, _o, _p, _q, _r, _s, _t, _u, _v, _w, _x, _y, _z, _0, _1, _2, _3, _4, _5, _6, _7, _8, _9, _10, _11, _12, _13, _14, _15, _16, _17, _18, _19, _20, _21, _22, _23, _24, _25, _26, _27, _28, _29, _30, _31, _32, _33, _34, _35, _36, _37, _38, _39, _40, _41, _42, _43, _44, _45, _46, _47, _48, _49, _50, _51, _52, _53, _54, _55, _56, _57, _58, _59, _60, _61, _62, _63, _64, _65, _66, _67, _68, _69, _70, _71, _72, _73, _74, _75, _76, _77, _78, _79, _80, _81, _82, _83, _84, _85, _86;
+var _a, _b, _c, _d, _e, _f, _g, _h, _j, _k, _l, _m, _o, _p, _q, _r, _s, _t, _u, _v, _w, _x, _y, _z, _0, _1, _2, _3, _4, _5, _6, _7, _8, _9, _10, _11, _12, _13, _14, _15, _16, _17, _18, _19, _20, _21, _22, _23, _24, _25, _26, _27, _28, _29, _30, _31, _32, _33, _34, _35, _36, _37, _38, _39, _40, _41, _42, _43, _44, _45, _46, _47, _48, _49, _50, _51, _52, _53, _54, _55, _56, _57, _58, _59, _60, _61, _62, _63, _64, _65, _66, _67, _68, _69, _70, _71, _72, _73, _74, _75, _76, _77, _78, _79, _80, _81, _82, _83, _84, _85, _86, _87, _88, _89, _90;
 import { OptionalProps } from "@mikro-orm/core";
 import { Entity, Index, PrimaryKey, Property, Unique } from "@mikro-orm/decorators/legacy";
 /**
@@ -1350,6 +1350,11 @@ export { MarketingSegmentSnapshot };
  * dropped when it had only returned to where they first met it.
  */
 let MarketingProductWatch = class MarketingProductWatch {
+    constructor() {
+        /** `price_drop` keeps the v0.4 watch; `back_in_stock` waits for availability rather than a cheaper price. */
+        this.watchKind = 'price_drop';
+        this.batchStatus = 'pending';
+    }
 };
 __decorate([
     PrimaryKey({ type: 'uuid', defaultRaw: 'gen_random_uuid()' }),
@@ -1371,6 +1376,26 @@ __decorate([
     Property({ type: 'text' }),
     __metadata("design:type", String)
 ], MarketingProductWatch.prototype, "sku", void 0);
+__decorate([
+    Property({ name: 'watch_kind', type: 'text', default: 'price_drop' }),
+    __metadata("design:type", String)
+], MarketingProductWatch.prototype, "watchKind", void 0);
+__decorate([
+    Property({ name: 'warehouse_id', type: 'uuid', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingProductWatch.prototype, "warehouseId", void 0);
+__decorate([
+    Property({ name: 'catalog_product_id', type: 'uuid', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingProductWatch.prototype, "catalogProductId", void 0);
+__decorate([
+    Property({ name: 'catalog_variant_id', type: 'uuid', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingProductWatch.prototype, "catalogVariantId", void 0);
+__decorate([
+    Property({ name: 'batch_status', type: 'text', default: 'pending' }),
+    __metadata("design:type", String)
+], MarketingProductWatch.prototype, "batchStatus", void 0);
 __decorate([
     Property({ name: 'currency_code', type: 'text' }),
     __metadata("design:type", String)
@@ -1407,10 +1432,11 @@ MarketingProductWatch = __decorate([
     Entity({ tableName: 'marketing_product_watches' }),
     Index({
         name: 'marketing_product_watch_uniq',
-        expression: 'create unique index "marketing_product_watch_uniq" on "marketing_product_watches" ("tenant_id", "organization_id", "subject_entity_id", "sku") where deleted_at is null',
+        expression: 'create unique index "marketing_product_watch_uniq" on "marketing_product_watches" ("tenant_id", "organization_id", "subject_entity_id", "sku", "watch_kind") where deleted_at is null',
     }),
     Index({ name: 'mkt_product_watches_sku_idx', properties: ['tenantId', 'organizationId', 'sku'] }),
-    Index({ name: 'mkt_watch_rotation_idx', properties: ['tenantId', 'organizationId', 'lastScannedAt'] })
+    Index({ name: 'mkt_watch_rotation_idx', properties: ['tenantId', 'organizationId', 'lastScannedAt'] }),
+    Index({ name: 'mkt_product_watches_kind_idx', properties: ['tenantId', 'organizationId', 'watchKind', 'batchStatus'] })
 ], MarketingProductWatch);
 export { MarketingProductWatch };
 /**
@@ -2195,3 +2221,114 @@ MarketingEspEvent = __decorate([
     Unique({ name: 'marketing_esp_events_key_uq', properties: ['tenantId', 'organizationId', 'provider', 'eventKey'] })
 ], MarketingEspEvent);
 export { MarketingEspEvent };
+let MarketingRfmSnapshot = class MarketingRfmSnapshot {
+};
+__decorate([
+    PrimaryKey({ type: 'uuid', defaultRaw: 'gen_random_uuid()' }),
+    __metadata("design:type", String)
+], MarketingRfmSnapshot.prototype, "id", void 0);
+__decorate([
+    Property({ name: 'organization_id', type: 'uuid' }),
+    __metadata("design:type", String)
+], MarketingRfmSnapshot.prototype, "organizationId", void 0);
+__decorate([
+    Property({ name: 'tenant_id', type: 'uuid' }),
+    __metadata("design:type", String)
+], MarketingRfmSnapshot.prototype, "tenantId", void 0);
+__decorate([
+    Property({ name: 'subject_entity_id', type: 'uuid' }),
+    __metadata("design:type", String)
+], MarketingRfmSnapshot.prototype, "subjectEntityId", void 0);
+__decorate([
+    Property({ name: 'previous_group', type: 'text', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingRfmSnapshot.prototype, "previousGroup", void 0);
+__decorate([
+    Property({ name: 'current_group', type: 'text' }),
+    __metadata("design:type", String)
+], MarketingRfmSnapshot.prototype, "currentGroup", void 0);
+__decorate([
+    Property({ name: 'changed_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() }),
+    __metadata("design:type", typeof (_87 = typeof Date !== "undefined" && Date) === "function" ? _87 : Object)
+], MarketingRfmSnapshot.prototype, "changedAt", void 0);
+MarketingRfmSnapshot = __decorate([
+    Entity({ tableName: 'marketing_rfm_snapshots' }),
+    Unique({ name: 'marketing_rfm_snapshots_subject_uq', properties: ['tenantId', 'organizationId', 'subjectEntityId'] }),
+    Index({ name: 'marketing_rfm_snapshots_changed_idx', properties: ['tenantId', 'organizationId', 'changedAt'] })
+], MarketingRfmSnapshot);
+export { MarketingRfmSnapshot };
+let MarketingSalesReplyPause = class MarketingSalesReplyPause {
+    constructor() {
+        this.reaction = 'pause';
+    }
+};
+__decorate([
+    PrimaryKey({ type: 'uuid', defaultRaw: 'gen_random_uuid()' }),
+    __metadata("design:type", String)
+], MarketingSalesReplyPause.prototype, "id", void 0);
+__decorate([
+    Property({ name: 'organization_id', type: 'uuid' }),
+    __metadata("design:type", String)
+], MarketingSalesReplyPause.prototype, "organizationId", void 0);
+__decorate([
+    Property({ name: 'tenant_id', type: 'uuid' }),
+    __metadata("design:type", String)
+], MarketingSalesReplyPause.prototype, "tenantId", void 0);
+__decorate([
+    Property({ name: 'run_id', type: 'uuid' }),
+    __metadata("design:type", String)
+], MarketingSalesReplyPause.prototype, "runId", void 0);
+__decorate([
+    Property({ name: 'campaign_id', type: 'uuid' }),
+    __metadata("design:type", String)
+], MarketingSalesReplyPause.prototype, "campaignId", void 0);
+__decorate([
+    Property({ name: 'subject_entity_id', type: 'uuid' }),
+    __metadata("design:type", String)
+], MarketingSalesReplyPause.prototype, "subjectEntityId", void 0);
+__decorate([
+    Property({ name: 'conversation_id', type: 'uuid', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingSalesReplyPause.prototype, "conversationId", void 0);
+__decorate([
+    Property({ name: 'message_id', type: 'uuid', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingSalesReplyPause.prototype, "messageId", void 0);
+__decorate([
+    Property({ name: 'channel_id', type: 'uuid', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingSalesReplyPause.prototype, "channelId", void 0);
+__decorate([
+    Property({ name: 'channel_type', type: 'text', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingSalesReplyPause.prototype, "channelType", void 0);
+__decorate([
+    Property({ name: 'message_url', type: 'text', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingSalesReplyPause.prototype, "messageUrl", void 0);
+__decorate([
+    Property({ name: 'paused_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() }),
+    __metadata("design:type", typeof (_88 = typeof Date !== "undefined" && Date) === "function" ? _88 : Object)
+], MarketingSalesReplyPause.prototype, "pausedAt", void 0);
+__decorate([
+    Property({ name: 'resume_at', type: Date, nullable: true }),
+    __metadata("design:type", Object)
+], MarketingSalesReplyPause.prototype, "resumeAt", void 0);
+__decorate([
+    Property({ type: 'text', default: 'pause' }),
+    __metadata("design:type", String)
+], MarketingSalesReplyPause.prototype, "reaction", void 0);
+__decorate([
+    Property({ type: 'text', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingSalesReplyPause.prototype, "explain", void 0);
+__decorate([
+    Property({ name: 'resumed_at', type: Date, nullable: true }),
+    __metadata("design:type", Object)
+], MarketingSalesReplyPause.prototype, "resumedAt", void 0);
+MarketingSalesReplyPause = __decorate([
+    Entity({ tableName: 'marketing_sales_reply_pauses' }),
+    Index({ name: 'marketing_sales_reply_pauses_run_idx', properties: ['tenantId', 'organizationId', 'runId'] }),
+    Index({ name: 'marketing_sales_reply_pauses_subject_idx', properties: ['tenantId', 'organizationId', 'subjectEntityId', 'pausedAt'] })
+], MarketingSalesReplyPause);
+export { MarketingSalesReplyPause };

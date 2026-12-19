@@ -15,7 +15,10 @@ export function emptyBlock(type, id = newEmailId('block')) {
         case 'text': return { id, type, text: '' };
         case 'image': return { id, type, src: '', alt: '' };
         case 'button': return { id, type, label: '', href: '' };
-        case 'product_card': return { id, type, title: '', priceText: '', ctaLabel: '', ctaUrl: '', productId: null };
+        case 'product_card': return {
+            id, type, title: '', priceText: '', ctaLabel: '', ctaUrl: '', productId: null,
+            stockGuardrail: { enabled: true, onOutOfStock: 'hide', substituteRule: 'relations', lowStockBadge: { enabled: true, threshold: 5, label: 'Last items in stock', tone: 'warning' } },
+        };
         case 'divider': return { id, type };
         case 'social': return { id, type, useBrandKitLinks: true };
         case 'footer': return { id, type, companyLine: '', unsubscribeLabel: '{{unsubscribeUrl}}', includePreferencesLink: true };

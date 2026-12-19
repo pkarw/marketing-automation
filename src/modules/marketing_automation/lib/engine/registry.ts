@@ -16,6 +16,8 @@ export type StepResult = {
   detail?: string
   /** Merged into the context before the next step runs. */
   contextPatch?: Record<string, unknown>
+  /** Recorded on the send row when a channel step skips, e.g. `out_of_stock`. */
+  suppressionReason?: string | null
 }
 
 /**

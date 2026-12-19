@@ -18,6 +18,7 @@ const NO_BEFORE_STATE = [
   'marketing_automation.create_email_template',
   'marketing_automation.create_form_draft',
   'marketing_automation.create_static_list',
+  'marketing_automation.create_segment_draft',
 ]
 
 describe('mutating marketing tools', () => {

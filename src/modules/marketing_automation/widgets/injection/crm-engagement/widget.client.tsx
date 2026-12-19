@@ -11,6 +11,8 @@ import { Spinner } from '@open-mercato/ui/primitives/spinner'
 import { Progress } from '@open-mercato/ui/primitives/progress'
 import { Alert, AlertDescription } from '@open-mercato/ui/primitives/alert'
 import type { InjectionWidgetComponentProps } from '@open-mercato/shared/modules/widgets/injection'
+import { ensureMarketingAiUiPartsRegistered } from '../../../lib/ai/register-ui-parts.client'
+import { useConfirmDialog } from '@open-mercato/ui/backend/confirm-dialog'
 
 type RecordContext = {
   resourceKind?: string | null
@@ -26,6 +28,8 @@ type Engagement = {
   journeys: Array<{ id: string; campaignName: string | null; status: string; subjectEntityId: string | null }>
   messages: Array<{ id: string; channel: string; status: string; suppressionReason: string | null; sentAt: string }>
   consent: Array<{ channel: string; state: string; subjectEntityId: string }>
+  buyingGroup?: { active: boolean; activeCount: number; members: Array<{ personEntityId: string; role: string | null; score: number; lastActivity: string | null }> }
+  salesReplyPauses?: Array<{ runId: string; messageUrl: string | null; explain: string | null; pausedAt: string }>
 }
 
 function targetOf(context: RecordContext | null | undefined): { entityType: string; entityId: string } | null {
@@ -47,6 +51,8 @@ export default function CrmEngagementWidget({
   context,
 }: InjectionWidgetComponentProps<RecordContext, Record<string, unknown>>) {
   const t = useT()
+  const { confirm, ConfirmDialogElement } = useConfirmDialog()
+  React.useEffect(() => { ensureMarketingAiUiPartsRegistered() }, [])
   const target = targetOf(context)
   const [data, setData] = React.useState<Engagement | null>(null)
   const [loading, setLoading] = React.useState(true)
@@ -109,6 +115,33 @@ export default function CrmEngagementWidget({
         </div>
         {data.entityType === 'company' ? <p className="mt-2 text-sm text-muted-foreground">{t('marketing_automation.crmWidget.companyPeople', 'People in this company')}: {data.people.length}</p> : null}
       </div>
+      {data.entityType === 'company' && data.buyingGroup ? (
+        <div className="rounded-lg border p-4">
+          <div className="mb-2 flex items-center gap-2">
+            <span className="font-medium">{t('marketing_automation.abm.title', 'Buying group (ABM)')}</span>
+            <StatusBadge variant={data.buyingGroup.active ? 'success' : 'neutral'}>{data.buyingGroup.activeCount}</StatusBadge>
+          </div>
+          <ul className="space-y-1 text-sm">
+            {data.buyingGroup.members.map((member) => (
+              <li key={member.personEntityId}>{member.role ?? t('marketing_automation.abm.anyRole', 'Any role')} · {member.score}</li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+      {(data.salesReplyPauses ?? []).map((pause) => (
+        <div key={pause.runId} className="rounded-md border px-3 py-2 text-sm">
+          <StatusBadge variant="neutral">{t('marketing_automation.salesReplyPause.paused', 'Paused after reply')}</StatusBadge>
+          <span className="ml-2">{pause.explain}</span>
+          {pause.messageUrl ? <Link className="ml-2 underline" href={pause.messageUrl}>{t('marketing_automation.salesReplyPause.viewMessage', 'View message')}</Link> : null}
+          <Button className="ml-2" size="sm" variant="outline" onClick={async () => {
+            const ok = await confirm({ text: t('marketing_automation.salesReplyPause.confirmResume', 'Resume this journey?') })
+            if (!ok) return
+            await apiCall(`/api/marketing_automation/runs/${pause.runId}/resume`, { method: 'POST' })
+            void load()
+          }}>{t('marketing_automation.salesReplyPause.resume', 'Resume journey')}</Button>
+        </div>
+      ))}
+      {ConfirmDialogElement}
       {data.journeys.length === 0 && data.messages.length === 0 ? (
         <EmptyState title={t('marketing_automation.crmWidget.empty', 'This contact has not been in a campaign yet.')} />
       ) : (

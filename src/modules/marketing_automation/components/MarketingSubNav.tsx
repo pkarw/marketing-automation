@@ -4,6 +4,7 @@ import * as React from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { useT } from '@open-mercato/shared/lib/i18n/context'
+import { ensureMarketingAiUiPartsRegistered } from '../lib/ai/register-ui-parts.client'
 
 export type SubNavItem = {
   href: string
@@ -22,6 +23,7 @@ export type SubNavItem = {
 export function MarketingSubNav({ items }: { items: SubNavItem[] }) {
   const t = useT()
   const pathname = usePathname() ?? ''
+  React.useEffect(() => { ensureMarketingAiUiPartsRegistered() }, [])
   return (
     <nav className="mb-4 flex flex-wrap gap-1 border-b border-border">
       {items.map((item) => {
@@ -43,6 +45,11 @@ export function MarketingSubNav({ items }: { items: SubNavItem[] }) {
     </nav>
   )
 }
+
+export const OVERVIEW_TABS: SubNavItem[] = [
+  { href: '/backend/marketing/setup', labelKey: 'marketing_automation.nav.tab.setup', fallback: 'Getting started' },
+  { href: '/backend/marketing/revenue', labelKey: 'marketing_automation.nav.tab.revenue', fallback: 'Revenue and ROI' },
+]
 
 export const AUDIENCE_TABS: SubNavItem[] = [
   { href: '/backend/marketing/segments', labelKey: 'marketing_automation.nav.tab.segments', fallback: 'Segments' },

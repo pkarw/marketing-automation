@@ -2,7 +2,8 @@ import { NextResponse } from "next/server";
 import { getAuthFromRequest } from "@open-mercato/shared/lib/auth/server";
 import { organizationScopeRequiredResponse, resolveActiveOrganizationId } from "@open-mercato/shared/lib/auth/organizationScope";
 import { createRequestContainer } from "@open-mercato/shared/lib/di/container";
-import { MarketingCampaign, MarketingCampaignRun, MarketingConsent, MarketingCustomerScoreEntry, MarketingMessageSend } from "../../../data/entities.js";
+import { MarketingCampaign, MarketingCampaignRun, MarketingConsent, MarketingCustomerScoreEntry, MarketingMessageSend, MarketingSalesReplyPause } from "../../../data/entities.js";
+import { loadBuyingGroup } from "../../../lib/buying-group.js";
 import { isMissingRelation, loadSubjectDealFacts, subjectHasOpenDeal } from "../../../lib/crm/deal-read.js";
 import { CUSTOMER_DEAL_PEOPLE, CUSTOMER_ENTITIES, CUSTOMER_PERSON_COMPANY_LINKS } from "../../../lib/external/tables.js";
 const routeMetadata = {
@@ -112,6 +113,13 @@ export async function GET(req) {
             status: send.status,
             suppressionReason: send.suppressionReason ?? null,
             sentAt: send.sentAt.toISOString(),
+        })),
+        buyingGroup: normalized === 'company' ? await loadBuyingGroup(em, scope, entityId) : undefined,
+        salesReplyPauses: (await em.find(MarketingSalesReplyPause, { ...scope, subjectEntityId: { $in: people } }, { orderBy: { pausedAt: 'DESC' }, limit: 20 })).map((row) => ({
+            runId: row.runId,
+            messageUrl: row.messageUrl ?? null,
+            explain: row.explain ?? null,
+            pausedAt: row.pausedAt.toISOString(),
         })),
     });
 }

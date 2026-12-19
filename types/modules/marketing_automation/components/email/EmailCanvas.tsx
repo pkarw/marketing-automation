@@ -26,6 +26,12 @@ export function EmailCanvas({ brandKit, subject, preheader, sections, width, sel
       <div className="mx-auto mb-3 max-w-[600px] space-y-2">
         <Input value={subject} aria-label={t('marketing_automation.studio.subject', 'Subject')} placeholder={t('marketing_automation.studio.subject', 'Subject')} onChange={(event) => onSubject(event.target.value)}/>
         <Input value={preheader} aria-label={t('marketing_automation.studio.preheader', 'Preheader')} placeholder={t('marketing_automation.studio.preheader', 'Preheader')} onChange={(event) => onPreheader(event.target.value)}/>
+        {sections.some((section) => section.columns.some((column) => column.blocks.some((block) => block.type === 'product_card' && block.stockGuardrail?.enabled !== false && block.productId))) ? (<div className="flex flex-wrap gap-1 text-xs">
+            <span className="text-muted-foreground">{t('marketing_automation.stockGuardrail.simulate', 'Simulate WMS stock')}</span>
+            <span>{t('marketing_automation.stockGuardrail.inStock', 'In stock')}</span>
+            <span>{t('marketing_automation.stockGuardrail.lowStock', 'Low stock')}</span>
+            <span>{t('marketing_automation.stockGuardrail.outOfStock', 'Out of stock')}</span>
+          </div>) : null}
       </div>
       <div className="mx-auto box-border overflow-hidden border border-border bg-card shadow-sm" style={{ width }}>
         {sections.map((section) => (<div key={section.id} className="border-b border-border">

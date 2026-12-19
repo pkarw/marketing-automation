@@ -36,6 +36,22 @@ type Settings = {
     unrecordedConsentAllowsSending?: boolean;
     consentPolicyLegacyDefault?: boolean;
     pauseOnOpenDeal?: boolean;
+    attributionConfig?: {
+        model: 'first_touch' | 'last_touch' | 'linear';
+        emailClickDays: number;
+        emailOpenEnabled: boolean;
+        emailOpenDays: number;
+        smsClickHours: number;
+        dealDays: number;
+        formDays: number;
+        revenueMode: 'net_paid' | 'gross_placed';
+    };
+    salesReplyAutoPauseConfig?: {
+        enabled: boolean;
+        scope: 'person' | 'company';
+        reaction: 'pause' | 'exit';
+        pauseDays: number;
+    };
 };
 /**
  * The two settings the engine already honoured and nothing could change.
@@ -216,6 +232,18 @@ export default function MarketingSettingsPage() {
           <div className="text-xs text-muted-foreground">
             {t('marketing_automation.settings.pauseOnOpenDealHelp', 'Off by default. A journey or broadcast can override this. Double opt-in mail is never held.')}
           </div>
+          <div className="space-y-2 rounded-md border border-border p-3">
+            <div className="text-sm font-medium">{t('marketing_automation.revenue.settingsTitle', 'Revenue attribution')}</div>
+            <select className="rounded-md border border-border bg-card px-2 py-1 text-sm" value={settings.attributionConfig?.model ?? 'last_touch'} onChange={(event) => setSettings({ ...settings, attributionConfig: { ...(settings.attributionConfig ?? { model: 'last_touch', emailClickDays: 7, emailOpenEnabled: false, emailOpenDays: 3, smsClickHours: 24, dealDays: 60, formDays: 30, revenueMode: 'net_paid' }), model: event.target.value as 'first_touch' | 'last_touch' | 'linear' } })}>
+              <option value="first_touch">{t('marketing_automation.revenue.model.first', 'First-touch')}</option>
+              <option value="last_touch">{t('marketing_automation.revenue.model.last', 'Last-touch')}</option>
+              <option value="linear">{t('marketing_automation.revenue.model.linear', 'Linear')}</option>
+            </select>
+            <label className="block text-sm">{t('marketing_automation.revenue.emailClickDays', 'Email click window (days)')}
+              <input className="ml-2 w-20 rounded-md border px-2 py-1" type="number" min={1} max={90} value={settings.attributionConfig?.emailClickDays ?? 7} onChange={(event) => setSettings({ ...settings, attributionConfig: { ...(settings.attributionConfig ?? { model: 'last_touch', emailClickDays: 7, emailOpenEnabled: false, emailOpenDays: 3, smsClickHours: 24, dealDays: 60, formDays: 30, revenueMode: 'net_paid' }), emailClickDays: Number(event.target.value) } })}/>
+            </label>
+          </div>
+          <CheckboxField checked={settings.salesReplyAutoPauseConfig?.enabled !== false} onCheckedChange={(checked) => setSettings({ ...settings, salesReplyAutoPauseConfig: { ...(settings.salesReplyAutoPauseConfig ?? { enabled: true, scope: 'person', reaction: 'pause', pauseDays: 14 }), enabled: checked === true } })} label={t('marketing_automation.salesReplyPause.enabled', 'Pause journeys when a customer replies to sales')}/>
           <SectionHeader title={t('marketing_automation.settings.title', 'Marketing settings')} help={{
             title: t('marketing_automation.settings.title', 'Marketing settings'),
             body: t('marketing_automation.help.settings.page'),

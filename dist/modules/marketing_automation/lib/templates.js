@@ -397,6 +397,68 @@ const closedWonOnboarding = {
         triggers: [{ kind: 'event', eventId: 'customers.deal.won' }],
     },
 };
+const replenishment = {
+    id: 'replenishment',
+    labelKey: 'marketing_automation.template.replenishment.label',
+    descriptionKey: 'marketing_automation.template.replenishment.description',
+    requiresKey: 'marketing_automation.template.requires.repeatPurchases',
+    document: {
+        formatVersion: PORTABLE_FORMAT_VERSION,
+        name: 'Replenishment',
+        description: 'Reminds a customer when a repeat purchase is due, then follows up if they have not ordered.',
+        definition: {
+            version: 1,
+            audience: null,
+            steps: [
+                {
+                    id: 'replenish-email',
+                    type: 'send_email',
+                    params: {
+                        subject: 'Time to restock {{trigger.sku}}?',
+                        bodyHtml: '<p>You usually buy this about every {{trigger.cycleDays}} days. Here it is again if you need it.</p>',
+                    },
+                },
+                { id: 'replenish-wait', type: 'wait', params: { minutes: 4320 } },
+                {
+                    id: 'replenish-email-2',
+                    type: 'send_email',
+                    params: {
+                        subject: 'Still need {{trigger.sku}}?',
+                        bodyHtml: '<p>A short reminder in case the first note arrived at a busy moment.</p>',
+                    },
+                },
+            ],
+        },
+        triggers: [{ kind: 'schedule', scheduleValue: '1d', sweepSource: 'reorder_due', sweepParams: { withinDays: 10 }, reentryAfterDays: null }],
+    },
+};
+const crossSell = {
+    id: 'cross_sell',
+    labelKey: 'marketing_automation.template.cross_sell.label',
+    descriptionKey: 'marketing_automation.template.cross_sell.description',
+    requiresKey: 'marketing_automation.template.requires.emailChannel',
+    document: {
+        formatVersion: PORTABLE_FORMAT_VERSION,
+        name: 'Post-purchase cross-sell',
+        description: 'Waits five days after an order is confirmed, then suggests related products.',
+        definition: {
+            version: 1,
+            audience: null,
+            steps: [
+                { id: 'cross-wait', type: 'wait', params: { minutes: 7200 } },
+                {
+                    id: 'cross-email',
+                    type: 'send_email',
+                    params: {
+                        subject: 'Goes well with your last order',
+                        bodyHtml: '<p>People who bought what you bought often add one of these next. Only in-stock items are shown.</p>{{recommendations}}',
+                    },
+                },
+            ],
+        },
+        triggers: [{ kind: 'event', eventId: 'sales.order.confirmed' }],
+    },
+};
 export const CAMPAIGN_TEMPLATES = [
     welcome,
     winBack,
@@ -408,6 +470,8 @@ export const CAMPAIGN_TEMPLATES = [
     postPurchase,
     closedLostWinBack,
     closedWonOnboarding,
+    replenishment,
+    crossSell,
 ];
 export function findCampaignTemplate(id) {
     return CAMPAIGN_TEMPLATES.find((template) => template.id === id);

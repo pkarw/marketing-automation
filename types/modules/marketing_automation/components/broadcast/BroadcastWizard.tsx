@@ -312,10 +312,16 @@ export function BroadcastWizard({ campaignId }: {
                 {split ? ` — A ${split.variantA}, B ${split.variantB}` : ''}
                 <input type="range" min={10} max={50} value={ab.samplePercent} onChange={(event) => setConfig({ ...config, abTest: { ...ab, samplePercent: Number(event.target.value) } })}/>
               </label>
-              <select className="rounded-md border border-border bg-card px-2 py-1 text-sm" value={ab.metric} onChange={(event) => setConfig({ ...config, abTest: { ...ab, metric: event.target.value as 'open_rate' | 'click_rate' | 'conversion_rate' } })}>
+              <select className="rounded-md border border-border bg-card px-2 py-1 text-sm" value={ab.metric} onChange={(event) => setConfig({ ...config, abTest: { ...ab, metric: event.target.value as 'open_rate' | 'click_rate' | 'conversion_rate' | 'true_net_paid_revenue' } })}>
                 <option value="open_rate">{t('marketing_automation.broadcast.metric.open', 'Open rate')}</option>
                 <option value="click_rate">{t('marketing_automation.broadcast.metric.click', 'CTR')}</option>
+                <option value="true_net_paid_revenue">{t('marketing_automation.broadcast.metric.revenue', 'True Net Paid Revenue')}</option>
               </select>
+              {ab.metric === 'true_net_paid_revenue' ? (<div className="flex flex-wrap gap-1">
+                  {[24, 48, 72, 168].map((hours) => (<Button key={hours} type="button" size="sm" variant={(ab.conversionWindowHours ?? 48) === hours ? 'default' : 'outline'} onClick={() => setConfig({ ...config, abTest: { ...ab, conversionWindowHours: hours as 24 | 48 | 72 | 168 } })}>
+                      {hours === 168 ? '7d' : `${hours}h`}
+                    </Button>))}
+                </div>) : null}
               <div className="flex flex-wrap gap-1">
                 {WINDOWS.map((minutes) => (<Button key={minutes} type="button" size="sm" variant={ab.evaluationWindowMinutes === minutes ? 'default' : 'outline'} onClick={() => setConfig({ ...config, abTest: { ...ab, evaluationWindowMinutes: minutes } })}>
                     {t('marketing_automation.broadcast.window', '{hours}h').replace('{hours}', String(minutes / 60))}

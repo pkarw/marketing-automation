@@ -9,6 +9,7 @@ import { Button } from "@open-mercato/ui/primitives/button";
 import { apiCall } from "@open-mercato/ui/backend/utils/apiCall";
 import { useT } from "@open-mercato/shared/lib/i18n/context";
 import { useOrganizationScopeVersion } from "@open-mercato/shared/lib/frontend/useOrganizationScope";
+import { MarketingSubNav, OVERVIEW_TABS } from "../../../components/MarketingSubNav.js";
 type Check = {
     id: string;
     severity: 'blocking' | 'recommended';
@@ -73,6 +74,7 @@ export default function MarketingSetupPage() {
     const schedulesMissing = checks.some((check) => check.id === 'schedules' && !check.done);
     return (<Page>
       <PageBody>
+        <MarketingSubNav items={OVERVIEW_TABS}/>
         {loadFailed ? (<div className="mb-3">
             <ErrorMessage label={t('marketing_automation.setup.loadFailed', 'Could not check your setup.')} action={(<Button variant="outline" size="sm" onClick={() => { void load(); }}>
                   {t('marketing_automation.runs.retry', 'Try again')}

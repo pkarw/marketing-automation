@@ -1,0 +1,130 @@
+import { MarketingCampaign, MarketingCampaignRun, MarketingSalesReplyPause } from "../data/entities.js";
+import { findSubjectByEmailWithIndex } from "./email-index.js";
+import { MESSAGE_CHANNEL_LINKS, EXTERNAL_MESSAGES, CUSTOMER_PERSON_COMPANY_LINKS } from "./external/tables.js";
+import { DEFAULT_SALES_REPLY_PAUSE_CONFIG, readSalesReplyPauseConfig, SALES_REPLY_PAUSE_CONFIG_KEY, } from "./attribution-config.js";
+export function isInboundSalesReply(payload) {
+    if (payload.direction && payload.direction !== 'inbound')
+        return false;
+    return true;
+}
+export function personMessageUrl(personEntityId, conversationId) {
+    const base = `/backend/customers/people/${personEntityId}`;
+    return conversationId ? `${base}?thread=${encodeURIComponent(conversationId)}` : base;
+}
+async function loadConfig(container, scope) {
+    try {
+        const service = container.resolve('moduleConfigService');
+        const value = await service.getValue('marketing_automation', SALES_REPLY_PAUSE_CONFIG_KEY, { scope, defaultValue: DEFAULT_SALES_REPLY_PAUSE_CONFIG });
+        return readSalesReplyPauseConfig(value);
+    }
+    catch {
+        return DEFAULT_SALES_REPLY_PAUSE_CONFIG;
+    }
+}
+export async function pauseRunsForInboundReply(em, container, payload) {
+    if (!isInboundSalesReply(payload))
+        return 0;
+    const tenantId = typeof payload.tenantId === 'string' ? payload.tenantId : null;
+    const organizationId = typeof payload.organizationId === 'string' ? payload.organizationId : null;
+    if (!tenantId || !organizationId)
+        return 0;
+    const scope = { tenantId, organizationId };
+    const config = await loadConfig(container, scope);
+    if (!config.enabled)
+        return 0;
+    const linkId = payload.channelLinkId ?? payload.messageChannelLinkId;
+    if (!linkId)
+        return 0;
+    let fromAddress = null;
+    let direction = payload.direction ?? null;
+    try {
+        const links = await em.execute(`select l.direction, m.from_address
+         from ${MESSAGE_CHANNEL_LINKS} l
+         left join ${EXTERNAL_MESSAGES} m on m.id = l.external_message_id
+        where l.id = ? and l.tenant_id = ? and l.organization_id = ?
+        limit 1`, [linkId, tenantId, organizationId]);
+        direction = links[0]?.direction ?? direction;
+        fromAddress = links[0]?.from_address ?? null;
+    }
+    catch {
+        return 0;
+    }
+    if (direction && direction !== 'inbound')
+        return 0;
+    if (!fromAddress)
+        return 0;
+    const subjectId = await findSubjectByEmailWithIndex(em, scope, fromAddress);
+    if (!subjectId)
+        return 0;
+    const subjectIds = [subjectId];
+    if (config.scope === 'company') {
+        try {
+            const companies = await em.execute(`select company_entity_id from ${CUSTOMER_PERSON_COMPANY_LINKS}
+          where person_entity_id = ? and tenant_id = ? and organization_id = ? and deleted_at is null`, [subjectId, tenantId, organizationId]);
+            for (const company of companies) {
+                const people = await em.execute(`select person_entity_id from ${CUSTOMER_PERSON_COMPANY_LINKS}
+            where company_entity_id = ? and tenant_id = ? and organization_id = ? and deleted_at is null`, [company.company_entity_id, tenantId, organizationId]);
+                for (const person of people)
+                    subjectIds.push(person.person_entity_id);
+            }
+        }
+        catch {
+            // Company scope falls back to the person who replied.
+        }
+    }
+    const runs = await em.find(MarketingCampaignRun, {
+        ...scope,
+        subjectEntityId: { $in: [...new Set(subjectIds)] },
+        status: { $in: ['running', 'waiting', 'claimed'] },
+    });
+    let paused = 0;
+    const now = new Date();
+    for (const run of runs) {
+        const campaign = await em.findOne(MarketingCampaign, { id: run.campaignId, ...scope, deletedAt: null });
+        const definition = (campaign?.definition ?? {});
+        const override = definition.exitCriteria?.salesReplyAutoPause;
+        if (override?.mode === 'off')
+            continue;
+        const reaction = override?.reaction === 'exit' || (override?.mode !== 'always' && config.reaction === 'exit') ? 'exit' : 'pause';
+        const pauseDays = override?.pauseDays ?? config.pauseDays;
+        if (reaction === 'exit') {
+            run.status = 'exited';
+            run.completedAt = now;
+        }
+        else {
+            run.status = 'paused';
+            run.resumeAt = new Date(now.getTime() + pauseDays * 86400000);
+        }
+        const url = personMessageUrl(subjectId, payload.conversationId);
+        em.persist(em.create(MarketingSalesReplyPause, {
+            ...scope,
+            runId: run.id,
+            campaignId: run.campaignId,
+            subjectEntityId: run.subjectEntityId ?? subjectId,
+            conversationId: payload.conversationId ?? null,
+            messageId: payload.messageId ?? null,
+            channelId: payload.channelId ?? null,
+            channelType: payload.channelType ?? null,
+            messageUrl: url,
+            pausedAt: now,
+            resumeAt: run.resumeAt ?? null,
+            reaction,
+            explain: `paused: sales_reply_received`,
+        }));
+        paused += 1;
+    }
+    await em.flush();
+    return paused;
+}
+export async function resumePausedRun(em, scope, runId) {
+    const run = await em.findOne(MarketingCampaignRun, { id: runId, ...scope });
+    if (!run || run.status !== 'paused')
+        return false;
+    run.status = 'waiting';
+    run.resumeAt = new Date();
+    const pause = await em.findOne(MarketingSalesReplyPause, { ...scope, runId, resumedAt: null });
+    if (pause)
+        pause.resumedAt = new Date();
+    await em.flush();
+    return true;
+}

@@ -16,6 +16,12 @@ export interface MarketingToolContext {
     container: AwilixContainer;
     userFeatures: string[];
     isSuperAdmin: boolean;
+    uiParts?: {
+        enqueue: (part: {
+            componentId: string;
+            payload: unknown;
+        }) => void;
+    };
 }
 /**
  * The before-state `prepareMutation` diffs a proposal against, declared structurally like the rest of this

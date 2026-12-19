@@ -250,7 +250,7 @@ async function loadBroadcastVariantStats(
   em: EntityManager,
   campaignId: string,
   scope: { tenantId: string; organizationId: string },
-): Promise<Array<{ variantId: string; reached: number; opened: number; clicked: number }>> {
+): Promise<Array<{ variantId: string; reached: number; opened: number; clicked: number; revenueNetPaid: number; revenueGross: number; ordersCount: number; rpr: number; liftPercent: number }>> {
   const rows = await em.execute<Array<{ variant_id: string; reached: number; opened: number; clicked: number }>>(
     `select r.context->>'broadcastVariantId' as variant_id,
             count(distinct r.id)::int as reached,
@@ -274,6 +274,11 @@ async function loadBroadcastVariantStats(
     reached: Number(row.reached) || 0,
     opened: Number(row.opened) || 0,
     clicked: Number(row.clicked) || 0,
+    revenueNetPaid: 0,
+    revenueGross: 0,
+    ordersCount: 0,
+    rpr: 0,
+    liftPercent: 0,
   }))
 }
 

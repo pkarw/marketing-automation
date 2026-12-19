@@ -237,6 +237,11 @@ async function loadBroadcastVariantStats(em, campaignId, scope) {
         reached: Number(row.reached) || 0,
         opened: Number(row.opened) || 0,
         clicked: Number(row.clicked) || 0,
+        revenueNetPaid: 0,
+        revenueGross: 0,
+        ordersCount: 0,
+        rpr: 0,
+        liftPercent: 0,
     }));
 }
 function variantLabel(steps, stepId, key, depth = 0) {

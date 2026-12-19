@@ -1,0 +1,21 @@
+"use client"
+
+import { registerAiUiPart } from '@open-mercato/ui/ai'
+import {
+  BroadcastPreviewCard,
+  CampaignPreviewCard,
+  FormPreviewCard,
+  SegmentPreviewCard,
+} from '../../components/ai/preview-cards.client'
+
+let registered = false
+
+/** Idempotent: bundlers cannot drop this because callers invoke the function, not a side-effect import. */
+export function ensureMarketingAiUiPartsRegistered(): void {
+  if (registered) return
+  registered = true
+  registerAiUiPart('marketing_automation:campaign-preview-card', CampaignPreviewCard)
+  registerAiUiPart('marketing_automation:broadcast-preview-card', BroadcastPreviewCard)
+  registerAiUiPart('marketing_automation:form-preview-card', FormPreviewCard)
+  registerAiUiPart('marketing_automation:segment-preview-card', SegmentPreviewCard)
+}

@@ -508,6 +508,19 @@ export async function executeRun<TDeps>(
       return { kind: 'failed', failedIndex: index, failedStepId: step.id, error, stepLog, context }
     }
 
+    if (handler.channel && result.status === 'skipped' && result.suppressionReason) {
+      try {
+        await effects.recordSend({
+          channel: handler.channel,
+          status: 'suppressed',
+          stepId: step.id,
+          suppressionReason: result.suppressionReason,
+        })
+      } catch {
+        // Bookkeeping must not hide the skip.
+      }
+    }
+
     if (handler.channel && result.status === 'done') {
       try {
         /**

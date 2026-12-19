@@ -105,6 +105,7 @@ export async function startWatch(
     ...scope,
     subjectEntityId: input.subjectEntityId,
     sku: input.sku,
+    watchKind: 'price_drop',
     deletedAt: null,
   })
   if (existing) return { watch: existing, created: false }
@@ -114,6 +115,7 @@ export async function startWatch(
     ...scope,
     subjectEntityId: input.subjectEntityId,
     sku: input.sku,
+    watchKind: 'price_drop',
     currencyCode: input.currencyCode,
     // Null when the SKU has no price a shopper could see. The watch is still valid — a price appearing later
     // simply becomes its reference on the first scan.
@@ -168,7 +170,7 @@ export async function scanPriceWatches(
    */
   const watches = await em.find(
     MarketingProductWatch,
-    { ...scope, deletedAt: null },
+    { ...scope, deletedAt: null, watchKind: 'price_drop' },
     { orderBy: { lastScannedAt: 'ASC NULLS FIRST', createdAt: 'ASC' }, limit: options.limit ?? 5_000 },
   )
   if (watches.length === 0) return { scanned: 0, fired: [], reasons: {} }

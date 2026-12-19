@@ -13,7 +13,7 @@ import { buildRequestCommandContext, readPathUuid } from '../../../shared.js'
  * who may read results is not necessarily somebody who may change what customers receive next.
  */
 const routeMetadata = {
-  POST: { requireAuth: true, requireFeatures: ['marketing_automation.campaigns.manage'] },
+  POST: { requireAuth: true, requireFeatures: ['marketing_automation.campaigns.publish'] },
 }
 
 export const metadata = routeMetadata

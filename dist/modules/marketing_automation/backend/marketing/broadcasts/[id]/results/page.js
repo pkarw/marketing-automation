@@ -5,10 +5,15 @@ import { Page, PageBody } from "@open-mercato/ui/backend/Page";
 import { KpiCard } from "@open-mercato/ui/backend/charts";
 import { StatusBadge } from "@open-mercato/ui/primitives/status-badge";
 import { Spinner } from "@open-mercato/ui/primitives/spinner";
-import { apiCall } from "@open-mercato/ui/backend/utils/apiCall";
+import { apiCall, apiCallOrThrow } from "@open-mercato/ui/backend/utils/apiCall";
+import { Button } from "@open-mercato/ui/primitives/button";
+import { useConfirmDialog } from "@open-mercato/ui/backend/confirm-dialog";
 import { useT } from "@open-mercato/shared/lib/i18n/context";
+import { useMarketingMutation } from "../../../../../components/useMarketingMutation.js";
 export default function BroadcastResultsPage({ params }) {
     const t = useT();
+    const { confirm, ConfirmDialogElement } = useConfirmDialog();
+    const runMutation = useMarketingMutation('apply-winner', typeof params?.id === 'string' ? params.id : '');
     const id = typeof params?.id === 'string' ? params.id : '';
     const [tracking, setTracking] = React.useState(null);
     const [campaign, setCampaign] = React.useState(null);
@@ -36,6 +41,18 @@ export default function BroadcastResultsPage({ params }) {
                             const reached = stats?.reached ?? 0;
                             const openRate = reached > 0 ? ((stats?.opened ?? 0) / reached) * 100 : 0;
                             const ctr = reached > 0 ? ((stats?.clicked ?? 0) / reached) * 100 : 0;
-                            return (_jsxs("div", { className: "flex flex-wrap items-center gap-3 rounded-md border border-border p-3 text-sm", children: [_jsx("span", { className: "font-medium text-foreground", children: variant.label }), _jsx("span", { className: "text-muted-foreground", children: variant.subject }), _jsxs("span", { children: [t('marketing_automation.broadcast.column.openRate', 'Open rate'), " ", openRate.toFixed(1), "%"] }), _jsxs("span", { children: [t('marketing_automation.broadcast.column.ctr', 'CTR'), " ", ctr.toFixed(1), "%"] }), ab.winnerVariantId === variant.id ? _jsx(StatusBadge, { variant: "success", children: t('marketing_automation.broadcast.winner', 'Winner') }) : null] }, variant.id));
-                        })] })) : null] }) }));
+                            return (_jsxs("div", { className: "flex flex-wrap items-center gap-3 rounded-md border border-border p-3 text-sm", children: [_jsx("span", { className: "font-medium text-foreground", children: variant.label }), _jsx("span", { className: "text-muted-foreground", children: variant.subject }), _jsxs("span", { children: [t('marketing_automation.broadcast.column.openRate', 'Open rate'), " ", openRate.toFixed(1), "%"] }), _jsxs("span", { children: [t('marketing_automation.broadcast.column.ctr', 'CTR'), " ", ctr.toFixed(1), "%"] }), _jsxs("span", { children: [t('marketing_automation.revenue.column.revenue', 'True Net Paid'), " ", (stats?.revenueNetPaid ?? 0).toFixed(2)] }), _jsxs("span", { children: ["RPR ", (stats?.rpr ?? 0).toFixed(2)] }), (tracking.broadcastVariants ?? []).reduce((sum, row) => sum + (row.ordersCount ?? 0), 0) < 10 ? _jsx(StatusBadge, { variant: "warning", children: t('marketing_automation.revenue.lowSample', 'Sample too small') }) : null, ab.winnerVariantId === variant.id ? _jsx(StatusBadge, { variant: "success", children: t('marketing_automation.broadcast.winner', 'Winner') }) : null] }, variant.id));
+                        }), _jsx(Button, { size: "sm", onClick: async () => {
+                                const winner = [...(tracking.broadcastVariants ?? [])].sort((a, b) => (b.revenueNetPaid ?? 0) - (a.revenueNetPaid ?? 0))[0];
+                                if (!winner)
+                                    return;
+                                const ok = await confirm({ text: t('marketing_automation.revenue.applyWinner', 'Apply the winning variant to the remaining recipients?') });
+                                if (!ok)
+                                    return;
+                                await runMutation(() => apiCallOrThrow(`/api/marketing_automation/campaigns/${id}/apply-split-winner`, {
+                                    method: 'POST',
+                                    headers: { 'content-type': 'application/json' },
+                                    body: JSON.stringify({ variantKey: winner.variantId, stepId: 'broadcast' }),
+                                }));
+                            }, children: t('marketing_automation.revenue.applyWinnerCta', 'Apply winner') })] })) : null, ConfirmDialogElement] }) }));
 }

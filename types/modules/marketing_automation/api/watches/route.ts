@@ -29,6 +29,7 @@ const createSchema = z.object({
 });
 type DemandRow = {
     sku: string;
+    watch_kind?: string;
     watchers: string;
     notified: string;
 };
@@ -61,16 +62,18 @@ export async function GET(req: Request) {
     const em = container.resolve<EntityManager>('em');
     const scope = { tenantId: auth.tenantId, organizationId };
     const rows = await em.getConnection().execute<DemandRow[]>(`select sku,
+            watch_kind,
             count(*)::text as watchers,
             count(*) filter (where notified_at is not null)::text as notified
        from marketing_product_watches
       where tenant_id = ? and organization_id = ? and deleted_at is null
-      group by sku
+      group by sku, watch_kind
       order by count(*) desc, sku asc
       limit ?`, [scope.tenantId, scope.organizationId, limit]);
     return NextResponse.json({
         items: rows.map((row) => ({
             sku: row.sku,
+            watchKind: row.watch_kind ?? 'price_drop',
             watchers: Number.parseInt(row.watchers ?? '0', 10) || 0,
             notified: Number.parseInt(row.notified ?? '0', 10) || 0,
         })),

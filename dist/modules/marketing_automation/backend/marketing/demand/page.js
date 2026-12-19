@@ -61,6 +61,13 @@ export default function PriceWatchDemandPage() {
             cell: ({ row }) => _jsx("span", { className: "font-mono text-xs", children: row.original.sku }),
         },
         {
+            accessorKey: 'watchKind',
+            header: t('marketing_automation.watches.kind', 'Alert type'),
+            cell: ({ row }) => row.original.watchKind === 'back_in_stock'
+                ? t('marketing_automation.watches.backInStock', 'Back in stock')
+                : t('marketing_automation.watches.priceDrop', 'Price drop'),
+        },
+        {
             accessorKey: 'watchers',
             header: t('marketing_automation.demand.columns.watchers', 'Waiting'),
             cell: ({ row }) => _jsx("span", { className: "tabular-nums font-medium", children: row.original.watchers }),

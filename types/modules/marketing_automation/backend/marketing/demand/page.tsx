@@ -13,6 +13,7 @@ import { useOrganizationScopeVersion } from "@open-mercato/shared/lib/frontend/u
 const LIST_LIMIT = 100;
 type DemandRow = {
     sku: string;
+    watchKind?: string;
     watchers: number;
     notified: number;
 };
@@ -66,6 +67,13 @@ export default function PriceWatchDemandPage() {
             accessorKey: 'sku',
             header: t('marketing_automation.demand.columns.sku', 'Product'),
             cell: ({ row }) => <span className="font-mono text-xs">{row.original.sku}</span>,
+        },
+        {
+            accessorKey: 'watchKind',
+            header: t('marketing_automation.watches.kind', 'Alert type'),
+            cell: ({ row }) => row.original.watchKind === 'back_in_stock'
+                ? t('marketing_automation.watches.backInStock', 'Back in stock')
+                : t('marketing_automation.watches.priceDrop', 'Price drop'),
         },
         {
             accessorKey: 'watchers',

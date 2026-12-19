@@ -13,6 +13,7 @@ import { AUTO_APPLY_CONFIG_NAME, AUTO_APPLY_MARGIN_CONFIG_NAME } from "../../lib
 import { VALUE_HORIZON_CONFIG_NAME } from "../../lib/value-horizon.js";
 import { DEFAULT_WINNER_METRIC, WINNER_METRIC_CONFIG_NAME } from "../../lib/winner-metric.js";
 import { PAUSE_ON_OPEN_DEAL_CONFIG } from "../../lib/deal-guard-policy.js";
+import { ATTRIBUTION_CONFIG_KEY, DEFAULT_ATTRIBUTION_CONFIG, DEFAULT_SALES_REPLY_PAUSE_CONFIG, SALES_REPLY_PAUSE_CONFIG_KEY, readAttributionConfig, readSalesReplyPauseConfig, } from "../../lib/attribution-config.js";
 import { CONSENT_POLICY_LEGACY_CONFIG, CONSENT_POLICY_VERSION, CONSENT_POLICY_VERSION_CONFIG, UNRECORDED_CONSENT_CONFIG, resolveConsentPolicy, } from "../../lib/consent-policy.js";
 import { DEFAULT_VALUE_HORIZON_YEARS } from "../../lib/engine/rfm.js";
 import { DEFAULT_WINNER_MARGIN } from "../../lib/engine/auto-winner.js";
@@ -128,6 +129,22 @@ const bodySchema = z.object({
     unrecordedConsentAllowsSending: z.boolean().optional(),
     /** Tenant default for pausing promotional sends while an open deal exists. Off when omitted on read. */
     pauseOnOpenDeal: z.boolean().optional(),
+    attributionConfig: z.object({
+        model: z.enum(['first_touch', 'last_touch', 'linear']).optional(),
+        emailClickDays: z.coerce.number().int().min(1).max(90).optional(),
+        emailOpenEnabled: z.boolean().optional(),
+        emailOpenDays: z.coerce.number().int().min(1).max(14).optional(),
+        smsClickHours: z.coerce.number().int().min(1).max(168).optional(),
+        dealDays: z.coerce.number().int().min(7).max(180).optional(),
+        formDays: z.coerce.number().int().min(1).max(180).optional(),
+        revenueMode: z.enum(['net_paid', 'gross_placed']).optional(),
+    }).optional(),
+    salesReplyAutoPauseConfig: z.object({
+        enabled: z.boolean().optional(),
+        scope: z.enum(['person', 'company']).optional(),
+        reaction: z.enum(['pause', 'exit']).optional(),
+        pauseDays: z.coerce.number().int().min(1).max(180).optional(),
+    }).optional(),
 });
 async function resolve(req) {
     const auth = await getAuthFromRequest(req);
@@ -166,7 +183,7 @@ export async function GET(req) {
         tenantId: scope.tenantId ?? '',
         organizationId: scope.organizationId ?? '',
     });
-    const [template, tiers, brandVoice, referralTemplate, routingPool, autoApply, autoApplyMargin, horizon, winnerMetric, pauseOnOpenDeal] = await Promise.all([
+    const [template, tiers, brandVoice, referralTemplate, routingPool, autoApply, autoApplyMargin, horizon, winnerMetric, pauseOnOpenDeal, attributionConfig, salesReplyAutoPauseConfig] = await Promise.all([
         service.getValue(MODULE_ID, PRODUCT_URL_TEMPLATE_CONFIG, { scope }),
         service.getValue(MODULE_ID, TIER_CONFIG_NAME, { scope }),
         service.getValue(MODULE_ID, BRAND_VOICE_CONFIG, { scope }),
@@ -177,6 +194,8 @@ export async function GET(req) {
         service.getValue(MODULE_ID, VALUE_HORIZON_CONFIG_NAME, { scope }),
         service.getValue(MODULE_ID, WINNER_METRIC_CONFIG_NAME, { scope }),
         service.getValue(MODULE_ID, PAUSE_ON_OPEN_DEAL_CONFIG, { defaultValue: false, scope }),
+        service.getValue(MODULE_ID, ATTRIBUTION_CONFIG_KEY, { scope }),
+        service.getValue(MODULE_ID, SALES_REPLY_PAUSE_CONFIG_KEY, { scope }),
     ]);
     const readNumber = (value, fallback) => {
         const parsed = typeof value === 'number' ? value : Number(value);
@@ -201,6 +220,8 @@ export async function GET(req) {
         unrecordedConsentAllowsSending: policy.unrecordedConsentAllowsSending,
         pauseOnOpenDeal: pauseOnOpenDeal === true || pauseOnOpenDeal === 'true',
         consentPolicyLegacyDefault: policy.legacyUpgrade,
+        attributionConfig: readAttributionConfig(attributionConfig ?? DEFAULT_ATTRIBUTION_CONFIG),
+        salesReplyAutoPauseConfig: readSalesReplyPauseConfig(salesReplyAutoPauseConfig ?? DEFAULT_SALES_REPLY_PAUSE_CONFIG),
     });
 }
 export async function PUT(req) {
@@ -243,6 +264,12 @@ export async function PUT(req) {
     }
     if (parsed.data.pauseOnOpenDeal !== undefined) {
         await service.setValue(MODULE_ID, PAUSE_ON_OPEN_DEAL_CONFIG, parsed.data.pauseOnOpenDeal, scope);
+    }
+    if (parsed.data.attributionConfig !== undefined) {
+        await service.setValue(MODULE_ID, ATTRIBUTION_CONFIG_KEY, readAttributionConfig(parsed.data.attributionConfig), scope);
+    }
+    if (parsed.data.salesReplyAutoPauseConfig !== undefined) {
+        await service.setValue(MODULE_ID, SALES_REPLY_PAUSE_CONFIG_KEY, readSalesReplyPauseConfig(parsed.data.salesReplyAutoPauseConfig), scope);
     }
     if (parsed.data.unrecordedConsentAllowsSending !== undefined) {
         await service.setValue(MODULE_ID, UNRECORDED_CONSENT_CONFIG, parsed.data.unrecordedConsentAllowsSending, scope);

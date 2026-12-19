@@ -235,6 +235,21 @@ function ProductFields({
         </>
       ) : null}
       <Input value={block.ctaLabel} aria-label={t('marketing_automation.studio.field.cta', 'Button label')} onChange={(event) => onChange({ ctaLabel: event.target.value })} />
+      {block.productId ? (
+        <div className="space-y-2 rounded-md border border-border p-2">
+          <label className="flex items-center gap-2 text-sm">
+            <input type="checkbox" checked={block.stockGuardrail?.enabled !== false} onChange={(event) => onChange({ stockGuardrail: { enabled: event.target.checked, onOutOfStock: block.stockGuardrail?.onOutOfStock ?? 'hide', substituteRule: block.stockGuardrail?.substituteRule ?? 'relations', lowStockBadge: block.stockGuardrail?.lowStockBadge ?? { enabled: true, threshold: 5, label: 'Last items in stock', tone: 'warning' } } })} />
+            {t('marketing_automation.stockGuardrail.enabled', 'Live WMS stock guardrail')}
+          </label>
+          <select className="w-full rounded-md border border-border bg-card px-2 py-1 text-sm" value={block.stockGuardrail?.onOutOfStock ?? 'hide'} onChange={(event) => onChange({ stockGuardrail: { ...(block.stockGuardrail ?? { enabled: true }), enabled: true, onOutOfStock: event.target.value as 'hide' | 'substitute' | 'skip_email' } })}>
+            <option value="hide">{t('marketing_automation.stockGuardrail.hide', 'Hide this product card')}</option>
+            <option value="substitute">{t('marketing_automation.stockGuardrail.substitute', 'Substitute an available product')}</option>
+            <option value="skip_email">{t('marketing_automation.stockGuardrail.skip', 'Skip the whole email')}</option>
+          </select>
+        </div>
+      ) : (
+        <p className="text-xs text-muted-foreground">{t('marketing_automation.stockGuardrail.needProduct', 'Pick a catalog product to enable stock protection.')}</p>
+      )}
     </>
   )
 }
