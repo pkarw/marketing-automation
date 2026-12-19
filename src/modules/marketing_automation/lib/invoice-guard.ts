@@ -15,6 +15,7 @@ import {
   loadOverdueInvoices,
   loadPeopleForCompanies,
 } from './external/sales-docs.js'
+import { findOneWithDecryption, findWithDecryption } from '@open-mercato/shared/lib/encryption/find'
 
 type Scope = { tenantId: string; organizationId: string }
 
@@ -40,10 +41,10 @@ export async function loadInvoiceGuardPolicy(
   scope: Scope,
   salesChannelId?: string | null,
 ): Promise<MarketingInvoiceGuardPolicy> {
-  const existing = await em.findOne(MarketingInvoiceGuardPolicy, {
+  const existing = await findOneWithDecryption(em, MarketingInvoiceGuardPolicy, {
     ...scope,
     salesChannelId: salesChannelId ?? null,
-  })
+  }, undefined, scope)
   if (existing) return existing
   const created = em.create(MarketingInvoiceGuardPolicy, {
     ...scope,
@@ -140,7 +141,7 @@ export async function sweepInvoiceGuard(
       }
     }
 
-    const existing = await em.find(MarketingInvoiceGuardState, scope)
+    const existing = await findWithDecryption(em, MarketingInvoiceGuardState, scope, undefined, scope)
     const seen = new Set<string>()
     for (const [subjectEntityId, entry] of affected) {
       seen.add(subjectEntityId)
@@ -201,7 +202,7 @@ export async function invoiceGuardStatus(em: EntityManager, scope: Scope) {
 }
 
 export async function subjectInvoiceGuard(em: EntityManager, scope: Scope, subjectEntityId: string) {
-  const state = await em.findOne(MarketingInvoiceGuardState, { ...scope, subjectEntityId })
+  const state = await findOneWithDecryption(em, MarketingInvoiceGuardState, { ...scope, subjectEntityId }, undefined, scope)
   if (!state?.active) return { active: false, invoices: [], totalBaseAmount: 0, count: 0 }
   return {
     active: true,
@@ -219,6 +220,6 @@ export async function subjectHasActiveInvoiceGuard(
 ): Promise<boolean> {
   const policy = await loadInvoiceGuardPolicy(em, scope)
   if (!policy.enabled) return false
-  const state = await em.findOne(MarketingInvoiceGuardState, { ...scope, subjectEntityId, active: true })
+  const state = await findOneWithDecryption(em, MarketingInvoiceGuardState, { ...scope, subjectEntityId, active: true }, undefined, scope)
   return Boolean(state)
 }

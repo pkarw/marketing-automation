@@ -7,6 +7,7 @@ import {
   MarketingCampaignRevision,
   MarketingStaffPushThrottle,
 } from '../data/entities'
+import { findWithDecryption } from '@open-mercato/shared/lib/encryption/find'
 
 function scopeWhere(scope: { tenantId: string; organizationId?: string }): Record<string, unknown> {
   if (!scope.organizationId) return { tenantId: scope.tenantId }
@@ -54,8 +55,12 @@ export function createMarketingAutomationStaffPrivacyHandler(em: EntityManager):
       const retained = await actors.eraseSubject(request, opts)
       if (request.subject?.kind !== 'auth:user') return retained
       const where = { ...scopeWhere(request.scope), userId: request.subject.id }
-      const throttles = await em.find(MarketingStaffPushThrottle, where)
+      const throttles = await findWithDecryption(em, MarketingStaffPushThrottle, where, undefined, {
+        tenantId: request.scope.tenantId,
+        organizationId: request.scope.organizationId ?? null,
+      })
       if (!opts.dryRun && throttles.length > 0) {
+        // om-decryption-exempt: non-PII atomic write on a non-encrypted table
         await em.nativeDelete(MarketingStaffPushThrottle, { id: { $in: throttles.map((row) => row.id) } })
       }
       return {

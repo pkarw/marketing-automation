@@ -7,6 +7,7 @@ import { MarketingReferralCode, MarketingReferralRedemption } from "../data/enti
 import { generateReferralCode, isValidReferralCode, normalizeReferralCode, referralUrlFor, } from "./engine/referral-code.js";
 import { SALES_ORDERS } from "./external/tables.js";
 import { hasSales } from "./capabilities.js";
+import { findOneWithDecryption, findWithDecryption } from "@open-mercato/shared/lib/encryption/find";
 /** Postgres unique violation — losing a race against a concurrent claim, which the index is there to win. */
 const POSTGRES_UNIQUE_VIOLATION = '23505';
 /**
@@ -39,7 +40,7 @@ const CODE_ATTEMPTS = 5;
  * message that ever printed it.
  */
 export async function ensureReferralCode(em: EntityManager, scope: ReferralScope, referrerEntityId: string): Promise<string> {
-    const existing = await em.findOne(MarketingReferralCode, { ...scope, referrerEntityId, deletedAt: null });
+    const existing = await findOneWithDecryption(em, MarketingReferralCode, { ...scope, referrerEntityId, deletedAt: null }, undefined, scope);
     if (existing)
         return existing.code;
     let lastError: unknown = null;
@@ -56,7 +57,7 @@ export async function ensureReferralCode(em: EntityManager, scope: ReferralScope
             em.clear();
             // Either the code collided or this customer got a code from a concurrent call. The second is the
             // likelier one and the right answer to it is the code that won.
-            const raced = await em.findOne(MarketingReferralCode, { ...scope, referrerEntityId, deletedAt: null });
+            const raced = await findOneWithDecryption(em, MarketingReferralCode, { ...scope, referrerEntityId, deletedAt: null }, undefined, scope);
             if (raced)
                 return raced.code;
         }
@@ -115,7 +116,7 @@ export type ClaimOutcome = {
 async function liveReferrerIds(em: EntityManager, scope: ReferralScope, ids: string[]): Promise<Set<string>> {
     if (ids.length === 0)
         return new Set();
-    const rows = await em.find(CustomerEntity, { id: { $in: ids }, tenantId: scope.tenantId, organizationId: scope.organizationId, deletedAt: null }, { fields: ['id'] });
+    const rows = await findWithDecryption(em, CustomerEntity, { id: { $in: ids }, tenantId: scope.tenantId, organizationId: scope.organizationId, deletedAt: null }, { fields: ['id'] }, { tenantId: scope.tenantId, organizationId: scope.organizationId });
     return new Set(rows.map((row) => row.id));
 }
 async function isLiveReferrer(em: EntityManager, scope: ReferralScope, id: string): Promise<boolean> {
@@ -128,7 +129,7 @@ export async function claimReferral(em: EntityManager, scope: ReferralScope, inp
     const normalized = normalizeReferralCode(input.code);
     if (!isValidReferralCode(normalized))
         return { status: 'unknown_code' };
-    const code = await em.findOne(MarketingReferralCode, { ...scope, code: normalized, deletedAt: null });
+    const code = await findOneWithDecryption(em, MarketingReferralCode, { ...scope, code: normalized, deletedAt: null }, undefined, scope);
     if (!code)
         return { status: 'unknown_code' };
     // An erased referrer's code is retired in the same statement that unlinks them, so this is belt and
@@ -145,7 +146,7 @@ export async function claimReferral(em: EntityManager, scope: ReferralScope, inp
         return { status: 'unknown_code' };
     if (code.referrerEntityId === input.referredEntityId)
         return { status: 'self_referral' };
-    const existing = await em.findOne(MarketingReferralRedemption, { ...scope, referredEntityId: input.referredEntityId });
+    const existing = await findOneWithDecryption(em, MarketingReferralRedemption, { ...scope, referredEntityId: input.referredEntityId }, undefined, scope);
     if (existing)
         return { status: 'already_referred' };
     /**
@@ -226,13 +227,14 @@ export async function convertPendingReferral(em: EntityManager, scope: ReferralS
     orderTotal?: string | null;
     now: Date;
 }): Promise<ConversionOutcome> {
-    const pending = await em.findOne(MarketingReferralRedemption, {
+    const pending = await findOneWithDecryption(em, MarketingReferralRedemption, {
         ...scope,
         referredEntityId: input.referredEntityId,
         status: 'pending',
-    });
+    }, undefined, scope);
     if (!pending)
         return null;
+    // om-decryption-exempt: non-PII atomic write on a non-encrypted table
     const claimed = await em.nativeUpdate(MarketingReferralRedemption, { id: pending.id, ...scope, status: 'pending' }, {
         status: 'converted',
         orderId: input.orderId,
@@ -246,7 +248,7 @@ export async function convertPendingReferral(em: EntityManager, scope: ReferralS
     // because there is no longer a person for it to be about.
     if (!pending.referrerEntityId || !pending.referredEntityId)
         return null;
-    const code = await em.findOne(MarketingReferralCode, { id: pending.codeId, ...scope });
+    const code = await findOneWithDecryption(em, MarketingReferralCode, { id: pending.codeId, ...scope }, undefined, scope);
     return {
         referrerEntityId: pending.referrerEntityId,
         referredEntityId: pending.referredEntityId,
@@ -271,9 +273,9 @@ export type ReferralSummary = {
 /** Everything the customer profile shows about referrals, in two queries plus a lookup. */
 export async function loadReferralSummary(em: EntityManager, scope: ReferralScope, customerId: string, urlTemplate: string | null): Promise<ReferralSummary> {
     const [code, redemptions, inbound] = await Promise.all([
-        em.findOne(MarketingReferralCode, { ...scope, referrerEntityId: customerId, deletedAt: null }),
-        em.find(MarketingReferralRedemption, { ...scope, referrerEntityId: customerId }),
-        em.findOne(MarketingReferralRedemption, { ...scope, referredEntityId: customerId }),
+        findOneWithDecryption(em, MarketingReferralCode, { ...scope, referrerEntityId: customerId, deletedAt: null }, undefined, scope),
+        findWithDecryption(em, MarketingReferralRedemption, { ...scope, referrerEntityId: customerId }, undefined, scope),
+        findOneWithDecryption(em, MarketingReferralRedemption, { ...scope, referredEntityId: customerId }, undefined, scope),
     ]);
     return {
         code: code?.code ?? null,

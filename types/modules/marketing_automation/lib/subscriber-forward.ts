@@ -48,7 +48,8 @@ export async function forwardEventToCampaigns(eventId: string, payload: ScopedPa
         return;
     }
     try {
-        const em = ctx.resolve<EntityManager>('em');
+        const rootEm = ctx.resolve<EntityManager>('em');
+        const em = typeof rootEm.fork === 'function' ? rootEm.fork() : rootEm;
         try {
             await wakeRunsForEvent(em, scope, eventId, payload);
         }

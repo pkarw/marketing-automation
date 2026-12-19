@@ -5,6 +5,7 @@ import { createRequestContainer } from "@open-mercato/shared/lib/di/container";
 import { MarketingCampaign, MarketingCampaignTrigger } from "../../../data/entities.js";
 import { campaignDefinitionSchema } from "../../../data/validators.js";
 import { buildRequestCommandContext, commandErrorResponse, readPathUuid } from "../../shared.js";
+import { findOneWithDecryption, findWithDecryption } from "@open-mercato/shared/lib/encryption/find";
 const routeMetadata = {
     GET: { requireAuth: true, requireFeatures: ['marketing_automation.campaigns.view'] },
     DELETE: { requireAuth: true, requireFeatures: ['marketing_automation.campaigns.manage'] },
@@ -33,10 +34,10 @@ export async function GET(req) {
     const container = await createRequestContainer();
     const em = container.resolve('em');
     const scope = { tenantId: auth.tenantId, organizationId };
-    const campaign = await em.findOne(MarketingCampaign, { id, ...scope, deletedAt: null });
+    const campaign = await findOneWithDecryption(em, MarketingCampaign, { id, ...scope, deletedAt: null }, undefined, scope);
     if (!campaign)
         return NextResponse.json({ error: 'Not found' }, { status: 404 });
-    const triggers = await em.find(MarketingCampaignTrigger, { campaignId: campaign.id, ...scope });
+    const triggers = await findWithDecryption(em, MarketingCampaignTrigger, { campaignId: campaign.id, ...scope }, undefined, scope);
     // Parsed rather than passed through raw: a definition written by an older version of the
     // module gets its defaults filled in here instead of surprising the canvas.
     const definition = campaignDefinitionSchema.parse(campaign.definition);

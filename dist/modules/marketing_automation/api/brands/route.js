@@ -5,6 +5,7 @@ import { organizationScopeRequiredResponse, resolveActiveOrganizationId } from "
 import { createRequestContainer } from "@open-mercato/shared/lib/di/container";
 import { MarketingBrandKit } from "../../data/entities.js";
 import { listBrandMappings } from "../../lib/brands.js";
+import { findOneWithDecryption } from "@open-mercato/shared/lib/encryption/find";
 const routeMetadata = {
     GET: { requireAuth: true, requireFeatures: ['marketing_automation.campaigns.view'] },
     PUT: { requireAuth: true, requireFeatures: ['marketing_automation.brands.manage'] },
@@ -39,10 +40,10 @@ export async function PUT(req) {
     const em = (await createRequestContainer()).resolve('em');
     const scope = { tenantId: auth.tenantId, organizationId };
     let kit = parsed.data.brandKitId
-        ? await em.findOne(MarketingBrandKit, { id: parsed.data.brandKitId, ...scope })
-        : await em.findOne(MarketingBrandKit, { ...scope, salesChannelId: parsed.data.salesChannelId });
+        ? await findOneWithDecryption(em, MarketingBrandKit, { id: parsed.data.brandKitId, ...scope }, undefined, scope)
+        : await findOneWithDecryption(em, MarketingBrandKit, { ...scope, salesChannelId: parsed.data.salesChannelId }, undefined, scope);
     if (!kit) {
-        const fallback = await em.findOne(MarketingBrandKit, { ...scope, salesChannelId: null });
+        const fallback = await findOneWithDecryption(em, MarketingBrandKit, { ...scope, salesChannelId: null }, undefined, scope);
         kit = em.create(MarketingBrandKit, {
             ...scope,
             salesChannelId: parsed.data.salesChannelId,

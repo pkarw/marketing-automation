@@ -1,6 +1,7 @@
 import { SalesOrder, SalesQuote } from "@open-mercato/core/modules/sales/data/entities";
 import { CUSTOMER_USERS, SALES_INVOICES, SALES_ORDERS, SALES_PAYMENTS, } from "./external/tables.js";
 import { dealTriggerContext, loadDealSnapshot } from "./crm/deal-read.js";
+import { findOneWithDecryption } from "@open-mercato/shared/lib/encryption/find";
 function readString(value) {
     return typeof value === 'string' && value.trim().length > 0 ? value.trim() : null;
 }
@@ -46,12 +47,12 @@ const orderCreated = {
             return { subjectEntityId: null, trigger: {} };
         // The order event carries only { id, organizationId, tenantId, userId } — no customer and
         // no total — so anything an audience wants to compare has to be loaded here.
-        const order = await em.findOne(SalesOrder, {
+        const order = await findOneWithDecryption(em, SalesOrder, {
             id: orderId,
             tenantId: scope.tenantId,
             organizationId: scope.organizationId,
             deletedAt: null,
-        });
+        }, undefined, { tenantId: scope.tenantId, organizationId: scope.organizationId });
         if (!order)
             return { subjectEntityId: null, trigger: { orderId } };
         return {
@@ -84,12 +85,12 @@ const expiringQuote = {
         const quoteId = readString(payload.quoteId);
         if (!quoteId)
             return { subjectEntityId: null, trigger: {} };
-        const quote = await em.findOne(SalesQuote, {
+        const quote = await findOneWithDecryption(em, SalesQuote, {
             id: quoteId,
             tenantId: scope.tenantId,
             organizationId: scope.organizationId,
             deletedAt: null,
-        });
+        }, undefined, { tenantId: scope.tenantId, organizationId: scope.organizationId });
         if (!quote)
             return { subjectEntityId: null, trigger: { quoteId } };
         return {
@@ -462,12 +463,12 @@ const orderConfirmed = {
         const orderId = readString(payload.orderId) ?? readString(payload.id);
         if (!orderId)
             return { subjectEntityId: null, trigger: {} };
-        const order = await em.findOne(SalesOrder, {
+        const order = await findOneWithDecryption(em, SalesOrder, {
             id: orderId,
             tenantId: scope.tenantId,
             organizationId: scope.organizationId,
             deletedAt: null,
-        });
+        }, undefined, { tenantId: scope.tenantId, organizationId: scope.organizationId });
         if (!order)
             return { subjectEntityId: null, trigger: { orderId } };
         return {

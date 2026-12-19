@@ -9,6 +9,7 @@ import { parseSuppressionCsv } from "../../../lib/engine/csv-emails.js";
 import { MarketingConsent } from "../../../data/entities.js";
 import { recordConsent } from "../../../lib/consent.js";
 import { readBoundedBody } from "../../../lib/inbound.js";
+import { findWithDecryption } from "@open-mercato/shared/lib/encryption/find";
 /**
  * Importing a suppression list from another tool.
  *
@@ -111,7 +112,7 @@ export async function POST(req) {
      * thousand suppressed" and "three already were" are different facts about whether the list was worth importing.
      */
     const matchedIds = [...byEmail.values()];
-    const priorStates = new Map((await em.find(MarketingConsent, { ...scope, channel: 'email', subjectEntityId: { $in: matchedIds } }))
+    const priorStates = new Map((await findWithDecryption(em, MarketingConsent, { ...scope, channel: 'email', subjectEntityId: { $in: matchedIds } }, undefined, scope))
         .map((record) => [record.subjectEntityId, record.state]));
     let suppressed = 0;
     let alreadySuppressed = 0;

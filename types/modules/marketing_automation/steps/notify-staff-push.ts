@@ -7,6 +7,7 @@ import { CUSTOMER_ENTITIES, USER_DEVICES } from "../lib/external/tables.js";
 import type { StepHandler } from "../lib/engine/registry.js";
 import type { AutomationContext } from "../lib/engine/types.js";
 import type { StepDeps } from "./deps.js";
+import { findOneWithDecryption } from "@open-mercato/shared/lib/encryption/find";
 export const notifyStaffPushParamsSchema = z.object({
     recipient: z.enum(['crm_owner', 'user', 'role']).optional(),
     userId: z.string().uuid().nullable().optional(),
@@ -70,11 +71,11 @@ export const notifyStaffPushStep: StepHandler<StepDeps> = {
         const throttleMinutes = params.throttleMinutes ?? NOTIFY_STAFF_PUSH_DEFAULTS.throttleMinutes;
         const throttleCount = params.throttleCount ?? NOTIFY_STAFF_PUSH_DEFAULTS.throttleCount;
         if (ctx.subjectEntityId) {
-            const existing = await deps.em.findOne(MarketingStaffPushThrottle, {
+            const existing = await findOneWithDecryption(deps.em, MarketingStaffPushThrottle, {
                 ...deps.scope,
                 userId,
                 contactId: ctx.subjectEntityId,
-            });
+            }, undefined, deps.scope);
             if (existing && existing.sentAt.getTime() > deps.now.getTime() - throttleMinutes * 60000 && existing.count >= throttleCount) {
                 return { status: 'skipped', detail: 'skipped: throttled' };
             }

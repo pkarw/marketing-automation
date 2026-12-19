@@ -6,6 +6,7 @@ import { organizationScopeRequiredResponse, resolveActiveOrganizationId } from '
 import { createRequestContainer } from '@open-mercato/shared/lib/di/container'
 import { MarketingApprovalComment, MarketingCampaignApproval } from '../../../../data/entities.js'
 import { readPathUuid } from '../../../shared.js'
+import { findOneWithDecryption } from '@open-mercato/shared/lib/encryption/find'
 
 const routeMetadata = {
   POST: { requireAuth: true, requireFeatures: ['marketing_automation.campaigns.manage'] },
@@ -25,7 +26,7 @@ export async function POST(req: Request) {
   }
   const em = (await createRequestContainer()).resolve<EntityManager>('em')
   const scope = { tenantId: auth.tenantId, organizationId }
-  const approval = await em.findOne(MarketingCampaignApproval, { id, ...scope })
+  const approval = await findOneWithDecryption(em, MarketingCampaignApproval, { id, ...scope }, undefined, scope)
   if (!approval) return NextResponse.json({ error: 'Not found' }, { status: 404 })
   const comment = em.create(MarketingApprovalComment, {
     ...scope,

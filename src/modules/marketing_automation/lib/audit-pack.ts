@@ -43,17 +43,17 @@ export async function generateAuditPack(
   },
 ) {
   const consents = input.subjectEntityId
-    ? await em.find(MarketingConsent, { ...scope, subjectEntityId: input.subjectEntityId })
-    : await em.find(MarketingConsent, scope, { limit: 500 })
+    ? await findWithDecryption(em, MarketingConsent, { ...scope, subjectEntityId: input.subjectEntityId }, undefined, scope)
+    : await findWithDecryption(em, MarketingConsent, scope, { limit: 500 }, scope)
   const events = input.subjectEntityId
-    ? await em.find(MarketingConsentEvent, { ...scope, subjectEntityId: input.subjectEntityId })
-    : await em.find(MarketingConsentEvent, scope, { limit: 500 })
+    ? await findWithDecryption(em, MarketingConsentEvent, { ...scope, subjectEntityId: input.subjectEntityId }, undefined, scope)
+    : await findWithDecryption(em, MarketingConsentEvent, scope, { limit: 500 }, scope)
   const sends = input.subjectEntityId
-    ? await em.find(MarketingMessageSend, { ...scope, subjectEntityId: input.subjectEntityId }, { limit: 200 })
-    : await em.find(MarketingMessageSend, scope, { limit: 200 })
+    ? await findWithDecryption(em, MarketingMessageSend, { ...scope, subjectEntityId: input.subjectEntityId }, { limit: 200 }, scope)
+    : await findWithDecryption(em, MarketingMessageSend, scope, { limit: 200 }, scope)
   const erasures = input.subjectEntityId
-    ? await em.find(MarketingSubjectErasure, { ...scope, subjectEntityId: input.subjectEntityId })
-    : await em.find(MarketingSubjectErasure, scope, { limit: 200 })
+    ? await findWithDecryption(em, MarketingSubjectErasure, { ...scope, subjectEntityId: input.subjectEntityId }, undefined, scope)
+    : await findWithDecryption(em, MarketingSubjectErasure, scope, { limit: 200 }, scope)
 
   const payload = {
     generatedAt: new Date().toISOString(),

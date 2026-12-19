@@ -4,6 +4,7 @@ import { DEFAULT_FATIGUE_POLICY, evaluateFatigue, inferPriority, nextFatigueSlot
 import { loadContactPreference } from "./preferences.js";
 import { markPrimarySticky, withMarketingXactLock, withPrimaryRead } from "./concurrency.js";
 import { isTransientLockDbError, isUniqueViolation } from "@open-mercato/shared/lib/db/pg-errors";
+import { findOneWithDecryption, findWithDecryption } from "@open-mercato/shared/lib/encryption/find";
 export type FatigueScope = {
     tenantId: string;
     organizationId: string;
@@ -25,32 +26,32 @@ export function toEnginePolicy(row: MarketingFatiguePolicy | null): FatiguePolic
 }
 export async function loadFatiguePolicy(em: EntityManager, scope: FatigueScope, salesChannelId?: string | null): Promise<MarketingFatiguePolicy | null> {
     if (salesChannelId) {
-        const branded = await em.findOne(MarketingFatiguePolicy, { ...scope, salesChannelId });
+        const branded = await findOneWithDecryption(em, MarketingFatiguePolicy, { ...scope, salesChannelId }, undefined, scope);
         if (branded?.scope === 'sales_channel')
             return branded;
     }
-    return em.findOne(MarketingFatiguePolicy, { ...scope, salesChannelId: null });
+    return findOneWithDecryption(em, MarketingFatiguePolicy, { ...scope, salesChannelId: null }, undefined, scope);
 }
 export async function countMarketingSends(em: EntityManager, scope: FatigueScope, subjectEntityId: string, now: Date, salesChannelId?: string | null, policyScope?: 'tenant' | 'sales_channel'): Promise<FatigueCounts> {
     const since30 = new Date(now.getTime() - 30 * 86400000);
-    const rows = await em.find(MarketingMessageSend, {
+    const rows = await findWithDecryption(em, MarketingMessageSend, {
         ...scope,
         subjectEntityId,
         status: { $in: ['sent', 'reserved'] },
         sentAt: { $gte: since30 },
-    });
+    }, undefined, scope);
     const marketing = rows.filter((row) => MARKETING_CHANNELS.includes(row.channel as FatigueChannel) || row.channel === 'email' || row.channel === 'sms' || row.channel === 'push');
     const sendRunIds = new Set(rows.map((row) => row.runId).filter((id): id is string => typeof id === 'string' && id.length > 0));
     /**
      * Allow decisions are the reservation that closes the check-then-increment race.
      * A later send for the same run is counted once: the send row replaces the allow.
      */
-    const allows = await em.find(MarketingFatigueDecision, {
+    const allows = await findWithDecryption(em, MarketingFatigueDecision, {
         ...scope,
         subjectEntityId,
         action: 'allow',
         createdAt: { $gte: since30 },
-    });
+    }, undefined, scope);
     const pendingAllows = allows.filter((row) => !row.runId || !sendRunIds.has(row.runId));
     const stamps = [
         ...marketing.map((row) => ({ at: row.sentAt, channel: row.channel })),
@@ -118,7 +119,7 @@ export async function evaluateSubjectFatigue(em: EntityManager, scope: FatigueSc
                     createdAt: input.now,
                 }));
                 if (decision.action === 'defer' && slot && input.runId && input.campaignId) {
-                    const existing = await tx.findOne(MarketingRunWait, { ...scope, runId: input.runId, eventId: 'marketing_automation.fatigue.slot' });
+                    const existing = await findOneWithDecryption(tx, MarketingRunWait, { ...scope, runId: input.runId, eventId: 'marketing_automation.fatigue.slot' }, undefined, scope);
                     if (!existing) {
                         tx.persist(tx.create(MarketingRunWait, {
                             ...scope,
@@ -166,7 +167,7 @@ function hashCode(value: string): number {
 }
 export async function fatigueReport(em: EntityManager, scope: FatigueScope, now: Date) {
     const since = new Date(now.getTime() - 7 * 86400000);
-    const decisions = await em.find(MarketingFatigueDecision, { ...scope, createdAt: { $gte: since } });
+    const decisions = await findWithDecryption(em, MarketingFatigueDecision, { ...scope, createdAt: { $gte: since } }, undefined, scope);
     const sent = await em.count(MarketingMessageSend, { ...scope, status: 'sent', sentAt: { $gte: since } });
     return {
         sent,

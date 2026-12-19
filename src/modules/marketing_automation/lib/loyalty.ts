@@ -37,7 +37,7 @@ const DEFAULT_RULES: EarnRule[] = [
 ]
 
 export async function loadOrCreateLoyaltyConfig(em: EntityManager, scope: LoyaltyScope) {
-  let config = await em.findOne(MarketingLoyaltyConfig, { ...scope, salesChannelId: null })
+  let config = await findOneWithDecryption(em, MarketingLoyaltyConfig, { ...scope, salesChannelId: null }, undefined, scope)
   if (!config) {
     config = em.create(MarketingLoyaltyConfig, {
       id: randomUUID(),
@@ -72,14 +72,14 @@ export async function loadOrCreateLoyaltyConfig(em: EntityManager, scope: Loyalt
 
 export async function loadLoyaltyBundle(em: EntityManager, scope: LoyaltyScope) {
   const config = await loadOrCreateLoyaltyConfig(em, scope)
-  const tiers = await em.find(MarketingLoyaltyTier, { ...scope, configId: config.id }, { orderBy: { sortOrder: 'ASC' } })
-  const rewards = await em.find(MarketingLoyaltyReward, { ...scope, configId: config.id })
+  const tiers = await findWithDecryption(em, MarketingLoyaltyTier, { ...scope, configId: config.id }, { orderBy: { sortOrder: 'ASC' } }, scope)
+  const rewards = await findWithDecryption(em, MarketingLoyaltyReward, { ...scope, configId: config.id }, undefined, scope)
   return { config, tiers, rewards }
 }
 
 async function ensureAccount(em: EntityManager, scope: LoyaltyScope, subjectEntityId: string, lock = false) {
   const options = lock ? { lockMode: LockMode.PESSIMISTIC_WRITE } : undefined
-  let account = await em.findOne(MarketingLoyaltyAccount, { ...scope, subjectEntityId }, options)
+  let account = await findOneWithDecryption(em, MarketingLoyaltyAccount, { ...scope, subjectEntityId }, options, scope)
   if (!account) {
     account = em.create(MarketingLoyaltyAccount, { ...scope, subjectEntityId })
     em.persist(account)
@@ -281,7 +281,7 @@ export async function redeemReward(
   input: { subjectEntityId: string; rewardId: string; now: Date },
 ) {
   return withPrimaryRead(() => withMarketingXactLock(em, loyaltyLockKey(scope, input.subjectEntityId), async (tx) => {
-    const reward = await tx.findOne(MarketingLoyaltyReward, { id: input.rewardId, ...scope, status: 'active' })
+    const reward = await findOneWithDecryption(tx, MarketingLoyaltyReward, { id: input.rewardId, ...scope, status: 'active' }, undefined, scope)
     if (!reward) return { error: 'reward_missing' as const }
     const account = await ensureAccount(tx, scope, input.subjectEntityId, true)
     if (account.availablePoints < reward.pointsCost) return { error: 'insufficient_points' as const }
@@ -348,7 +348,7 @@ export async function customerLoyaltySummary(em: EntityManager, scope: LoyaltySc
     { orderBy: { createdAt: 'DESC' }, limit: 50 },
     scope,
   )
-  const redemptions = await em.find(MarketingLoyaltyRedemption, { ...scope, subjectEntityId }, { orderBy: { createdAt: 'DESC' }, limit: 20 })
+  const redemptions = await findWithDecryption(em, MarketingLoyaltyRedemption, { ...scope, subjectEntityId }, { orderBy: { createdAt: 'DESC' }, limit: 20 }, scope)
   const referral = await ensureReferralCode(em, scope, subjectEntityId).catch(() => null)
   const ladder: LoyaltyTier[] = tiers.map((tier) => ({
     key: tier.key,

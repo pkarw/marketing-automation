@@ -7,6 +7,7 @@ import { createRequestContainer } from '@open-mercato/shared/lib/di/container'
 import { MarketingSegment } from '../../data/entities.js'
 import { segmentCreateSchema } from '../../data/validators.js'
 import { isSelfReferentialSegment, isValidSegmentSlug, slugifySegmentName } from '../../lib/engine/segment-expression.js'
+import { findAndCountWithDecryption, findOneWithDecryption } from '@open-mercato/shared/lib/encryption/find'
 
 /**
  * Saved segments: list and create.
@@ -77,12 +78,7 @@ export async function GET(req: Request) {
   const em = container.resolve<EntityManager>('em')
   const scope = { tenantId: auth.tenantId, organizationId }
 
-  const [items, total] = await em.findAndCount(
-    MarketingSegment,
-    { ...scope, deletedAt: null },
-    // Ordered by name and totally, so offset paging cannot show a row twice or skip one between requests.
-    { orderBy: { name: 'ASC', id: 'ASC' }, limit: pageSize, offset: (page - 1) * pageSize },
-  )
+  const [items, total] = await findAndCountWithDecryption(em, MarketingSegment, { ...scope, deletedAt: null }, { orderBy: { name: 'ASC', id: 'ASC' }, limit: pageSize, offset: (page - 1) * pageSize }, scope)
   return NextResponse.json({ items: items.map(present), total, page, pageSize })
 }
 
@@ -116,7 +112,8 @@ export async function POST(req: Request) {
   }
 
   const container = await createRequestContainer()
-  const em = container.resolve<EntityManager>('em')
+  const rootEm = container.resolve<EntityManager>('em')
+  const em = typeof rootEm.fork === 'function' ? rootEm.fork() : rootEm
   const scope = { tenantId: auth.tenantId, organizationId }
 
   /**
@@ -130,7 +127,7 @@ export async function POST(req: Request) {
   let slug = base
   let stillTaken = false
   for (let attempt = 2; attempt <= 50; attempt += 1) {
-    const taken = await em.findOne(MarketingSegment, { ...scope, slug, deletedAt: null })
+    const taken = await findOneWithDecryption(em, MarketingSegment, { ...scope, slug, deletedAt: null }, undefined, scope)
     if (!taken) {
       stillTaken = false
       break

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { findWithDecryption } from "@open-mercato/shared/lib/encryption/find";
+import { findOneWithDecryption, findWithDecryption } from "@open-mercato/shared/lib/encryption/find";
 import { MarketingIssuedCoupon, MarketingPortalMessage, MarketingContactPreference } from "../data/entities.js";
 import { listActivePromotions } from "../lib/coupons.js";
 import { attributeCoupons } from "../lib/engine/coupon-attribution.js";
@@ -25,7 +25,7 @@ export const marketingCommerceAiTools = [
             const scope = requireToolScope(context);
             const em = context.container.resolve('em');
             const campaignId = input.campaignId;
-            const rows = await em.find(MarketingIssuedCoupon, campaignId ? { ...scope, campaignId } : scope);
+            const rows = await findWithDecryption(em, MarketingIssuedCoupon, campaignId ? { ...scope, campaignId } : scope, undefined, scope);
             return attributeCoupons(rows.map((row) => ({
                 campaignId: row.campaignId,
                 promotionId: row.promotionId ?? null,
@@ -75,7 +75,7 @@ export const marketingCommerceAiTools = [
         async handler(input, context) {
             const scope = requireToolScope(context);
             const em = context.container.resolve('em');
-            const row = await em.findOne(MarketingContactPreference, { ...scope, subjectEntityId: input.subjectEntityId });
+            const row = await findOneWithDecryption(em, MarketingContactPreference, { ...scope, subjectEntityId: input.subjectEntityId }, undefined, scope);
             return {
                 consentPortal: row?.consentPortal ?? null,
                 snoozedUntil: row?.snoozedUntil?.toISOString() ?? null,

@@ -9,6 +9,7 @@ import { brandKitSchema, broadcastConfigSchema, emailDocumentSchema } from '../l
 import { broadcastSlug } from '../lib/email/compile-document.js'
 import { enqueueSweep } from '../lib/queue.js'
 import { reportError } from '@open-mercato/telemetry'
+import { findOneWithDecryption } from '@open-mercato/shared/lib/encryption/find'
 
 type Scope = { tenantId: string; organizationId: string }
 type Origin = 'ai' | 'mcp'
@@ -39,7 +40,7 @@ const upsertBrandKit: CommandHandler<{ kit: unknown; tenantId?: string; organiza
     const parsed = brandKitSchema.safeParse(input.kit)
     if (!parsed.success) throw new CrudHttpError(400, { error: 'Invalid brand kit', code: 'marketing_automation.validation.invalidPayload' })
     const em = ctx.container.resolve<EntityManager>('em').fork()
-    const existing = await em.findOne(MarketingBrandKit, scope)
+    const existing = await findOneWithDecryption(em, MarketingBrandKit, scope, undefined, scope)
     const row = existing ?? em.create(MarketingBrandKit, { ...scope, kit: parsed.data })
     row.kit = parsed.data
     if (!existing) em.persist(row)
@@ -91,7 +92,7 @@ const updateBroadcast: CommandHandler<Record<string, unknown>, { id: string; upd
     ensureOrganizationScope(ctx, scope.organizationId)
     const id = typeof input.id === 'string' ? input.id : ''
     const em = ctx.container.resolve<EntityManager>('em').fork()
-    const campaign = await em.findOne(MarketingCampaign, { id, ...scope, deletedAt: null, mode: 'broadcast' })
+    const campaign = await findOneWithDecryption(em, MarketingCampaign, { id, ...scope, deletedAt: null, mode: 'broadcast' }, undefined, scope)
     if (!campaign) throw new CrudHttpError(404, { error: 'Broadcast not found' })
     if (campaign.isEnabled) {
       throw new CrudHttpError(409, { error: 'A live broadcast is not edited here', code: 'marketing_automation.validation.broadcastLive' })
@@ -126,7 +127,7 @@ const scheduleBroadcast: CommandHandler<Record<string, unknown>, { id: string; s
     ensureOrganizationScope(ctx, scope.organizationId)
     const id = typeof input.id === 'string' ? input.id : ''
     const em = ctx.container.resolve<EntityManager>('em').fork()
-    const campaign = await em.findOne(MarketingCampaign, { id, ...scope, deletedAt: null, mode: 'broadcast' })
+    const campaign = await findOneWithDecryption(em, MarketingCampaign, { id, ...scope, deletedAt: null, mode: 'broadcast' }, undefined, scope)
     if (!campaign) throw new CrudHttpError(404, { error: 'Broadcast not found' })
     const currentParsed = broadcastConfigSchema.safeParse(campaign.broadcastConfig ?? {})
     if (!currentParsed.success) throw new CrudHttpError(400, { error: 'Invalid broadcast config', code: 'marketing_automation.validation.invalidPayload' })
@@ -171,7 +172,7 @@ const duplicateBroadcast: CommandHandler<Record<string, unknown>, { id: string }
     ensureOrganizationScope(ctx, scope.organizationId)
     const id = typeof input.id === 'string' ? input.id : ''
     const em = ctx.container.resolve<EntityManager>('em').fork()
-    const source = await em.findOne(MarketingCampaign, { id, ...scope, deletedAt: null })
+    const source = await findOneWithDecryption(em, MarketingCampaign, { id, ...scope, deletedAt: null }, undefined, scope)
     if (!source || source.mode !== 'broadcast') throw new CrudHttpError(404, { error: 'Broadcast not found' })
     const configParsed = broadcastConfigSchema.safeParse(source.broadcastConfig ?? {})
     if (!configParsed.success) throw new CrudHttpError(400, { error: 'Invalid broadcast config', code: 'marketing_automation.validation.invalidPayload' })
@@ -229,7 +230,7 @@ const updateTemplate: CommandHandler<Record<string, unknown>, { id: string; upda
     ensureOrganizationScope(ctx, scope.organizationId)
     const id = typeof input.id === 'string' ? input.id : ''
     const em = ctx.container.resolve<EntityManager>('em').fork()
-    const row = await em.findOne(MarketingEmailTemplate, { id, ...scope, deletedAt: null })
+    const row = await findOneWithDecryption(em, MarketingEmailTemplate, { id, ...scope, deletedAt: null }, undefined, scope)
     if (!row) throw new CrudHttpError(404, { error: 'Template not found' })
     if (typeof input.name === 'string' && input.name.trim()) row.name = input.name.trim()
     if (input.document) {

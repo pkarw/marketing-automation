@@ -7,6 +7,7 @@ import { createRequestContainer } from '@open-mercato/shared/lib/di/container'
 import { notifyReviewer, reviewApproval, writeApprovalAudit } from '../../../../lib/approvals.js'
 import { readPathUuid } from '../../../shared.js'
 import { MarketingCampaignApproval } from '../../../../data/entities.js'
+import { findOneWithDecryption } from '@open-mercato/shared/lib/encryption/find'
 
 const routeMetadata = {
   POST: { requireAuth: true, requireFeatures: ['marketing_automation.campaigns.approve'] },
@@ -42,7 +43,7 @@ export async function POST(req: Request) {
       actorId: auth.sub,
       comment: parsed.data.comment,
     })
-    const row = await em.findOne(MarketingCampaignApproval, { id, ...scope })
+    const row = await findOneWithDecryption(em, MarketingCampaignApproval, { id, ...scope }, undefined, scope)
     await notifyReviewer(container, em, {
       recipientUserId: row?.submittedBy ?? null,
       title: 'Changes requested',

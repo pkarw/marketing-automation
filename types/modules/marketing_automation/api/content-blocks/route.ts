@@ -6,6 +6,7 @@ import { getAuthFromRequest } from "@open-mercato/shared/lib/auth/server";
 import { createRequestContainer } from "@open-mercato/shared/lib/di/container";
 import { MarketingContentBlock } from "../../data/entities.js";
 import { contentBlockCreateSchema } from "../../data/validators.js";
+import { findAndCountWithDecryption } from "@open-mercato/shared/lib/encryption/find";
 /**
  * Reusable HTML blocks: list and create.
  *
@@ -42,7 +43,7 @@ export async function GET(req: Request) {
     const container = await createRequestContainer();
     const em = container.resolve<EntityManager>('em');
     const scope = { tenantId: auth.tenantId, organizationId };
-    const [items, total] = await em.findAndCount(MarketingContentBlock, { ...scope, deletedAt: null }, { orderBy: { key: 'ASC' }, limit: pageSize, offset: (page - 1) * pageSize });
+    const [items, total] = await findAndCountWithDecryption(em, MarketingContentBlock, { ...scope, deletedAt: null }, { orderBy: { key: 'ASC' }, limit: pageSize, offset: (page - 1) * pageSize }, scope);
     return NextResponse.json({
         items: items.map((block) => ({
             id: block.id,

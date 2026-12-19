@@ -22,7 +22,7 @@ export type QuizScope = { tenantId: string; organizationId: string }
 export async function listQuizzes(em: EntityManager, scope: QuizScope, salesChannelId?: string | null) {
   const where: Record<string, unknown> = { ...scope }
   if (salesChannelId) where.salesChannelId = salesChannelId
-  return em.find(MarketingQuizConfig, where, { orderBy: { updatedAt: 'DESC' } })
+  return findWithDecryption(em, MarketingQuizConfig, where, { orderBy: { updatedAt: 'DESC' } }, scope)
 }
 
 export async function upsertQuizDraft(
@@ -31,8 +31,8 @@ export async function upsertQuizDraft(
   input: Partial<MarketingQuizConfig> & { title: string; slug: string },
 ) {
   const existing = input.id
-    ? await em.findOne(MarketingQuizConfig, { id: input.id, ...scope })
-    : await em.findOne(MarketingQuizConfig, { ...scope, slug: input.slug })
+    ? await findOneWithDecryption(em, MarketingQuizConfig, { id: input.id, ...scope }, undefined, scope)
+    : await findOneWithDecryption(em, MarketingQuizConfig, { ...scope, slug: input.slug }, undefined, scope)
   const created = !existing
   const row = existing ?? em.create(MarketingQuizConfig, {
     ...scope,
@@ -73,7 +73,7 @@ export async function completeQuizSession(
     subjectEntityId?: string | null
   },
 ) {
-  const quiz = await em.findOne(MarketingQuizConfig, { id: input.quizId, ...scope })
+  const quiz = await findOneWithDecryption(em, MarketingQuizConfig, { id: input.quizId, ...scope }, undefined, scope)
   if (!quiz) return null
   const writeCrm = shouldWriteCrm({ email: input.email, consent: input.consent === true })
   const recommendations = await previewRecommendations(em, scope, quiz, input.answers)
@@ -374,10 +374,10 @@ export async function loadPublicQuiz(
     scope = { tenantId: org.tenant_id, organizationId: org.id }
   }
   const quiz = scope
-    ? await em.findOne(MarketingQuizConfig, { ...scope, slug, status: 'published' })
-      ?? await em.findOne(MarketingQuizConfig, { ...scope, slug })
-    : await em.findOne(MarketingQuizConfig, { slug, status: 'published' })
-      ?? await em.findOne(MarketingQuizConfig, { slug })
+    ? await findOneWithDecryption(em, MarketingQuizConfig, { ...scope, slug, status: 'published' }, undefined, scope)
+      ?? await findOneWithDecryption(em, MarketingQuizConfig, { ...scope, slug }, undefined, scope)
+    : await findOneWithDecryption(em, MarketingQuizConfig, { slug, status: 'published' }, undefined, { tenantId: null, organizationId: null })
+      ?? await findOneWithDecryption(em, MarketingQuizConfig, { slug }, undefined, { tenantId: null, organizationId: null })
   if (!quiz) return null
   if (!resolvedOrgSlug) {
     const orgs = await em.execute<Array<{ slug: string }>>(

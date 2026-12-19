@@ -5,6 +5,7 @@ import { createRequestContainer } from "@open-mercato/shared/lib/di/container";
 import { CrudHttpError } from "@open-mercato/shared/lib/crud/errors";
 import { MarketingEmailTemplate } from "../../../data/entities.js";
 import { buildRequestCommandContext, readPathUuid } from "../../shared.js";
+import { findOneWithDecryption } from "@open-mercato/shared/lib/encryption/find";
 const routeMetadata = {
     GET: { requireAuth: true, requireFeatures: ['marketing_automation.campaigns.view'] },
     PUT: { requireAuth: true, requireFeatures: ['marketing_automation.campaigns.manage'] },
@@ -22,7 +23,7 @@ export async function GET(req) {
         return NextResponse.json({ error: 'Missing id' }, { status: 400 });
     const container = await createRequestContainer();
     const em = container.resolve('em');
-    const row = await em.findOne(MarketingEmailTemplate, { id, tenantId: auth.tenantId, organizationId, deletedAt: null });
+    const row = await findOneWithDecryption(em, MarketingEmailTemplate, { id, tenantId: auth.tenantId, organizationId, deletedAt: null }, undefined, { tenantId: auth.tenantId, organizationId: organizationId });
     if (!row)
         return NextResponse.json({ error: 'Not found' }, { status: 404 });
     return NextResponse.json({

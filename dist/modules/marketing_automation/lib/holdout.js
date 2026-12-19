@@ -1,11 +1,12 @@
 import { MarketingHoldoutAssignment, MarketingHoldoutGroup, } from "../data/entities.js";
 import { assignHoldoutBucket, HOLDOUT_SUPPRESSION_REASON, shouldSuppressForHoldout, } from "./engine/holdout.js";
+import { findOneWithDecryption, findWithDecryption } from "@open-mercato/shared/lib/encryption/find";
 export { HOLDOUT_SUPPRESSION_REASON };
 export async function loadActiveHoldouts(em, scope, now, campaignId) {
-    const rows = await em.find(MarketingHoldoutGroup, {
+    const rows = await findWithDecryption(em, MarketingHoldoutGroup, {
         ...scope,
         status: 'active',
-    });
+    }, undefined, scope);
     return rows.filter((row) => {
         if (row.startsAt && row.startsAt.getTime() > now.getTime())
             return false;
@@ -17,11 +18,11 @@ export async function loadActiveHoldouts(em, scope, now, campaignId) {
     });
 }
 export async function ensureHoldoutAssignment(em, scope, holdout, subjectId, now) {
-    const existing = await em.findOne(MarketingHoldoutAssignment, {
+    const existing = await findOneWithDecryption(em, MarketingHoldoutAssignment, {
         ...scope,
         holdoutGroupId: holdout.id,
         subjectId,
-    });
+    }, undefined, scope);
     if (existing)
         return existing.bucket;
     const bucket = assignHoldoutBucket(scope.tenantId, holdout.id, subjectId, holdout.holdoutPercent);
@@ -49,7 +50,7 @@ export async function resolveHoldoutSuppression(em, scope, subjectId, now, optio
     return { held: false, holdout: holdouts[0] ?? null, bucket: null };
 }
 export async function countHoldoutShare(em, scope, holdoutId) {
-    const rows = await em.find(MarketingHoldoutAssignment, { ...scope, holdoutGroupId: holdoutId });
+    const rows = await findWithDecryption(em, MarketingHoldoutAssignment, { ...scope, holdoutGroupId: holdoutId }, undefined, scope);
     return {
         treated: rows.filter((row) => row.bucket === 'treated').length,
         holdout: rows.filter((row) => row.bucket === 'holdout').length,

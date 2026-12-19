@@ -8,6 +8,7 @@ import type { CommandBus } from "@open-mercato/shared/lib/commands/command-bus";
 import { MarketingCampaign } from "../../../data/entities.js";
 import { findUnportableReferences, portableCampaignSchema } from "../../../lib/portable.js";
 import { buildRequestCommandContext, commandErrorResponse } from "../../shared.js";
+import { findOneWithDecryption } from "@open-mercato/shared/lib/encryption/find";
 /**
  * Creates a campaign from an exported document, or from a template.
  *
@@ -80,12 +81,12 @@ export async function POST(req: Request) {
          * rule worth keeping absolute.
          */
         const em = container.resolve<EntityManager>('em');
-        const fresh = await em.findOne(MarketingCampaign, {
+        const fresh = await findOneWithDecryption(em, MarketingCampaign, {
             id: created.id,
             tenantId: auth.tenantId,
             organizationId,
             deletedAt: null,
-        });
+        }, undefined, { tenantId: auth.tenantId, organizationId: organizationId });
         if (!fresh)
             return NextResponse.json({ error: 'Not found' }, { status: 404 });
         const { result: saved } = await commandBus.execute<Record<string, unknown>, {
@@ -130,12 +131,12 @@ export async function POST(req: Request) {
         if (createdId) {
             try {
                 const em = container.resolve<EntityManager>('em');
-                const orphan = await em.findOne(MarketingCampaign, {
+                const orphan = await findOneWithDecryption(em, MarketingCampaign, {
                     id: createdId,
                     tenantId: auth.tenantId,
                     organizationId,
                     deletedAt: null,
-                });
+                }, undefined, { tenantId: auth.tenantId, organizationId: organizationId });
                 if (orphan) {
                     await commandBus.execute('marketing_automation.campaigns.delete', { input: { id: createdId, updatedAt: orphan.updatedAt.toISOString() }, ctx });
                 }

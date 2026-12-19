@@ -9,6 +9,7 @@ import { buildRequestCommandContext, readPathUuid } from "../../../shared.js";
 import { MarketingCampaign } from "../../../../data/entities.js";
 import { applyBroadcastWinnerConfig, canApplyBroadcastWinner } from "../../../../lib/broadcast/apply-winner.js";
 import { loadBroadcastVariantStats } from "../../../../lib/analytics/broadcast-variants.js";
+import { findOneWithDecryption } from "@open-mercato/shared/lib/encryption/find";
 /**
  * Ends an A/B test by promoting the winning lane.
  *
@@ -50,12 +51,12 @@ export async function POST(req: Request) {
         return NextResponse.json({ error: 'Invalid request body' }, { status: 400 });
     const container = await createRequestContainer();
     const em = container.resolve<EntityManager>('em');
-    const campaign = await em.findOne(MarketingCampaign, {
+    const campaign = await findOneWithDecryption(em, MarketingCampaign, {
         id,
         tenantId: auth.tenantId,
         organizationId,
         deletedAt: null,
-    });
+    }, undefined, { tenantId: auth.tenantId, organizationId: organizationId });
     if (!campaign)
         return NextResponse.json({ error: 'Campaign not found' }, { status: 404 });
     if (campaign.mode === 'broadcast') {

@@ -13,7 +13,8 @@ export default async function handle(payload: Record<string, unknown>, ctx: Subs
     const returnId = typeof payload.id === 'string' ? payload.id : '';
     if (!tenantId || !organizationId || !returnId)
         return;
-    const em = ctx.resolve<EntityManager>('em');
+    const rootEm = ctx.resolve<EntityManager>('em');
+    const em = typeof rootEm.fork === 'function' ? rootEm.fork() : rootEm;
     try {
         const rows = await em.execute<Array<{
             order_id: string;

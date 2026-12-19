@@ -1,6 +1,6 @@
 import type { AwilixContainer } from 'awilix'
 import type { EntityManager } from '@mikro-orm/postgresql'
-import { findWithDecryption } from '@open-mercato/shared/lib/encryption/find'
+import { findOneWithDecryption, findWithDecryption } from '@open-mercato/shared/lib/encryption/find'
 import { CustomerEntity } from '@open-mercato/core/modules/customers/data/entities'
 import { chooseAssignee } from './engine/lead-routing.js'
 import type { RepDigest, RoutingDecision } from './engine/lead-routing.js'
@@ -87,7 +87,7 @@ export async function decideAssignment(
   const pool = await loadRoutingPool(container, scope)
   if (pool.length === 0) return { assign: false, reason: 'empty_pool' }
 
-  const customer = await em.findOne(CustomerEntity, { id: input.subjectEntityId, ...scope, deletedAt: null })
+  const customer = await findOneWithDecryption(em, CustomerEntity, { id: input.subjectEntityId, ...scope, deletedAt: null }, undefined, scope)
   const load = await loadOwnerLoad(em, scope, pool)
 
   return chooseAssignee({

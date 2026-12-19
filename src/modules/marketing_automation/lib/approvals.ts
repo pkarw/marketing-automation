@@ -20,6 +20,7 @@ import { loadActiveHoldouts } from './holdout.js'
 import { USER_TASKS } from './external/tables.js'
 import { inspectCampaignContent, contrastRatio } from './preflight-inspect.js'
 import type { SubjectScope } from './scope.js'
+import { findOneWithDecryption } from '@open-mercato/shared/lib/encryption/find'
 
 export const ENTERPRISE_REVIEW_CONFIG = 'enterpriseReview'
 export const REQUIRE_DIFFERENT_REVIEWER_CONFIG = 'requireDifferentReviewer'
@@ -52,7 +53,7 @@ export async function readReviewSettings(container: AwilixContainer, scope: Subj
 }
 
 async function currentRevisionId(em: EntityManager, scope: SubjectScope, campaignId: string): Promise<string | null> {
-  const latest = await em.findOne(MarketingCampaignRevision, { ...scope, campaignId }, { orderBy: { version: 'DESC' } })
+  const latest = await findOneWithDecryption(em, MarketingCampaignRevision, { ...scope, campaignId }, { orderBy: { version: 'DESC' } }, scope)
   return latest ? String(latest.version) : '0'
 }
 
@@ -62,7 +63,7 @@ export async function loadApproval(
   resourceType: 'campaign' | 'form',
   resourceId: string,
 ): Promise<MarketingCampaignApproval | null> {
-  return em.findOne(MarketingCampaignApproval, { ...scope, resourceType, resourceId }, { orderBy: { submittedAt: 'DESC' } })
+  return findOneWithDecryption(em, MarketingCampaignApproval, { ...scope, resourceType, resourceId }, { orderBy: { submittedAt: 'DESC' } }, scope)
 }
 
 export async function invalidateApprovalOnEdit(
@@ -115,10 +116,10 @@ export async function buildCampaignPreflight(
   const definition = (campaign.definition ?? {}) as Record<string, unknown>
   const inspected = inspectCampaignContent(definition)
   const holdouts = await loadActiveHoldouts(em, scope, now, campaign.id)
-  const kitRow = await em.findOne(MarketingBrandKit, {
+  const kitRow = await findOneWithDecryption(em, MarketingBrandKit, {
     ...scope,
     salesChannelId: campaign.salesChannelId ?? null,
-  }) ?? await em.findOne(MarketingBrandKit, { ...scope, salesChannelId: null })
+  }, undefined, scope) ?? await findOneWithDecryption(em, MarketingBrandKit, { ...scope, salesChannelId: null }, undefined, scope)
   const kit = (kitRow?.kit ?? {}) as {
     colors?: { primary?: string; background?: string; text?: string }
     footer?: { companyLine?: string }
@@ -232,7 +233,7 @@ export async function reviewApproval(
     now: Date
   },
 ): Promise<MarketingCampaignApproval> {
-  const approval = await em.findOne(MarketingCampaignApproval, { id: input.approvalId, ...scope })
+  const approval = await findOneWithDecryption(em, MarketingCampaignApproval, { id: input.approvalId, ...scope }, undefined, scope)
   if (!approval) throw new Error('Approval not found')
   const settings = await readReviewSettings(container, scope)
   if (!authorMayApprove({

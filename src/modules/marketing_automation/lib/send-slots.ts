@@ -103,6 +103,7 @@ export async function settleSendSlot(
   id: string,
   status: 'sent' | 'failed',
 ): Promise<void> {
+  // om-decryption-exempt: non-PII atomic write on a non-encrypted table
   await em.nativeUpdate(
     MarketingMessageSend,
     { id, tenantId: scope.tenantId, organizationId: scope.organizationId, status: 'reserved' },
@@ -118,6 +119,7 @@ export async function settleSendSlot(
  * rejected something it never saw.
  */
 export async function releaseSendSlot(em: EntityManager, scope: RunScope, id: string): Promise<void> {
+  // om-decryption-exempt: non-PII atomic write on a non-encrypted table
   await em.nativeDelete(MarketingMessageSend, {
     id,
     tenantId: scope.tenantId,
@@ -140,6 +142,7 @@ export async function expireStaleSendReservations(
   now: Date,
   leaseMinutes = SEND_RESERVATION_LEASE_MINUTES,
 ): Promise<number> {
+  // om-decryption-exempt: non-PII atomic write on a non-encrypted table
   return em.nativeDelete(MarketingMessageSend, {
     tenantId: scope.tenantId,
     organizationId: scope.organizationId,

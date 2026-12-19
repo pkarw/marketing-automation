@@ -9,7 +9,7 @@ import {
   type BanditArmStats,
   type BanditGoal,
 } from './engine/bandit.js'
-import { findWithDecryption } from '@open-mercato/shared/lib/encryption/find'
+import { findOneWithDecryption, findWithDecryption } from '@open-mercato/shared/lib/encryption/find'
 
 type Scope = { tenantId: string; organizationId: string }
 
@@ -20,7 +20,7 @@ export async function loadOrCreateBanditState(
   stepId: string,
   goal: BanditGoal = 'net_revenue',
 ): Promise<MarketingBanditState> {
-  const existing = await em.findOne(MarketingBanditState, { ...scope, campaignId, stepId })
+  const existing = await findOneWithDecryption(em, MarketingBanditState, { ...scope, campaignId, stepId }, undefined, scope)
   if (existing) return existing
   const created = em.create(MarketingBanditState, {
     ...scope,
@@ -59,7 +59,7 @@ async function collectArmStats(
     if (!key || !stats.has(key)) continue
     const arm = stats.get(key)!
     arm.impressions += 1
-    const sends = await em.find(MarketingMessageSend, { ...scope, runId: run.id })
+    const sends = await findWithDecryption(em, MarketingMessageSend, { ...scope, runId: run.id }, undefined, scope)
     const sendIds = sends.map((send) => send.id)
     if (sendIds.length > 0) {
       const clicks = await em.count(MarketingMessageSendEvent, { ...scope, sendId: { $in: sendIds }, type: 'clicked' })
@@ -121,7 +121,7 @@ export async function recalculateBandit(
 }
 
 export async function recalculateAllBandits(em: EntityManager, scope: Scope, now: Date): Promise<number> {
-  const campaigns = await em.find(MarketingCampaign, { ...scope, deletedAt: null, isEnabled: true })
+  const campaigns = await findWithDecryption(em, MarketingCampaign, { ...scope, deletedAt: null, isEnabled: true }, undefined, scope)
   let updated = 0
   for (const campaign of campaigns) {
     const definition = campaign.definition as { steps?: Array<{ id: string; type: string; params?: Record<string, unknown> }> }
@@ -182,8 +182,8 @@ export async function lockBanditWinner(
 
 export async function banditPerformance(em: EntityManager, scope: Scope, campaignId: string, stepId?: string) {
   const where = stepId ? { ...scope, campaignId, stepId } : { ...scope, campaignId }
-  const states = await em.find(MarketingBanditState, where)
-  const logs = await em.find(MarketingBanditWeightLog, { ...scope, campaignId }, { orderBy: { createdAt: 'DESC' }, limit: 50 })
+  const states = await findWithDecryption(em, MarketingBanditState, where, undefined, scope)
+  const logs = await findWithDecryption(em, MarketingBanditWeightLog, { ...scope, campaignId }, { orderBy: { createdAt: 'DESC' }, limit: 50 }, scope)
   return {
     states: states.map((state) => ({
       stepId: state.stepId,
@@ -211,7 +211,7 @@ export async function banditWeightsForStep(
   campaignId: string,
   stepId: string,
 ): Promise<Record<string, number> | null> {
-  const state = await em.findOne(MarketingBanditState, { ...scope, campaignId, stepId })
+  const state = await findOneWithDecryption(em, MarketingBanditState, { ...scope, campaignId, stepId }, undefined, scope)
   if (!state || Object.keys(state.weights).length === 0) return null
   return state.weights
 }

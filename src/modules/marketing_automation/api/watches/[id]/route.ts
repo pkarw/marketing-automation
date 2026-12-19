@@ -7,6 +7,7 @@ import { CrudHttpError } from '@open-mercato/shared/lib/crud/errors'
 import { enforceCommandOptimisticLockWithGuards } from '@open-mercato/shared/lib/crud/optimistic-lock-command'
 import { MarketingProductWatch } from '../../../data/entities.js'
 import { readPathUuid } from '../../shared.js'
+import { findOneWithDecryption } from '@open-mercato/shared/lib/encryption/find'
 
 /**
  * Stops a watch.
@@ -42,7 +43,7 @@ export async function DELETE(req: Request) {
   const em = container.resolve<EntityManager>('em')
   const scope = { tenantId: auth.tenantId, organizationId }
 
-  const watch = await em.findOne(MarketingProductWatch, { id, ...scope, deletedAt: null })
+  const watch = await findOneWithDecryption(em, MarketingProductWatch, { id, ...scope, deletedAt: null }, undefined, scope)
   if (!watch) return NextResponse.json({ error: 'Not found' }, { status: 404 })
 
   try {

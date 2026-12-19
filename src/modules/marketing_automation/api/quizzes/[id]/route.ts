@@ -7,6 +7,7 @@ import { createRequestContainer } from '@open-mercato/shared/lib/di/container'
 import { z } from 'zod'
 import { MarketingQuizConfig } from '../../../data/entities.js'
 import { upsertQuizDraft, embedSnippet, quizQuestions } from '../../../lib/quizzes.js'
+import { findOneWithDecryption } from '@open-mercato/shared/lib/encryption/find'
 
 export const metadata = {
   GET: { requireAuth: true, requireFeatures: ['marketing_automation.campaigns.view'] },
@@ -24,7 +25,7 @@ export async function GET(req: Request) {
   const organizationId = resolveActiveOrganizationId(auth)
   if (!organizationId) return organizationScopeRequiredResponse()
   const em = (await createRequestContainer()).resolve<EntityManager>('em')
-  const row = await em.findOne(MarketingQuizConfig, { id: readId(req), tenantId: auth.tenantId, organizationId })
+  const row = await findOneWithDecryption(em, MarketingQuizConfig, { id: readId(req), tenantId: auth.tenantId, organizationId }, undefined, { tenantId: auth.tenantId, organizationId: organizationId })
   if (!row) return NextResponse.json({ error: 'Not found' }, { status: 404 })
   return NextResponse.json({
     id: row.id, title: row.title, slug: row.slug, status: row.status, presentation: row.presentation,
@@ -60,7 +61,7 @@ export async function PATCH(req: Request) {
   const parsed = patchSchema.safeParse(await req.json().catch(() => null))
   if (!parsed.success) return NextResponse.json({ error: 'Invalid payload', code: 'marketing_automation.validation.invalidPayload' }, { status: 400 })
   const em = (await createRequestContainer()).resolve<EntityManager>('em')
-  const existing = await em.findOne(MarketingQuizConfig, { id: readId(req), tenantId: auth.tenantId, organizationId })
+  const existing = await findOneWithDecryption(em, MarketingQuizConfig, { id: readId(req), tenantId: auth.tenantId, organizationId }, undefined, { tenantId: auth.tenantId, organizationId: organizationId })
   if (!existing) return NextResponse.json({ error: 'Not found' }, { status: 404 })
   const row = await upsertQuizDraft(em, { tenantId: auth.tenantId, organizationId }, {
     id: existing.id,

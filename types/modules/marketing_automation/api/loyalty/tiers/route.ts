@@ -6,6 +6,7 @@ import { organizationScopeRequiredResponse, resolveActiveOrganizationId } from "
 import { createRequestContainer } from "@open-mercato/shared/lib/di/container";
 import { MarketingLoyaltyTier } from "../../../data/entities.js";
 import { loadOrCreateLoyaltyConfig } from "../../../lib/loyalty.js";
+import { findWithDecryption } from "@open-mercato/shared/lib/encryption/find";
 export const metadata = {
     GET: { requireAuth: true, requireFeatures: ['marketing_automation.loyalty.view'] },
     POST: { requireAuth: true, requireFeatures: ['marketing_automation.loyalty.manage'] },
@@ -20,7 +21,7 @@ export async function GET(req: Request) {
     const em = (await createRequestContainer()).resolve<EntityManager>('em');
     const scope = { tenantId: auth.tenantId, organizationId };
     const config = await loadOrCreateLoyaltyConfig(em, scope);
-    const tiers = await em.find(MarketingLoyaltyTier, { ...scope, configId: config.id }, { orderBy: { sortOrder: 'ASC' } });
+    const tiers = await findWithDecryption(em, MarketingLoyaltyTier, { ...scope, configId: config.id }, { orderBy: { sortOrder: 'ASC' } }, scope);
     return NextResponse.json({ tiers });
 }
 const bodySchema = z.object({

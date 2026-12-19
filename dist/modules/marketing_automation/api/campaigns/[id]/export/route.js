@@ -6,6 +6,7 @@ import { MarketingCampaign, MarketingCampaignTrigger } from "../../../../data/en
 import { campaignDefinitionSchema } from "../../../../data/validators.js";
 import { PORTABLE_FORMAT_VERSION } from "../../../../lib/portable.js";
 import { readPathUuid } from "../../../shared.js";
+import { findOneWithDecryption, findWithDecryption } from "@open-mercato/shared/lib/encryption/find";
 /**
  * A campaign as a file somebody can keep, review or move to another installation.
  *
@@ -37,10 +38,10 @@ export async function GET(req) {
     const container = await createRequestContainer();
     const em = container.resolve('em');
     const scope = { tenantId: auth.tenantId, organizationId };
-    const campaign = await em.findOne(MarketingCampaign, { id: campaignId, ...scope, deletedAt: null });
+    const campaign = await findOneWithDecryption(em, MarketingCampaign, { id: campaignId, ...scope, deletedAt: null }, undefined, scope);
     if (!campaign)
         return NextResponse.json({ error: 'Not found' }, { status: 404 });
-    const triggers = await em.find(MarketingCampaignTrigger, { campaignId: campaign.id, ...scope });
+    const triggers = await findWithDecryption(em, MarketingCampaignTrigger, { campaignId: campaign.id, ...scope }, undefined, scope);
     /**
      * Parsed on the way out, so an older stored shape is exported with this version's defaults filled in rather
      * than as a document the importer would then refuse.

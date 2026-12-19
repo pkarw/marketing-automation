@@ -5,6 +5,7 @@ import { SEGMENTS_FIELD, expressionReferencesField } from "./engine/segment-expr
 import { addScoreEntry, loadRuleScoreState } from "./scores.js";
 import { buildSubjectDocument } from "./subject-document.js";
 import { CUSTOMER_ENTITIES } from "./external/tables.js";
+import { findWithDecryption } from "@open-mercato/shared/lib/encryption/find";
 /**
  * Score rules: points for who a customer IS.
  *
@@ -34,7 +35,7 @@ export function isForbiddenRuleExpression(expression) {
     return expressionReferencesField(expression, SCORE_FIELD) || expressionReferencesField(expression, SEGMENTS_FIELD);
 }
 export async function loadScoreRules(em, scope) {
-    const rows = await em.find(MarketingScoreRule, { ...scope, isEnabled: true, deletedAt: null }, { orderBy: { name: 'ASC', id: 'ASC' }, limit: MAX_EVALUATED_SCORE_RULES });
+    const rows = await findWithDecryption(em, MarketingScoreRule, { ...scope, isEnabled: true, deletedAt: null }, { orderBy: { name: 'ASC', id: 'ASC' }, limit: MAX_EVALUATED_SCORE_RULES }, scope);
     return rows.map((row) => ({
         id: row.id,
         name: row.name,

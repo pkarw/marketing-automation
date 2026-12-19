@@ -1,8 +1,8 @@
 import { MarketingBanditState, MarketingBanditWeightLog, MarketingCampaign, MarketingCampaignRun, MarketingMessageSend, MarketingMessageSendEvent } from "../data/entities.js";
 import { DEFAULT_EXPLORATION_FLOOR, DEFAULT_MIN_CONVERSIONS, DEFAULT_MIN_SAMPLE_SIZE, estimatedLiftVsEqual, thompsonWeights, } from "./engine/bandit.js";
-import { findWithDecryption } from "@open-mercato/shared/lib/encryption/find";
+import { findOneWithDecryption, findWithDecryption } from "@open-mercato/shared/lib/encryption/find";
 export async function loadOrCreateBanditState(em, scope, campaignId, stepId, goal = 'net_revenue') {
-    const existing = await em.findOne(MarketingBanditState, { ...scope, campaignId, stepId });
+    const existing = await findOneWithDecryption(em, MarketingBanditState, { ...scope, campaignId, stepId }, undefined, scope);
     if (existing)
         return existing;
     const created = em.create(MarketingBanditState, {
@@ -30,7 +30,7 @@ async function collectArmStats(em, scope, campaignId, stepId, keys) {
             continue;
         const arm = stats.get(key);
         arm.impressions += 1;
-        const sends = await em.find(MarketingMessageSend, { ...scope, runId: run.id });
+        const sends = await findWithDecryption(em, MarketingMessageSend, { ...scope, runId: run.id }, undefined, scope);
         const sendIds = sends.map((send) => send.id);
         if (sendIds.length > 0) {
             const clicks = await em.count(MarketingMessageSendEvent, { ...scope, sendId: { $in: sendIds }, type: 'clicked' });
@@ -83,7 +83,7 @@ export async function recalculateBandit(em, scope, campaignId, stepId, keys, now
     return state;
 }
 export async function recalculateAllBandits(em, scope, now) {
-    const campaigns = await em.find(MarketingCampaign, { ...scope, deletedAt: null, isEnabled: true });
+    const campaigns = await findWithDecryption(em, MarketingCampaign, { ...scope, deletedAt: null, isEnabled: true }, undefined, scope);
     let updated = 0;
     for (const campaign of campaigns) {
         const definition = campaign.definition;
@@ -138,8 +138,8 @@ export async function lockBanditWinner(em, scope, campaignId, stepId, winner) {
 }
 export async function banditPerformance(em, scope, campaignId, stepId) {
     const where = stepId ? { ...scope, campaignId, stepId } : { ...scope, campaignId };
-    const states = await em.find(MarketingBanditState, where);
-    const logs = await em.find(MarketingBanditWeightLog, { ...scope, campaignId }, { orderBy: { createdAt: 'DESC' }, limit: 50 });
+    const states = await findWithDecryption(em, MarketingBanditState, where, undefined, scope);
+    const logs = await findWithDecryption(em, MarketingBanditWeightLog, { ...scope, campaignId }, { orderBy: { createdAt: 'DESC' }, limit: 50 }, scope);
     return {
         states: states.map((state) => ({
             stepId: state.stepId,
@@ -161,7 +161,7 @@ export async function banditPerformance(em, scope, campaignId, stepId) {
     };
 }
 export async function banditWeightsForStep(em, scope, campaignId, stepId) {
-    const state = await em.findOne(MarketingBanditState, { ...scope, campaignId, stepId });
+    const state = await findOneWithDecryption(em, MarketingBanditState, { ...scope, campaignId, stepId }, undefined, scope);
     if (!state || Object.keys(state.weights).length === 0)
         return null;
     return state.weights;

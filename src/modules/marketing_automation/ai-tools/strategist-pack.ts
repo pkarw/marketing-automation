@@ -7,6 +7,7 @@ import { listGrowthSignals, runGrowthScan, actOnSignal, planForSignal } from '..
 import { loadFatiguePolicy, toEnginePolicy, fatigueReport } from '../lib/fatigue.js'
 import { requireToolScope } from './types.js'
 import type { MarketingAiToolDefinition } from './types.js'
+import { findOneWithDecryption } from '@open-mercato/shared/lib/encryption/find'
 
 export const marketingStrategistAiTools: MarketingAiToolDefinition[] = [
   {
@@ -140,7 +141,7 @@ export const marketingStrategistAiTools: MarketingAiToolDefinition[] = [
     async handler(input, context) {
       const scope = requireToolScope(context)
       const em = context.container.resolve<EntityManager>('em')
-      const row = await em.findOne(MarketingGrowthRecommendation, { id: (input as { signalId: string }).signalId, ...scope })
+      const row = await findOneWithDecryption(em, MarketingGrowthRecommendation, { id: (input as { signalId: string }).signalId, ...scope }, undefined, scope)
       if (!row) return { error: 'not_found' }
       const plan = planForSignal(row)
       context.uiParts?.enqueue({ componentId: 'marketing_automation:growth_plan', payload: plan })

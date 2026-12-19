@@ -1,3 +1,4 @@
+import { findWithDecryption } from "@open-mercato/shared/lib/encryption/find";
 import { MarketingInboundRequest } from "../data/entities.js";
 /**
  * How long a logged request is kept.
@@ -37,9 +38,14 @@ export async function recordInboundRequest(em, scope, entry) {
  */
 export async function pruneInboundRequests(em, scope, now, retentionDays = INBOUND_REQUEST_RETENTION_DAYS) {
     const cutoff = new Date(now.getTime() - retentionDays * 86400000);
-    return em.nativeDelete(MarketingInboundRequest, {
+    const rows = await findWithDecryption(em, MarketingInboundRequest, {
         tenantId: scope.tenantId,
         organizationId: scope.organizationId,
         receivedAt: { $lt: cutoff },
-    });
+    }, undefined, scope);
+    for (const row of rows)
+        em.remove(row);
+    if (rows.length > 0)
+        await em.flush();
+    return rows.length;
 }

@@ -5,6 +5,7 @@ import { createRequestContainer } from "@open-mercato/shared/lib/di/container";
 import { MarketingRfmSnapshot } from "../../../data/entities.js";
 import { RFM_GROUPS } from "../../../lib/engine/rfm-groups.js";
 import { refreshRfmSnapshots } from "../../../lib/rfm-snapshots.js";
+import { findWithDecryption } from "@open-mercato/shared/lib/encryption/find";
 const routeMetadata = {
     GET: { requireAuth: true, requireFeatures: ['marketing_automation.campaigns.view'] },
 };
@@ -19,10 +20,10 @@ export async function GET(req) {
     const container = await createRequestContainer();
     const em = container.resolve('em');
     const scope = { tenantId: auth.tenantId, organizationId };
-    let rows = await em.find(MarketingRfmSnapshot, scope);
+    let rows = await findWithDecryption(em, MarketingRfmSnapshot, scope, undefined, scope);
     if (rows.length === 0) {
         await refreshRfmSnapshots(em, scope, new Date());
-        rows = await em.find(MarketingRfmSnapshot, scope);
+        rows = await findWithDecryption(em, MarketingRfmSnapshot, scope, undefined, scope);
     }
     const counts = Object.fromEntries(RFM_GROUPS.map((group) => [group, 0]));
     for (const row of rows) {

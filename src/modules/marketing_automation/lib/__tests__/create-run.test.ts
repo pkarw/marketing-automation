@@ -114,20 +114,26 @@ describe('createRun', () => {
 describe('expireOccurrenceKeys', () => {
   function updatingEm() {
     const updates: Array<{ where: Record<string, unknown>; data: Record<string, unknown> }> = []
+    const rows = [
+      { occurrenceKey: 'evt-1' },
+      { occurrenceKey: 'evt-2' },
+      { occurrenceKey: 'evt-3' },
+    ]
     const em = {
-      nativeUpdate: async (_entity: unknown, where: Record<string, unknown>, data: Record<string, unknown>) => {
-        updates.push({ where, data })
-        return 3
+      find: async (_entity: unknown, where: Record<string, unknown>) => {
+        updates.push({ where, data: { occurrenceKey: null } })
+        return rows
       },
+      flush: async () => undefined,
     }
-    return { em: em as unknown as EntityManager, updates }
+    return { em: em as unknown as EntityManager, updates, rows }
   }
 
   test('releases event keys older than the window', async () => {
-    const { em, updates } = updatingEm()
+    const { em, updates, rows } = updatingEm()
     const now = new Date('2026-09-28T12:00:00.000Z')
     expect(await expireOccurrenceKeys(em, scope, now, 6)).toBe(3)
-    expect(updates[0].data).toEqual({ occurrenceKey: null })
+    expect(rows.every((row) => row.occurrenceKey === null)).toBe(true)
     expect(updates[0].where).toMatchObject({ tenantId: 't1', organizationId: 'o1' })
     expect((updates[0].where.startedAt as { $lt: Date }).$lt).toEqual(new Date('2026-09-28T06:00:00.000Z'))
   })

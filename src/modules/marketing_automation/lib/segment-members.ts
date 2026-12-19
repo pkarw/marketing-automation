@@ -10,6 +10,7 @@ import { createSqlCandidateSource, resolveCandidates } from './audience/set-reso
 import { buildSubjectDocument } from './subject-document.js'
 import { loadTierThresholds } from './tiers.js'
 import { loadValueBoundaries } from './value-boundaries.js'
+import { findWithDecryption } from '@open-mercato/shared/lib/encryption/find'
 
 /**
  * Resolving who is in a segment, in ONE place.
@@ -102,11 +103,7 @@ export async function resolveSegmentMembers(
      * Oldest first, with the id as the tiebreak: two customers created in the same millisecond must still
      * come out in one order.
      */
-    const rows = await em.find(
-      CustomerEntity,
-      livePerson,
-      { fields: ['id'], orderBy: { createdAt: 'ASC', id: 'ASC' }, limit: options.maxChecked + 1 },
-    )
+    const rows = await findWithDecryption(em, CustomerEntity, livePerson, { fields: ['id'], orderBy: { createdAt: 'ASC', id: 'ASC' }, limit: options.maxChecked + 1 }, scope)
     candidateIds = rows.map((row) => row.id)
     truncatedCandidates = candidatesWereTruncated({
       candidateCount: null,
@@ -211,9 +208,13 @@ async function filterToLivePeople(
 ): Promise<string[]> {
   if (ids.length === 0) return []
   const live = new Set<string>()
+  const decryptScope = {
+    tenantId: typeof livePerson.tenantId === 'string' ? livePerson.tenantId : null,
+    organizationId: typeof livePerson.organizationId === 'string' ? livePerson.organizationId : null,
+  }
   for (let offset = 0; offset < ids.length; offset += LIVE_FILTER_CHUNK) {
     const chunk = ids.slice(offset, offset + LIVE_FILTER_CHUNK)
-    const rows = await em.find(CustomerEntity, { id: { $in: chunk }, ...livePerson }, { fields: ['id'] })
+    const rows = await findWithDecryption(em, CustomerEntity, { id: { $in: chunk }, ...livePerson }, { fields: ['id'] }, decryptScope)
     for (const row of rows) live.add(row.id)
   }
   // Candidate order is preserved so a capped result is a stable prefix rather than a different set each call.

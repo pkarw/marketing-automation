@@ -5,6 +5,7 @@ import { organizationScopeRequiredResponse, resolveActiveOrganizationId } from "
 import { createRequestContainer } from "@open-mercato/shared/lib/di/container";
 import { MarketingForm } from "../../../data/entities.js";
 import { buildRequestCommandContext, commandErrorResponse, readPathUuid } from "../../shared.js";
+import { findOneWithDecryption } from "@open-mercato/shared/lib/encryption/find";
 export const metadata = {
     GET: { requireAuth: true, requireFeatures: ['marketing_automation.campaigns.view'] },
     PATCH: { requireAuth: true, requireFeatures: ['marketing_automation.campaigns.manage'] },
@@ -47,7 +48,7 @@ export async function GET(req) {
         return ctx.error;
     const container = await createRequestContainer();
     const em = container.resolve('em');
-    const row = await em.findOne(MarketingForm, { id: ctx.id, tenantId: ctx.auth.tenantId, organizationId: ctx.organizationId });
+    const row = await findOneWithDecryption(em, MarketingForm, { id: ctx.id, tenantId: ctx.auth.tenantId, organizationId: ctx.organizationId }, undefined, { tenantId: ctx.auth.tenantId, organizationId: ctx.organizationId });
     if (!row)
         return NextResponse.json({ error: 'Not found' }, { status: 404 });
     return NextResponse.json(serialize(row));

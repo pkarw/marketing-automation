@@ -6,6 +6,7 @@ import { CrudHttpError } from "@open-mercato/shared/lib/crud/errors";
 import { MarketingCampaign } from "../../data/entities.js";
 import { sqlIn } from "../../lib/sql-in.js";
 import { buildRequestCommandContext } from "../shared.js";
+import { findWithDecryption } from "@open-mercato/shared/lib/encryption/find";
 const routeMetadata = {
     GET: { requireAuth: true, requireFeatures: ['marketing_automation.campaigns.view'] },
     POST: { requireAuth: true, requireFeatures: ['marketing_automation.campaigns.manage'] },
@@ -20,12 +21,12 @@ export async function GET(req) {
         return organizationScopeRequiredResponse();
     const container = await createRequestContainer();
     const em = container.resolve('em');
-    const rows = await em.find(MarketingCampaign, {
+    const rows = await findWithDecryption(em, MarketingCampaign, {
         tenantId: auth.tenantId,
         organizationId,
         mode: 'broadcast',
         deletedAt: null,
-    }, { orderBy: { updatedAt: 'DESC' }, limit: 50 });
+    }, { orderBy: { updatedAt: 'DESC' }, limit: 50 }, { tenantId: auth.tenantId, organizationId: organizationId });
     const ids = rows.map((row) => row.id);
     const sentByCampaign = new Map();
     const openedByCampaign = new Map();

@@ -15,6 +15,7 @@ import { carrySweepClocks, isSweepIntervalValid, sweepClockKey } from "../lib/sw
 import { emitMarketingAutomationEvent } from "../events.js";
 import { createLogger } from "@open-mercato/shared/lib/logger";
 import { recordRevision } from "../lib/revisions.js";
+import { findOneWithDecryption, findWithDecryption } from "@open-mercato/shared/lib/encryption/find";
 const logger = createLogger('marketing_automation');
 /**
  * The tenant and organization this write belongs to.
@@ -225,13 +226,14 @@ async function replaceTriggers(em, campaignId, scope, triggers) {
     // Delete-and-reinsert rather than a diff: there are a handful of rows, and diffing would buy nothing
     // but a class of bugs. The campaign's jsonb holds the graph and the layout, so the only per-row state
     // is the sweep clock — carried across below, because losing it is not cosmetic.
-    const existing = await em.find(MarketingCampaignTrigger, {
+    const existing = await findWithDecryption(em, MarketingCampaignTrigger, {
         campaignId,
         tenantId: scope.tenantId,
         organizationId: scope.organizationId,
-    });
+    }, undefined, { tenantId: scope.tenantId, organizationId: scope.organizationId });
     // The sweep clock survives the save — `carrySweepClocks` says why, and is where it is tested.
     const sweptAt = carrySweepClocks(existing);
+    // om-decryption-exempt: non-PII atomic write on a non-encrypted table
     await em.nativeDelete(MarketingCampaignTrigger, {
         campaignId,
         tenantId: scope.tenantId,
@@ -376,12 +378,12 @@ const applySplitWinnerCommand = {
             throw invalidGraph(VALIDATION_CODES.invalidPayload, 'updatedAt must be the version string the client last read');
         }
         const em = ctx.container.resolve('em').fork();
-        const campaign = await em.findOne(MarketingCampaign, {
+        const campaign = await findOneWithDecryption(em, MarketingCampaign, {
             id: rawInput.id,
             tenantId: scope.tenantId,
             organizationId: scope.organizationId,
             deletedAt: null,
-        });
+        }, undefined, { tenantId: scope.tenantId, organizationId: scope.organizationId });
         if (!campaign)
             throw new CrudHttpError(404, { error: 'Campaign not found' });
         // Applying a winner rewrites the campaign, so it collides with a concurrent edit exactly as a
@@ -408,17 +410,17 @@ const applySplitWinnerCommand = {
         assertNoTrailingWait(steps);
         // And it must not become a cycle. The promoted lane's steps are the trunk now, so a lane emitting
         // an event this campaign reacts to would start driving itself the moment the test ended.
-        const triggers = await em.find(MarketingCampaignTrigger, {
+        const triggers = await findWithDecryption(em, MarketingCampaignTrigger, {
             campaignId: campaign.id,
             tenantId: scope.tenantId,
             organizationId: scope.organizationId,
             kind: 'event',
-        });
+        }, undefined, { tenantId: scope.tenantId, organizationId: scope.organizationId });
         assertNoLoopRisk(steps, triggers.map((trigger) => trigger.eventId).filter((eventId) => !!eventId));
         await em.transactional(async (tx) => {
             // Locked and re-asserted for the reason `save_graph` is: the check above is check-then-write, and
             // promoting a winner rewrites somebody's campaign.
-            const managed = await tx.findOne(MarketingCampaign, { id: campaign.id }, { lockMode: LockMode.PESSIMISTIC_WRITE });
+            const managed = await findOneWithDecryption(tx, MarketingCampaign, { id: campaign.id }, { lockMode: LockMode.PESSIMISTIC_WRITE }, scope);
             if (!managed)
                 throw new CrudHttpError(404, { error: 'Campaign not found' });
             await enforceCommandOptimisticLockWithGuards(ctx.container, {
@@ -455,7 +457,7 @@ const applySplitWinnerCommand = {
             tenantId: scope.tenantId,
             organizationId: scope.organizationId,
         }, { persistent: true });
-        const saved = await em.findOne(MarketingCampaign, { id: campaign.id });
+        const saved = await findOneWithDecryption(em, MarketingCampaign, { id: campaign.id }, undefined, scope);
         return {
             id: campaign.id,
             updatedAt: (saved?.updatedAt ?? campaign.updatedAt).toISOString(),
@@ -481,12 +483,12 @@ const saveCampaignGraphCommand = {
         const payload = parsedPayload.data;
         assertGraphIsRunnable(payload);
         const em = ctx.container.resolve('em').fork();
-        const campaign = await em.findOne(MarketingCampaign, {
+        const campaign = await findOneWithDecryption(em, MarketingCampaign, {
             id,
             tenantId: scope.tenantId,
             organizationId: scope.organizationId,
             deletedAt: null,
-        });
+        }, undefined, { tenantId: scope.tenantId, organizationId: scope.organizationId });
         if (!campaign)
             throw new CrudHttpError(404, { error: 'Campaign not found' });
         // A campaign graph is exactly the kind of document two people edit at once, so a stale save
@@ -519,7 +521,7 @@ const saveCampaignGraphCommand = {
              * The same helper, so the 409 body, the conflict bar and the `OM_OPTIMISTIC_LOCK` contract are the ones
              * the rest of the platform already produces — the only difference is that this one cannot be raced.
              */
-            const managed = await tx.findOne(MarketingCampaign, { id: campaign.id }, { lockMode: LockMode.PESSIMISTIC_WRITE });
+            const managed = await findOneWithDecryption(tx, MarketingCampaign, { id: campaign.id }, { lockMode: LockMode.PESSIMISTIC_WRITE }, scope);
             if (!managed)
                 throw new CrudHttpError(404, { error: 'Campaign not found' });
             await enforceCommandOptimisticLockWithGuards(ctx.container, {
@@ -581,7 +583,7 @@ const saveCampaignGraphCommand = {
             organizationId: scope.organizationId,
             status: 'waiting',
         });
-        const saved = await em.findOne(MarketingCampaign, { id: campaign.id });
+        const saved = await findOneWithDecryption(em, MarketingCampaign, { id: campaign.id }, undefined, scope);
         return {
             id: campaign.id,
             updatedAt: (saved?.updatedAt ?? campaign.updatedAt).toISOString(),
@@ -606,12 +608,12 @@ const setCampaignEnabledCommand = {
         }
         const payload = parsedEnabled.data;
         const em = ctx.container.resolve('em').fork();
-        const campaign = await em.findOne(MarketingCampaign, {
+        const campaign = await findOneWithDecryption(em, MarketingCampaign, {
             id,
             tenantId: scope.tenantId,
             organizationId: scope.organizationId,
             deletedAt: null,
-        });
+        }, undefined, { tenantId: scope.tenantId, organizationId: scope.organizationId });
         if (!campaign)
             throw new CrudHttpError(404, { error: 'Campaign not found' });
         await enforceCommandOptimisticLockWithGuards(ctx.container, {
@@ -679,12 +681,12 @@ const deleteCampaignCommand = {
         const scope = requireScope(ctx, input);
         ensureOrganizationScope(ctx, scope.organizationId);
         const em = ctx.container.resolve('em').fork();
-        const campaign = await em.findOne(MarketingCampaign, {
+        const campaign = await findOneWithDecryption(em, MarketingCampaign, {
             id: input.id,
             tenantId: scope.tenantId,
             organizationId: scope.organizationId,
             deletedAt: null,
-        });
+        }, undefined, { tenantId: scope.tenantId, organizationId: scope.organizationId });
         if (!campaign)
             throw new CrudHttpError(404, { error: 'Campaign not found' });
         // Deleting is a mutation of a user-editable record, so it carries the same version check as a
@@ -708,6 +710,7 @@ const deleteCampaignCommand = {
          * Deleted rather than soft-deleted, because a trigger row has no life of its own: it exists to be found by
          * that probe, and a restore replays the save which writes them again.
          */
+        // om-decryption-exempt: non-PII atomic write on a non-encrypted table
         await em.nativeDelete(MarketingCampaignTrigger, {
             campaignId: campaign.id,
             tenantId: scope.tenantId,

@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { organizationScopeRequiredResponse, resolveActiveOrganizationId } from "@open-mercato/shared/lib/auth/organizationScope";
 import { getAuthFromRequest } from "@open-mercato/shared/lib/auth/server";
 import { createRequestContainer } from "@open-mercato/shared/lib/di/container";
-import { findWithDecryption } from "@open-mercato/shared/lib/encryption/find";
+import { findAndCountWithDecryption, findWithDecryption } from "@open-mercato/shared/lib/encryption/find";
 import { CustomerEntity } from "@open-mercato/core/modules/customers/data/entities";
 import { MarketingConsent } from "../../data/entities.js";
 import { loadConsentPolicy } from "../../lib/consent-policy.js";
@@ -85,11 +85,11 @@ export async function GET(req) {
     let total;
     let searchTruncated = false;
     if (!query) {
-        const [rows, counted] = await em.findAndCount(MarketingConsent, where, {
+        const [rows, counted] = await findAndCountWithDecryption(em, MarketingConsent, where, {
             limit: pageSize,
             offset: (page - 1) * pageSize,
             orderBy: { updatedAt: 'DESC', id: 'ASC' },
-        });
+        }, scope);
         items = await present(rows);
         total = counted;
     }
@@ -101,10 +101,10 @@ export async function GET(req) {
          * and filtered in memory. Past the cap the response says the search was truncated rather than
          * pretending the page is complete.
          */
-        const rows = await em.find(MarketingConsent, where, {
+        const rows = await findWithDecryption(em, MarketingConsent, where, {
             limit: SEARCH_CAP,
             orderBy: { updatedAt: 'DESC', id: 'ASC' },
-        });
+        }, scope);
         searchTruncated = rows.length === SEARCH_CAP;
         const named = await present(rows);
         const matched = named.filter((row) => `${row.displayName ?? ''} ${row.email ?? ''}`.toLowerCase().includes(query));

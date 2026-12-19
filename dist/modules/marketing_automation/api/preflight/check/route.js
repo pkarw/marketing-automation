@@ -6,6 +6,7 @@ import { createRequestContainer } from "@open-mercato/shared/lib/di/container";
 import { MarketingCampaign, MarketingForm } from "../../../data/entities.js";
 import { buildCampaignPreflight } from "../../../lib/approvals.js";
 import { runPreflightGuardrails } from "../../../lib/engine/preflight.js";
+import { findOneWithDecryption } from "@open-mercato/shared/lib/encryption/find";
 const routeMetadata = {
     POST: { requireAuth: true, requireFeatures: ['marketing_automation.campaigns.view'] },
 };
@@ -28,12 +29,12 @@ export async function POST(req) {
     const em = (await createRequestContainer()).resolve('em');
     const scope = { tenantId: auth.tenantId, organizationId };
     if (parsed.data.resourceType === 'campaign') {
-        const campaign = await em.findOne(MarketingCampaign, { id: parsed.data.resourceId, ...scope, deletedAt: null });
+        const campaign = await findOneWithDecryption(em, MarketingCampaign, { id: parsed.data.resourceId, ...scope, deletedAt: null }, undefined, scope);
         if (!campaign)
             return NextResponse.json({ error: 'Not found' }, { status: 404 });
         return NextResponse.json(await buildCampaignPreflight(em, scope, campaign, new Date()));
     }
-    const form = await em.findOne(MarketingForm, { id: parsed.data.resourceId, ...scope });
+    const form = await findOneWithDecryption(em, MarketingForm, { id: parsed.data.resourceId, ...scope }, undefined, scope);
     if (!form)
         return NextResponse.json({ error: 'Not found' }, { status: 404 });
     return NextResponse.json(runPreflightGuardrails({

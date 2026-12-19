@@ -6,6 +6,7 @@ import { MarketingQuizConfig } from "../../../../data/entities.js";
 import { previewRecommendations } from "../../../../lib/quizzes.js";
 import { ORGANIZATIONS } from "../../../../lib/external/tables.js";
 import { enforceMarketingRateLimit, optOutRateLimitConfig } from "../../../../lib/rate-limit.js";
+import { findOneWithDecryption } from "@open-mercato/shared/lib/encryption/find";
 export const metadata = {
     POST: { requireAuth: false },
 };
@@ -34,7 +35,8 @@ export async function POST(req: Request) {
     if (!parsed.success)
         return NextResponse.json({ error: 'Invalid payload', code: 'marketing_automation.validation.invalidPayload' }, { status: 400 });
     const em = container.resolve<EntityManager>('em');
-    const quiz = await em.findOne(MarketingQuizConfig, { id: readId(req) });
+    // Public preview looks the quiz up by id before tenant/org are known.
+    const quiz = await findOneWithDecryption(em, MarketingQuizConfig, { id: readId(req) }, undefined, { tenantId: null, organizationId: null });
     if (!quiz)
         return NextResponse.json({ error: 'Not found' }, { status: 404 });
     const recommendations = await previewRecommendations(em, { tenantId: quiz.tenantId, organizationId: quiz.organizationId }, quiz, parsed.data.answers);

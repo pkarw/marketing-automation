@@ -2,6 +2,7 @@ import { UniqueConstraintViolationException } from "@mikro-orm/core";
 import type { EntityManager } from "@mikro-orm/postgresql";
 import { MarketingConsent, MarketingConsentEvent } from "../data/entities.js";
 import type { SubjectScope } from "./subject-document.js";
+import { findOneWithDecryption } from "@open-mercato/shared/lib/encryption/find";
 /**
  * Marketing consent: whether this customer wants messages on this channel.
  *
@@ -22,12 +23,12 @@ export type ConsentSource = MarketingConsent['source'];
  */
 export const UNRECORDED_CONSENT_ALLOWS_SENDING = true;
 export async function loadConsentState(em: EntityManager, subjectEntityId: string, scope: SubjectScope, channel: ConsentChannel): Promise<ConsentState | null> {
-    const record = await em.findOne(MarketingConsent, {
+    const record = await findOneWithDecryption(em, MarketingConsent, {
         tenantId: scope.tenantId,
         organizationId: scope.organizationId,
         subjectEntityId,
         channel,
-    });
+    }, undefined, { tenantId: scope.tenantId, organizationId: scope.organizationId });
     return record?.state ?? null;
 }
 /** True when a message on this channel must NOT go out. */
@@ -63,12 +64,12 @@ export type ConsentChange = {
  * drops repeats cannot answer when a customer actually acted.
  */
 export async function recordConsent(em: EntityManager, change: ConsentChange): Promise<ConsentState> {
-    const existing = await em.findOne(MarketingConsent, {
+    const existing = await findOneWithDecryption(em, MarketingConsent, {
         tenantId: change.scope.tenantId,
         organizationId: change.scope.organizationId,
         subjectEntityId: change.subjectEntityId,
         channel: change.channel,
-    });
+    }, undefined, { tenantId: change.scope.tenantId, organizationId: change.scope.organizationId });
     if (existing) {
         existing.state = change.state;
         existing.reason = change.reason ?? null;
@@ -119,12 +120,12 @@ export async function recordConsent(em: EntityManager, change: ConsentChange): P
         if (!(error instanceof UniqueConstraintViolationException))
             throw error;
         em.clear();
-        const winner = await em.findOne(MarketingConsent, {
+        const winner = await findOneWithDecryption(em, MarketingConsent, {
             tenantId: change.scope.tenantId,
             organizationId: change.scope.organizationId,
             subjectEntityId: change.subjectEntityId,
             channel: change.channel,
-        });
+        }, undefined, { tenantId: change.scope.tenantId, organizationId: change.scope.organizationId });
         // Gone between the violation and this read: nothing to update, and re-inserting would race again.
         if (!winner)
             throw error;

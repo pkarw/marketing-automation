@@ -15,6 +15,7 @@ import { recordJobRun } from '../lib/job-runs.js'
 import type { SegmentActionJob } from '../lib/queue.js'
 import { logger, readScope } from './shared.js'
 import type { HandlerContext } from './shared.js'
+import { findOneWithDecryption } from '@open-mercato/shared/lib/encryption/find'
 
 // See the note in dispatch.ts: this string must stay a literal.
 export const metadata: WorkerMeta = {
@@ -41,7 +42,8 @@ export default async function handle(job: QueuedJob<SegmentActionJob>, ctx: Hand
   const scope = readScope(job.payload)
   if (!scope) return
 
-  const em = ctx.resolve<EntityManager>('em')
+  const rootEm = ctx.resolve<EntityManager>('em')
+  const em = typeof rootEm.fork === 'function' ? rootEm.fork() : rootEm
   const container = (ctx.container ?? { resolve: ctx.resolve }) as unknown as AwilixContainer
   const progressContext = { tenantId: scope.tenantId, organizationId: scope.organizationId, userId: job.payload.actorId ?? null }
 
@@ -56,7 +58,7 @@ export default async function handle(job: QueuedJob<SegmentActionJob>, ctx: Hand
 
   try {
     await recordJobRun(em, scope, { kind: 'dispatch' }, async () => {
-      const segment = await em.findOne(MarketingSegment, { id: job.payload.segmentId, ...scope, deletedAt: null })
+      const segment = await findOneWithDecryption(em, MarketingSegment, { id: job.payload.segmentId, ...scope, deletedAt: null }, undefined, scope)
       if (!segment) {
         await progress?.failJob(job.payload.progressJobId, { errorMessage: 'The segment no longer exists' }, progressContext)
         return { counters: { applied: 0, skipped: 0, checked: 0 } }

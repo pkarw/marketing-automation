@@ -1,4 +1,5 @@
 import { MarketingContentBlock } from "../data/entities.js";
+import { findWithDecryption } from "@open-mercato/shared/lib/encryption/find";
 /**
  * Reusable HTML fragments, referenced from a message as `{{block:key}}`.
  *
@@ -39,12 +40,12 @@ export function applyContentBlocks(html, blocks) {
 export async function loadContentBlocks(em, scope, keys) {
     if (keys.length === 0)
         return {};
-    const rows = await em.find(MarketingContentBlock, {
+    const rows = await findWithDecryption(em, MarketingContentBlock, {
         tenantId: scope.tenantId,
         organizationId: scope.organizationId,
         deletedAt: null,
         key: { $in: keys },
-    });
+    }, undefined, { tenantId: scope.tenantId, organizationId: scope.organizationId });
     const blocks = {};
     for (const row of rows)
         blocks[row.key.toLowerCase()] = row.html;
@@ -52,6 +53,6 @@ export async function loadContentBlocks(em, scope, keys) {
 }
 /** Every block an author may reference, for the editor's own hint list. */
 export async function listContentBlockKeys(em, scope) {
-    const rows = await em.find(MarketingContentBlock, { tenantId: scope.tenantId, organizationId: scope.organizationId, deletedAt: null }, { orderBy: { key: 'ASC' } });
+    const rows = await findWithDecryption(em, MarketingContentBlock, { tenantId: scope.tenantId, organizationId: scope.organizationId, deletedAt: null }, { orderBy: { key: 'ASC' } }, { tenantId: scope.tenantId, organizationId: scope.organizationId });
     return rows.map((row) => ({ key: row.key, name: row.name, html: row.html }));
 }

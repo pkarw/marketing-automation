@@ -3,6 +3,7 @@ import type { EntityManager } from "@mikro-orm/postgresql";
 import { MarketingContactPreference } from "../data/entities.js";
 import { MAX_PAUSE_DAYS } from "./engine/gates.js";
 import type { ContactPreference } from "./engine/gates.js";
+import { findOneWithDecryption } from "@open-mercato/shared/lib/encryption/find";
 /**
  * The recipient's own contact preferences: reading them for the send gate, and writing them from the portal.
  *
@@ -17,7 +18,7 @@ export type PreferenceScope = {
 /** The largest cap worth storing: above this it is not a limit anybody meant. */
 export const MAX_PER_WEEK = 14;
 export async function loadContactPreference(em: EntityManager, scope: PreferenceScope, subjectEntityId: string): Promise<ContactPreference | null> {
-    const row = await em.findOne(MarketingContactPreference, { ...scope, subjectEntityId });
+    const row = await findOneWithDecryption(em, MarketingContactPreference, { ...scope, subjectEntityId }, undefined, scope);
     if (!row)
         return null;
     return {
@@ -51,7 +52,7 @@ export const LOCALE_PATTERN = /^[a-z]{2}(-[A-Z]{2})?$/;
  * a year is an unsubscribe with extra steps, and storing it as one would be dishonest.
  */
 export async function saveContactPreference(em: EntityManager, scope: PreferenceScope, subjectEntityId: string, input: PreferenceInput, now: Date): Promise<ContactPreference> {
-    let row = await em.findOne(MarketingContactPreference, { ...scope, subjectEntityId });
+    let row = await findOneWithDecryption(em, MarketingContactPreference, { ...scope, subjectEntityId }, undefined, scope);
     if (!row) {
         row = em.create(MarketingContactPreference, { ...scope, subjectEntityId, source: input.source });
         em.persist(row);
@@ -122,7 +123,7 @@ export type PreferenceSummary = {
 };
 /** What the profile and the portal both show. */
 export async function loadPreferenceSummary(em: EntityManager, scope: PreferenceScope, subjectEntityId: string): Promise<PreferenceSummary> {
-    const row = await em.findOne(MarketingContactPreference, { ...scope, subjectEntityId });
+    const row = await findOneWithDecryption(em, MarketingContactPreference, { ...scope, subjectEntityId }, undefined, scope);
     return {
         maxPerWeek: row?.maxPerWeek ?? null,
         pausedUntil: row?.pausedUntil ? row.pausedUntil.toISOString() : null,
@@ -138,6 +139,6 @@ export async function loadPreferenceSummary(em: EntityManager, scope: Preference
  * hot path of every send.
  */
 export async function loadPreferredLocale(em: EntityManager, scope: PreferenceScope, subjectEntityId: string): Promise<string | null> {
-    const row = await em.findOne(MarketingContactPreference, { ...scope, subjectEntityId });
+    const row = await findOneWithDecryption(em, MarketingContactPreference, { ...scope, subjectEntityId }, undefined, scope);
     return row?.locale ?? null;
 }

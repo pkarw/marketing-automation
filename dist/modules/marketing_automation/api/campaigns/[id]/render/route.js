@@ -15,6 +15,7 @@ import { renderValuesFromDocument } from "../../../../lib/render-values.js";
 import { resolvePreferencesUrl } from "../../../../lib/preferences-link.js";
 import { loadTierThresholds } from "../../../../lib/tiers.js";
 import { mayReadSubjectPii, readPathUuid } from "../../../shared.js";
+import { findOneWithDecryption } from "@open-mercato/shared/lib/encryption/find";
 /**
  * Renders one message exactly as a send would, and returns it instead of sending it.
  *
@@ -83,7 +84,7 @@ export async function POST(req) {
     const em = container.resolve('em');
     const scope = { tenantId: auth.tenantId, organizationId };
     const now = new Date();
-    const campaign = await em.findOne(MarketingCampaign, { id: campaignId, ...scope, deletedAt: null });
+    const campaign = await findOneWithDecryption(em, MarketingCampaign, { id: campaignId, ...scope, deletedAt: null }, undefined, scope);
     if (!campaign)
         return NextResponse.json({ error: 'Not found' }, { status: 404 });
     const definition = readDefinition(campaign);

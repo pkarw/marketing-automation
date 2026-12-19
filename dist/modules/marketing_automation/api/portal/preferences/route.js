@@ -12,6 +12,7 @@ import { MAX_PAUSE_DAYS } from "../../../lib/engine/gates.js";
 import { enforceMarketingRateLimit, portalRateLimitConfig } from "../../../lib/rate-limit.js";
 import { readBoundedJson } from "../../../lib/bounded-json.js";
 import { markPrimarySticky } from "../../../lib/concurrency.js";
+import { findOneWithDecryption } from "@open-mercato/shared/lib/encryption/find";
 /**
  * The preference centre, for the recipient themselves.
  *
@@ -98,7 +99,7 @@ export async function GET(req) {
         loadConsentState(em, subjectEntityId, scope, 'email'),
         loadPreferenceSummary(em, scope, subjectEntityId),
     ]);
-    const row = await em.findOne(MarketingContactPreference, { ...scope, subjectEntityId });
+    const row = await findOneWithDecryption(em, MarketingContactPreference, { ...scope, subjectEntityId }, undefined, scope);
     const { listBrandMappings } = await import("../../../lib/brands.js");
     const brands = await listBrandMappings(em, scope);
     return NextResponse.json({
@@ -195,7 +196,7 @@ export async function PATCH(req) {
             now,
         });
     }
-    let row = await em.findOne(MarketingContactPreference, { ...scope, subjectEntityId });
+    let row = await findOneWithDecryption(em, MarketingContactPreference, { ...scope, subjectEntityId }, undefined, scope);
     if (!row) {
         row = em.create(MarketingContactPreference, {
             tenantId: scope.tenantId,

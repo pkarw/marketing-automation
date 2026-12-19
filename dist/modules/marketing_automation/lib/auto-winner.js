@@ -5,6 +5,7 @@ import { decideAutoWinner, DEFAULT_WINNER_MARGIN } from "./engine/auto-winner.js
 import { loadSplitResults } from "./analytics/split-results.js";
 import { loadWinnerMetric } from "./winner-metric.js";
 import { buildCampaignCommandContext } from "./command-context.js";
+import { findWithDecryption } from "@open-mercato/shared/lib/encryption/find";
 /** The module config keys, per tenant. */
 export const AUTO_APPLY_CONFIG_NAME = 'autoApplySplitWinner';
 export const AUTO_APPLY_MARGIN_CONFIG_NAME = 'autoApplySplitWinnerMargin';
@@ -59,7 +60,7 @@ export async function applyEarnedWinners(em, container, scope, minimumReached) {
     const settings = await loadAutoWinnerSettings(container, scope);
     if (!settings.enabled)
         return [];
-    const campaigns = await em.find(MarketingCampaign, { ...scope, deletedAt: null, isEnabled: true });
+    const campaigns = await findWithDecryption(em, MarketingCampaign, { ...scope, deletedAt: null, isEnabled: true }, undefined, scope);
     const applied = [];
     for (const campaign of campaigns) {
         const parsed = campaignDefinitionSchema.safeParse(campaign.definition);

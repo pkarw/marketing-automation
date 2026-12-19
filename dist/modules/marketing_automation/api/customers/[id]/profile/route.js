@@ -126,7 +126,7 @@ export async function GET(req) {
     const preference = await loadPreferenceSummary(em, scope, customerId);
     const referral = await loadReferralSummary(em, scope, customerId, await loadReferralUrlTemplate(container, scope));
     const [scoreEntries, runs, sent, suppressed] = await Promise.all([
-        em.find(MarketingCustomerScoreEntry, { ...scope, subjectEntityId: customerId }, { orderBy: { occurredAt: 'DESC' }, limit: RECENT_LIMIT }),
+        findWithDecryption(em, MarketingCustomerScoreEntry, { ...scope, subjectEntityId: customerId }, { orderBy: { occurredAt: 'DESC' }, limit: RECENT_LIMIT }, scope),
         findWithDecryption(em, MarketingCampaignRun, { ...scope, subjectEntityId: customerId }, { orderBy: { startedAt: 'DESC' }, limit: RECENT_LIMIT }, scope),
         em.count(MarketingMessageSend, { ...scope, subjectEntityId: customerId, status: 'sent' }),
         em.count(MarketingMessageSend, { ...scope, subjectEntityId: customerId, status: 'suppressed' }),

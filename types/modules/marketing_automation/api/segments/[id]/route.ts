@@ -9,6 +9,7 @@ import { MarketingSegment } from "../../../data/entities.js";
 import { segmentUpdateSchema } from "../../../data/validators.js";
 import { isSelfReferentialSegment } from "../../../lib/engine/segment-expression.js";
 import { readPathUuid } from "../../shared.js";
+import { findOneWithDecryption } from "@open-mercato/shared/lib/encryption/find";
 /**
  * One segment: read, edit, remove.
  *
@@ -42,7 +43,7 @@ async function load(req: Request) {
     const container = await createRequestContainer();
     const em = container.resolve<EntityManager>('em');
     const scope = { tenantId: auth.tenantId, organizationId };
-    const segment = await em.findOne(MarketingSegment, { id, ...scope, deletedAt: null });
+    const segment = await findOneWithDecryption(em, MarketingSegment, { id, ...scope, deletedAt: null }, undefined, scope);
     if (!segment)
         return { error: NextResponse.json({ error: 'Not found' }, { status: 404 }) };
     // The container travels with the loaded record so the guarded lock seam can reach the optional enterprise

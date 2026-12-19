@@ -5,6 +5,8 @@ import { getAuthFromRequest } from "@open-mercato/shared/lib/auth/server";
 import { createRequestContainer } from "@open-mercato/shared/lib/di/container";
 import { CustomerEntity } from "@open-mercato/core/modules/customers/data/entities";
 import { claimReferral } from "../../../lib/referrals.js";
+import { mayReadSubjectPii } from "../../shared.js";
+import { findOneWithDecryption } from "@open-mercato/shared/lib/encryption/find";
 /**
  * Records that a customer arrived on somebody else's referral code.
  *
@@ -45,10 +47,13 @@ export async function POST(req) {
         }, { status: 400 });
     }
     const container = await createRequestContainer();
+    if (!await mayReadSubjectPii(container, auth)) {
+        return NextResponse.json({ error: 'Reading this customer needs the customers.people.view permission', code: 'marketing_automation.errors.subjectReadForbidden' }, { status: 403 });
+    }
     const em = container.resolve('em');
     const scope = { tenantId: auth.tenantId, organizationId };
     // The customer is checked in THIS tenant before anything is written against them.
-    const customer = await em.findOne(CustomerEntity, { id: parsed.data.customerId, ...scope, deletedAt: null });
+    const customer = await findOneWithDecryption(em, CustomerEntity, { id: parsed.data.customerId, ...scope, deletedAt: null }, undefined, scope);
     if (!customer)
         return NextResponse.json({ error: 'Not found' }, { status: 404 });
     const outcome = await claimReferral(em, scope, {

@@ -6,6 +6,7 @@ import { CUSTOMER_DEAL_PEOPLE, CUSTOMER_DEALS, SALES_ORDERS } from '../external/
 import { hasSales } from '../capabilities.js'
 import { channelBucketKey, UNASSIGNED_CHANNEL_ID } from '../engine/channel-bucket.js'
 import type { SubjectScope } from '../scope.js'
+import { findOneWithDecryption, findWithDecryption } from '@open-mercato/shared/lib/encryption/find'
 
 export type LiftStream = 'orders' | 'deals'
 
@@ -60,9 +61,9 @@ export async function loadIncrementalLift(
   holdoutId: string,
   options: { stream?: LiftStream; salesChannelId?: string | null; from?: Date; to?: Date; currency?: string } = {},
 ): Promise<IncrementalLiftReport | null> {
-  const holdout = await em.findOne(MarketingHoldoutGroup, { id: holdoutId, ...scope })
+  const holdout = await findOneWithDecryption(em, MarketingHoldoutGroup, { id: holdoutId, ...scope }, undefined, scope)
   if (!holdout) return null
-  const assignments = await em.find(MarketingHoldoutAssignment, { ...scope, holdoutGroupId: holdoutId })
+  const assignments = await findWithDecryption(em, MarketingHoldoutAssignment, { ...scope, holdoutGroupId: holdoutId }, undefined, scope)
   const treatedIds = assignments.filter((row) => row.bucket === 'treated').map((row) => row.subjectId)
   const holdoutIds = assignments.filter((row) => row.bucket === 'holdout').map((row) => row.subjectId)
   const stream = options.stream ?? 'orders'

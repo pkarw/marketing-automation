@@ -109,7 +109,7 @@ export async function pauseRunsForInboundReply(
   let paused = 0
   const now = new Date()
   for (const run of runs) {
-    const campaign = await em.findOne(MarketingCampaign, { id: run.campaignId, ...scope, deletedAt: null })
+    const campaign = await findOneWithDecryption(em, MarketingCampaign, { id: run.campaignId, ...scope, deletedAt: null }, undefined, scope)
     const definition = (campaign?.definition ?? {}) as { exitCriteria?: { salesReplyAutoPause?: { mode?: string; scope?: string; reaction?: string; pauseDays?: number } } }
     const override = definition.exitCriteria?.salesReplyAutoPause
     if (override?.mode === 'off') continue

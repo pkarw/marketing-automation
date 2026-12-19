@@ -7,7 +7,8 @@ import { createRequestContainer } from "@open-mercato/shared/lib/di/container";
 import { CustomerEntity } from "@open-mercato/core/modules/customers/data/entities";
 import { createLogger } from "@open-mercato/shared/lib/logger";
 import { eraseSubjectData, exportSubjectData } from "../../../../lib/gdpr.js";
-import { readPathUuid } from "../../../shared.js";
+import { mayReadSubjectPii, readPathUuid } from "../../../shared.js";
+import { findOneWithDecryption } from "@open-mercato/shared/lib/encryption/find";
 /**
  * A customer's marketing data: hand it over, or stop holding it.
  *
@@ -53,6 +54,9 @@ export async function GET(req: Request) {
     if (!customerId)
         return NextResponse.json({ error: 'Missing id' }, { status: 400 });
     const container = await createRequestContainer();
+    if (!await mayReadSubjectPii(container, auth)) {
+        return NextResponse.json({ error: 'Reading this customer needs the customers.people.view permission', code: 'marketing_automation.errors.subjectReadForbidden' }, { status: 403 });
+    }
     const em = container.resolve<EntityManager>('em');
     const scope = { tenantId: auth.tenantId, organizationId };
     /**
@@ -66,7 +70,7 @@ export async function GET(req: Request) {
      *
      * The three sibling routes on this same customer — consent, rescore and profile — have always done this.
      */
-    const customer = await em.findOne(CustomerEntity, { id: customerId, ...scope, deletedAt: null }, { fields: ['id'] });
+    const customer = await findOneWithDecryption(em, CustomerEntity, { id: customerId, ...scope, deletedAt: null }, { fields: ['id'] }, scope);
     if (!customer)
         return NextResponse.json({ error: 'Not found' }, { status: 404 });
     const data = await exportSubjectData(em, customerId, scope, new Date());
@@ -92,10 +96,13 @@ export async function POST(req: Request) {
         return NextResponse.json({ error: 'Send {"confirm":"erase"} to erase this customer marketing data', code: 'marketing_automation.errors.eraseNotConfirmed' }, { status: 400 });
     }
     const container = await createRequestContainer();
+    if (!await mayReadSubjectPii(container, auth)) {
+        return NextResponse.json({ error: 'Reading this customer needs the customers.people.view permission', code: 'marketing_automation.errors.subjectReadForbidden' }, { status: 403 });
+    }
     const em = container.resolve<EntityManager>('em');
     const scope = { tenantId: auth.tenantId, organizationId };
     // Same guard as the export, and it matters more here: erasing writes a row claiming it happened.
-    const customer = await em.findOne(CustomerEntity, { id: customerId, ...scope, deletedAt: null }, { fields: ['id'] });
+    const customer = await findOneWithDecryption(em, CustomerEntity, { id: customerId, ...scope, deletedAt: null }, { fields: ['id'] }, scope);
     if (!customer)
         return NextResponse.json({ error: 'Not found' }, { status: 404 });
     const report = await eraseSubjectData(em, customerId, scope, new Date());

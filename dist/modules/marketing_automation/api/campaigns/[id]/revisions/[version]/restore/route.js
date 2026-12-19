@@ -6,6 +6,7 @@ import { CrudHttpError, isCrudHttpError } from "@open-mercato/shared/lib/crud/er
 import { buildRequestCommandContext, readPathUuid } from "../../../../../shared.js";
 import { MarketingCampaign } from "../../../../../../data/entities.js";
 import { readRevision } from "../../../../../../lib/revisions.js";
+import { findOneWithDecryption } from "@open-mercato/shared/lib/encryption/find";
 /**
  * Puts an earlier version back.
  *
@@ -96,7 +97,7 @@ export async function POST(req) {
         }, { status: 400 });
     }
     const expectedUpdatedAt = typeof body?.updatedAt === 'string' ? body.updatedAt : undefined;
-    const campaign = await em.findOne(MarketingCampaign, { id: campaignId, ...scope, deletedAt: null });
+    const campaign = await findOneWithDecryption(em, MarketingCampaign, { id: campaignId, ...scope, deletedAt: null }, undefined, scope);
     if (!campaign)
         return NextResponse.json({ error: 'Not found' }, { status: 404 });
     const revision = await readRevision(em, scope, campaign.id, version);

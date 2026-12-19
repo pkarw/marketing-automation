@@ -10,6 +10,7 @@ import {
   type HoldoutBucket,
 } from './engine/holdout.js'
 import type { SubjectScope } from './scope.js'
+import { findOneWithDecryption, findWithDecryption } from '@open-mercato/shared/lib/encryption/find'
 
 export { HOLDOUT_SUPPRESSION_REASON }
 
@@ -19,10 +20,10 @@ export async function loadActiveHoldouts(
   now: Date,
   campaignId?: string | null,
 ): Promise<MarketingHoldoutGroup[]> {
-  const rows = await em.find(MarketingHoldoutGroup, {
+  const rows = await findWithDecryption(em, MarketingHoldoutGroup, {
     ...scope,
     status: 'active',
-  })
+  }, undefined, scope)
   return rows.filter((row) => {
     if (row.startsAt && row.startsAt.getTime() > now.getTime()) return false
     if (row.endsAt && row.endsAt.getTime() < now.getTime()) return false
@@ -38,11 +39,11 @@ export async function ensureHoldoutAssignment(
   subjectId: string,
   now: Date,
 ): Promise<HoldoutBucket> {
-  const existing = await em.findOne(MarketingHoldoutAssignment, {
+  const existing = await findOneWithDecryption(em, MarketingHoldoutAssignment, {
     ...scope,
     holdoutGroupId: holdout.id,
     subjectId,
-  })
+  }, undefined, scope)
   if (existing) return existing.bucket
   const bucket = assignHoldoutBucket(scope.tenantId, holdout.id, subjectId, holdout.holdoutPercent)
   em.persist(em.create(MarketingHoldoutAssignment, {
@@ -80,7 +81,7 @@ export async function countHoldoutShare(
   scope: SubjectScope,
   holdoutId: string,
 ): Promise<{ treated: number; holdout: number }> {
-  const rows = await em.find(MarketingHoldoutAssignment, { ...scope, holdoutGroupId: holdoutId })
+  const rows = await findWithDecryption(em, MarketingHoldoutAssignment, { ...scope, holdoutGroupId: holdoutId }, undefined, scope)
   return {
     treated: rows.filter((row) => row.bucket === 'treated').length,
     holdout: rows.filter((row) => row.bucket === 'holdout').length,

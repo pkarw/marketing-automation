@@ -11,6 +11,7 @@ import { scoreRuleUpdateSchema } from "../../../data/validators.js";
 import { isForbiddenRuleExpression } from "../../../lib/score-rules.js";
 import { readPathUuid } from "../../shared.js";
 import { forbiddenExpressionResponseBody, presentScoreRule, queueRecompute } from "../shared.js";
+import { findOneWithDecryption } from "@open-mercato/shared/lib/encryption/find";
 /**
  * One score rule: read, edit, remove.
  *
@@ -44,7 +45,7 @@ async function load(req: Request) {
     const container = await createRequestContainer();
     const em = container.resolve<EntityManager>('em');
     const scope = { tenantId: auth.tenantId, organizationId };
-    const rule = await em.findOne(MarketingScoreRule, { id, ...scope, deletedAt: null });
+    const rule = await findOneWithDecryption(em, MarketingScoreRule, { id, ...scope, deletedAt: null }, undefined, scope);
     if (!rule)
         return { error: NextResponse.json({ error: 'Not found' }, { status: 404 }) };
     // The container travels with the loaded record so the guarded lock seam can reach the optional enterprise

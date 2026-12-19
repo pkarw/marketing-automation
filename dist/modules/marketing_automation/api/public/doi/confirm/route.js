@@ -25,7 +25,8 @@ export async function GET(req) {
         return NextResponse.json({ ok: false }, { status: 400 });
     const tokenHash = createHash('sha256').update(token).digest('hex');
     const em = container.resolve('em');
-    const located = await findOneWithDecryption(em, MarketingDoiToken, { tokenHash }, { fields: ['id', 'tenantId', 'organizationId'] });
+    // Cross-tenant token lookup: the public confirmation URL carries only the hash.
+    const located = await findOneWithDecryption(em, MarketingDoiToken, { tokenHash }, { fields: ['id', 'tenantId', 'organizationId'] }, { tenantId: null, organizationId: null });
     if (!located)
         return NextResponse.json({ ok: false, expired: true }, { status: 410 });
     const decryptScope = { tenantId: located.tenantId, organizationId: located.organizationId };
@@ -34,7 +35,7 @@ export async function GET(req) {
         return NextResponse.json({ ok: false, expired: true }, { status: 410 });
     }
     const submission = await findOneWithDecryption(em, MarketingFormSubmission, { id: row.submissionId, tenantId: row.tenantId, organizationId: row.organizationId }, undefined, decryptScope);
-    const form = submission ? await em.findOne(MarketingForm, { id: submission.formId, tenantId: row.tenantId, organizationId: row.organizationId }) : null;
+    const form = submission ? await findOneWithDecryption(em, MarketingForm, { id: submission.formId, tenantId: row.tenantId, organizationId: row.organizationId }, undefined, { tenantId: row.tenantId, organizationId: row.organizationId }) : null;
     if (!submission || !form)
         return NextResponse.json({ ok: false }, { status: 404 });
     row.consumedAt = new Date();

@@ -2,6 +2,7 @@ import { MarketingInvoiceGuardPolicy, MarketingInvoiceGuardState } from "../data
 import { hasSales } from "./capabilities.js";
 import { DEFAULT_INVOICE_GUARD, daysPastDue, invoiceIsOverdue, invoiceMeetsAmountThreshold, summarizeOverdue, } from "./engine/invoice-guard.js";
 import { loadCompanyIdsForPeople, loadOverdueInvoices, loadPeopleForCompanies, } from "./external/sales-docs.js";
+import { findOneWithDecryption, findWithDecryption } from "@open-mercato/shared/lib/encryption/find";
 function amountOf(value) {
     const parsed = Number.parseFloat(String(value ?? '0'));
     return Number.isFinite(parsed) ? parsed : 0;
@@ -19,10 +20,10 @@ export function policyFromRow(row) {
     };
 }
 export async function loadInvoiceGuardPolicy(em, scope, salesChannelId) {
-    const existing = await em.findOne(MarketingInvoiceGuardPolicy, {
+    const existing = await findOneWithDecryption(em, MarketingInvoiceGuardPolicy, {
         ...scope,
         salesChannelId: salesChannelId ?? null,
-    });
+    }, undefined, scope);
     if (existing)
         return existing;
     const created = em.create(MarketingInvoiceGuardPolicy, {
@@ -114,7 +115,7 @@ export async function sweepInvoiceGuard(em, scope, now) {
                 }
             }
         }
-        const existing = await em.find(MarketingInvoiceGuardState, scope);
+        const existing = await findWithDecryption(em, MarketingInvoiceGuardState, scope, undefined, scope);
         const seen = new Set();
         for (const [subjectEntityId, entry] of affected) {
             seen.add(subjectEntityId);
@@ -174,7 +175,7 @@ export async function invoiceGuardStatus(em, scope) {
     };
 }
 export async function subjectInvoiceGuard(em, scope, subjectEntityId) {
-    const state = await em.findOne(MarketingInvoiceGuardState, { ...scope, subjectEntityId });
+    const state = await findOneWithDecryption(em, MarketingInvoiceGuardState, { ...scope, subjectEntityId }, undefined, scope);
     if (!state?.active)
         return { active: false, invoices: [], totalBaseAmount: 0, count: 0 };
     return {
@@ -189,6 +190,6 @@ export async function subjectHasActiveInvoiceGuard(em, scope, subjectEntityId) {
     const policy = await loadInvoiceGuardPolicy(em, scope);
     if (!policy.enabled)
         return false;
-    const state = await em.findOne(MarketingInvoiceGuardState, { ...scope, subjectEntityId, active: true });
+    const state = await findOneWithDecryption(em, MarketingInvoiceGuardState, { ...scope, subjectEntityId, active: true }, undefined, scope);
     return Boolean(state);
 }

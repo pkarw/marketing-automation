@@ -6,6 +6,8 @@ import { createRequestContainer } from "@open-mercato/shared/lib/di/container";
 import { CustomerEntity } from "@open-mercato/core/modules/customers/data/entities";
 import { startWatch } from "../../lib/product-watches.js";
 import { resolveAvailabilityBatch } from "../../lib/availability.js";
+import { findOneWithDecryption } from "@open-mercato/shared/lib/encryption/find";
+import { mayReadSubjectPii } from "../shared.js";
 /**
  * Product watches: what customers are waiting to get cheaper.
  *
@@ -106,11 +108,14 @@ export async function POST(req) {
         }, { status: 400 });
     }
     const container = await createRequestContainer();
+    if (!await mayReadSubjectPii(container, auth)) {
+        return NextResponse.json({ error: 'Reading this customer needs the customers.people.view permission', code: 'marketing_automation.errors.subjectReadForbidden' }, { status: 403 });
+    }
     const em = container.resolve('em');
     const scope = { tenantId: auth.tenantId, organizationId };
     // Checked in THIS tenant: the id arrived in a request, and a watch against somebody else's customer would
     // mail a stranger about a price.
-    const customer = await em.findOne(CustomerEntity, { id: parsed.data.customerId, ...scope, deletedAt: null });
+    const customer = await findOneWithDecryption(em, CustomerEntity, { id: parsed.data.customerId, ...scope, deletedAt: null }, undefined, scope);
     if (!customer)
         return NextResponse.json({ error: 'Not found' }, { status: 404 });
     const { watch, created } = await startWatch(em, scope, {

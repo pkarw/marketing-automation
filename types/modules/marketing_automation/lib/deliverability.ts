@@ -5,6 +5,7 @@ import { MarketingCampaign } from "../data/entities.js";
 import { buildCampaignCommandContext } from "./command-context.js";
 import { evaluateBreaker } from "./engine/deliverability.js";
 import type { BreakerDecision } from "./engine/deliverability.js";
+import { findOneWithDecryption } from "@open-mercato/shared/lib/encryption/find";
 /**
  * The deliverability guardrail: reading each live campaign's recent attempts and pausing the ones being refused.
  *
@@ -71,12 +72,12 @@ export async function applyDeliverabilityGuardrails(em: EntityManager, container
             continue;
         // Only a LIVE campaign can be paused, and re-reading it here is also what stops a second pass from
         // pausing the same campaign twice and notifying twice.
-        const campaign = await em.findOne(MarketingCampaign, {
+        const campaign = await findOneWithDecryption(em, MarketingCampaign, {
             id: row.campaign_id,
             ...scope,
             deletedAt: null,
             isEnabled: true,
-        });
+        }, undefined, scope);
         if (!campaign)
             continue;
         /**
@@ -106,6 +107,7 @@ export async function applyDeliverabilityGuardrails(em: EntityManager, container
          * same command. The stamp is this function's own bookkeeping: the pause already happened, and a failure here
          * costs a badge rather than a guardrail.
          */
+        // om-decryption-exempt: non-PII atomic write on a non-encrypted table
         await em.nativeUpdate(MarketingCampaign, { id: campaign.id, tenantId: scope.tenantId, organizationId: scope.organizationId }, { breakerTrippedAt: new Date() });
         tripped.push({ campaignId: campaign.id, campaignName: campaign.name, decision });
     }

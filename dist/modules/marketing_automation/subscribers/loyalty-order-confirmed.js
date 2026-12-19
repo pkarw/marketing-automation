@@ -1,5 +1,6 @@
 import { SalesOrder } from "@open-mercato/core/modules/sales/data/entities";
 import { accrueOrderPoints } from "../lib/loyalty.js";
+import { findOneWithDecryption } from "@open-mercato/shared/lib/encryption/find";
 export const metadata = {
     event: 'sales.order.confirmed',
     persistent: true,
@@ -11,8 +12,9 @@ export default async function handle(payload, ctx) {
     const orderId = typeof payload.id === 'string' ? payload.id : typeof payload.orderId === 'string' ? payload.orderId : '';
     if (!tenantId || !organizationId || !orderId)
         return;
-    const em = ctx.resolve('em');
-    const order = await em.findOne(SalesOrder, { id: orderId, tenantId, organizationId, deletedAt: null });
+    const rootEm = ctx.resolve('em');
+    const em = typeof rootEm.fork === 'function' ? rootEm.fork() : rootEm;
+    const order = await findOneWithDecryption(em, SalesOrder, { id: orderId, tenantId, organizationId, deletedAt: null }, undefined, { tenantId: tenantId, organizationId: organizationId });
     if (!order?.customerEntityId)
         return;
     await accrueOrderPoints(em, { tenantId, organizationId }, {

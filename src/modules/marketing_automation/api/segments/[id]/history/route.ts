@@ -5,6 +5,7 @@ import { getAuthFromRequest } from '@open-mercato/shared/lib/auth/server'
 import { createRequestContainer } from '@open-mercato/shared/lib/di/container'
 import { MarketingSegment, MarketingSegmentSnapshot } from '../../../../data/entities.js'
 import { readPathUuid } from '../../../shared.js'
+import { findOneWithDecryption, findWithDecryption } from '@open-mercato/shared/lib/encryption/find'
 
 /**
  * How big this segment has been, by day.
@@ -41,14 +42,10 @@ export async function GET(req: Request) {
   const em = container.resolve<EntityManager>('em')
   const scope = { tenantId: auth.tenantId, organizationId }
 
-  const segment = await em.findOne(MarketingSegment, { id: segmentId, ...scope, deletedAt: null })
+  const segment = await findOneWithDecryption(em, MarketingSegment, { id: segmentId, ...scope, deletedAt: null }, undefined, scope)
   if (!segment) return NextResponse.json({ error: 'Not found' }, { status: 404 })
 
-  const rows = await em.find(
-    MarketingSegmentSnapshot,
-    { segmentId: segment.id, ...scope },
-    { orderBy: { day: 'DESC' }, limit: MAX_DAYS },
-  )
+  const rows = await findWithDecryption(em, MarketingSegmentSnapshot, { segmentId: segment.id, ...scope }, { orderBy: { day: 'DESC' }, limit: MAX_DAYS }, scope)
 
   return NextResponse.json({
     // Oldest first, because that is the direction a chart reads.

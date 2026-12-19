@@ -5,13 +5,14 @@ import { decidePriceDrop } from "./engine/price-watch.js";
 import { emitMarketingAutomationEvent } from "../events.js";
 import { resolvePriceDropAudience } from "./price-drop-targeting.js";
 import { DEFAULT_PRICE_DROP_CONFIG } from "./attribution-config.js";
+import { findWithDecryption } from "@open-mercato/shared/lib/encryption/find";
 export async function handleCatalogPriceChange(em: EntityManager, payload: Record<string, unknown>): Promise<number> {
     const tenantId = typeof payload.tenantId === 'string' ? payload.tenantId : null;
     const organizationId = typeof payload.organizationId === 'string' ? payload.organizationId : null;
     if (!tenantId || !organizationId)
         return 0;
     const scope = { tenantId, organizationId };
-    const watches = await em.find(MarketingProductWatch, { ...scope, watchKind: 'price_drop', deletedAt: null }, { limit: 2000 });
+    const watches = await findWithDecryption(em, MarketingProductWatch, { ...scope, watchKind: 'price_drop', deletedAt: null }, { limit: 2000 }, scope);
     if (watches.length === 0)
         return 0;
     const now = new Date();

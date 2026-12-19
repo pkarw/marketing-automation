@@ -3,6 +3,7 @@ import { MarketingIssuedCoupon } from "../data/entities.js";
 import { readCapabilities } from "./capabilities.js";
 import { couponExpiresAt, generateCouponCode, ISSUE_PROMOTION_CODE_DEFAULTS, } from "./engine/coupon-code.js";
 import { PROMOTION_GENERATED_CODES, PROMOTION_RULES, PROMOTIONS, } from "./external/tables.js";
+import { findOneWithDecryption, findWithDecryption } from "@open-mercato/shared/lib/encryption/find";
 async function loadPromotion(em, scope, promotionId) {
     const rows = await em.execute(`select id, name, active, ends_at from ${PROMOTIONS}
       where id = ? and tenant_id = ? and organization_id = ? and deleted_at is null`, [promotionId, scope.tenantId, scope.organizationId]);
@@ -19,12 +20,12 @@ async function linkedCodeId(em, scope, promotionId) {
     return typeof parsed.codeId === 'string' ? parsed.codeId : null;
 }
 export async function findReusableCoupon(em, scope, contactId, campaignId, promotionId, now) {
-    const existing = await em.find(MarketingIssuedCoupon, {
+    const existing = await findWithDecryption(em, MarketingIssuedCoupon, {
         ...scope,
         contactId,
         campaignId,
         redeemedAt: null,
-    }, { orderBy: { createdAt: 'DESC' }, limit: 5 });
+    }, { orderBy: { createdAt: 'DESC' }, limit: 5 }, scope);
     return existing.find((row) => ((!promotionId || row.promotionId === promotionId)
         && (!row.expiresAt || row.expiresAt.getTime() > now.getTime()))) ?? null;
 }
@@ -108,7 +109,7 @@ export async function issuePromotionCoupon(em, scope, input, command) {
     return { code, expiresAt, reused: false, promotionId: input.promotionId };
 }
 export async function markCouponRedeemed(em, scope, code, orderId, discountAmount, currencyCode, now) {
-    const row = await em.findOne(MarketingIssuedCoupon, { ...scope, code });
+    const row = await findOneWithDecryption(em, MarketingIssuedCoupon, { ...scope, code }, undefined, scope);
     if (!row || row.redeemedAt)
         return;
     row.redeemedAt = now;

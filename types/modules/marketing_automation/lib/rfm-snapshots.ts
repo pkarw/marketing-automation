@@ -4,6 +4,7 @@ import { classifyRfmGroup, type RfmBuyer } from "./engine/rfm-groups.js";
 import { emitMarketingAutomationEvent } from "../events.js";
 import { SALES_ORDERS } from "./external/tables.js";
 import { hasSales } from "./capabilities.js";
+import { findOneWithDecryption } from "@open-mercato/shared/lib/encryption/find";
 export async function refreshRfmSnapshots(em: EntityManager, scope: {
     tenantId: string;
     organizationId: string;
@@ -35,7 +36,7 @@ export async function refreshRfmSnapshots(em: EntityManager, scope: {
     let changed = 0;
     for (const buyer of buyers) {
         const group = classifyRfmGroup(buyer, buyers);
-        const existing = await em.findOne(MarketingRfmSnapshot, { ...scope, subjectEntityId: buyer.subjectEntityId });
+        const existing = await findOneWithDecryption(em, MarketingRfmSnapshot, { ...scope, subjectEntityId: buyer.subjectEntityId }, undefined, scope);
         if (!existing) {
             em.persist(em.create(MarketingRfmSnapshot, {
                 ...scope,

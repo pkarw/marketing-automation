@@ -3,7 +3,7 @@ import { organizationScopeRequiredResponse, resolveActiveOrganizationId } from '
 import type { EntityManager } from '@mikro-orm/postgresql'
 import { getAuthFromRequest } from '@open-mercato/shared/lib/auth/server'
 import { createRequestContainer } from '@open-mercato/shared/lib/di/container'
-import { findWithDecryption } from '@open-mercato/shared/lib/encryption/find'
+import { findOneWithDecryption, findWithDecryption } from '@open-mercato/shared/lib/encryption/find'
 import { CustomerEntity } from '@open-mercato/core/modules/customers/data/entities'
 import type { ConditionExpression } from '@open-mercato/core/modules/business_rules/lib/expression-evaluator'
 import { MarketingSegment } from '../../../../data/entities.js'
@@ -69,7 +69,7 @@ export async function GET(req: Request) {
   const em = container.resolve<EntityManager>('em')
   const scope = { tenantId: auth.tenantId, organizationId }
 
-  const segment = await em.findOne(MarketingSegment, { id: segmentId, ...scope, deletedAt: null })
+  const segment = await findOneWithDecryption(em, MarketingSegment, { id: segmentId, ...scope, deletedAt: null }, undefined, scope)
   if (!segment) return NextResponse.json({ error: 'Not found' }, { status: 404 })
 
   const resolution = await resolveSegmentMembers(

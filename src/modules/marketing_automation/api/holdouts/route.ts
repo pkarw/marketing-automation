@@ -6,6 +6,7 @@ import { organizationScopeRequiredResponse, resolveActiveOrganizationId } from '
 import { createRequestContainer } from '@open-mercato/shared/lib/di/container'
 import { MarketingHoldoutGroup } from '../../data/entities.js'
 import { clampHoldoutPercent } from '../../lib/engine/holdout.js'
+import { findOneWithDecryption, findWithDecryption } from '@open-mercato/shared/lib/encryption/find'
 
 const routeMetadata = {
   GET: { requireAuth: true, requireFeatures: ['marketing_automation.analytics.view'] },
@@ -31,7 +32,7 @@ export async function GET(req: Request) {
   const organizationId = resolveActiveOrganizationId(auth)
   if (!organizationId) return organizationScopeRequiredResponse()
   const em = (await createRequestContainer()).resolve<EntityManager>('em')
-  const rows = await em.find(MarketingHoldoutGroup, { tenantId: auth.tenantId, organizationId }, { orderBy: { createdAt: 'DESC' } })
+  const rows = await findWithDecryption(em, MarketingHoldoutGroup, { tenantId: auth.tenantId, organizationId }, { orderBy: { createdAt: 'DESC' } }, { tenantId: auth.tenantId, organizationId: organizationId })
   return NextResponse.json({
     holdouts: rows.map((row) => ({
       id: row.id,
@@ -60,7 +61,7 @@ export async function POST(req: Request) {
   const em = (await createRequestContainer()).resolve<EntityManager>('em')
   const scope = { tenantId: auth.tenantId, organizationId }
   if (parsed.data.scope === 'global' && parsed.data.activate) {
-    const active = await em.findOne(MarketingHoldoutGroup, { ...scope, scope: 'global', status: 'active' })
+    const active = await findOneWithDecryption(em, MarketingHoldoutGroup, { ...scope, scope: 'global', status: 'active' }, undefined, scope)
     if (active) {
       return NextResponse.json({
         error: 'An active global holdout already exists',

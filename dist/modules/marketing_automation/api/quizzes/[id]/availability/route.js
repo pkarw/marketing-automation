@@ -4,6 +4,7 @@ import { organizationScopeRequiredResponse, resolveActiveOrganizationId } from "
 import { createRequestContainer } from "@open-mercato/shared/lib/di/container";
 import { MarketingQuizConfig } from "../../../../data/entities.js";
 import { loadCatalogAvailability } from "../../../../lib/quizzes.js";
+import { findOneWithDecryption } from "@open-mercato/shared/lib/encryption/find";
 export const metadata = { GET: { requireAuth: true, requireFeatures: ['marketing_automation.campaigns.view'] } };
 function readId(req) {
     const parts = new URL(req.url).pathname.split('/').filter(Boolean);
@@ -20,7 +21,7 @@ export async function GET(req) {
     if (!productId)
         return NextResponse.json({ error: 'Invalid payload', code: 'marketing_automation.validation.invalidPayload' }, { status: 400 });
     const em = (await createRequestContainer()).resolve('em');
-    const quiz = await em.findOne(MarketingQuizConfig, { id: readId(req), tenantId: auth.tenantId, organizationId });
+    const quiz = await findOneWithDecryption(em, MarketingQuizConfig, { id: readId(req), tenantId: auth.tenantId, organizationId }, undefined, { tenantId: auth.tenantId, organizationId: organizationId });
     if (!quiz)
         return NextResponse.json({ error: 'Not found' }, { status: 404 });
     const availability = await loadCatalogAvailability(em, { tenantId: auth.tenantId, organizationId }, productId);

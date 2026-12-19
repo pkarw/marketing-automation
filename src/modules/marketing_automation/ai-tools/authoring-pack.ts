@@ -16,6 +16,7 @@ import { enqueuePreview, markdownFallback } from '../lib/ai/enqueue-preview.js'
 import { diffStepLists } from '../lib/ai/preview-diff.js'
 import { MarketingSegment } from '../data/entities.js'
 import { slugifySegmentName } from '../lib/engine/segment-expression.js'
+import { findOneWithDecryption, findWithDecryption } from '@open-mercato/shared/lib/encryption/find'
 
 /**
  * `marketing_automation.*` authoring tools for an agent.
@@ -124,11 +125,7 @@ const listCampaignsTool: MarketingAiToolDefinition<z.infer<typeof listInput>> = 
     async handler(input, context) {
       const scope = requireToolScope(context)
       const em = context.container.resolve<EntityManager>('em')
-      const campaigns = await em.find(
-        MarketingCampaign,
-        { ...scope, deletedAt: null },
-        { orderBy: { updatedAt: 'DESC' }, limit: input.limit },
-      )
+      const campaigns = await findWithDecryption(em, MarketingCampaign, { ...scope, deletedAt: null }, { orderBy: { updatedAt: 'DESC' }, limit: input.limit }, scope)
       return {
         campaigns: campaigns.map((campaign) => {
           const definition = campaignDefinitionSchema.safeParse(campaign.definition)
@@ -155,9 +152,9 @@ const getCampaignTool: MarketingAiToolDefinition<z.infer<typeof getInput>> = {
     async handler(input, context) {
       const scope = requireToolScope(context)
       const em = context.container.resolve<EntityManager>('em')
-      const campaign = await em.findOne(MarketingCampaign, { id: input.campaignId, ...scope, deletedAt: null })
+      const campaign = await findOneWithDecryption(em, MarketingCampaign, { id: input.campaignId, ...scope, deletedAt: null }, undefined, scope)
       if (!campaign) return { found: false }
-      const triggers = await em.find(MarketingCampaignTrigger, { campaignId: campaign.id, ...scope })
+      const triggers = await findWithDecryption(em, MarketingCampaignTrigger, { campaignId: campaign.id, ...scope }, undefined, scope)
       return {
         found: true,
         id: campaign.id,
@@ -283,18 +280,18 @@ const saveCampaignGraphTool: MarketingAiToolDefinition<z.infer<typeof saveInput>
     async loadBeforeRecord(input, context) {
       const scope = requireToolScope(context)
       const em = context.container.resolve<EntityManager>('em')
-      const campaign = await em.findOne(MarketingCampaign, {
+      const campaign = await findOneWithDecryption(em, MarketingCampaign, {
         id: input.campaignId,
         tenantId: scope.tenantId,
         organizationId: scope.organizationId,
         deletedAt: null,
-      })
+      }, undefined, { tenantId: scope.tenantId, organizationId: scope.organizationId })
       if (!campaign) return null
-      const triggers = await em.find(MarketingCampaignTrigger, {
+      const triggers = await findWithDecryption(em, MarketingCampaignTrigger, {
         campaignId: campaign.id,
         tenantId: scope.tenantId,
         organizationId: scope.organizationId,
-      })
+      }, undefined, { tenantId: scope.tenantId, organizationId: scope.organizationId })
       return {
         recordId: campaign.id,
         entityType: 'marketing_campaign',
@@ -316,12 +313,12 @@ const saveCampaignGraphTool: MarketingAiToolDefinition<z.infer<typeof saveInput>
       const commandBus = context.container.resolve<CommandBus>('commandBus')
       try {
         const em = context.container.resolve<EntityManager>('em')
-        const before = await em.findOne(MarketingCampaign, {
+        const before = await findOneWithDecryption(em, MarketingCampaign, {
           id: input.campaignId,
           tenantId: scope.tenantId,
           organizationId: scope.organizationId,
           deletedAt: null,
-        })
+        }, undefined, { tenantId: scope.tenantId, organizationId: scope.organizationId })
         const { result } = await commandBus.execute<Record<string, unknown>, { updatedAt: string; waitingRuns: number; waitingCount?: number; revisionId?: string | null }>(
           'marketing_automation.campaigns.save_graph',
           {

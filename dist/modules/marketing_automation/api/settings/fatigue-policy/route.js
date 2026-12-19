@@ -6,6 +6,7 @@ import { createRequestContainer } from "@open-mercato/shared/lib/di/container";
 import { MarketingFatiguePolicy } from "../../../data/entities.js";
 import { fatigueReport, loadFatiguePolicy, toEnginePolicy } from "../../../lib/fatigue.js";
 import { validateChannelCaps } from "../../../lib/engine/fatigue.js";
+import { findOneWithDecryption } from "@open-mercato/shared/lib/encryption/find";
 export const metadata = {
     GET: { requireAuth: true, requireFeatures: ['marketing_automation.campaigns.view'] },
     PATCH: { requireAuth: true, requireFeatures: ['marketing_automation.settings.manage'] },
@@ -49,7 +50,7 @@ export async function PATCH(req) {
     const em = (await createRequestContainer()).resolve('em');
     const scope = { tenantId: auth.tenantId, organizationId };
     const salesChannelId = parsed.data.scope === 'sales_channel' ? parsed.data.salesChannelId ?? null : null;
-    let row = await em.findOne(MarketingFatiguePolicy, { ...scope, salesChannelId });
+    let row = await findOneWithDecryption(em, MarketingFatiguePolicy, { ...scope, salesChannelId }, undefined, scope);
     if (!row) {
         row = em.create(MarketingFatiguePolicy, { ...scope, salesChannelId });
         em.persist(row);

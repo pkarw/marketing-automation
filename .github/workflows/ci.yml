@@ -46,6 +46,10 @@ jobs:
         run: npm run test:security
       - name: Atomicity suite
         run: npm run test:atomicity
+      - name: Decryption parity gate
+        run: npm run check:decryption
+      - name: Concurrency isolation gate
+        run: npm run check:concurrency
       - name: Quality gates
         run: npm run check:quality
       - name: Privacy coverage gate

@@ -16,6 +16,7 @@ import {
 } from '../../../../lib/ai-copy.js'
 import { COPY_PLACEHOLDERS } from '../../../../lib/interpolate.js'
 import { readPathUuid } from '../../../shared.js'
+import { findOneWithDecryption, findWithDecryption } from '@open-mercato/shared/lib/encryption/find'
 
 /**
  * Drafts a subject and body for one message in this campaign.
@@ -83,11 +84,11 @@ export async function POST(req: Request) {
   const em = container.resolve<EntityManager>('em')
   const scope = { tenantId: auth.tenantId, organizationId }
 
-  const campaign = await em.findOne(MarketingCampaign, { id: campaignId, ...scope, deletedAt: null })
+  const campaign = await findOneWithDecryption(em, MarketingCampaign, { id: campaignId, ...scope, deletedAt: null }, undefined, scope)
   if (!campaign) return NextResponse.json({ error: 'Not found' }, { status: 404 })
 
   const [triggers, blocks, brandVoice] = await Promise.all([
-    em.find(MarketingCampaignTrigger, { campaignId: campaign.id, ...scope }),
+    findWithDecryption(em, MarketingCampaignTrigger, { campaignId: campaign.id, ...scope }, undefined, scope),
     listContentBlockKeys(em, scope),
     loadBrandVoice(container, scope),
   ])

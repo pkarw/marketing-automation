@@ -7,22 +7,36 @@ import type { AutomationContext } from '../engine/types'
  * What a failed run reports back, and why it has to report the retry instant rather than store it and hope.
  *
  * Nothing covered this function, which is exactly how the exponential backoff came to be silently discarded: the
- * caller re-read `resumeAt` with a primary-key lookup, MikroORM served it from the identity map — which
- * `nativeUpdate` never touches — and the stale instant produced a delay of zero. The retry was then enqueued
- * immediately, refused by `claimRun`, and the only thing that ever retried a run was the sweep.
+ * caller re-read `resumeAt` with a primary-key lookup, MikroORM served it from the identity map — which a write
+ * that skipped the identity map never updates — and the stale instant produced a delay of zero. The retry was then
+ * enqueued immediately, refused by `claimRun`, and the only thing that ever retried a run was the sweep.
  */
 const scope = { tenantId: 't1', organizationId: 'o1' }
 const now = new Date('2026-09-29T12:00:00.000Z')
 
-function fakeEm() {
+function fakeEm(claimToken = 'token') {
+  const run: Record<string, unknown> = {
+    id: 'run-1',
+    tenantId: 't1',
+    organizationId: 'o1',
+    claimToken,
+    status: 'claimed',
+  }
   const updates: Array<{ where: Record<string, unknown>; data: Record<string, unknown> }> = []
   const em = {
-    nativeUpdate: async (_entity: unknown, where: Record<string, unknown>, data: Record<string, unknown>) => {
-      updates.push({ where, data })
-      return 1
+    findOne: async (_entity: unknown, where: Record<string, unknown>) => {
+      if (where.id !== run.id) return null
+      if (where.claimToken && where.claimToken !== run.claimToken) return null
+      return run
+    },
+    flush: async () => {
+      updates.push({
+        where: { id: run.id, claimToken, tenantId: 't1', organizationId: 'o1' },
+        data: { ...run },
+      })
     },
   }
-  return { em: em as unknown as EntityManager, updates }
+  return { em: em as unknown as EntityManager, updates, run }
 }
 
 const input = (attempts: number) => ({
@@ -38,7 +52,6 @@ describe('failRun', () => {
     const { em } = fakeEm()
     const outcome = await failRun(em, 'run-1', scope, 'token', input(0), now)
     expect(outcome.status).toBe('retrying')
-    // The same instant the write stored: one source, no second read that could be served stale.
     expect(outcome.resumeAt?.toISOString()).toBe(computeNextRetryAt(1, now).toISOString())
   })
 
@@ -63,7 +76,7 @@ describe('failRun', () => {
   })
 
   test('the write is fenced by the claim token, so a lost lease cannot overwrite', async () => {
-    const { em, updates } = fakeEm()
+    const { em, updates } = fakeEm('token-abc')
     await failRun(em, 'run-1', scope, 'token-abc', input(0), now)
     expect(updates[0].where).toMatchObject({ id: 'run-1', claimToken: 'token-abc', ...scope })
   })

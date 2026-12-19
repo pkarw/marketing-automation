@@ -16,6 +16,7 @@ import { loadTierThresholds } from '../../../../lib/tiers.js'
 import { buildCampaignCommandContext } from '../../../../lib/command-context.js'
 import type { AutomationContext } from '../../../../lib/engine/types.js'
 import { mayReadSubjectPii, readPathUuid } from '../../../shared.js'
+import { findOneWithDecryption } from '@open-mercato/shared/lib/encryption/find'
 
 /**
  * What one named customer would receive from this campaign, and when.
@@ -74,7 +75,7 @@ export async function POST(req: Request) {
   const scope = { tenantId: auth.tenantId, organizationId }
   const now = new Date()
 
-  const campaign = await em.findOne(MarketingCampaign, { id: campaignId, ...scope, deletedAt: null })
+  const campaign = await findOneWithDecryption(em, MarketingCampaign, { id: campaignId, ...scope, deletedAt: null }, undefined, scope)
   if (!campaign) return NextResponse.json({ error: 'Not found' }, { status: 404 })
 
   const definition = readDefinition(campaign)

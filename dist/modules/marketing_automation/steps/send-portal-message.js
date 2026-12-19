@@ -4,6 +4,7 @@ import { readCapabilities } from "../lib/capabilities.js";
 import { interpolate } from "../lib/interpolate.js";
 import { PRIORITY_RANK, SEND_PORTAL_MESSAGE_DEFAULTS } from "../lib/engine/portal-message.js";
 import { CUSTOMER_USERS } from "../lib/external/tables.js";
+import { findOneWithDecryption } from "@open-mercato/shared/lib/encryption/find";
 export const sendPortalMessageParamsSchema = z.object({
     placement: z.enum(['home', 'dashboard', 'both']).optional(),
     variant: z.enum(['banner', 'card', 'info']).optional(),
@@ -44,10 +45,10 @@ export const sendPortalMessageStep = {
         if (!(await hasPortalAccount(deps, ctx.subjectEntityId))) {
             return { status: 'skipped', detail: 'skipped: no_portal_account' };
         }
-        const preference = await deps.em.findOne(MarketingContactPreference, {
+        const preference = await findOneWithDecryption(deps.em, MarketingContactPreference, {
             ...deps.scope,
             subjectEntityId: ctx.subjectEntityId,
-        });
+        }, undefined, deps.scope);
         const service = params.isServiceNotice === true || params.variant === 'info';
         if (!service) {
             if (preference?.consentPortal === 'unsubscribed') {
