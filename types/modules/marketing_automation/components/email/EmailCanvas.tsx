@@ -109,7 +109,7 @@ function BlockCard({ brandKit, block, stockMode, persona, showHidden, erpPreview
     const raw = 'text' in block ? block.text : 'title' in block ? block.title : 'label' in block ? block.label : '';
     const label = substitutePreviewSamples(raw);
     const primary = brandKit?.colors.primary ?? '#111827';
-    const decision = block.type === 'product_card' && block.productId && block.stockGuardrail?.enabled !== false
+    const decision = block.type === 'product_card' && 'productId' in block && block.productId && block.stockGuardrail?.enabled !== false
         ? previewStockGuardrail(block, stockMode)
         : { action: 'keep' as const, badge: null };
     if (block.type === 'product_card' && decision.action === 'hide')
@@ -128,7 +128,8 @@ function BlockCard({ brandKit, block, stockMode, persona, showHidden, erpPreview
         {block.type === 'heading' ? <div className="text-xl font-semibold text-foreground">{label || t('marketing_automation.studio.emptyBlock', 'Empty')}</div> : null}
         {block.type === 'text' ? <div className="text-sm text-foreground">{label || t('marketing_automation.studio.emptyBlock', 'Empty')}</div> : null}
         {block.type === 'button' ? <span className="inline-block rounded-md px-3 py-2 text-sm text-white" style={{ background: primary }}>{label || t('marketing_automation.studio.emptyBlock', 'Empty')}</span> : null}
-        {block.type === 'image' ? (block.src ? <img src={block.src} alt={block.alt} className="max-h-32"/> : <div className="text-sm text-muted-foreground">{t('marketing_automation.studio.dropImage', 'Drop an image, or choose a file')}</div>) : null}
+        {block.type === 'image' && 'src' in block ? (block.src ? <img src={block.src} alt={block.alt} className="max-h-32"/> : <div className="text-sm text-muted-foreground">{t('marketing_automation.studio.dropImage', 'Drop an image, or choose a file')}</div>) : null}
+        {String(block.type).startsWith('custom:') ? <div className="text-sm text-muted-foreground">{t('marketing_automation.v10.missingBlock', 'Missing extension block')} · {block.type}</div> : null}
         {block.type === 'product_card' ? (<div>
             {decision.action === 'skip_email' ? (<Alert status="warning"><AlertDescription>{t('marketing_automation.stockGuardrail.skippedPreview', 'This email would be skipped because the product is out of stock.')}</AlertDescription></Alert>) : null}
             {decision.action === 'substitute' ? (<p className="mb-2 text-xs text-muted-foreground">{t('marketing_automation.stockGuardrail.substitutedPreview', 'Out of stock — a substitute product would be shown.')}</p>) : null}

@@ -205,7 +205,25 @@ export function fieldsForAudience(fields: AudienceField[] = AUDIENCE_FIELDS): Au
 export const CONSENT_EMAIL_STATES = ['subscribed', 'unsubscribed', 'unrecorded'] as const
 
 export function findAudienceField(path: string): AudienceField | undefined {
-  return AUDIENCE_FIELDS.find((field) => field.path === path)
+  const extra = listRegisteredSegmentFieldsSafe()
+  return [...AUDIENCE_FIELDS, ...extra].find((field) => field.path === path)
+}
+
+function listRegisteredSegmentFieldsSafe(): AudienceField[] {
+  try {
+    const registry = globalThis as typeof globalThis & {
+      [key: symbol]: { segments?: Map<string, { fields: AudienceField[] }> } | undefined
+    }
+    const state = registry[Symbol.for('@piotrkarwatka/marketing-automation/sdk/registry')]
+    if (!state?.segments) return []
+    return [...state.segments.values()].flatMap((source) => source.fields)
+  } catch {
+    return []
+  }
+}
+
+export function allAudienceFields(): AudienceField[] {
+  return [...AUDIENCE_FIELDS, ...listRegisteredSegmentFieldsSafe()]
 }
 
 /**

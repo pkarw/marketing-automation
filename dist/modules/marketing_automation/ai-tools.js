@@ -15,6 +15,7 @@ import { marketingCommerceAiTools } from "./ai-tools/commerce-pack.js";
 import { marketingEnterpriseAiTools } from "./ai-tools/enterprise-pack.js";
 import { marketingStrategistAiTools } from "./ai-tools/strategist-pack.js";
 import { marketingV090AiTools } from "./ai-tools/v090-pack.js";
+import { marketingV100AiTools } from "./ai-tools/v100-pack.js";
 export const aiTools = [
     ...marketingAuthoringAiTools,
     ...marketingGrowthAiTools,
@@ -23,5 +24,6 @@ export const aiTools = [
     ...marketingEnterpriseAiTools,
     ...marketingStrategistAiTools,
     ...marketingV090AiTools,
+    ...marketingV100AiTools,
 ];
 export default aiTools;

@@ -25,6 +25,18 @@
       "types": "./types/index.ts",
       "default": "./dist/index.js"
     },
+    "./sdk": {
+      "types": "./types/sdk.ts",
+      "default": "./dist/sdk.js"
+    },
+    "./sdk/server": {
+      "types": "./types/sdk/server.ts",
+      "default": "./dist/sdk/server.js"
+    },
+    "./sdk/client": {
+      "types": "./types/sdk/client.ts",
+      "default": "./dist/sdk/client.js"
+    },
     "./package.json": "./package.json",
     "./*.json": "./dist/*.json",
     "./*.ts": {

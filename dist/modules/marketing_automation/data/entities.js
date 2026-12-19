@@ -7,7 +7,7 @@ var __decorate = (this && this.__decorate) || function (decorators, target, key,
 var __metadata = (this && this.__metadata) || function (k, v) {
     if (typeof Reflect === "object" && typeof Reflect.metadata === "function") return Reflect.metadata(k, v);
 };
-var _a, _b, _c, _d, _e, _f, _g, _h, _j, _k, _l, _m, _o, _p, _q, _r, _s, _t, _u, _v, _w, _x, _y, _z, _0, _1, _2, _3, _4, _5, _6, _7, _8, _9, _10, _11, _12, _13, _14, _15, _16, _17, _18, _19, _20, _21, _22, _23, _24, _25, _26, _27, _28, _29, _30, _31, _32, _33, _34, _35, _36, _37, _38, _39, _40, _41, _42, _43, _44, _45, _46, _47, _48, _49, _50, _51, _52, _53, _54, _55, _56, _57, _58, _59, _60, _61, _62, _63, _64, _65, _66, _67, _68, _69, _70, _71, _72, _73, _74, _75, _76, _77, _78, _79, _80, _81, _82, _83, _84, _85, _86, _87, _88, _89, _90, _91, _92, _93, _94, _95, _96, _97, _98, _99, _100, _101, _102, _103, _104, _105, _106, _107, _108, _109, _110, _111, _112, _113, _114, _115, _116, _117, _118, _119, _120, _121, _122, _123, _124, _125, _126, _127, _128, _129, _130, _131, _132, _133, _134, _135, _136, _137, _138, _139, _140, _141, _142, _143, _144, _145, _146, _147, _148, _149, _150, _151, _152, _153, _154, _155, _156, _157, _158, _159, _160, _161, _162, _163, _164, _165, _166, _167, _168, _169, _170, _171, _172, _173, _174, _175, _176, _177, _178, _179, _180, _181, _182, _183, _184, _185, _186, _187, _188, _189;
+var _a, _b, _c, _d, _e, _f, _g, _h, _j, _k, _l, _m, _o, _p, _q, _r, _s, _t, _u, _v, _w, _x, _y, _z, _0, _1, _2, _3, _4, _5, _6, _7, _8, _9, _10, _11, _12, _13, _14, _15, _16, _17, _18, _19, _20, _21, _22, _23, _24, _25, _26, _27, _28, _29, _30, _31, _32, _33, _34, _35, _36, _37, _38, _39, _40, _41, _42, _43, _44, _45, _46, _47, _48, _49, _50, _51, _52, _53, _54, _55, _56, _57, _58, _59, _60, _61, _62, _63, _64, _65, _66, _67, _68, _69, _70, _71, _72, _73, _74, _75, _76, _77, _78, _79, _80, _81, _82, _83, _84, _85, _86, _87, _88, _89, _90, _91, _92, _93, _94, _95, _96, _97, _98, _99, _100, _101, _102, _103, _104, _105, _106, _107, _108, _109, _110, _111, _112, _113, _114, _115, _116, _117, _118, _119, _120, _121, _122, _123, _124, _125, _126, _127, _128, _129, _130, _131, _132, _133, _134, _135, _136, _137, _138, _139, _140, _141, _142, _143, _144, _145, _146, _147, _148, _149, _150, _151, _152, _153, _154, _155, _156, _157, _158, _159, _160, _161, _162, _163, _164, _165, _166, _167, _168, _169, _170, _171, _172, _173, _174, _175, _176, _177, _178, _179, _180, _181, _182, _183, _184, _185, _186, _187, _188, _189, _190, _191, _192, _193, _194, _195, _196, _197, _198, _199, _200, _201, _202, _203, _204, _205, _206, _207;
 import { OptionalProps } from "@mikro-orm/core";
 import { Entity, Index, PrimaryKey, Property, Unique } from "@mikro-orm/decorators/legacy";
 /**
@@ -4485,3 +4485,403 @@ MarketingAdSyncRun = __decorate([
     Index({ name: 'marketing_ad_sync_runs_rule_idx', properties: ['tenantId', 'organizationId', 'ruleId', 'createdAt'] })
 ], MarketingAdSyncRun);
 export { MarketingAdSyncRun };
+let MarketingChannelProviderConfig = class MarketingChannelProviderConfig {
+    constructor() {
+        this.status = 'disconnected';
+        this.isDefault = false;
+    }
+};
+__decorate([
+    PrimaryKey({ type: 'uuid', defaultRaw: 'gen_random_uuid()' }),
+    __metadata("design:type", String)
+], MarketingChannelProviderConfig.prototype, "id", void 0);
+__decorate([
+    Property({ name: 'tenant_id', type: 'uuid' }),
+    __metadata("design:type", String)
+], MarketingChannelProviderConfig.prototype, "tenantId", void 0);
+__decorate([
+    Property({ name: 'organization_id', type: 'uuid' }),
+    __metadata("design:type", String)
+], MarketingChannelProviderConfig.prototype, "organizationId", void 0);
+__decorate([
+    Property({ name: 'sales_channel_id', type: 'uuid', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingChannelProviderConfig.prototype, "salesChannelId", void 0);
+__decorate([
+    Property({ name: 'channel_type', type: 'text' }),
+    __metadata("design:type", String)
+], MarketingChannelProviderConfig.prototype, "channelType", void 0);
+__decorate([
+    Property({ name: 'provider_key', type: 'text' }),
+    __metadata("design:type", String)
+], MarketingChannelProviderConfig.prototype, "providerKey", void 0);
+__decorate([
+    Property({ type: 'text', default: 'disconnected' }),
+    __metadata("design:type", String)
+], MarketingChannelProviderConfig.prototype, "status", void 0);
+__decorate([
+    Property({ name: 'is_default', type: 'boolean', default: false }),
+    __metadata("design:type", Boolean)
+], MarketingChannelProviderConfig.prototype, "isDefault", void 0);
+__decorate([
+    Property({ name: 'sender_config_json', type: 'jsonb', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingChannelProviderConfig.prototype, "senderConfigJson", void 0);
+__decorate([
+    Property({ name: 'dns_last_checked_at', type: Date, nullable: true }),
+    __metadata("design:type", Object)
+], MarketingChannelProviderConfig.prototype, "dnsLastCheckedAt", void 0);
+__decorate([
+    Property({ name: 'dns_status_json', type: 'jsonb', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingChannelProviderConfig.prototype, "dnsStatusJson", void 0);
+__decorate([
+    Property({ name: 'credential_ref_id', type: 'text', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingChannelProviderConfig.prototype, "credentialRefId", void 0);
+__decorate([
+    Property({ name: 'api_key', type: 'text', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingChannelProviderConfig.prototype, "apiKey", void 0);
+__decorate([
+    Property({ name: 'webhook_secret', type: 'text', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingChannelProviderConfig.prototype, "webhookSecret", void 0);
+__decorate([
+    Property({ name: 'smtp_password', type: 'text', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingChannelProviderConfig.prototype, "smtpPassword", void 0);
+__decorate([
+    Property({ name: 'key_mask', type: 'text', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingChannelProviderConfig.prototype, "keyMask", void 0);
+__decorate([
+    Property({ name: 'last_error', type: 'text', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingChannelProviderConfig.prototype, "lastError", void 0);
+__decorate([
+    Property({ name: 'last_health_at', type: Date, nullable: true }),
+    __metadata("design:type", Object)
+], MarketingChannelProviderConfig.prototype, "lastHealthAt", void 0);
+__decorate([
+    Property({ name: 'adapter_source', type: 'text', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingChannelProviderConfig.prototype, "adapterSource", void 0);
+__decorate([
+    Property({ name: 'created_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() }),
+    __metadata("design:type", typeof (_194 = typeof Date !== "undefined" && Date) === "function" ? _194 : Object)
+], MarketingChannelProviderConfig.prototype, "createdAt", void 0);
+__decorate([
+    Property({ name: 'updated_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date(), onUpdate: () => new Date() }),
+    __metadata("design:type", typeof (_195 = typeof Date !== "undefined" && Date) === "function" ? _195 : Object)
+], MarketingChannelProviderConfig.prototype, "updatedAt", void 0);
+MarketingChannelProviderConfig = __decorate([
+    Entity({ tableName: 'marketing_channel_provider_configs' }),
+    Index({ name: 'marketing_channel_provider_configs_scope_idx', properties: ['tenantId', 'organizationId', 'channelType'] })
+], MarketingChannelProviderConfig);
+export { MarketingChannelProviderConfig };
+let MarketingEcosystemConnectorConfig = class MarketingEcosystemConnectorConfig {
+    constructor() {
+        this.status = 'disconnected';
+        this.paused = false;
+    }
+};
+__decorate([
+    PrimaryKey({ type: 'uuid', defaultRaw: 'gen_random_uuid()' }),
+    __metadata("design:type", String)
+], MarketingEcosystemConnectorConfig.prototype, "id", void 0);
+__decorate([
+    Property({ name: 'tenant_id', type: 'uuid' }),
+    __metadata("design:type", String)
+], MarketingEcosystemConnectorConfig.prototype, "tenantId", void 0);
+__decorate([
+    Property({ name: 'organization_id', type: 'uuid' }),
+    __metadata("design:type", String)
+], MarketingEcosystemConnectorConfig.prototype, "organizationId", void 0);
+__decorate([
+    Property({ name: 'sales_channel_id', type: 'uuid', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingEcosystemConnectorConfig.prototype, "salesChannelId", void 0);
+__decorate([
+    Property({ name: 'connector_type', type: 'text' }),
+    __metadata("design:type", String)
+], MarketingEcosystemConnectorConfig.prototype, "connectorType", void 0);
+__decorate([
+    Property({ type: 'text', default: 'disconnected' }),
+    __metadata("design:type", String)
+], MarketingEcosystemConnectorConfig.prototype, "status", void 0);
+__decorate([
+    Property({ type: 'boolean', default: false }),
+    __metadata("design:type", Boolean)
+], MarketingEcosystemConnectorConfig.prototype, "paused", void 0);
+__decorate([
+    Property({ name: 'credential_ref_id', type: 'text', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingEcosystemConnectorConfig.prototype, "credentialRefId", void 0);
+__decorate([
+    Property({ name: 'channel_meta_json', type: 'jsonb', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingEcosystemConnectorConfig.prototype, "channelMetaJson", void 0);
+__decorate([
+    Property({ name: 'inbound_token_hash', type: 'text', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingEcosystemConnectorConfig.prototype, "inboundTokenHash", void 0);
+__decorate([
+    Property({ name: 'webhook_url', type: 'text', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingEcosystemConnectorConfig.prototype, "webhookUrl", void 0);
+__decorate([
+    Property({ name: 'bot_token', type: 'text', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingEcosystemConnectorConfig.prototype, "botToken", void 0);
+__decorate([
+    Property({ name: 'hmac_secret', type: 'text', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingEcosystemConnectorConfig.prototype, "hmacSecret", void 0);
+__decorate([
+    Property({ name: 'inbound_token', type: 'text', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingEcosystemConnectorConfig.prototype, "inboundToken", void 0);
+__decorate([
+    Property({ name: 'secret_mask', type: 'text', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingEcosystemConnectorConfig.prototype, "secretMask", void 0);
+__decorate([
+    Property({ name: 'last_error', type: 'text', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingEcosystemConnectorConfig.prototype, "lastError", void 0);
+__decorate([
+    Property({ name: 'created_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() }),
+    __metadata("design:type", typeof (_197 = typeof Date !== "undefined" && Date) === "function" ? _197 : Object)
+], MarketingEcosystemConnectorConfig.prototype, "createdAt", void 0);
+__decorate([
+    Property({ name: 'updated_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date(), onUpdate: () => new Date() }),
+    __metadata("design:type", typeof (_198 = typeof Date !== "undefined" && Date) === "function" ? _198 : Object)
+], MarketingEcosystemConnectorConfig.prototype, "updatedAt", void 0);
+MarketingEcosystemConnectorConfig = __decorate([
+    Entity({ tableName: 'marketing_ecosystem_connector_configs' }),
+    Index({ name: 'marketing_ecosystem_connector_configs_scope_idx', properties: ['tenantId', 'organizationId', 'connectorType'] })
+], MarketingEcosystemConnectorConfig);
+export { MarketingEcosystemConnectorConfig };
+let MarketingAnalyticsUtmConfig = class MarketingAnalyticsUtmConfig {
+    constructor() {
+        this.utmEnabled = false;
+        this.preserveManualUtm = true;
+        this.ga4Enabled = false;
+        this.posthogEnabled = false;
+        this.posthogRegion = 'eu';
+        this.ga4Sent24h = 0;
+        this.posthogSent24h = 0;
+        this.ga4Errors24h = 0;
+        this.posthogErrors24h = 0;
+    }
+};
+__decorate([
+    PrimaryKey({ type: 'uuid', defaultRaw: 'gen_random_uuid()' }),
+    __metadata("design:type", String)
+], MarketingAnalyticsUtmConfig.prototype, "id", void 0);
+__decorate([
+    Property({ name: 'tenant_id', type: 'uuid' }),
+    __metadata("design:type", String)
+], MarketingAnalyticsUtmConfig.prototype, "tenantId", void 0);
+__decorate([
+    Property({ name: 'organization_id', type: 'uuid' }),
+    __metadata("design:type", String)
+], MarketingAnalyticsUtmConfig.prototype, "organizationId", void 0);
+__decorate([
+    Property({ name: 'sales_channel_id', type: 'uuid', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingAnalyticsUtmConfig.prototype, "salesChannelId", void 0);
+__decorate([
+    Property({ name: 'utm_enabled', type: 'boolean', default: false }),
+    __metadata("design:type", Boolean)
+], MarketingAnalyticsUtmConfig.prototype, "utmEnabled", void 0);
+__decorate([
+    Property({ name: 'utm_channels_json', type: 'jsonb', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingAnalyticsUtmConfig.prototype, "utmChannelsJson", void 0);
+__decorate([
+    Property({ name: 'utm_template_json', type: 'jsonb', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingAnalyticsUtmConfig.prototype, "utmTemplateJson", void 0);
+__decorate([
+    Property({ name: 'preserve_manual_utm', type: 'boolean', default: true }),
+    __metadata("design:type", Boolean)
+], MarketingAnalyticsUtmConfig.prototype, "preserveManualUtm", void 0);
+__decorate([
+    Property({ name: 'ga4_enabled', type: 'boolean', default: false }),
+    __metadata("design:type", Boolean)
+], MarketingAnalyticsUtmConfig.prototype, "ga4Enabled", void 0);
+__decorate([
+    Property({ name: 'posthog_enabled', type: 'boolean', default: false }),
+    __metadata("design:type", Boolean)
+], MarketingAnalyticsUtmConfig.prototype, "posthogEnabled", void 0);
+__decorate([
+    Property({ name: 'events_json', type: 'jsonb', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingAnalyticsUtmConfig.prototype, "eventsJson", void 0);
+__decorate([
+    Property({ name: 'credential_ref_ids_json', type: 'jsonb', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingAnalyticsUtmConfig.prototype, "credentialRefIdsJson", void 0);
+__decorate([
+    Property({ name: 'ga4_measurement_id', type: 'text', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingAnalyticsUtmConfig.prototype, "ga4MeasurementId", void 0);
+__decorate([
+    Property({ name: 'ga4_api_secret', type: 'text', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingAnalyticsUtmConfig.prototype, "ga4ApiSecret", void 0);
+__decorate([
+    Property({ name: 'posthog_api_key', type: 'text', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingAnalyticsUtmConfig.prototype, "posthogApiKey", void 0);
+__decorate([
+    Property({ name: 'posthog_region', type: 'text', default: 'eu' }),
+    __metadata("design:type", String)
+], MarketingAnalyticsUtmConfig.prototype, "posthogRegion", void 0);
+__decorate([
+    Property({ name: 'posthog_host', type: 'text', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingAnalyticsUtmConfig.prototype, "posthogHost", void 0);
+__decorate([
+    Property({ name: 'ga4_secret_mask', type: 'text', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingAnalyticsUtmConfig.prototype, "ga4SecretMask", void 0);
+__decorate([
+    Property({ name: 'posthog_key_mask', type: 'text', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingAnalyticsUtmConfig.prototype, "posthogKeyMask", void 0);
+__decorate([
+    Property({ name: 'ga4_sent_24h', type: 'int', default: 0 }),
+    __metadata("design:type", Number)
+], MarketingAnalyticsUtmConfig.prototype, "ga4Sent24h", void 0);
+__decorate([
+    Property({ name: 'posthog_sent_24h', type: 'int', default: 0 }),
+    __metadata("design:type", Number)
+], MarketingAnalyticsUtmConfig.prototype, "posthogSent24h", void 0);
+__decorate([
+    Property({ name: 'ga4_errors_24h', type: 'int', default: 0 }),
+    __metadata("design:type", Number)
+], MarketingAnalyticsUtmConfig.prototype, "ga4Errors24h", void 0);
+__decorate([
+    Property({ name: 'posthog_errors_24h', type: 'int', default: 0 }),
+    __metadata("design:type", Number)
+], MarketingAnalyticsUtmConfig.prototype, "posthogErrors24h", void 0);
+__decorate([
+    Property({ name: 'created_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() }),
+    __metadata("design:type", typeof (_203 = typeof Date !== "undefined" && Date) === "function" ? _203 : Object)
+], MarketingAnalyticsUtmConfig.prototype, "createdAt", void 0);
+__decorate([
+    Property({ name: 'updated_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date(), onUpdate: () => new Date() }),
+    __metadata("design:type", typeof (_204 = typeof Date !== "undefined" && Date) === "function" ? _204 : Object)
+], MarketingAnalyticsUtmConfig.prototype, "updatedAt", void 0);
+MarketingAnalyticsUtmConfig = __decorate([
+    Entity({ tableName: 'marketing_analytics_utm_configs' }),
+    Index({ name: 'marketing_analytics_utm_configs_scope_idx', properties: ['tenantId', 'organizationId'] })
+], MarketingAnalyticsUtmConfig);
+export { MarketingAnalyticsUtmConfig };
+let MarketingEcosystemDelivery = class MarketingEcosystemDelivery {
+    constructor() {
+        this.attempts = 1;
+    }
+};
+__decorate([
+    PrimaryKey({ type: 'uuid', defaultRaw: 'gen_random_uuid()' }),
+    __metadata("design:type", String)
+], MarketingEcosystemDelivery.prototype, "id", void 0);
+__decorate([
+    Property({ name: 'tenant_id', type: 'uuid' }),
+    __metadata("design:type", String)
+], MarketingEcosystemDelivery.prototype, "tenantId", void 0);
+__decorate([
+    Property({ name: 'organization_id', type: 'uuid' }),
+    __metadata("design:type", String)
+], MarketingEcosystemDelivery.prototype, "organizationId", void 0);
+__decorate([
+    Property({ name: 'connector_id', type: 'uuid' }),
+    __metadata("design:type", String)
+], MarketingEcosystemDelivery.prototype, "connectorId", void 0);
+__decorate([
+    Property({ name: 'event_key', type: 'text' }),
+    __metadata("design:type", String)
+], MarketingEcosystemDelivery.prototype, "eventKey", void 0);
+__decorate([
+    Property({ name: 'event_label', type: 'text', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingEcosystemDelivery.prototype, "eventLabel", void 0);
+__decorate([
+    Property({ name: 'target_host', type: 'text', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingEcosystemDelivery.prototype, "targetHost", void 0);
+__decorate([
+    Property({ name: 'http_status', type: 'int', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingEcosystemDelivery.prototype, "httpStatus", void 0);
+__decorate([
+    Property({ name: 'duration_ms', type: 'int', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingEcosystemDelivery.prototype, "durationMs", void 0);
+__decorate([
+    Property({ type: 'int', default: 1 }),
+    __metadata("design:type", Number)
+], MarketingEcosystemDelivery.prototype, "attempts", void 0);
+__decorate([
+    Property({ name: 'signature_preview', type: 'text', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingEcosystemDelivery.prototype, "signaturePreview", void 0);
+__decorate([
+    Property({ name: 'response_body', type: 'text', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingEcosystemDelivery.prototype, "responseBody", void 0);
+__decorate([
+    Property({ type: 'text', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingEcosystemDelivery.prototype, "error", void 0);
+__decorate([
+    Property({ name: 'created_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() }),
+    __metadata("design:type", typeof (_205 = typeof Date !== "undefined" && Date) === "function" ? _205 : Object)
+], MarketingEcosystemDelivery.prototype, "createdAt", void 0);
+MarketingEcosystemDelivery = __decorate([
+    Entity({ tableName: 'marketing_ecosystem_deliveries' }),
+    Index({ name: 'marketing_ecosystem_deliveries_scope_idx', properties: ['tenantId', 'organizationId', 'createdAt'] })
+], MarketingEcosystemDelivery);
+export { MarketingEcosystemDelivery };
+let MarketingSdkExtensionOverride = class MarketingSdkExtensionOverride {
+    constructor() {
+        this.enabled = true;
+    }
+};
+__decorate([
+    PrimaryKey({ type: 'uuid', defaultRaw: 'gen_random_uuid()' }),
+    __metadata("design:type", String)
+], MarketingSdkExtensionOverride.prototype, "id", void 0);
+__decorate([
+    Property({ name: 'tenant_id', type: 'uuid' }),
+    __metadata("design:type", String)
+], MarketingSdkExtensionOverride.prototype, "tenantId", void 0);
+__decorate([
+    Property({ name: 'organization_id', type: 'uuid' }),
+    __metadata("design:type", String)
+], MarketingSdkExtensionOverride.prototype, "organizationId", void 0);
+__decorate([
+    Property({ name: 'extension_id', type: 'text' }),
+    __metadata("design:type", String)
+], MarketingSdkExtensionOverride.prototype, "extensionId", void 0);
+__decorate([
+    Property({ type: 'boolean', default: true }),
+    __metadata("design:type", Boolean)
+], MarketingSdkExtensionOverride.prototype, "enabled", void 0);
+__decorate([
+    Property({ name: 'created_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() }),
+    __metadata("design:type", typeof (_206 = typeof Date !== "undefined" && Date) === "function" ? _206 : Object)
+], MarketingSdkExtensionOverride.prototype, "createdAt", void 0);
+__decorate([
+    Property({ name: 'updated_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date(), onUpdate: () => new Date() }),
+    __metadata("design:type", typeof (_207 = typeof Date !== "undefined" && Date) === "function" ? _207 : Object)
+], MarketingSdkExtensionOverride.prototype, "updatedAt", void 0);
+MarketingSdkExtensionOverride = __decorate([
+    Entity({ tableName: 'marketing_sdk_extension_overrides' }),
+    Unique({ name: 'marketing_sdk_extension_overrides_key_uq', properties: ['tenantId', 'organizationId', 'extensionId'] })
+], MarketingSdkExtensionOverride);
+export { MarketingSdkExtensionOverride };

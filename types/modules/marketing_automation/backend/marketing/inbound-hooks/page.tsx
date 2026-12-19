@@ -269,6 +269,9 @@ export default function InboundHooksPage() {
     return (<Page>
       <PageBody>
         <MarketingSubNav items={ACQUISITION_TABS}/>
+        <p className="mb-3 text-sm">
+          <a className="text-primary underline" href="/backend/marketing/channels">{t('marketing_automation.v10.inboundShortcut', 'Open the n8n, Make and Zapier generator')}</a>
+        </p>
         {ConfirmDialogElement}
         {/*
           * The retry matters here: the create form below is useless without the campaign list, which came
