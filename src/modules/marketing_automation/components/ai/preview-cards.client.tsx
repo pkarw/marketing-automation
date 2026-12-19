@@ -45,6 +45,12 @@ export function CampaignPreviewCard({ payload }: AiUiPartProps) {
     <CardShell title={data.name ?? t('marketing_automation.aiCards.campaign', 'Campaign draft')} badge={t('marketing_automation.aiCards.draft', 'Draft — a person must enable')} href={data.reviewUrl ?? '/backend/marketing/campaigns'} cta={t('marketing_automation.aiCards.openStudio', 'Open in Studio')}>
       <p className="text-muted-foreground">{data.triggerLabel} · {t('marketing_automation.aiCards.audience', 'Audience')}: {data.estimatedAudience ?? 0}</p>
       <ol className="mt-2 list-decimal pl-4">{(data.stepsPreview ?? []).map((step) => <li key={step.index}>{step.label}</li>)}</ol>
+      <div className="mt-2 flex flex-wrap gap-1 text-xs">
+        <StatusBadge variant="neutral">{t('marketing_automation.aiCards.coupon', '1:1 coupon')}</StatusBadge>
+        <StatusBadge variant="neutral">{t('marketing_automation.aiCards.portal', 'Portal banner')}</StatusBadge>
+        <StatusBadge variant="neutral">{t('marketing_automation.aiCards.staffPush', 'Staff push')}</StatusBadge>
+        <StatusBadge variant="warning">{t('marketing_automation.aiCards.serviceGuard', 'Service Guard on')}</StatusBadge>
+      </div>
       <HitlDiff diff={data.diff} />
     </CardShell>
   )

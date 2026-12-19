@@ -83,7 +83,7 @@ const describeBuildingBlocksTool: MarketingAiToolDefinition<z.infer<typeof noInp
             reentryPolicy: ['once', 'after_cooldown', 'always'],
             emailDocument: {
                 version: 1,
-                blocks: ['heading', 'text', 'image', 'button', 'product_card', 'divider', 'social', 'footer'],
+                blocks: ['heading', 'text', 'image', 'button', 'product_card', 'coupon_code', 'cart_summary', 'divider', 'social', 'footer'],
                 layouts: ['100', '50-50', '33-67', '67-33', '33-33-33'],
             },
             brandKit: 'GET/PUT /api/marketing_automation/brand-kit',

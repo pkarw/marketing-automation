@@ -15,6 +15,9 @@ import { COPY_PLACEHOLDERS } from "../../lib/interpolate.js";
 import { uploadAttachment } from "./upload-attachment.js";
 import { ColorPickerField } from "./ColorPickerField.js";
 import { ProductCombobox } from "./ProductCombobox.js";
+import { VisibilityPanel } from "./VisibilityPanel.js";
+import { MediaPickerDialog } from "./MediaPickerDialog.js";
+import { CART_SUMMARY_DEFAULTS } from "../../lib/engine/cart-summary.js";
 import { swatchesFromBrand } from "../../lib/email/color.js";
 import { HEADING_FONTS, type BrandKit, type EmailBlock, type EmailStyleOverrides } from "../../lib/email/schema.js";
 export function EmailBlockInspector({ block, brandKit, hasCatalog, hasAttachments, onChange, onRemove, }: {
@@ -41,11 +44,33 @@ export function EmailBlockInspector({ block, brandKit, hasCatalog, hasAttachment
           <Input value={block.href} aria-label={t('marketing_automation.studio.field.url', 'URL')} onChange={(event) => onChange({ href: event.target.value })}/>
         </>) : null}
       {block.type === 'product_card' ? (<ProductFields block={block} hasCatalog={hasCatalog} onChange={onChange}/>) : null}
+      {block.type === 'coupon_code' ? (<>
+          <SegmentedControl value={block.source} onValueChange={(source) => onChange({ source })}>
+            <SegmentedControlItem value="journey_step">{t('marketing_automation.emailStudio.blocks.couponCode.journey', 'Code from journey step')}</SegmentedControlItem>
+            <SegmentedControlItem value="static_code">{t('marketing_automation.emailStudio.blocks.couponCode.static', 'Fixed promotion code')}</SegmentedControlItem>
+          </SegmentedControl>
+          {block.source === 'static_code' ? (<Input value={block.staticCode ?? ''} onChange={(event) => onChange({ staticCode: event.target.value.toUpperCase() })} aria-label={t('marketing_automation.emailStudio.blocks.couponCode.static', 'Fixed promotion code')}/>) : null}
+          <Input value={block.heading} onChange={(event) => onChange({ heading: event.target.value })}/>
+          <SegmentedControl value={block.frame} onValueChange={(frame) => onChange({ frame })}>
+            <SegmentedControlItem value="dashed">{t('marketing_automation.emailStudio.blocks.couponCode.dashed', 'Dashed coupon')}</SegmentedControlItem>
+            <SegmentedControlItem value="card">{t('marketing_automation.emailStudio.blocks.couponCode.card', 'Shadow card')}</SegmentedControlItem>
+            <SegmentedControlItem value="bar">{t('marketing_automation.emailStudio.blocks.couponCode.bar', 'Minimal bar')}</SegmentedControlItem>
+          </SegmentedControl>
+        </>) : null}
+      {block.type === 'cart_summary' ? (<>
+          <SegmentedControl value={block.layout} onValueChange={(layout) => onChange({ layout })}>
+            <SegmentedControlItem value="list">{t('marketing_automation.emailStudio.blocks.cartSummary.list', 'Vertical list')}</SegmentedControlItem>
+            <SegmentedControlItem value="grid">{t('marketing_automation.emailStudio.blocks.cartSummary.grid', 'Compact grid')}</SegmentedControlItem>
+          </SegmentedControl>
+          <CounterInput value={block.maxItems} min={1} max={8} onChange={(maxItems) => onChange({ maxItems })}/>
+          <CheckboxField checked={block.stockGuardrail?.enabled !== false} onCheckedChange={(checked) => onChange({ stockGuardrail: { ...(block.stockGuardrail ?? CART_SUMMARY_DEFAULTS.stockGuardrail), enabled: checked === true } })} label={t('marketing_automation.emailStudio.blocks.cartSummary.wms', 'Protect against warehouse shortages')}/>
+        </>) : null}
       {block.type === 'footer' ? (<>
           <Input value={block.companyLine} aria-label={t('marketing_automation.studio.field.company', 'Company')} onChange={(event) => onChange({ companyLine: event.target.value })}/>
           <Input value={block.unsubscribeLabel} aria-label={t('marketing_automation.studio.field.unsubscribe', 'Unsubscribe label')} onChange={(event) => onChange({ unsubscribeLabel: event.target.value })}/>
         </>) : null}
       <StyleControls style={block.styleOverrides} swatches={brandKit ? swatchesFromBrand(brandKit.colors) : []} onChange={(styleOverrides) => onChange({ styleOverrides })}/>
+      <VisibilityPanel value={block.visibilityRule} onChange={(visibilityRule) => onChange({ visibilityRule })}/>
       {block.type === 'social' ? (<label className="flex items-center gap-2 text-sm text-foreground">
           <input type="checkbox" checked={block.useBrandKitLinks} onChange={(event) => onChange({ useBrandKitLinks: event.target.checked })}/>
           {t('marketing_automation.studio.field.useBrandSocials', 'Use brand kit social links')}
@@ -95,6 +120,7 @@ function ImageFields({ block, hasAttachments, onChange, }: {
     const t = useT();
     const [hint, setHint] = React.useState(false);
     const [busy, setBusy] = React.useState(false);
+    const [picker, setPicker] = React.useState(false);
     const send = (file: File) => {
         setBusy(true);
         void uploadAttachment(file).then((url) => {
@@ -107,6 +133,8 @@ function ImageFields({ block, hasAttachments, onChange, }: {
     };
     return (<>
       {block.src ? <img src={block.src} alt={block.alt} className="max-h-24 rounded-md border border-border"/> : null}
+      <Button type="button" variant="outline" size="sm" onClick={() => setPicker(true)}>{t('marketing_automation.mediaPicker.open', 'Choose from library')}</Button>
+      <MediaPickerDialog open={picker} onOpenChange={setPicker} emailContext onPick={(item) => onChange({ src: item.url, alt: item.alt, attachmentId: item.attachmentId })}/>
       {hasAttachments ? (<ImageUpload src={block.src || null} alt={block.alt} kind="company" minWidth={1} minHeight={1} heading={busy ? t('marketing_automation.studio.uploading', 'Uploading…') : t('marketing_automation.studio.dropImage', 'Drop an image, or choose a file')} onChange={(file) => { if (file)
             send(file);
         else

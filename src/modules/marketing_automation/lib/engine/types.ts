@@ -50,6 +50,9 @@ export type CampaignDefinition = {
     sendHour?: number | null
     pauseOnOpenDeal?: boolean
     openDealHoldDays?: number
+    serviceGuard?: boolean
+    serviceGuardHoldDays?: number
+    serviceGuardBehavior?: 'hold' | 'skip' | 'exit'
   }
   exitCriteria?: {
     pauseOnOpenDeal?: boolean

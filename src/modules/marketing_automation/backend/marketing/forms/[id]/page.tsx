@@ -18,6 +18,7 @@ import { useBrandKit } from '../../../../components/email/useBrandKit'
 import { BrandKitLogo } from '../../../../components/BrandKitLogo'
 import { ACQUISITION_TABS, MarketingSubNav } from '../../../../components/MarketingSubNav'
 import { useMarketingMutation } from '../../../../components/useMarketingMutation'
+import { MediaPickerDialog } from '../../../../components/email/MediaPickerDialog'
 
 type Field = { key: string; type: string; required?: boolean; label?: string }
 type FormRecord = {
@@ -44,6 +45,8 @@ export default function FormStudioPage({ params }: { params: { id: string } }) {
   const [error, setError] = React.useState<string | null>(null)
   const [publishOpen, setPublishOpen] = React.useState(false)
   const mode = typeof form?.confirmationEmailDocument?.mode === 'string' ? String(form.confirmationEmailDocument.mode) : 'hosted'
+  const [picker, setPicker] = React.useState(false)
+  const [heroUrl, setHeroUrl] = React.useState<string | null>(null)
 
   const load = React.useCallback(async () => {
     const result = await apiCall<FormRecord>(`/api/marketing_automation/forms/${params.id}`)
@@ -133,6 +136,9 @@ export default function FormStudioPage({ params }: { params: { id: string } }) {
             </div>
           </div>
           <div className="rounded-lg border p-6" style={{ background: kit.colors.background, color: kit.colors.text, fontFamily: kit.typography.bodyFont }}>
+            <Button type="button" variant="outline" size="sm" className="mb-3" onClick={() => setPicker(true)}>{t('marketing_automation.mediaPicker.open', 'Choose from library')}</Button>
+            <MediaPickerDialog open={picker} onOpenChange={setPicker} onPick={(item) => setHeroUrl(item.url)} />
+            {heroUrl ? <img src={heroUrl} alt="" className="mb-3 max-h-24 rounded-md" /> : null}
             <BrandKitLogo
               logoUrl={kit.logoUrl}
               logoAlt={kit.logoAlt}

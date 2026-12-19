@@ -12,9 +12,22 @@ const marketingTab = {
     icon: 'megaphone',
     priority: 20,
 };
+const portalBanner = {
+    widgetId: 'marketing_automation.injection.portal-banner',
+    kind: 'stack',
+    priority: 10,
+};
+const portalPreferences = {
+    widgetId: 'marketing_automation.injection.portal-preferences',
+    kind: 'stack',
+    priority: 20,
+};
 export const injectionTable = {
     'detail:customers.person:tabs': [marketingTab],
     'detail:customers.company:tabs': [marketingTab],
     'detail:customers.deal:tabs': [marketingTab],
+    'portal:home:before': [portalBanner],
+    'portal:dashboard:before': [portalBanner],
+    'portal:profile:after': [portalPreferences],
 };
 export default injectionTable;

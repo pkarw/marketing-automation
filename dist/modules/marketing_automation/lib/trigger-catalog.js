@@ -1,5 +1,5 @@
 import { SalesOrder, SalesQuote } from "@open-mercato/core/modules/sales/data/entities";
-import { SALES_INVOICES, SALES_ORDERS, SALES_PAYMENTS, } from "./external/tables.js";
+import { CUSTOMER_USERS, SALES_INVOICES, SALES_ORDERS, SALES_PAYMENTS, } from "./external/tables.js";
 import { dealTriggerContext, loadDealSnapshot } from "./crm/deal-read.js";
 function readString(value) {
     return typeof value === 'string' && value.trim().length > 0 ? value.trim() : null;
@@ -168,22 +168,181 @@ const reorderDue = {
         return { subjectEntityId: readString(payload.entityId), trigger: {} };
     },
 };
-/**
- * Abandoned cart, recorded as deliberately unavailable.
- *
- * There is no cart entity in the platform — `sales_*` holds submitted documents and
- * `checkout_*` holds payment links — so the trigger cannot be implemented yet. The entry exists
- * so the palette can show it greyed out with the reason instead of leaving somebody to wonder
- * why the most famous marketing trigger is missing.
- */
+async function hydrateCartSubject(payload, em, scope) {
+    const cartId = readString(payload.cartId) ?? readString(payload.id);
+    const customerUserId = readString(payload.customerUserId);
+    const customerId = readString(payload.customerId);
+    if (customerUserId) {
+        try {
+            const users = await em.execute(`select person_entity_id from ${CUSTOMER_USERS}
+          where id = ? and tenant_id = ? and organization_id = ?`, [customerUserId, scope.tenantId, scope.organizationId]);
+            if (users[0]?.person_entity_id) {
+                return {
+                    subjectEntityId: users[0].person_entity_id,
+                    trigger: {
+                        cartId,
+                        cartTotal: readAmount(payload.grandTotalGrossAmount),
+                        cartItemCount: readAmount(payload.lineCount),
+                        currencyCode: readString(payload.currencyCode),
+                    },
+                };
+            }
+        }
+        catch {
+            // Portal table absent: fall through to the CRM id on the payload.
+        }
+    }
+    return {
+        subjectEntityId: customerId ?? readString(payload.entityId),
+        trigger: {
+            cartId,
+            cartTotal: readAmount(payload.grandTotalGrossAmount),
+            cartItemCount: readAmount(payload.lineCount),
+            currencyCode: readString(payload.currencyCode),
+        },
+    };
+}
 const abandonedCart = {
-    eventId: 'storefront.cart.abandoned',
-    labelKey: 'marketing_automation.trigger.storefront.cart.abandoned.label',
-    available: false,
-    blockedReasonKey: 'marketing_automation.trigger.unavailable.cart',
-    contextKeys: ['trigger.cartId', 'trigger.cartTotal', 'trigger.cartItemCount'],
+    eventId: 'cart.cart.abandoned',
+    labelKey: 'marketing_automation.trigger.cart.cart.abandoned.label',
+    available: true,
+    requiresModule: 'cart',
+    contextKeys: ['trigger.cartId', 'trigger.cartTotal', 'trigger.cartItemCount', 'trigger.currencyCode'],
+    build: hydrateCartSubject,
+};
+const cartConverted = {
+    eventId: 'cart.cart.converted',
+    labelKey: 'marketing_automation.trigger.cart.cart.converted.label',
+    available: true,
+    requiresModule: 'cart',
+    contextKeys: ['trigger.cartId'],
+    build: hydrateCartSubject,
+};
+const cartPriceChanged = {
+    eventId: 'cart.price.changed',
+    labelKey: 'marketing_automation.trigger.cart.price.changed.label',
+    available: true,
+    requiresModule: 'cart',
+    contextKeys: ['trigger.cartId'],
+    build: hydrateCartSubject,
+};
+const cartPromotionInvalid = {
+    eventId: 'cart.promotion.no_longer_valid',
+    labelKey: 'marketing_automation.trigger.cart.promotion.no_longer_valid.label',
+    available: true,
+    requiresModule: 'cart',
+    contextKeys: ['trigger.cartId'],
+    build: hydrateCartSubject,
+};
+const cartApprovalRequested = {
+    eventId: 'cart.approval.requested',
+    labelKey: 'marketing_automation.trigger.cart.approval.requested.label',
+    available: true,
+    requiresModule: 'cart',
+    contextKeys: ['trigger.cartId'],
+    build: hydrateCartSubject,
+};
+const checkoutFailed = {
+    eventId: 'checkout.transaction.failed',
+    labelKey: 'marketing_automation.trigger.checkout.transaction.failed.label',
+    available: true,
+    requiresModule: 'checkout',
+    contextKeys: ['trigger.transactionId'],
     async build(payload) {
-        return { subjectEntityId: readString(payload.entityId), trigger: {} };
+        return {
+            subjectEntityId: readString(payload.customerId) ?? readString(payload.entityId),
+            trigger: { transactionId: readString(payload.id) ?? readString(payload.transactionId) },
+        };
+    },
+};
+const checkoutCompleted = {
+    eventId: 'checkout.transaction.completed',
+    labelKey: 'marketing_automation.trigger.checkout.transaction.completed.label',
+    available: true,
+    requiresModule: 'checkout',
+    contextKeys: ['trigger.transactionId'],
+    async build(payload) {
+        return {
+            subjectEntityId: readString(payload.customerId) ?? readString(payload.entityId),
+            trigger: { transactionId: readString(payload.id) ?? readString(payload.transactionId) },
+        };
+    },
+};
+const promotionCodeUsed = {
+    eventId: 'promotions.code.used',
+    labelKey: 'marketing_automation.trigger.promotions.code.used.label',
+    available: true,
+    requiresModule: 'promotions',
+    contextKeys: ['trigger.code'],
+    async build(payload) {
+        return {
+            subjectEntityId: readString(payload.customerId) ?? readString(payload.entityId),
+            trigger: { code: readString(payload.code) ?? readString(payload.codeString) },
+        };
+    },
+};
+const shipmentDelivered = {
+    eventId: 'shipping_carriers.shipment.delivered',
+    labelKey: 'marketing_automation.trigger.shipping_carriers.shipment.delivered.label',
+    available: true,
+    requiresModule: 'shipping_carriers',
+    contextKeys: ['trigger.shipmentId'],
+    async build(payload) {
+        return {
+            subjectEntityId: readString(payload.customerId) ?? readString(payload.entityId),
+            trigger: { shipmentId: readString(payload.id) ?? readString(payload.shipmentId) },
+        };
+    },
+};
+const quoteExpiringSales = {
+    eventId: 'sales.quote.expiring',
+    labelKey: 'marketing_automation.trigger.sales.quote.expiring.label',
+    available: true,
+    requiresModule: 'sales',
+    contextKeys: ['trigger.quoteId'],
+    async build(payload) {
+        return {
+            subjectEntityId: readString(payload.customerId) ?? readString(payload.entityId),
+            trigger: { quoteId: readString(payload.id) ?? readString(payload.quoteId) },
+        };
+    },
+};
+function simpleSubjectTrigger(eventId, labelKey, requiresModule) {
+    return {
+        eventId,
+        labelKey,
+        available: true,
+        requiresModule,
+        contextKeys: [],
+        async build(payload) {
+            return {
+                subjectEntityId: readString(payload.customerId) ?? readString(payload.personEntityId) ?? readString(payload.entityId),
+                trigger: {},
+            };
+        },
+    };
+}
+const membershipAdded = simpleSubjectTrigger('customer_groups.membership.added', 'marketing_automation.trigger.customer_groups.membership.added.label', 'customer_groups');
+const loginSuccess = simpleSubjectTrigger('customer_accounts.login.success', 'marketing_automation.trigger.customer_accounts.login.success.label', 'portal');
+const userCreated = simpleSubjectTrigger('customer_accounts.user.created', 'marketing_automation.trigger.customer_accounts.user.created.label', 'portal');
+const codeExhausted = simpleSubjectTrigger('promotions.code.exhausted', 'marketing_automation.trigger.promotions.code.exhausted.label', 'promotions');
+const returnCreated = simpleSubjectTrigger('sales.return.created', 'marketing_automation.trigger.sales.return.created.label', 'sales');
+const returnUpdated = simpleSubjectTrigger('sales.return.updated', 'marketing_automation.trigger.sales.return.updated.label', 'sales');
+const shipmentReturned = simpleSubjectTrigger('shipping_carriers.shipment.returned', 'marketing_automation.trigger.shipping_carriers.shipment.returned.label', 'shipping_carriers');
+const claimCreated = simpleSubjectTrigger('warranty_claims.claim.created', 'marketing_automation.trigger.warranty_claims.claim.created.label', 'warranty_claims');
+const claimSubmitted = simpleSubjectTrigger('warranty_claims.claim.submitted', 'marketing_automation.trigger.warranty_claims.claim.submitted.label', 'warranty_claims');
+const claimStatusChanged = simpleSubjectTrigger('warranty_claims.claim.status_changed', 'marketing_automation.trigger.warranty_claims.claim.status_changed.label', 'warranty_claims');
+const creditLimitExceeded = {
+    eventId: 'customer_groups.credit.limit_exceeded',
+    labelKey: 'marketing_automation.trigger.customer_groups.credit.limit_exceeded.label',
+    available: true,
+    requiresModule: 'customer_groups',
+    contextKeys: ['trigger.companyId'],
+    async build(payload) {
+        return {
+            subjectEntityId: readString(payload.customerId) ?? readString(payload.entityId),
+            trigger: { companyId: readString(payload.customerId) },
+        };
     },
 };
 /**
@@ -566,6 +725,26 @@ export const TRIGGER_CATALOG = [
     backInStock,
     rfmSegmentChanged,
     buyingGroupActive,
+    cartConverted,
+    cartPriceChanged,
+    cartPromotionInvalid,
+    cartApprovalRequested,
+    checkoutFailed,
+    checkoutCompleted,
+    promotionCodeUsed,
+    shipmentDelivered,
+    quoteExpiringSales,
+    creditLimitExceeded,
+    membershipAdded,
+    loginSuccess,
+    userCreated,
+    codeExhausted,
+    returnCreated,
+    returnUpdated,
+    shipmentReturned,
+    claimCreated,
+    claimSubmitted,
+    claimStatusChanged,
 ];
 export function findTrigger(eventId) {
     return TRIGGER_CATALOG.find((entry) => entry.eventId === eventId);

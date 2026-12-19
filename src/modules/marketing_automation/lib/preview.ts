@@ -45,7 +45,7 @@ export type PreviewEntry =
       at: string
       /** When the journey would carry on. */
       until: string
-      reason: 'wait' | 'quiet_hours' | 'send_time' | 'paused' | 'event' | 'open_deal'
+      reason: 'wait' | 'quiet_hours' | 'send_time' | 'paused' | 'event' | 'open_deal' | 'service_guard'
     }
 
 export type PreviewResult = {

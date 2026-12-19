@@ -63,6 +63,9 @@ function readSendPolicy(definition, pauseOnOpenDeal = false) {
         sendHour: definition.sendPolicy?.sendHour ?? null,
         pauseOnOpenDeal,
         openDealHoldDays: definition.sendPolicy?.openDealHoldDays,
+        serviceGuard: definition.sendPolicy?.serviceGuard !== false,
+        serviceGuardHoldDays: definition.sendPolicy?.serviceGuardHoldDays ?? 14,
+        serviceGuardBehavior: definition.sendPolicy?.serviceGuardBehavior ?? 'hold',
     };
 }
 async function policyFor(deps, campaign, definition) {
@@ -139,6 +142,13 @@ export function buildEffects(deps, run) {
             if (!subjectEntityId)
                 return false;
             return subjectHasOpenDeal(deps.em, subjectEntityId, deps.scope);
+        },
+        hasOpenServiceCase: async (subjectEntityId) => {
+            if (!subjectEntityId)
+                return false;
+            const { loadOpenServiceCases } = await import("./service-guard-read.js");
+            const cases = await loadOpenServiceCases(deps.em, deps.scope, subjectEntityId);
+            return cases.length > 0;
         },
         resolvePreferredSendHour: async (subjectEntityId) => {
             if (!subjectEntityId)

@@ -61,6 +61,12 @@ type Engagement = {
         resumeAt?: string | null;
         resumedAt?: string | null;
     }>;
+    serviceGuard?: {
+        active: boolean;
+        label?: string;
+        href?: string | null;
+        kind?: string;
+    } | null;
 };
 function roleLabel(t: (key: string, fallback: string) => string, role: string | null): string {
     if (!role)
@@ -128,6 +134,12 @@ export default function CrmEngagementWidget({ context, }: InjectionWidgetCompone
     const sms = data.consent.find((row) => row.channel === 'sms');
     return (<div className="space-y-4">
       {data.entityType === 'deal' && data.openDeal ? (<Alert status="warning"><AlertDescription>{t('marketing_automation.crmWidget.dealGuard', 'Smart Guard can pause promotional marketing for people on this deal.')}</AlertDescription></Alert>) : null}
+      {data.serviceGuard?.active ? (<Alert status="warning">
+          <AlertDescription>
+            {t('marketing_automation.guards.serviceGuard.activeBadge', 'Service Guard active')}
+            {data.serviceGuard.href ? <> · <Link href={data.serviceGuard.href}>{data.serviceGuard.label}</Link></> : null}
+          </AlertDescription>
+        </Alert>) : null}
       <div className="rounded-lg border p-4">
         <p className="text-sm text-muted-foreground">{t('marketing_automation.crmWidget.score', 'Engagement score')}</p>
         <div className="mt-2 flex items-center gap-3">

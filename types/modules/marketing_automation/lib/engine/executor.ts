@@ -33,6 +33,10 @@ export type SendPolicy = {
     pauseOnOpenDeal?: boolean;
     /** How long a hold may last before the send is skipped. Ninety days when omitted. */
     openDealHoldDays?: number;
+    /** Hold promotional sends while a return or warranty claim is open. */
+    serviceGuard?: boolean;
+    serviceGuardHoldDays?: number;
+    serviceGuardBehavior?: 'hold' | 'skip' | 'exit';
 };
 /** The mutable part of a run, as a plain shape so the executor can be tested without a database. */
 export type RunState = {
@@ -78,7 +82,7 @@ export type RunTransition = {
     nextStepId: string | null;
     stepLog: StepOutcome[];
     context: AutomationContext;
-    reason: 'wait' | 'quiet_hours' | 'send_time' | 'paused' | 'event' | 'open_deal';
+    reason: 'wait' | 'quiet_hours' | 'send_time' | 'paused' | 'event' | 'open_deal' | 'service_guard';
 }
 /**
  * A step threw.
@@ -186,6 +190,7 @@ export type ExecutorSideEffects<TDeps> = {
      * stop a send because the deals table is missing.
      */
     hasOpenActiveDeal?(subjectEntityId: string | null | undefined): Promise<boolean>;
+    hasOpenServiceCase?(subjectEntityId: string | null | undefined): Promise<boolean>;
     /**
      * Which way an if/else goes. Absent in tests that never reach one; the executor then takes no.
      * A throw here is the caller's problem — the executor treats it as no, so a broken condition
@@ -335,6 +340,60 @@ export async function executeRun<TDeps>(run: RunState, steps: CampaignStep[], po
                 }
                 if (typeof context.openDealHeldSince === 'string')
                     delete context.openDealHeldSince;
+            }
+            if (policy.serviceGuard && effects.hasOpenServiceCase) {
+                let open = false;
+                try {
+                    open = await effects.hasOpenServiceCase(run.subjectEntityId);
+                }
+                catch (error) {
+                    logger.warn('[internal] service guard could not be read, sending', {
+                        campaignId: run.campaignId,
+                        error: error instanceof Error ? error.message : String(error),
+                    });
+                }
+                if (open) {
+                    const behavior = policy.serviceGuardBehavior ?? 'hold';
+                    if (behavior === 'skip') {
+                        await effects.recordSend({
+                            channel: handler.channel,
+                            status: 'suppressed',
+                            stepId: step.id,
+                            suppressionReason: 'service_guard',
+                        });
+                        stepLog.push(outcome(step, 'skipped', now, 'service guard skipped promotional send'));
+                        continue;
+                    }
+                    if (behavior === 'exit') {
+                        return { kind: 'exited', stepLog, context, stepId: step.id };
+                    }
+                    const heldRaw = context.serviceGuardHeldSince;
+                    const heldSince = typeof heldRaw === 'string' ? new Date(heldRaw) : now;
+                    const maxDays = policy.serviceGuardHoldDays && policy.serviceGuardHoldDays > 0 ? policy.serviceGuardHoldDays : 14;
+                    if (Number.isFinite(heldSince.getTime()) && now.getTime() - heldSince.getTime() >= maxDays * 86400000) {
+                        await effects.recordSend({
+                            channel: handler.channel,
+                            status: 'suppressed',
+                            stepId: step.id,
+                            suppressionReason: 'service_guard_expired',
+                        });
+                        stepLog.push(outcome(step, 'skipped', now, 'service guard hold expired'));
+                        continue;
+                    }
+                    if (typeof context.serviceGuardHeldSince !== 'string')
+                        context.serviceGuardHeldSince = now.toISOString();
+                    return {
+                        kind: 'waiting',
+                        reason: 'service_guard',
+                        resumeAt: new Date(now.getTime() + 60 * 60000),
+                        nextStepIndex: index,
+                        nextStepId: step.id,
+                        stepLog,
+                        context,
+                    };
+                }
+                if (typeof context.serviceGuardHeldSince === 'string')
+                    delete context.serviceGuardHeldSince;
             }
             if (await effects.isChannelSuppressed(run.subjectEntityId, handler.channel)) {
                 await effects.recordSend({

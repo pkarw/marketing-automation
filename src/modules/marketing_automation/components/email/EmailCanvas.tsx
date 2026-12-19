@@ -10,6 +10,10 @@ import { useT } from '@open-mercato/shared/lib/i18n/context'
 import type { BrandKit, EmailBlock, EmailSection } from '../../lib/email/schema'
 import { substitutePreviewSamples } from '../../lib/email/preview-samples'
 import { previewStockGuardrail, type StockSimulatorMode } from '../../lib/email/stock-preview'
+import { SAMPLE_CART_LINES, decideCartLine, CART_SUMMARY_DEFAULTS } from '../../lib/engine/cart-summary'
+import { availabilityForSimulator } from '../../lib/email/stock-preview'
+import { visibilityBadgeLabel } from '../../lib/engine/visibility'
+import { blockVisibleFor, type VisibilityPersona } from '../../lib/engine/visibility'
 
 export function EmailCanvas({
   brandKit,
@@ -26,6 +30,8 @@ export function EmailCanvas({
   onDuplicate,
   onRemoveBlock,
   onRemoveSection,
+  persona,
+  showHidden = false,
 }: {
   brandKit?: BrandKit | null
   subject: string
@@ -41,10 +47,12 @@ export function EmailCanvas({
   onDuplicate: (blockId: string) => void
   onRemoveBlock: (blockId: string) => void
   onRemoveSection: (sectionId: string) => void
+  persona?: VisibilityPersona | null
+  showHidden?: boolean
 }) {
   const t = useT()
   const [stockMode, setStockMode] = React.useState<StockSimulatorMode>('in_stock')
-  const hasGuardedProduct = sections.some((section) => section.columns.some((column) => column.blocks.some((block) => block.type === 'product_card' && block.stockGuardrail?.enabled !== false && block.productId)))
+  const hasGuardedProduct = sections.some((section) => section.columns.some((column) => column.blocks.some((block) => (block.type === 'product_card' && block.stockGuardrail?.enabled !== false && block.productId) || (block.type === 'cart_summary' && block.stockGuardrail?.enabled !== false))))
   return (
     <div className="min-w-0 flex-1 overflow-auto bg-muted/40 p-4">
       <div className="mx-auto mb-3 max-w-[600px] space-y-2">
@@ -103,6 +111,8 @@ export function EmailCanvas({
                       brandKit={brandKit}
                       block={block}
                       stockMode={stockMode}
+                      persona={persona}
+                      showHidden={showHidden}
                       selected={block.id === selectedBlockId}
                       onSelect={() => onSelect(block.id)}
                       onMove={onMove}
@@ -130,6 +140,8 @@ function BlockCard({
   brandKit,
   block,
   stockMode,
+  persona,
+  showHidden,
   selected,
   onSelect,
   onMove,
@@ -139,6 +151,8 @@ function BlockCard({
   brandKit?: BrandKit | null
   block: EmailBlock
   stockMode: StockSimulatorMode
+  persona?: VisibilityPersona | null
+  showHidden?: boolean
   selected: boolean
   onSelect: () => void
   onMove: (blockId: string, direction: -1 | 1) => void
@@ -153,6 +167,9 @@ function BlockCard({
     ? previewStockGuardrail(block, stockMode)
     : { action: 'keep' as const, badge: null }
   if (block.type === 'product_card' && decision.action === 'hide') return null
+  const visible = blockVisibleFor(block.visibilityRule, persona ?? null)
+  if (!visible && !showHidden) return null
+  const badge = visibilityBadgeLabel(block.visibilityRule)
   return (
     <div
       draggable
@@ -160,8 +177,10 @@ function BlockCard({
         event.dataTransfer.setData('application/x-email-block-id', block.id)
         event.dataTransfer.effectAllowed = 'move'
       }}
-      className={['relative mb-2 rounded-md border p-2 text-sm hover:border-primary', selected ? 'mt-9 border-primary ring-2 ring-primary' : 'border-border'].join(' ')}
+      className={['relative mb-2 rounded-md border p-2 text-sm hover:border-primary', selected ? 'mt-9 border-primary ring-2 ring-primary' : 'border-border', !visible ? 'opacity-35' : ''].join(' ')}
     >
+      {badge ? <span className="absolute right-1 top-1 rounded bg-violet-100 px-1 text-[10px] text-violet-800">{badge}</span> : null}
+      {!visible ? <span className="text-[10px] text-muted-foreground">{t('marketing_automation.emailStudio.visibility.hidden', 'Hidden for this persona')}</span> : null}
       <button type="button" className="w-full text-left" onClick={onSelect}>
         {block.type === 'heading' ? <div className="text-xl font-semibold text-foreground">{label || t('marketing_automation.studio.emptyBlock', 'Empty')}</div> : null}
         {block.type === 'text' ? <div className="text-sm text-foreground">{label || t('marketing_automation.studio.emptyBlock', 'Empty')}</div> : null}
@@ -180,6 +199,29 @@ function BlockCard({
             {decision.action === 'keep' && decision.badge ? <StatusBadge variant="warning">{decision.badge}</StatusBadge> : null}
             {block.priceText ? <div className="text-sm text-foreground">{substitutePreviewSamples(block.priceText)}</div> : null}
             {block.ctaLabel ? <span className="mt-2 inline-block rounded-md px-3 py-2 text-sm text-white" style={{ background: primary }}>{substitutePreviewSamples(block.ctaLabel)}</span> : null}
+          </div>
+        ) : null}
+        {block.type === 'coupon_code' ? (
+          <div className="rounded-md border border-dashed border-border p-3 text-center">
+            <div className="text-xs text-muted-foreground">{block.heading}</div>
+            <div className="text-lg font-semibold">SAVE-8K4P9M</div>
+            {block.showExpiry ? <div className="text-xs text-muted-foreground">{t('marketing_automation.emailStudio.blocks.couponCode.previewExpiry', 'Valid for 48 hours')}</div> : null}
+          </div>
+        ) : null}
+        {block.type === 'cart_summary' ? (
+          <div>
+            <div className="mb-1 text-xs font-medium">{t('marketing_automation.stockGuardrail.live', 'WMS Live Guard')}</div>
+            {SAMPLE_CART_LINES.slice(0, block.maxItems).map((line, index) => {
+              const mode = stockMode === 'out_of_stock' && index === 0 ? 'out_of_stock' : stockMode === 'low_stock' && index === 0 ? 'low_stock' : 'in_stock'
+              const decisionLine = decideCartLine(block.stockGuardrail ?? CART_SUMMARY_DEFAULTS.stockGuardrail, availabilityForSimulator(mode, block.stockGuardrail?.lowStockThreshold ?? 5))
+              if (decisionLine.action === 'hide') return null
+              return (
+                <div key={line.sku} className="flex justify-between gap-2 border-b border-border py-1 text-xs">
+                  <span>{line.title} · {line.quantity}{decisionLine.action === 'keep' && decisionLine.badge ? ` · ${decisionLine.badge}` : ''}{decisionLine.action === 'keep' && decisionLine.unavailable ? ` · ${t('marketing_automation.emailStudio.blocks.cartSummary.unavailable', 'Temporarily unavailable')}` : ''}</span>
+                  {block.showPrices ? <span>{line.unitPrice}</span> : null}
+                </div>
+              )
+            })}
           </div>
         ) : null}
         {block.type === 'divider' ? <hr className="border-border" /> : null}

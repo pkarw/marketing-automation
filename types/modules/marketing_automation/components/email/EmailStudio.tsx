@@ -16,6 +16,8 @@ import { substitutePreviewSamples } from "../../lib/email/preview-samples.js";
 import { useBrandKit } from "./useBrandKit.js";
 import { useMarketingCapabilities } from "./useMarketingCapabilities.js";
 import { PreviewFrame } from "./PreviewFrame.js";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@open-mercato/ui/primitives/select";
+import type { VisibilityPersona } from "../../lib/engine/visibility.js";
 export function EmailStudio({ document, onChange, brandKit, hasCatalog, hasAttachments, campaignId, variantId, onTestSend, testSending = false, }: {
     document: EmailDocumentV1;
     onChange: (document: EmailDocumentV1) => void;
@@ -40,6 +42,11 @@ export function EmailStudio({ document, onChange, brandKit, hasCatalog, hasAttac
     const [drawer, setDrawer] = React.useState(false);
     const [pendingMode, setPendingMode] = React.useState<'blocks' | 'html' | null>(null);
     const [customerId, setCustomerId] = React.useState('');
+    const [personaKey, setPersonaKey] = React.useState('all');
+    const [showHidden, setShowHidden] = React.useState(false);
+    const persona: VisibilityPersona | null = personaKey === 'all' ? null : personaKey === 'vip-pl'
+        ? { customerGroups: ['Hurtownicy VIP'], locale: 'pl', rfm: 'Champions' }
+        : { locale: personaKey };
     const past = React.useRef<EmailDocumentV1[]>([]);
     const future = React.useRef<EmailDocumentV1[]>([]);
     const [, remember] = React.useState(0);
@@ -151,7 +158,19 @@ export function EmailStudio({ document, onChange, brandKit, hasCatalog, hasAttac
             {t('marketing_automation.studio.addFooter', 'Add default footer')}
           </Button>
         </div>) : null}
-      <div className="mb-2 flex items-center gap-2">
+      <div className="mb-2 flex flex-wrap items-center gap-2">
+        <Select value={personaKey} onValueChange={setPersonaKey}>
+          <SelectTrigger className="w-64" aria-label={t('marketing_automation.emailStudio.visibility.previewAs', 'Preview as persona / segment')}><SelectValue /></SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">{t('marketing_automation.emailStudio.visibility.previewAll', 'Everyone (edit view)')}</SelectItem>
+            <SelectItem value="vip-pl">{t('marketing_automation.emailStudio.visibility.previewVip', 'Group: VIP wholesalers · RFM Champions · PL')}</SelectItem>
+            <SelectItem value="pl">PL</SelectItem>
+            <SelectItem value="en">EN</SelectItem>
+          </SelectContent>
+        </Select>
+        <Button type="button" variant="outline" size="sm" onClick={() => setShowHidden((value) => !value)}>
+          {showHidden ? t('marketing_automation.emailStudio.visibility.hideGhosts', 'Hide hidden blocks') : t('marketing_automation.emailStudio.visibility.showGhosts', 'Show hidden as faded')}
+        </Button>
         <CustomerPicker value={customerId} onChange={(id) => setCustomerId(id)}/>
         {onTestSend ? (<Button type="button" variant="outline" disabled={testSending} onClick={() => onTestSend(locale, variantId ?? null)}>
             {t('marketing_automation.testSend.run', 'Send a test to me')}
@@ -175,7 +194,7 @@ export function EmailStudio({ document, onChange, brandKit, hasCatalog, hasAttac
                     return;
                 }
                 writeSections(insertBlock(copy.sections, sectionId, columnIndex, emptyBlock(type as EmailBlockType), null));
-            }} onMove={(blockId, direction) => writeSections(moveBlock(copy.sections, blockId, direction))} onDuplicate={(blockId) => writeSections(duplicateBlock(copy.sections, blockId))} onRemoveBlock={(blockId) => writeSections(removeBlock(copy.sections, blockId))} onRemoveSection={(sectionId) => writeSections(copy.sections.filter((section) => section.id !== sectionId))}/>
+            }} onMove={(blockId, direction) => writeSections(moveBlock(copy.sections, blockId, direction))} onDuplicate={(blockId) => writeSections(duplicateBlock(copy.sections, blockId))} onRemoveBlock={(blockId) => writeSections(removeBlock(copy.sections, blockId))} onRemoveSection={(sectionId) => writeSections(copy.sections.filter((section) => section.id !== sectionId))} persona={persona} showHidden={showHidden}/>
           <EmailBlockInspector block={selected} brandKit={activeKit} hasCatalog={catalogOn} hasAttachments={attachmentsOn} onChange={(patch) => selected && writeSections(updateBlock(copy.sections, selected.id, patch))} onRemove={() => selected && writeSections(removeBlock(copy.sections, selected.id))}/>
         </div>)}
       {drawer ? (<div className="fixed inset-0 z-50 flex justify-end bg-background/40">

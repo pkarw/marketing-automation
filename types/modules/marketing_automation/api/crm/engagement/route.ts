@@ -153,6 +153,14 @@ export async function GET(req: Request) {
                 })),
             }
             : undefined,
+        serviceGuard: await (async () => {
+            const personId = people[0];
+            if (!personId)
+                return null;
+            const { loadOpenServiceCases } = await import("../../../lib/service-guard-read.js");
+            const cases = await loadOpenServiceCases(em, { tenantId: auth.tenantId!, organizationId }, personId);
+            return cases[0] ? { active: true, label: cases[0].label, href: cases[0].href, kind: cases[0].kind } : { active: false };
+        })(),
         salesReplyPauses: pauses.map((row) => ({
             runId: row.runId,
             campaignId: row.campaignId,

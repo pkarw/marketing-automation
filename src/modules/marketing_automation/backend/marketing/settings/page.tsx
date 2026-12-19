@@ -52,6 +52,13 @@ type Settings = {
     reaction: 'pause' | 'exit'
     pauseDays: number
   }
+  serviceGuardConfig?: {
+    enabled: boolean
+    onOpenReturn: boolean
+    onOpenWarranty: boolean
+    behavior: 'hold' | 'skip' | 'exit'
+    holdDays: number
+  }
 }
 
 /**
@@ -241,6 +248,8 @@ export default function MarketingSettingsPage() {
           <div className="text-xs text-muted-foreground">
             {t('marketing_automation.settings.unrecordedAllowsHelp', 'Off means strict opt-in: only people with a subscribed record receive email. On keeps the v0.1 behaviour.')}
           </div>
+          <div className="space-y-3 rounded-md border border-border p-3">
+            <div className="text-sm font-medium">{t('marketing_automation.guards.sectionTitle', 'Customer protection (Smart Guards)')}</div>
           <CheckboxField
             checked={settings.pauseOnOpenDeal === true}
             onCheckedChange={(checked) => setSettings({ ...settings, pauseOnOpenDeal: checked === true })}
@@ -322,6 +331,13 @@ export default function MarketingSettingsPage() {
             <label className="block text-sm">{t('marketing_automation.salesReplyPause.pauseDays', 'Pause length (days)')}
               <Input className="ml-2 w-20" type="number" min={1} max={90} value={settings.salesReplyAutoPauseConfig?.pauseDays ?? 14} onChange={(event) => setSettings({ ...settings, salesReplyAutoPauseConfig: { ...(settings.salesReplyAutoPauseConfig ?? { enabled: true, scope: 'person', reaction: 'pause', pauseDays: 14 }), pauseDays: Number(event.target.value) } })} />
             </label>
+          </div>
+          <CheckboxField
+            checked={settings.serviceGuardConfig?.enabled !== false}
+            onCheckedChange={(checked) => setSettings({ ...settings, serviceGuardConfig: { ...(settings.serviceGuardConfig ?? { enabled: true, onOpenReturn: true, onOpenWarranty: true, behavior: 'hold', holdDays: 14 }), enabled: checked === true } })}
+            label={t('marketing_automation.guards.serviceGuard.title', 'Service Guard — returns and warranty claims')}
+          />
+          <p className="text-xs text-muted-foreground">{t('marketing_automation.guards.serviceGuard.help', 'Transactional, double opt-in and service messages are never held.')}</p>
           </div>
           <SectionHeader
             title={t('marketing_automation.settings.title', 'Marketing settings')}

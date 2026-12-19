@@ -20,7 +20,11 @@ const API_ROOT = join(__dirname, '..')
  * A portal session carries the customer's own organization and there is no scope to select, so an absent one
  * means the session is unusable rather than unscoped.
  */
-const CUSTOMER_SESSION_ROUTES = [join('portal', 'preferences', 'route.ts')]
+const CUSTOMER_SESSION_ROUTES = [
+  join('portal', 'preferences', 'route.ts'),
+  join('portal', 'messages', 'route.ts'),
+  join('portal', 'messages', '[id]', 'event', 'route.ts'),
+]
 
 function routeFiles(dir: string): string[] {
   return readdirSync(dir).flatMap((entry) => {

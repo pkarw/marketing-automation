@@ -6,6 +6,7 @@ import { reportError } from "@open-mercato/telemetry";
 import { getCustomerAuthFromRequest } from "@open-mercato/core/modules/customer_accounts/lib/customerAuth";
 import { loadConsentState, recordConsent } from "../../../lib/consent.js";
 import { loadPreferenceSummary, normalizeLocale, saveContactPreference, MAX_PER_WEEK } from "../../../lib/preferences.js";
+import { MarketingContactPreference } from "../../../data/entities.js";
 import { MAX_PAUSE_DAYS } from "../../../lib/engine/gates.js";
 /**
  * The preference centre, for the recipient themselves.
@@ -20,6 +21,7 @@ import { MAX_PAUSE_DAYS } from "../../../lib/engine/gates.js";
 const routeMetadata = {
     GET: { requireAuth: false },
     PUT: { requireAuth: false },
+    PATCH: { requireAuth: false },
 };
 export const metadata = routeMetadata;
 const logger = createLogger('marketing_automation');
@@ -82,6 +84,7 @@ export async function GET(req) {
         loadConsentState(em, subjectEntityId, scope, 'email'),
         loadPreferenceSummary(em, scope, subjectEntityId),
     ]);
+    const row = await em.findOne(MarketingContactPreference, { ...scope, subjectEntityId });
     return NextResponse.json({
         ok: true,
         /**
@@ -90,7 +93,98 @@ export async function GET(req) {
          */
         consent,
         preference,
+        portal: {
+            consentPortal: row?.consentPortal ?? null,
+            snoozedUntil: row?.snoozedUntil ? row.snoozedUntil.toISOString() : null,
+            preferredLocale: row?.preferredLocale ?? row?.locale ?? null,
+            subscribedTopicListIds: row?.subscribedTopicListIds ?? [],
+        },
         limits: { maxPerWeek: MAX_PER_WEEK, maxPauseDays: MAX_PAUSE_DAYS },
+    });
+}
+const patchSchema = z.object({
+    consentEmail: z.boolean().optional(),
+    consentSms: z.boolean().optional(),
+    consentPortal: z.boolean().optional(),
+    snoozeDays: z.number().int().min(0).max(30).nullable().optional(),
+    preferredLocale: z.string().trim().max(10).nullable().optional(),
+    subscribedTopicListIds: z.array(z.string().uuid()).max(50).optional(),
+});
+export async function PATCH(req) {
+    const resolved = await resolveSubject(req);
+    if ('error' in resolved)
+        return resolved.error;
+    const { subjectEntityId, scope } = resolved;
+    const parsed = patchSchema.safeParse(await req.json().catch(() => null));
+    if (!parsed.success) {
+        return NextResponse.json({ ok: false, error: 'Invalid payload', code: 'marketing_automation.validation.invalidPayload' }, { status: 400 });
+    }
+    const container = await createRequestContainer();
+    const em = container.resolve('em');
+    const now = new Date();
+    if (parsed.data.consentEmail !== undefined) {
+        await recordConsent(em, {
+            scope,
+            subjectEntityId,
+            channel: 'email',
+            state: parsed.data.consentEmail ? 'subscribed' : 'unsubscribed',
+            source: 'customer',
+            now,
+        });
+    }
+    if (parsed.data.consentSms !== undefined) {
+        await recordConsent(em, {
+            scope,
+            subjectEntityId,
+            channel: 'sms',
+            state: parsed.data.consentSms ? 'subscribed' : 'unsubscribed',
+            source: 'customer',
+            now,
+        });
+    }
+    if (parsed.data.consentPortal !== undefined) {
+        await recordConsent(em, {
+            scope,
+            subjectEntityId,
+            channel: 'portal',
+            state: parsed.data.consentPortal ? 'subscribed' : 'unsubscribed',
+            source: 'customer',
+            now,
+        });
+    }
+    let row = await em.findOne(MarketingContactPreference, { ...scope, subjectEntityId });
+    if (!row) {
+        row = em.create(MarketingContactPreference, {
+            tenantId: scope.tenantId,
+            organizationId: scope.organizationId,
+            subjectEntityId,
+            source: 'portal',
+            createdAt: now,
+            updatedAt: now,
+        });
+        em.persist(row);
+    }
+    if (parsed.data.consentPortal !== undefined)
+        row.consentPortal = parsed.data.consentPortal ? 'subscribed' : 'unsubscribed';
+    if (parsed.data.snoozeDays === null || parsed.data.snoozeDays === 0)
+        row.snoozedUntil = null;
+    else if (typeof parsed.data.snoozeDays === 'number')
+        row.snoozedUntil = new Date(now.getTime() + parsed.data.snoozeDays * 86400000);
+    if (parsed.data.preferredLocale !== undefined)
+        row.preferredLocale = parsed.data.preferredLocale;
+    if (parsed.data.subscribedTopicListIds)
+        row.subscribedTopicListIds = parsed.data.subscribedTopicListIds;
+    row.source = 'portal';
+    row.updatedAt = now;
+    await em.flush();
+    return NextResponse.json({
+        ok: true,
+        portal: {
+            consentPortal: row.consentPortal ?? null,
+            snoozedUntil: row.snoozedUntil ? row.snoozedUntil.toISOString() : null,
+            preferredLocale: row.preferredLocale ?? null,
+            subscribedTopicListIds: row.subscribedTopicListIds ?? [],
+        },
     });
 }
 export async function PUT(req) {

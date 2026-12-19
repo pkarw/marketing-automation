@@ -1,5 +1,7 @@
 import { escapeText } from "../html-escape.js";
 import { DEFAULT_BRAND_KIT } from "./schema.js";
+import { blockVisibleFor } from "../engine/visibility.js";
+import { SAMPLE_CART_LINES } from "../engine/cart-summary.js";
 /**
  * Table HTML for one block document.
  *
@@ -110,7 +112,9 @@ function buttonPadding(kit) {
     const y = kit.buttonStyle.paddingY === 'sm' ? 8 : kit.buttonStyle.paddingY === 'lg' ? 16 : 12;
     return `${y}px 24px`;
 }
-function renderBlock(block, kit, warnings) {
+function renderBlock(block, kit, warnings, input) {
+    if (!blockVisibleFor(block.visibilityRule, input?.persona ?? null))
+        return '';
     const align = alignOf(block, block.type === 'button' ? 'center' : 'left');
     const color = safeColor(block.styleOverrides?.textColor, kit.colors.text);
     const pad = block.styleOverrides?.paddingPx ?? padOf(block.styleOverrides?.paddingY, block.type === 'divider' ? 8 : 0);
@@ -167,6 +171,39 @@ function renderBlock(block, kit, warnings) {
                 warnings.push(`product_card ${block.id}: call-to-action URL dropped`);
             return wrap(`${image}<p style="margin:0;font-size:18px;font-weight:700;">${escapePreservingPlaceholders(block.title)}</p>${price}${cta}`);
         }
+        case 'coupon_code': {
+            const code = input?.commerce?.couponCode ?? (block.source === 'static_code' ? block.staticCode : 'SAVE-8K4P9M');
+            if (!code)
+                return '';
+            const expiry = block.showExpiry ? `<p style="margin:8px 0 0;font-size:13px;color:${safeColor(kit.colors.mutedText, '#6b7280')};">${escapeText(input?.commerce?.couponExpiresAt ?? 'Valid for 48 hours')}</p>` : '';
+            const href = safeHref(block.autoApply ? `${block.ctaUrl}${block.ctaUrl.includes('?') ? '&' : '?'}code=${encodeURIComponent(code)}` : block.ctaUrl);
+            const cta = block.showCta && href
+                ? `<p style="margin:12px 0 0;"><a href="${escapeText(href)}" style="display:inline-block;background:${safeColor(kit.colors.primary, '#111827')};color:#ffffff;text-decoration:none;border-radius:${kit.buttonStyle.borderRadiusPx}px;padding:${buttonPadding(kit)};">${escapePreservingPlaceholders(block.ctaLabel)}</a></p>`
+                : '';
+            const border = block.frame === 'dashed' ? `2px dashed ${safeColor(kit.colors.primary, '#111827')}` : `1px solid ${safeColor(kit.colors.secondary, '#e5e7eb')}`;
+            return wrap(`<div style="border:${border};padding:16px;text-align:center;"><p style="margin:0 0 8px;font-size:13px;letter-spacing:0.04em;">${escapePreservingPlaceholders(block.heading)}</p><p style="margin:0;font-size:22px;font-weight:700;">${escapeText(code)}</p>${expiry}${cta}</div>`);
+        }
+        case 'cart_summary': {
+            const lines = input?.commerce?.cartLines ?? SAMPLE_CART_LINES.slice(0, block.maxItems).map((line) => ({ ...line, badge: null, unavailable: false }));
+            if (lines.length === 0)
+                return '';
+            const visible = lines.slice(0, block.maxItems);
+            const more = input?.commerce?.cartMoreCount ?? Math.max(0, (input?.commerce?.cartLines?.length ?? SAMPLE_CART_LINES.length) - visible.length);
+            const rows = visible.map((line) => {
+                const img = block.showThumbnails && line.imageUrl && safeHref(line.imageUrl)
+                    ? `<img src="${escapeText(safeHref(line.imageUrl) ?? '')}" alt="" width="48" style="max-width:48px;height:auto;border:0;">`
+                    : '';
+                const price = block.showPrices ? `<td style="text-align:right;white-space:nowrap;">${escapeText(line.unitPrice)}</td>` : '';
+                const badge = line.badge ? ` · ${escapeText(line.badge)}` : '';
+                const unavailable = line.unavailable ? ' · Temporarily unavailable' : '';
+                return `<tr><td style="padding:8px 0;">${img}</td><td style="padding:8px;">${escapeText(line.title)}<br>Qty: ${line.quantity}${badge}${unavailable}</td>${price}</tr>`;
+            }).join('');
+            const moreLine = more > 0 ? `<p style="margin:8px 0;font-size:13px;color:${safeColor(kit.colors.mutedText, '#6b7280')};">…and ${more} more items in the cart</p>` : '';
+            const total = block.showPrices && input?.commerce?.cartTotal ? `<p style="margin:8px 0;font-weight:700;">Cart total: ${escapeText(input.commerce.cartTotal)}</p>` : (block.showPrices ? `<p style="margin:8px 0;font-weight:700;">Cart total: 312.00 PLN</p>` : '');
+            const href = safeHref(block.ctaUrl);
+            const cta = block.showCta && href ? `<p style="margin:12px 0 0;text-align:center;"><a href="${escapeText(href)}" style="display:inline-block;background:${safeColor(kit.colors.primary, '#111827')};color:#ffffff;text-decoration:none;border-radius:${kit.buttonStyle.borderRadiusPx}px;padding:${buttonPadding(kit)};">${escapePreservingPlaceholders(block.ctaLabel)}</a></p>` : '';
+            return wrap(`<p style="margin:0 0 8px;font-weight:700;">Your cart is waiting</p><table role="presentation" width="100%" cellpadding="0" cellspacing="0">${rows}</table>${moreLine}${total}${cta}`);
+        }
         case 'divider':
             return wrap(`<hr style="border:0;border-top:1px solid ${safeColor(kit.colors.secondary, '#e5e7eb')};margin:0;">`);
         case 'social': {
@@ -200,11 +237,11 @@ function renderBlock(block, kit, warnings) {
             return '';
     }
 }
-function renderSection(section, kit, warnings) {
+function renderSection(section, kit, warnings, input) {
     const bg = safeColor(section.backgroundColor, kit.colors.surface);
     const pad = padOf(section.paddingY, 16);
     const cells = section.columns.map((column) => {
-        const blocks = column.blocks.map((block) => renderBlock(block, kit, warnings)).join('');
+        const blocks = column.blocks.map((block) => renderBlock(block, kit, warnings, input)).join('');
         return `<td valign="top" width="${Math.round(column.widthPct)}%" style="width:${column.widthPct}%;vertical-align:top;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0">${blocks}</table></td>`;
     }).join('');
     return `<tr><td style="background:${bg};padding:${pad}px 24px;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>${cells}</tr></table></td></tr>`;
@@ -235,7 +272,7 @@ export function compileEmailDocument(input) {
         const sections = input.sections ?? input.document.sections;
         if (sections.length === 0)
             warnings.push('document has no sections');
-        const rows = sections.map((section) => renderSection(section, kit, warnings)).join('');
+        const rows = sections.map((section) => renderSection(section, kit, warnings, input)).join('');
         inner = `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${pageBg};"><tr><td align="center"><table role="presentation" width="${width}" cellpadding="0" cellspacing="0" style="width:100%;max-width:${width}px;background:${safeColor(kit.colors.surface, '#ffffff')};">${rows}</table></td></tr></table>`;
     }
     if (!documentHasUnsubscribe(inner)) {

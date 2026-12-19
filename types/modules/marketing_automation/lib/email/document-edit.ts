@@ -20,6 +20,16 @@ export function emptyBlock(type: EmailBlockType, id = newEmailId('block')): Emai
             id, type, title: '', priceText: '', ctaLabel: '', ctaUrl: '', productId: null,
             stockGuardrail: { enabled: true, onOutOfStock: 'hide', substituteRule: 'relations', lowStockBadge: { enabled: true, threshold: 5, label: 'Last items in stock', tone: 'warning' } },
         };
+        case 'coupon_code': return {
+            id, type, source: 'journey_step', stepId: null, staticCode: null, frame: 'dashed',
+            heading: 'Your personal discount code', showExpiry: true, showCta: true,
+            ctaLabel: 'Use code in cart', ctaUrl: '/cart', autoApply: true,
+        };
+        case 'cart_summary': return {
+            id, type, layout: 'list', maxItems: 3, showThumbnails: true, showPrices: true, showCta: true,
+            ctaLabel: 'Return to cart', ctaUrl: '/cart',
+            stockGuardrail: { enabled: true, onOutOfStock: 'hide', lowStockBadge: true, lowStockThreshold: 5 },
+        };
         case 'divider': return { id, type };
         case 'social': return { id, type, useBrandKitLinks: true };
         case 'footer': return { id, type, companyLine: '', unsubscribeLabel: '{{unsubscribeUrl}}', includePreferencesLink: true };

@@ -55,6 +55,31 @@ function rangeFromPreset(preset: Exclude<RangePreset, 'custom'>): { from: Date; 
   return { from: new Date(to.getTime() - days * 86_400_000), to }
 }
 
+function CouponAttributionCard() {
+  const t = useT()
+  const [data, setData] = React.useState<{ available?: boolean; issued?: number; redeemed?: number; redemptionRate?: number; trueNetRevenue?: number; effectivePromoCost?: number } | null>(null)
+  const [error, setError] = React.useState(false)
+  React.useEffect(() => {
+    void apiCall<{ available?: boolean; issued?: number; redeemed?: number; redemptionRate?: number; trueNetRevenue?: number; effectivePromoCost?: number }>('/api/marketing_automation/revenue/coupons').then((result) => {
+      if (result.ok) setData(result.result ?? null)
+      else setError(true)
+    })
+  }, [])
+  if (error) return <ErrorMessage label={t('marketing_automation.revenue.coupons.error', 'Could not load coupon attribution.')} />
+  if (!data || data.available === false) return null
+  if ((data.issued ?? 0) === 0) {
+    return <p className="mt-4 text-sm text-muted-foreground">{t('marketing_automation.revenue.coupons.empty', 'No one-to-one codes issued in this period.')}</p>
+  }
+  return (
+    <div className="mt-6 grid gap-3 md:grid-cols-4">
+      <KpiCard title={t('marketing_automation.revenue.coupons.issued', 'Issued 1:1 codes')} value={data.issued ?? 0} />
+      <KpiCard title={t('marketing_automation.revenue.coupons.redemptionRate', 'Redemption rate')} value={(data.redemptionRate ?? 0) * 100} formatValue={(value) => `${value.toFixed(1)}%`} />
+      <KpiCard title={t('marketing_automation.revenue.coupons.net', 'True net revenue')} value={data.trueNetRevenue ?? 0} />
+      <KpiCard title={t('marketing_automation.revenue.coupons.effectivePromoCost', 'Effective promo cost')} value={(data.effectivePromoCost ?? 0) * 100} formatValue={(value) => `${value.toFixed(1)}%`} />
+    </div>
+  )
+}
+
 export default function MarketingRevenuePage() {
   const t = useT()
   const scopeVersion = useOrganizationScopeVersion()
@@ -205,6 +230,7 @@ export default function MarketingRevenuePage() {
                 <KpiCard title={t('marketing_automation.revenue.kpi.deals', 'B2B Won Deals')} value={data.deals.attributed} formatValue={(value) => `${value.toFixed(2)} ${data.baseCurrency}`} />
               ) : null}
             </div>
+            <CouponAttributionCard />
             <p className="mt-2 text-sm text-muted-foreground">
               {t('marketing_automation.revenue.breakdown', 'Gross')} {data.orders.gross.toFixed(2)} → {t('marketing_automation.revenue.cancelled', 'Cancelled')} {data.orders.cancelled.toFixed(2)} → {t('marketing_automation.revenue.refunded', 'Refunds')} {data.orders.refunded.toFixed(2)} → {data.orders.netPaid.toFixed(2)}
             </p>
