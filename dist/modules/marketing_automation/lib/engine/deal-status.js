@@ -1,6 +1,6 @@
 /**
  * Open vs closed deal status, copied from `@open-mercato/core` `customers/lib/dealStatus.ts`
- * (`0.11.1-develop`). Kept here so the engine can classify a status without importing the CRM module.
+ * (`0.12.0`). Kept here so the engine can classify a status without importing the CRM module.
  *
  * A status this list does not know counts as OPEN. Tenant dictionaries add their own words, and
  * hiding those deals would pause marketing for a status nobody closed.

@@ -8,7 +8,7 @@
 
 [![CI](https://github.com/pkarw/marketing-automation/actions/workflows/ci.yml/badge.svg)](https://github.com/pkarw/marketing-automation/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](./LICENSE)
-[![Open Mercato](https://img.shields.io/badge/Open%20Mercato-%3E%3D0.11.1-0f172a.svg)](#requirements-and-scope)
+[![Open Mercato](https://img.shields.io/badge/Open%20Mercato-%3E%3D0.12.0-0f172a.svg)](#requirements-and-scope)
 [![Locales](https://img.shields.io/badge/locales-en%20%7C%20pl%20%7C%20de%20%7C%20es%20%7C%20ko-6366f1.svg)](#for-developers)
 
 [Watch the demo](#watch-the-demo) · [Why Open Mercato Marketing Automation?](#why-open-mercato-marketing-automation) · [Why this module](#why-marketing-automation) · [What's new](#whats-new-in-v030) · [Screenshots](#screenshots) · [Requirements](#requirements-and-scope) · [Install](#installation) · [First broadcast in 10 minutes](#your-first-broadcast-in-10-minutes) · [Use cases](#five-things-to-launch-in-your-first-week) · [Templates](#built-in-templates) · [Consent & GDPR](#consent-gdpr-and-deliverability) · [Troubleshooting](#troubleshooting) · [For developers](#for-developers)
@@ -144,7 +144,7 @@ The backoffice has six marketing sections: **Overview**, **Campaigns** (with **A
 
 ## Requirements and scope
 
-**Open Mercato `>=0.11.1-0`.** The module uses APIs that are not present in the stable `0.10.1` line. It is tested against the `0.11.1-develop` snapshots; see [COMPATIBILITY.md](./COMPATIBILITY.md) for details. Node.js 24 or newer is required for development.
+**Open Mercato `>=0.12.0-0`.** This module targets Open Mercato `0.12+` only. It is tested against `@open-mercato/*@0.12.0` from current `main`; see [COMPATIBILITY.md](./COMPATIBILITY.md) for details. Node.js 24 or newer is required for development.
 
 **Required Open Mercato modules:** `customers`, `business_rules`, `customer_accounts`.
 
@@ -322,12 +322,12 @@ Finally open **Marketing → Overview** (`/backend/marketing/setup`) and work th
 | **Environment variables** | `OM_MARKETING_TRACKING_SECRET` (required for sending), `APP_URL` (or `NEXT_PUBLIC_APP_URL`; required in production), optional `OM_MARKETING_TRACKING_SECRET_PREVIOUS` for rotation |
 | **Internationalization** | 5 locale bundles: `en`, `pl`, `de`, `es`, `ko` (1,494 keys each) |
 | **Package contents** | The npm `files` list contains `src`, `dist`, `types`, `build.cjs`, `README.md` and `LICENSE`; `docs/` (screenshots and videos) is not included in the npm package, so use absolute GitHub URLs if npm must render the media |
-| **Compatibility** | Open Mercato `>=0.11.1-0` — see [COMPATIBILITY.md](./COMPATIBILITY.md) |
+| **Compatibility** | Open Mercato `>=0.12.0-0` — see [COMPATIBILITY.md](./COMPATIBILITY.md) |
 
 ### Local development
 
 ```bash
-npm ci
+npm run install:ci   # installs Open Mercato 0.12+ (builds main while 0.12.0 is unpublished)
 npm run typecheck
 npm run build
 npm test   # Jest unit suite + dist contract tests

@@ -185,7 +185,7 @@ Rationale and the production incidents behind these rules: [`.ai/docs/marketing-
 This repository is the standalone package. Run these from the repository root. Node `>=24`.
 
 ```bash
-npm ci
+npm run install:ci
 npm run typecheck
 npm run build
 npm test                  # Jest unit suite, then the dist contract tests in tests/*.test.cjs
@@ -202,7 +202,7 @@ The host dev server resolves this package through `node_modules`, which Next doe
 `dist` does NOT reach a running server: rebuild, then restart the host app, before trusting a red
 integration result.
 
-Peer ranges and the `0.10.1` / `0.11` / `0.12` gap are recorded in `COMPATIBILITY.md`.
+Peer ranges for Open Mercato `0.12+` are recorded in `COMPATIBILITY.md`.
 
 ## Key Reference Files — Copy From Here
 

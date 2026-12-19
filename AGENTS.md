@@ -14,7 +14,7 @@ This repository is the package. It is not a workspace inside the Open Mercato mo
 | `tests/*.test.cjs` | Contract tests against the built `dist/`. |
 | `dist/`, `types/` | Build output. Commit them so a GitHub install works before `prepack`. |
 | `build.cjs` | Compiler. Needs the JavaScript TypeScript API (`typescript` 6.x, not the native 7.x compiler). |
-| `COMPATIBILITY.md` | Peer ranges versus Open Mercato `0.10.1`, `0.11`, and `0.12`. |
+| `COMPATIBILITY.md` | Peer ranges versus Open Mercato `0.12+`. |
 
 ## Always
 
@@ -32,9 +32,10 @@ This repository is the package. It is not a workspace inside the Open Mercato mo
 
 ## Validation Commands
 
-Node `>=24`. Install from the lockfile (`npm ci`).
+Node `>=24`. Install with `npm run install:ci` (Open Mercato `0.12.0` is unpublished, so this builds the pinned `main` commit until the packages land on npm).
 
 ```bash
+npm run install:ci
 npm run typecheck
 npm run build
 npm test

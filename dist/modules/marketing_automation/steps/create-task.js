@@ -10,9 +10,10 @@ const paramsSchema = z.object({
 /**
  * `customers.todos.create` does not accept an assignee.
  *
- * The bridge maps `createdByUserId` onto `authorUserId` and drops everything else. The canonical
- * task is `customers.interactions.create` with `interactionType: 'task'` and `ownerUserId`, which
- * is the field the CRM calendar and todo list actually read.
+ * On Open Mercato 0.12 the todos command is a deprecated adapter onto interactions. It maps
+ * `createdByUserId` onto `authorUserId` and drops everything else. The canonical task is
+ * `customers.interactions.create` with `interactionType: 'task'` and `ownerUserId`, which is
+ * the field the CRM calendar and todo list actually read.
  */
 export const createTaskStep = {
     type: 'create_task',

@@ -6,6 +6,14 @@ const paramsSchema = z.object({
     body: z.string().min(1).max(8000),
     dealId: z.string().uuid().optional(),
 });
+/**
+ * Notes are customer interactions on Open Mercato 0.12.
+ *
+ * `customers.interactions.create` is the canonical write. `customers.activities.create` still
+ * exists as a deprecated adapter onto that command, and `customers.comments.create` writes a
+ * different `customer_comments` row. This step uses the canonical command so the note lands on
+ * the same timeline the CRM calendar and activity feed read.
+ */
 export const addNoteStep = {
     type: 'add_note',
     labelKey: 'marketing_automation.step.add_note.label',
@@ -30,24 +38,26 @@ export const addNoteStep = {
         const values = { trigger: ctx };
         const commandBus = deps.container.resolve('commandBus');
         const dealId = params.dealId ?? (typeof ctx.dealId === 'string' ? ctx.dealId : undefined);
-        const { result } = await commandBus.execute('customers.activities.create', {
+        const occurredAt = deps.now.toISOString();
+        const { result } = await commandBus.execute('customers.interactions.create', {
             input: {
                 tenantId: deps.scope.tenantId,
                 organizationId: deps.scope.organizationId,
                 entityId: ctx.subjectEntityId,
-                activityType: params.activityType,
-                subject: params.subject ? interpolate(params.subject, values, 'text') : undefined,
+                interactionType: params.activityType,
+                title: params.subject ? interpolate(params.subject, values, 'text') : null,
                 body: interpolate(params.body, values, 'text'),
-                occurredAt: deps.now.toISOString(),
+                occurredAt,
+                status: 'done',
                 ...(dealId ? { dealId } : {}),
             },
             ctx: deps.commandContext,
         });
-        const activityId = result?.activityId ?? 'created';
+        const noteId = result?.interactionId ?? result?.activityId ?? 'created';
         return {
             status: 'done',
-            detail: `logged activity ${activityId}`,
-            contextPatch: { crmEffects: { ...(typeof bag === 'object' && bag ? bag : {}), [stepId]: activityId } },
+            detail: `logged activity ${noteId}`,
+            contextPatch: { crmEffects: { ...(typeof bag === 'object' && bag ? bag : {}), [stepId]: noteId } },
         };
     },
 };
