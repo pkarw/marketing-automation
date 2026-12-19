@@ -3,9 +3,13 @@
 import * as React from 'react'
 import { Button } from '@open-mercato/ui/primitives/button'
 import { Input } from '@open-mercato/ui/primitives/input'
+import { SegmentedControl, SegmentedControlItem } from '@open-mercato/ui/primitives/segmented-control'
+import { StatusBadge } from '@open-mercato/ui/primitives/status-badge'
+import { Alert, AlertDescription } from '@open-mercato/ui/primitives/alert'
 import { useT } from '@open-mercato/shared/lib/i18n/context'
 import type { BrandKit, EmailBlock, EmailSection } from '../../lib/email/schema'
 import { substitutePreviewSamples } from '../../lib/email/preview-samples'
+import { previewStockGuardrail, type StockSimulatorMode } from '../../lib/email/stock-preview'
 
 export function EmailCanvas({
   brandKit,
@@ -39,6 +43,8 @@ export function EmailCanvas({
   onRemoveSection: (sectionId: string) => void
 }) {
   const t = useT()
+  const [stockMode, setStockMode] = React.useState<StockSimulatorMode>('in_stock')
+  const hasGuardedProduct = sections.some((section) => section.columns.some((column) => column.blocks.some((block) => block.type === 'product_card' && block.stockGuardrail?.enabled !== false && block.productId)))
   return (
     <div className="min-w-0 flex-1 overflow-auto bg-muted/40 p-4">
       <div className="mx-auto mb-3 max-w-[600px] space-y-2">
@@ -54,29 +60,31 @@ export function EmailCanvas({
           placeholder={t('marketing_automation.studio.preheader', 'Preheader')}
           onChange={(event) => onPreheader(event.target.value)}
         />
-        {sections.some((section) => section.columns.some((column) => column.blocks.some((block) => block.type === 'product_card' && block.stockGuardrail?.enabled !== false && block.productId))) ? (
-          <div className="flex flex-wrap gap-1 text-xs">
-            <span className="text-muted-foreground">{t('marketing_automation.stockGuardrail.simulate', 'Simulate WMS stock')}</span>
-            <span>{t('marketing_automation.stockGuardrail.inStock', 'In stock')}</span>
-            <span>{t('marketing_automation.stockGuardrail.lowStock', 'Low stock')}</span>
-            <span>{t('marketing_automation.stockGuardrail.outOfStock', 'Out of stock')}</span>
+        {hasGuardedProduct ? (
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-xs text-muted-foreground">{t('marketing_automation.stockGuardrail.simulate', 'Simulate WMS stock')}</span>
+            <SegmentedControl value={stockMode} onValueChange={(value) => setStockMode(value as StockSimulatorMode)}>
+              <SegmentedControlItem value="in_stock">{t('marketing_automation.stockGuardrail.inStock', 'In stock')}</SegmentedControlItem>
+              <SegmentedControlItem value="low_stock">{t('marketing_automation.stockGuardrail.lowStock', 'Low stock')}</SegmentedControlItem>
+              <SegmentedControlItem value="out_of_stock">{t('marketing_automation.stockGuardrail.outOfStock', 'Out of stock')}</SegmentedControlItem>
+            </SegmentedControl>
           </div>
         ) : null}
       </div>
       <div className="mx-auto box-border overflow-hidden border border-border bg-card shadow-sm" style={{ width }}>
         {sections.map((section) => (
           <div key={section.id} className="border-b border-border">
-            <div className="flex items-center justify-between gap-2 bg-muted px-3 py-1 text-xs text-muted-foreground">
-              <span className="min-w-0 truncate">{section.layout}</span>
+            <div className="flex flex-wrap items-center justify-between gap-2 bg-muted px-3 py-1 text-xs text-muted-foreground">
+              <span className="min-w-0 flex-1 truncate">{section.layout}</span>
               <Button type="button" variant="outline" size="sm" className="shrink-0" onClick={() => onRemoveSection(section.id)}>
                 {t('marketing_automation.studio.removeSection', 'Remove section')}
               </Button>
             </div>
-            <div className="flex">
+            <div className="flex min-w-0">
               {section.columns.map((column, columnIndex) => (
                 <div
                   key={column.id}
-                  className="min-h-16 border-r border-border p-2 last:border-r-0"
+                  className="min-h-16 min-w-0 border-r border-border p-2 last:border-r-0"
                   style={{ width: `${column.widthPct}%` }}
                   onDragOver={(event) => event.preventDefault()}
                   onDrop={(event) => {
@@ -94,6 +102,7 @@ export function EmailCanvas({
                       key={block.id}
                       brandKit={brandKit}
                       block={block}
+                      stockMode={stockMode}
                       selected={block.id === selectedBlockId}
                       onSelect={() => onSelect(block.id)}
                       onMove={onMove}
@@ -120,6 +129,7 @@ function footerLinkLabel(value: string | undefined, fallback: string): string {
 function BlockCard({
   brandKit,
   block,
+  stockMode,
   selected,
   onSelect,
   onMove,
@@ -128,6 +138,7 @@ function BlockCard({
 }: {
   brandKit?: BrandKit | null
   block: EmailBlock
+  stockMode: StockSimulatorMode
   selected: boolean
   onSelect: () => void
   onMove: (blockId: string, direction: -1 | 1) => void
@@ -138,6 +149,10 @@ function BlockCard({
   const raw = 'text' in block ? block.text : 'title' in block ? block.title : 'label' in block ? block.label : ''
   const label = substitutePreviewSamples(raw)
   const primary = brandKit?.colors.primary ?? '#111827'
+  const decision = block.type === 'product_card' && block.productId && block.stockGuardrail?.enabled !== false
+    ? previewStockGuardrail(block, stockMode)
+    : { action: 'keep' as const, badge: null }
+  if (block.type === 'product_card' && decision.action === 'hide') return null
   return (
     <div
       draggable
@@ -154,8 +169,15 @@ function BlockCard({
         {block.type === 'image' ? (block.src ? <img src={block.src} alt={block.alt} className="max-h-32" /> : <div className="text-sm text-muted-foreground">{t('marketing_automation.studio.dropImage', 'Drop an image, or choose a file')}</div>) : null}
         {block.type === 'product_card' ? (
           <div>
+            {decision.action === 'skip_email' ? (
+              <Alert status="warning"><AlertDescription>{t('marketing_automation.stockGuardrail.skippedPreview', 'This email would be skipped because the product is out of stock.')}</AlertDescription></Alert>
+            ) : null}
+            {decision.action === 'substitute' ? (
+              <p className="mb-2 text-xs text-muted-foreground">{t('marketing_automation.stockGuardrail.substitutedPreview', 'Out of stock — a substitute product would be shown.')}</p>
+            ) : null}
             {block.imageUrl ? <img src={block.imageUrl} alt="" className="mb-2 max-h-32 rounded-md" /> : <div className="mb-2 h-16 rounded-md bg-muted" />}
             <div className="text-sm font-medium text-foreground">{substitutePreviewSamples(block.title) || t('marketing_automation.studio.emptyBlock', 'Empty')}</div>
+            {decision.action === 'keep' && decision.badge ? <StatusBadge variant="warning">{decision.badge}</StatusBadge> : null}
             {block.priceText ? <div className="text-sm text-foreground">{substitutePreviewSamples(block.priceText)}</div> : null}
             {block.ctaLabel ? <span className="mt-2 inline-block rounded-md px-3 py-2 text-sm text-white" style={{ background: primary }}>{substitutePreviewSamples(block.ctaLabel)}</span> : null}
           </div>
@@ -178,7 +200,7 @@ function BlockCard({
         {block.type === 'social' ? <div className="text-sm" style={{ color: primary }}>{t('marketing_automation.studio.block.social', 'Social')}</div> : null}
       </button>
       {selected ? (
-        <div className="absolute -top-8 right-0 flex gap-1 rounded-md border border-border bg-card p-1 shadow-sm">
+        <div className="absolute -top-8 right-0 flex max-w-full flex-wrap gap-1 rounded-md border border-border bg-card p-1 shadow-sm">
           <Button type="button" variant="outline" size="sm" onClick={() => onDuplicate(block.id)}>{t('marketing_automation.studio.template.duplicate', 'Duplicate')}</Button>
           <Button type="button" variant="outline" size="sm" onClick={() => onMove(block.id, -1)}>{t('marketing_automation.action.moveUp', 'Move up')}</Button>
           <Button type="button" variant="outline" size="sm" onClick={() => onMove(block.id, 1)}>{t('marketing_automation.action.moveDown', 'Move down')}</Button>

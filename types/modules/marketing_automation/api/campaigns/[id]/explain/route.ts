@@ -7,7 +7,7 @@ import { createRequestContainer } from "@open-mercato/shared/lib/di/container";
 import { createLogger } from "@open-mercato/shared/lib/logger";
 import { CustomerEntity } from "@open-mercato/core/modules/customers/data/entities";
 import type { ConditionExpression } from "@open-mercato/core/modules/business_rules/lib/expression-evaluator";
-import { MarketingCampaign, MarketingCampaignRun } from "../../../../data/entities.js";
+import { MarketingCampaign, MarketingCampaignRun, MarketingSalesReplyPause } from "../../../../data/entities.js";
 import { readDefinition } from "../../../../lib/dispatcher.js";
 import { explainDelivery } from "../../../../lib/engine/explain.js";
 import { frequencyWindowStart, preferenceCap } from "../../../../lib/engine/gates.js";
@@ -119,6 +119,12 @@ export async function POST(req: Request) {
             : Promise.resolve(0),
     ]);
     const exitedRun = await em.findOne(MarketingCampaignRun, { campaignId, subjectEntityId: customer.id, ...scope, status: 'exited' }, { orderBy: { completedAt: 'DESC' } });
+    const salesReplyPause = await em.findOne(MarketingSalesReplyPause, {
+        campaignId,
+        subjectEntityId: customer.id,
+        ...scope,
+        resumedAt: null,
+    }, { orderBy: { pausedAt: 'DESC' } });
     const explanation = explainDelivery({
         subject,
         audience: (definition.audience ?? null) as ConditionExpression | null,
@@ -145,8 +151,22 @@ export async function POST(req: Request) {
          * technically correct and actively misleading.
          */
         ...explanation,
-        wouldSend: explanation.wouldSend && campaign.isEnabled,
-        decidedBy: campaign.isEnabled ? explanation.decidedBy : 'campaignDisabled',
+        wouldSend: explanation.wouldSend && campaign.isEnabled && !salesReplyPause,
+        decidedBy: salesReplyPause
+            ? 'salesReplyPause'
+            : campaign.isEnabled ? explanation.decidedBy : 'campaignDisabled',
+        salesReplyPause: salesReplyPause
+            ? {
+                paused: true,
+                reason: 'sales_reply_received',
+                campaignId: campaign.id,
+                campaignName: campaign.name,
+                pausedAt: salesReplyPause.pausedAt.toISOString(),
+                resumeAt: salesReplyPause.resumeAt?.toISOString() ?? null,
+                messageUrl: salesReplyPause.messageUrl ?? null,
+                reaction: salesReplyPause.reaction,
+            }
+            : null,
     });
 }
 export const openApi = {

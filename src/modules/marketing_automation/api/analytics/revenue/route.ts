@@ -48,5 +48,6 @@ export async function GET(req: Request) {
     config,
   }, container)
 
-  return NextResponse.json(result)
+  const { touchIndex: _touchIndex, ...payload } = result
+  return NextResponse.json(payload)
 }

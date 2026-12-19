@@ -5,6 +5,8 @@ import { hasSales } from '../capabilities.js'
 import { attributeByModel, type AttributionModel, type ModelTouch } from '../engine/attribution-models.js'
 import { convertAmount, orderRevenue, type RevenueMode } from '../engine/net-revenue.js'
 import { DEFAULT_ATTRIBUTION_CONFIG, type AttributionConfig } from '../attribution-config.js'
+import { MarketingCampaign } from '../../data/entities.js'
+import { accumulateFxOnce, bucketRevenueSeries, type ConversionMoney } from './revenue-aggregate.js'
 
 export type RevenueStream = 'split' | 'orders' | 'deals'
 
@@ -219,58 +221,73 @@ export async function loadRevenueAttribution(
     }
   }
 
-  const fxMap = new Map<string, { original: number; converted: number; rate: number | null; missing: boolean }>()
-  let missingFxCount = 0
+  const conversionMoney: ConversionMoney[] = []
 
-  async function sharesFor(rows: TouchSqlRow[], mode: RevenueMode) {
+  async function sharesFor(rows: TouchSqlRow[], mode: RevenueMode, stream: 'orders' | 'deals') {
     const touches: ModelTouch[] = []
-    const moneyByConversion = new Map<string, ReturnType<typeof orderRevenue> & { converted: number | null; currency: string | null }>()
+    const moneyByConversion = new Map<string, ReturnType<typeof orderRevenue> & { converted: number | null; currency: string | null; placedAt: Date | string | null }>()
     for (const row of rows) {
-      const money = orderRevenue({
-        status: row.status,
-        grandTotalGross: row.grand_total_gross_amount,
-        grandTotalNet: row.grand_total_net_amount,
-        paidTotal: row.paid_total_amount,
-        refundedTotal: row.refunded_total_amount,
-      }, mode)
-      const fx = await resolveFx(container, scope, row.currency_code, row.exchange_rate, baseCurrency)
-      const converted = fx.missing ? null : convertAmount(money.attributed, fx.rate)
-      if (fx.missing) missingFxCount += 1
-      moneyByConversion.set(row.conversion_id, { ...money, converted, currency: row.currency_code })
-      const bucket = fxMap.get(row.currency_code ?? baseCurrency) ?? { original: 0, converted: 0, rate: fx.rate, missing: fx.missing }
-      bucket.original += money.attributed
-      bucket.converted += converted ?? 0
-      bucket.rate = fx.rate
-      bucket.missing = bucket.missing || fx.missing
-      fxMap.set(row.currency_code ?? baseCurrency, bucket)
+      if (!moneyByConversion.has(row.conversion_id)) {
+        const money = orderRevenue({
+          status: row.status,
+          grandTotalGross: row.grand_total_gross_amount,
+          grandTotalNet: row.grand_total_net_amount,
+          paidTotal: row.paid_total_amount,
+          refundedTotal: row.refunded_total_amount,
+        }, mode)
+        const fx = await resolveFx(container, scope, row.currency_code, row.exchange_rate, baseCurrency)
+        const converted = fx.missing ? null : convertAmount(money.attributed, fx.rate)
+        moneyByConversion.set(row.conversion_id, { ...money, converted, currency: row.currency_code, placedAt: row.placed_at })
+        conversionMoney.push({
+          conversionId: `${stream}:${row.conversion_id}`,
+          currency: row.currency_code ?? baseCurrency,
+          original: money.attributed,
+          converted,
+          rate: fx.rate,
+          missing: fx.missing,
+          placedAt: row.placed_at,
+          stream,
+        })
+      }
+      const money = moneyByConversion.get(row.conversion_id)
       touches.push({
         conversionId: row.conversion_id,
         sourceId: row.source_id,
         occurredAt: asDate(row.occurred_at),
-        amount: converted ?? 0,
+        amount: money?.converted ?? 0,
         currencyCode: baseCurrency,
       })
     }
-    return { shares: attributeByModel(touches, query.model), moneyByConversion }
+    return { shares: attributeByModel(touches, query.model), moneyByConversion, touches }
   }
 
-  const orderShare = await sharesFor(orderRows, query.revenueMode)
-  const dealShare = await sharesFor(dealRows, 'gross_placed')
+  const orderShare = await sharesFor(orderRows, query.revenueMode, 'orders')
+  const dealShare = await sharesFor(dealRows, 'gross_placed', 'deals')
+  const { fx, missingFxCount } = accumulateFxOnce(conversionMoney)
 
-  const sourceMap = new Map<string, { sourceId: string; sourceType: string; conversions: number; revenue: number; stream: 'orders' | 'deals' }>()
+  const sourceMap = new Map<string, { sourceId: string; sourceType: string; sourceName: string; conversions: number; revenue: number; stream: 'orders' | 'deals' }>()
   for (const share of orderShare.shares) {
     const key = `orders:${share.sourceId}`
-    const row = sourceMap.get(key) ?? { sourceId: share.sourceId, sourceType: 'campaign', conversions: 0, revenue: 0, stream: 'orders' as const }
+    const row = sourceMap.get(key) ?? { sourceId: share.sourceId, sourceType: 'campaign', sourceName: share.sourceId, conversions: 0, revenue: 0, stream: 'orders' as const }
     row.conversions += share.weight
     row.revenue += share.amount
     sourceMap.set(key, row)
   }
   for (const share of dealShare.shares) {
     const key = `deals:${share.sourceId}`
-    const row = sourceMap.get(key) ?? { sourceId: share.sourceId, sourceType: 'campaign', conversions: 0, revenue: 0, stream: 'deals' as const }
+    const row = sourceMap.get(key) ?? { sourceId: share.sourceId, sourceType: 'campaign', sourceName: share.sourceId, conversions: 0, revenue: 0, stream: 'deals' as const }
     row.conversions += share.weight
     row.revenue += share.amount
     sourceMap.set(key, row)
+  }
+
+  const sourceIds = [...new Set([...sourceMap.values()].map((row) => row.sourceId))]
+  if (sourceIds.length > 0) {
+    const campaigns = await em.find(MarketingCampaign, { ...scope, id: { $in: sourceIds }, deletedAt: null })
+    const names = new Map(campaigns.map((campaign) => [campaign.id, campaign.name]))
+    for (const row of sourceMap.values()) {
+      row.sourceName = names.get(row.sourceId) ?? row.sourceId
+    }
   }
 
   const uniqueOrders = new Set(orderRows.map((row) => row.conversion_id))
@@ -291,6 +308,12 @@ export async function loadRevenueAttribution(
   let dealTotal = 0
   for (const share of dealShare.shares) dealTotal += share.amount
 
+  const series = bucketRevenueSeries(conversionMoney.map((row) => ({
+    placedAt: row.placedAt,
+    stream: row.stream,
+    amount: row.converted ?? 0,
+  })))
+
   return {
     ...empty,
     orders: {
@@ -306,14 +329,21 @@ export async function loadRevenueAttribution(
       count: uniqueDeals.size,
       marketingShare: uniqueDeals.size ? 1 : 0,
     },
-    fx: [...fxMap.entries()].map(([currency, row]) => ({ currency, ...row })),
+    fx,
     sources: [...sourceMap.values()].map((row) => ({
       ...row,
       revenue: Math.round(row.revenue * 100) / 100,
       rpr: row.conversions ? Math.round((row.revenue / row.conversions) * 100) / 100 : 0,
     })),
+    series,
     missingFxCount,
     details: { orderTouches: orderRows.length, dealTouches: dealRows.length },
+    touchIndex: {
+      orders: orderShare.shares,
+      deals: dealShare.shares,
+      orderTouches: orderShare.touches,
+      dealTouches: dealShare.touches,
+    },
   }
 }
 
@@ -327,5 +357,24 @@ export async function loadRevenueDetails(
 ) {
   const summary = await loadRevenueAttribution(em, scope, query, container)
   const sources = summary.sources.filter((row) => row.sourceId === sourceId)
-  return { ...summary, sourceType, sourceId, sources }
+  const sourceName = sources[0]?.sourceName ?? sourceId
+  const shares = [...(summary.touchIndex?.orders ?? []), ...(summary.touchIndex?.deals ?? [])]
+    .filter((share) => share.sourceId === sourceId)
+  const touches = [...(summary.touchIndex?.orderTouches ?? []), ...(summary.touchIndex?.dealTouches ?? [])]
+    .filter((touch) => touch.sourceId === sourceId)
+    .sort((left, right) => left.occurredAt.getTime() - right.occurredAt.getTime())
+  const touchpoints = touches.map((touch) => {
+    const share = shares.find((entry) => entry.conversionId === touch.conversionId && entry.sourceId === touch.sourceId)
+    return {
+      channel: 'email',
+      sourceId: touch.sourceId,
+      sourceName,
+      occurredAt: touch.occurredAt.toISOString(),
+      weight: share?.weight ?? 0,
+      attributedShare: share?.amount ?? 0,
+      conversionId: touch.conversionId,
+    }
+  })
+  const { touchIndex: _touchIndex, ...rest } = summary
+  return { ...rest, sourceType, sourceId, sourceName, sources, touchpoints }
 }

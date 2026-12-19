@@ -9,6 +9,7 @@ import { Button } from "@open-mercato/ui/primitives/button";
 import { useConfirmDialog } from "@open-mercato/ui/backend/confirm-dialog";
 import { useT } from "@open-mercato/shared/lib/i18n/context";
 import { useMarketingMutation } from "../../../../../components/useMarketingMutation.js";
+import { canApplyBroadcastWinner, winningBroadcastVariant } from "../../../../../lib/broadcast/apply-winner.js";
 type Tracking = {
     sends?: {
         sent: number;
@@ -106,19 +107,25 @@ export default function BroadcastResultsPage({ params }: {
                   {ab.winnerVariantId === variant.id ? <StatusBadge variant="success">{t('marketing_automation.broadcast.winner', 'Winner')}</StatusBadge> : null}
                 </div>);
             })}
-            <Button size="sm" onClick={async () => {
-                const winner = [...(tracking.broadcastVariants ?? [])].sort((a, b) => (b.revenueNetPaid ?? 0) - (a.revenueNetPaid ?? 0))[0];
-                if (!winner)
-                    return;
-                const ok = await confirm({ text: t('marketing_automation.revenue.applyWinner', 'Apply the winning variant to the remaining recipients?') });
-                if (!ok)
-                    return;
-                await runMutation(() => apiCallOrThrow(`/api/marketing_automation/campaigns/${id}/apply-split-winner`, {
-                    method: 'POST',
-                    headers: { 'content-type': 'application/json' },
-                    body: JSON.stringify({ variantKey: winner.variantId, stepId: 'broadcast' }),
-                }));
-            }}>{t('marketing_automation.revenue.applyWinnerCta', 'Apply winner')}</Button>
+            {(() => {
+                const winner = winningBroadcastVariant(tracking.broadcastVariants ?? []);
+                const sampleTooSmall = !winner || !canApplyBroadcastWinner(winner.ordersCount ?? 0);
+                return (<div className="space-y-2">
+                  {sampleTooSmall ? (<p className="text-sm text-muted-foreground">{t('marketing_automation.revenue.sampleTooSmallExplain', 'Apply winner stays disabled until the leading variant has at least 10 attributed orders.')}</p>) : null}
+                  <Button size="sm" disabled={sampleTooSmall} onClick={async () => {
+                        if (!winner || sampleTooSmall)
+                            return;
+                        const ok = await confirm({ text: t('marketing_automation.revenue.applyWinner', 'Apply the winning variant to the remaining recipients?') });
+                        if (!ok)
+                            return;
+                        await runMutation(() => apiCallOrThrow(`/api/marketing_automation/campaigns/${id}/apply-split-winner`, {
+                            method: 'POST',
+                            headers: { 'content-type': 'application/json' },
+                            body: JSON.stringify({ variantKey: winner.variantId }),
+                        }));
+                    }}>{t('marketing_automation.revenue.applyWinnerCta', 'Apply winner')}</Button>
+                </div>);
+            })()}
           </div>) : null}
         {ConfirmDialogElement}
       </PageBody>

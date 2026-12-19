@@ -109,7 +109,7 @@ export async function pauseRunsForInboundReply(em, container, payload) {
             pausedAt: now,
             resumeAt: run.resumeAt ?? null,
             reaction,
-            explain: `paused: sales_reply_received`,
+            explain: 'sales_reply_received',
         }));
         paused += 1;
     }

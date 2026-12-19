@@ -35,14 +35,20 @@ export async function GET(req: Request) {
     catch {
         config = DEFAULT_ATTRIBUTION_CONFIG;
     }
-    const to = new Date();
-    const from = new Date(to.getTime() - 30 * 86400000);
+    const url = new URL(req.url);
+    const modelParam = url.searchParams.get('model');
+    const model = modelParam === 'first_touch' || modelParam === 'linear' || modelParam === 'last_touch' ? modelParam : config.model;
+    const streamParam = url.searchParams.get('stream');
+    const stream = streamParam === 'orders' || streamParam === 'deals' ? streamParam : 'split';
+    const revenueMode = url.searchParams.get('revenueMode') === 'gross_placed' ? 'gross_placed' : config.revenueMode;
+    const to = url.searchParams.get('to') ? new Date(url.searchParams.get('to') as string) : new Date();
+    const from = url.searchParams.get('from') ? new Date(url.searchParams.get('from') as string) : new Date(to.getTime() - 30 * 86400000);
     const result = await loadRevenueDetails(em, { tenantId: auth.tenantId, organizationId }, sourceType, sourceId, {
-        model: config.model,
+        model,
         from,
         to,
-        stream: 'split',
-        revenueMode: config.revenueMode,
+        stream,
+        revenueMode,
         config,
     }, container);
     return NextResponse.json(result);

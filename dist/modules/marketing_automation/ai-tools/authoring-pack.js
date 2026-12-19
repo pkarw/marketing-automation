@@ -10,6 +10,7 @@ import { buildCampaignCommandContext } from "../lib/command-context.js";
 import { requireToolScope } from "./types.js";
 import { marketingStudioAiTools } from "./studio-pack.js";
 import { enqueuePreview, markdownFallback } from "../lib/ai/enqueue-preview.js";
+import { diffStepLists } from "../lib/ai/preview-diff.js";
 import { MarketingSegment } from "../data/entities.js";
 import { slugifySegmentName } from "../lib/engine/segment-expression.js";
 /**
@@ -292,6 +293,13 @@ const saveCampaignGraphTool = {
         const scope = requireToolScope(context);
         const commandBus = context.container.resolve('commandBus');
         try {
+            const em = context.container.resolve('em');
+            const before = await em.findOne(MarketingCampaign, {
+                id: input.campaignId,
+                tenantId: scope.tenantId,
+                organizationId: scope.organizationId,
+                deletedAt: null,
+            });
             const { result } = await commandBus.execute('marketing_automation.campaigns.save_graph', {
                 input: {
                     id: input.campaignId,
@@ -328,6 +336,7 @@ const saveCampaignGraphTool = {
                     return { index: index + 1, type: typed.type ?? 'step', label: typed.type ?? 'step' };
                 }),
                 reviewUrl,
+                diff: diffStepLists(before?.definition, input.definition),
             });
             return {
                 entityType: 'campaign',
@@ -397,6 +406,7 @@ const createSegmentDraftTool = {
             rulePills: [],
             sampleContacts: [],
             reviewUrl,
+            diff: { added: [typed.name] },
         });
         return {
             id: segment.id,

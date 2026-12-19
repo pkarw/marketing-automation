@@ -67,7 +67,12 @@ export const marketingGrowthAiTools = [
             });
             const id = input.id;
             const reviewUrl = `/backend/marketing/forms/${id}`;
-            enqueuePreview(context, 'marketing_automation:form-preview-card', { formId: id, name: input.title ?? id, reviewUrl });
+            enqueuePreview(context, 'marketing_automation:form-preview-card', {
+                formId: id,
+                name: input.title ?? id,
+                reviewUrl,
+                diff: { changed: Object.keys(input).filter((key) => key !== 'id') },
+            });
             return { updated: true, reviewUrl, markdown: markdownFallback(id, reviewUrl, ['Form draft updated.']) };
         },
     },

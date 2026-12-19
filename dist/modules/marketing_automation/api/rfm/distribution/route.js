@@ -1,0 +1,36 @@
+import { NextResponse } from "next/server";
+import { getAuthFromRequest } from "@open-mercato/shared/lib/auth/server";
+import { organizationScopeRequiredResponse, resolveActiveOrganizationId } from "@open-mercato/shared/lib/auth/organizationScope";
+import { createRequestContainer } from "@open-mercato/shared/lib/di/container";
+import { MarketingRfmSnapshot } from "../../../data/entities.js";
+import { RFM_GROUPS } from "../../../lib/engine/rfm-groups.js";
+import { refreshRfmSnapshots } from "../../../lib/rfm-snapshots.js";
+const routeMetadata = {
+    GET: { requireAuth: true, requireFeatures: ['marketing_automation.campaigns.view'] },
+};
+export const metadata = routeMetadata;
+export async function GET(req) {
+    const auth = await getAuthFromRequest(req);
+    if (!auth?.tenantId)
+        return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    const organizationId = resolveActiveOrganizationId(auth);
+    if (!organizationId)
+        return organizationScopeRequiredResponse();
+    const container = await createRequestContainer();
+    const em = container.resolve('em');
+    const scope = { tenantId: auth.tenantId, organizationId };
+    let rows = await em.find(MarketingRfmSnapshot, scope);
+    if (rows.length === 0) {
+        await refreshRfmSnapshots(em, scope, new Date());
+        rows = await em.find(MarketingRfmSnapshot, scope);
+    }
+    const counts = Object.fromEntries(RFM_GROUPS.map((group) => [group, 0]));
+    for (const row of rows) {
+        if (row.currentGroup in counts)
+            counts[row.currentGroup] += 1;
+    }
+    return NextResponse.json({
+        total: rows.length,
+        groups: RFM_GROUPS.map((group) => ({ group, count: counts[group] })),
+    });
+}

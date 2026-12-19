@@ -135,7 +135,7 @@ export async function pauseRunsForInboundReply(
       pausedAt: now,
       resumeAt: run.resumeAt ?? null,
       reaction,
-      explain: `paused: sales_reply_received`,
+      explain: 'sales_reply_received',
     }))
     paused += 1
   }

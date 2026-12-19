@@ -7,6 +7,7 @@ import { createRequestContainer } from '@open-mercato/shared/lib/di/container'
 import { CustomerEntity } from '@open-mercato/core/modules/customers/data/entities'
 import { MarketingProductWatch } from '../../data/entities.js'
 import { startWatch } from '../../lib/product-watches.js'
+import { resolveAvailabilityBatch } from '../../lib/availability.js'
 
 /**
  * Product watches: what customers are waiting to get cheaper.
@@ -32,7 +33,14 @@ const createSchema = z.object({
   currencyCode: z.string().trim().length(3).toUpperCase(),
 })
 
-type DemandRow = { sku: string; watch_kind?: string; watchers: string; notified: string }
+type DemandRow = {
+  sku: string
+  watch_kind?: string
+  watchers: string
+  notified: string
+  catalog_product_id?: string | null
+  catalog_variant_id?: string | null
+}
 
 export async function GET(req: Request) {
   const auth = await getAuthFromRequest(req)
@@ -66,6 +74,8 @@ export async function GET(req: Request) {
   const rows = await em.getConnection().execute<DemandRow[]>(
     `select sku,
             watch_kind,
+            max(catalog_product_id::text) as catalog_product_id,
+            max(catalog_variant_id::text) as catalog_variant_id,
             count(*)::text as watchers,
             count(*) filter (where notified_at is not null)::text as notified
        from marketing_product_watches
@@ -76,13 +86,28 @@ export async function GET(req: Request) {
     [scope.tenantId, scope.organizationId, limit],
   )
 
+  const availabilityItems = rows
+    .filter((row) => row.catalog_product_id)
+    .map((row) => ({ catalogProductId: row.catalog_product_id as string, catalogVariantId: row.catalog_variant_id ?? null }))
+  const availability = availabilityItems.length
+    ? await resolveAvailabilityBatch(scope, availabilityItems, { bypassCache: true, container })
+    : {}
+
   return NextResponse.json({
-    items: rows.map((row) => ({
-      sku: row.sku,
-      watchKind: row.watch_kind ?? 'price_drop',
-      watchers: Number.parseInt(row.watchers ?? '0', 10) || 0,
-      notified: Number.parseInt(row.notified ?? '0', 10) || 0,
-    })),
+    items: rows.map((row) => {
+      const key = `${row.catalog_product_id ?? ''}:${row.catalog_variant_id ?? ''}`
+      const stock = row.catalog_product_id ? availability[key] : undefined
+      return {
+        sku: row.sku,
+        watchKind: row.watch_kind ?? 'price_drop',
+        watchers: Number.parseInt(row.watchers ?? '0', 10) || 0,
+        notified: Number.parseInt(row.notified ?? '0', 10) || 0,
+        catalogProductId: row.catalog_product_id ?? null,
+        catalogVariantId: row.catalog_variant_id ?? null,
+        stockState: stock?.state ?? null,
+        availableQuantity: stock?.availableQuantity ?? null,
+      }
+    }),
   })
 }
 

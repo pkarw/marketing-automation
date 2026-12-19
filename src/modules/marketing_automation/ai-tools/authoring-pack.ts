@@ -13,6 +13,7 @@ import { requireToolScope } from './types.js'
 import type { MarketingAiToolDefinition } from './types.js'
 import { marketingStudioAiTools } from './studio-pack.js'
 import { enqueuePreview, markdownFallback } from '../lib/ai/enqueue-preview.js'
+import { diffStepLists } from '../lib/ai/preview-diff.js'
 import { MarketingSegment } from '../data/entities.js'
 import { slugifySegmentName } from '../lib/engine/segment-expression.js'
 
@@ -314,6 +315,13 @@ const saveCampaignGraphTool: MarketingAiToolDefinition<z.infer<typeof saveInput>
       const scope = requireToolScope(context)
       const commandBus = context.container.resolve<CommandBus>('commandBus')
       try {
+        const em = context.container.resolve<EntityManager>('em')
+        const before = await em.findOne(MarketingCampaign, {
+          id: input.campaignId,
+          tenantId: scope.tenantId,
+          organizationId: scope.organizationId,
+          deletedAt: null,
+        })
         const { result } = await commandBus.execute<Record<string, unknown>, { updatedAt: string; waitingRuns: number; waitingCount?: number; revisionId?: string | null }>(
           'marketing_automation.campaigns.save_graph',
           {
@@ -353,6 +361,7 @@ const saveCampaignGraphTool: MarketingAiToolDefinition<z.infer<typeof saveInput>
             return { index: index + 1, type: typed.type ?? 'step', label: typed.type ?? 'step' }
           }),
           reviewUrl,
+          diff: diffStepLists(before?.definition, input.definition),
         })
         return {
           entityType: 'campaign' as const,
@@ -422,6 +431,7 @@ const createSegmentDraftTool: MarketingAiToolDefinition = {
       rulePills: [],
       sampleContacts: [],
       reviewUrl,
+      diff: { added: [typed.name] },
     })
     return {
       id: segment.id,

@@ -34,7 +34,16 @@ export async function POST(req) {
     if (limited)
         return limited;
     const raw = await readBoundedBody(req, 8192);
-    const parsed = bodySchema.safeParse(raw.ok && raw.text ? JSON.parse(raw.text) : null);
+    let payload = null;
+    if (raw.ok && raw.text) {
+        try {
+            payload = JSON.parse(raw.text);
+        }
+        catch {
+            return NextResponse.json({ ok: false, error: 'Invalid JSON body', code: 'marketing_automation.validation.invalidPayload' }, { status: 400 });
+        }
+    }
+    const parsed = bodySchema.safeParse(payload);
     if (!parsed.success) {
         return NextResponse.json({ ok: false, error: 'Invalid payload', code: 'marketing_automation.validation.invalidPayload' }, { status: 400 });
     }

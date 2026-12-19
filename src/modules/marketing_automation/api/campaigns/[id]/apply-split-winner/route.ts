@@ -1,10 +1,14 @@
 import { NextResponse } from 'next/server'
+import type { EntityManager } from '@mikro-orm/postgresql'
 import { organizationScopeRequiredResponse, resolveActiveOrganizationId } from '@open-mercato/shared/lib/auth/organizationScope'
 import { getAuthFromRequest } from '@open-mercato/shared/lib/auth/server'
 import { createRequestContainer } from '@open-mercato/shared/lib/di/container'
 import { CrudHttpError } from '@open-mercato/shared/lib/crud/errors'
 import type { CommandBus } from '@open-mercato/shared/lib/commands/command-bus'
 import { buildRequestCommandContext, readPathUuid } from '../../../shared.js'
+import { MarketingCampaign } from '../../../../data/entities.js'
+import { applyBroadcastWinnerConfig, canApplyBroadcastWinner } from '../../../../lib/broadcast/apply-winner.js'
+import { loadBroadcastVariantStats } from '../../../../lib/analytics/broadcast-variants.js'
 
 /**
  * Ends an A/B test by promoting the winning lane.
@@ -43,6 +47,39 @@ export async function POST(req: Request) {
   if (!body) return NextResponse.json({ error: 'Invalid request body' }, { status: 400 })
 
   const container = await createRequestContainer()
+  const em = container.resolve<EntityManager>('em')
+  const campaign = await em.findOne(MarketingCampaign, {
+    id,
+    tenantId: auth.tenantId,
+    organizationId,
+    deletedAt: null,
+  })
+  if (!campaign) return NextResponse.json({ error: 'Campaign not found' }, { status: 404 })
+
+  if (campaign.mode === 'broadcast') {
+    const variantKey = typeof body.variantKey === 'string' ? body.variantKey.trim() : ''
+    if (!variantKey) return NextResponse.json({ error: 'variantKey is required' }, { status: 400 })
+    const stats = await loadBroadcastVariantStats(em, campaign.id, { tenantId: auth.tenantId, organizationId })
+    const winner = stats.find((row) => row.variantId === variantKey)
+    if (!winner) return NextResponse.json({ error: 'Variant not found' }, { status: 404 })
+    if (!canApplyBroadcastWinner(winner.ordersCount)) {
+      return NextResponse.json({
+        error: 'Sample too small',
+        code: 'marketing_automation.broadcast.sampleTooSmall',
+        ordersCount: winner.ordersCount,
+      }, { status: 409 })
+    }
+    campaign.broadcastConfig = applyBroadcastWinnerConfig(campaign.broadcastConfig ?? null, variantKey)
+    campaign.updatedAt = new Date()
+    await em.flush()
+    return NextResponse.json({
+      id: campaign.id,
+      updatedAt: campaign.updatedAt.toISOString(),
+      variantKey,
+      winnerVariantId: variantKey,
+    })
+  }
+
   const commandBus = container.resolve<CommandBus>('commandBus')
 
   try {

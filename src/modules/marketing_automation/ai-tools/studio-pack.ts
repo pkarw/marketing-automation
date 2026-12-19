@@ -8,6 +8,7 @@ import { buildCampaignCommandContext } from '../lib/command-context.js'
 import { requireToolScope } from './types.js'
 import type { MarketingAiToolBeforeRecord, MarketingAiToolDefinition } from './types.js'
 import { enqueuePreview, markdownFallback } from '../lib/ai/enqueue-preview.js'
+import { diffNamedFields } from '../lib/ai/preview-diff.js'
 
 /**
  * Studio tools. Drafts only: nothing here enables a campaign or schedules a broadcast.
@@ -132,6 +133,8 @@ const createBroadcast: MarketingAiToolDefinition = {
       broadcastId: id,
       name: typed.name,
       subject: typed.name,
+      estimatedAudience: 0,
+      recipientCount: 0,
       reviewUrl,
     })
     return { ...summary('broadcast', id, `Created broadcast draft “${typed.name}”. It is not scheduled.`, ['Status is draft.', 'Scheduling is a separate human step.']), markdown: markdownFallback(typed.name, reviewUrl, ['Broadcast draft saved.']) }
@@ -168,12 +171,23 @@ const updateBroadcast: MarketingAiToolDefinition = {
     const scope = requireToolScope(context)
     const commandBus = context.container.resolve<CommandBus>('commandBus')
     const typed = input as { id: string; name?: string; definition?: unknown; broadcastConfig?: unknown }
+    const before = await context.container.resolve<EntityManager>('em').findOne(MarketingCampaign, { id: typed.id, ...scope, deletedAt: null })
     const { result } = await commandBus.execute<Record<string, unknown>, { id: string }>(
       'marketing_automation.broadcasts.update',
       { input: { ...typed, ...scope, origin: 'ai' }, ctx: buildCampaignCommandContext(context.container, scope) },
     )
     const reviewUrl = `/backend/marketing/broadcasts/${typed.id}`
-    enqueuePreview(context, 'marketing_automation:broadcast-preview-card', { broadcastId: typed.id, name: typed.name ?? typed.id, reviewUrl })
+    enqueuePreview(context, 'marketing_automation:broadcast-preview-card', {
+      broadcastId: typed.id,
+      name: typed.name ?? typed.id,
+      reviewUrl,
+      estimatedAudience: 0,
+      recipientCount: 0,
+      diff: diffNamedFields(
+        before ? { name: before.name, broadcastConfig: before.broadcastConfig ?? null } : null,
+        { name: typed.name ?? before?.name, broadcastConfig: typed.broadcastConfig ?? before?.broadcastConfig ?? null },
+      ),
+    })
     return { ...summary('broadcast', result?.id ?? typed.id, 'Updated the broadcast draft. It stays disabled.', ['A live broadcast cannot be changed by this tool.']), markdown: markdownFallback(typed.name ?? typed.id, reviewUrl, ['Broadcast draft updated.']) }
   },
 }

@@ -48,15 +48,27 @@ type Engagement = {
             role: string | null;
             score: number;
             lastActivity: string | null;
+            displayName?: string | null;
+            profileUrl?: string;
         }>;
     };
     salesReplyPauses?: Array<{
         runId: string;
+        campaignName?: string | null;
         messageUrl: string | null;
         explain: string | null;
         pausedAt: string;
+        resumeAt?: string | null;
+        resumedAt?: string | null;
     }>;
 };
+function roleLabel(t: (key: string, fallback: string) => string, role: string | null): string {
+    if (!role)
+        return t('marketing_automation.abm.anyRole', 'Any role');
+    const key = `marketing_automation.abm.role.${role}`;
+    const fallback = role.replace(/_/g, ' ');
+    return t(key, fallback);
+}
 function targetOf(context: RecordContext | null | undefined): {
     entityType: string;
     entityId: string;
@@ -139,14 +151,30 @@ export default function CrmEngagementWidget({ context, }: InjectionWidgetCompone
             <span className="font-medium">{t('marketing_automation.abm.title', 'Buying group (ABM)')}</span>
             <StatusBadge variant={data.buyingGroup.active ? 'success' : 'neutral'}>{data.buyingGroup.activeCount}</StatusBadge>
           </div>
-          <ul className="space-y-1 text-sm">
-            {data.buyingGroup.members.map((member) => (<li key={member.personEntityId}>{member.role ?? t('marketing_automation.abm.anyRole', 'Any role')} · {member.score}</li>))}
+          <ul className="space-y-2 text-sm">
+            {data.buyingGroup.members.map((member) => (<li key={member.personEntityId} className="rounded-md border border-border p-2">
+                <Link className="font-medium underline" href={member.profileUrl ?? `/backend/customers/people/${member.personEntityId}`}>
+                  {member.displayName ?? t('marketing_automation.abm.unnamed', 'Contact')}
+                </Link>
+                <div className="text-muted-foreground">
+                  {roleLabel(t, member.role)} · {t('marketing_automation.abm.score', 'Score')} {member.score}
+                  {member.lastActivity ? ` · ${t('marketing_automation.abm.lastActivity', 'Last activity')} ${new Date(member.lastActivity).toLocaleString()}` : ''}
+                </div>
+                <Button className="mt-2" size="sm" variant="outline" asChild>
+                  <Link href="/backend/marketing/campaigns">{t('marketing_automation.crmWidget.addJourney', 'Add to journey')}</Link>
+                </Button>
+              </li>))}
           </ul>
         </div>) : null}
       {(data.salesReplyPauses ?? []).map((pause) => (<div key={pause.runId} className="rounded-md border px-3 py-2 text-sm">
-          <StatusBadge variant="neutral">{t('marketing_automation.salesReplyPause.paused', 'Paused after reply')}</StatusBadge>
-          <span className="ml-2">{pause.explain}</span>
-          {pause.messageUrl ? <Link className="ml-2 underline" href={pause.messageUrl}>{t('marketing_automation.salesReplyPause.viewMessage', 'View message')}</Link> : null}
+          <StatusBadge variant="neutral">{pause.resumedAt ? t('marketing_automation.salesReplyPause.resumed', 'Resumed') : t('marketing_automation.salesReplyPause.paused', 'Paused after reply')}</StatusBadge>
+          <span className="ml-2">
+            {t('marketing_automation.salesReplyPause.description', 'Paused because the customer replied to sales')}
+            {pause.campaignName ? ` · ${pause.campaignName}` : ''}
+            {` · ${new Date(pause.pausedAt).toLocaleString()}`}
+            {pause.resumeAt && !pause.resumedAt ? ` · ${t('marketing_automation.salesReplyPause.resumesAt', 'Resumes')} ${new Date(pause.resumeAt).toLocaleString()}` : ''}
+          </span>
+          {pause.messageUrl ? <Link className="ml-2 underline" href={pause.messageUrl}>{t('marketing_automation.salesReplyPause.viewMessage', 'View conversation')}</Link> : null}
           <Button className="ml-2" size="sm" variant="outline" onClick={async () => {
                 const ok = await confirm({ text: t('marketing_automation.salesReplyPause.confirmResume', 'Resume this journey?') });
                 if (!ok)

@@ -251,20 +251,78 @@ export default function MarketingSettingsPage() {
           </div>
           <div className="space-y-2 rounded-md border border-border p-3">
             <div className="text-sm font-medium">{t('marketing_automation.revenue.settingsTitle', 'Revenue attribution')}</div>
-            <select className="rounded-md border border-border bg-card px-2 py-1 text-sm" value={settings.attributionConfig?.model ?? 'last_touch'} onChange={(event) => setSettings({ ...settings, attributionConfig: { ...(settings.attributionConfig ?? { model: 'last_touch', emailClickDays: 7, emailOpenEnabled: false, emailOpenDays: 3, smsClickHours: 24, dealDays: 60, formDays: 30, revenueMode: 'net_paid' }), model: event.target.value as 'first_touch' | 'last_touch' | 'linear' } })}>
-              <option value="first_touch">{t('marketing_automation.revenue.model.first', 'First-touch')}</option>
-              <option value="last_touch">{t('marketing_automation.revenue.model.last', 'Last-touch')}</option>
-              <option value="linear">{t('marketing_automation.revenue.model.linear', 'Linear')}</option>
-            </select>
+            <Select
+              value={settings.attributionConfig?.model ?? 'last_touch'}
+              onValueChange={(value) => setSettings({ ...settings, attributionConfig: { ...(settings.attributionConfig ?? { model: 'last_touch', emailClickDays: 7, emailOpenEnabled: false, emailOpenDays: 3, smsClickHours: 24, dealDays: 60, formDays: 30, revenueMode: 'net_paid' }), model: value as 'first_touch' | 'last_touch' | 'linear' } })}
+            >
+              <SelectTrigger aria-label={t('marketing_automation.revenue.settingsTitle', 'Revenue attribution')}><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="first_touch">{t('marketing_automation.revenue.model.first', 'First-touch')}</SelectItem>
+                <SelectItem value="last_touch">{t('marketing_automation.revenue.model.last', 'Last-touch')}</SelectItem>
+                <SelectItem value="linear">{t('marketing_automation.revenue.model.linear', 'Linear')}</SelectItem>
+              </SelectContent>
+            </Select>
             <label className="block text-sm">{t('marketing_automation.revenue.emailClickDays', 'Email click window (days)')}
-              <input className="ml-2 w-20 rounded-md border px-2 py-1" type="number" min={1} max={90} value={settings.attributionConfig?.emailClickDays ?? 7} onChange={(event) => setSettings({ ...settings, attributionConfig: { ...(settings.attributionConfig ?? { model: 'last_touch', emailClickDays: 7, emailOpenEnabled: false, emailOpenDays: 3, smsClickHours: 24, dealDays: 60, formDays: 30, revenueMode: 'net_paid' }), emailClickDays: Number(event.target.value) } })} />
+              <Input className="ml-2 w-20" type="number" min={1} max={90} value={settings.attributionConfig?.emailClickDays ?? 7} onChange={(event) => setSettings({ ...settings, attributionConfig: { ...(settings.attributionConfig ?? { model: 'last_touch', emailClickDays: 7, emailOpenEnabled: false, emailOpenDays: 3, smsClickHours: 24, dealDays: 60, formDays: 30, revenueMode: 'net_paid' }), emailClickDays: Number(event.target.value) } })} />
+            </label>
+            <CheckboxField
+              checked={settings.attributionConfig?.emailOpenEnabled === true}
+              onCheckedChange={(checked) => setSettings({ ...settings, attributionConfig: { ...(settings.attributionConfig ?? { model: 'last_touch', emailClickDays: 7, emailOpenEnabled: false, emailOpenDays: 3, smsClickHours: 24, dealDays: 60, formDays: 30, revenueMode: 'net_paid' }), emailOpenEnabled: checked === true } })}
+              label={t('marketing_automation.revenue.emailOpenEnabled', 'Count email opens as a touch')}
+            />
+            <label className="block text-sm">{t('marketing_automation.revenue.emailOpenDays', 'Email open window (days)')}
+              <Input className="ml-2 w-20" type="number" min={1} max={30} value={settings.attributionConfig?.emailOpenDays ?? 3} onChange={(event) => setSettings({ ...settings, attributionConfig: { ...(settings.attributionConfig ?? { model: 'last_touch', emailClickDays: 7, emailOpenEnabled: false, emailOpenDays: 3, smsClickHours: 24, dealDays: 60, formDays: 30, revenueMode: 'net_paid' }), emailOpenDays: Number(event.target.value) } })} />
+            </label>
+            <label className="block text-sm">{t('marketing_automation.revenue.smsClickHours', 'SMS click window (hours)')}
+              <Input className="ml-2 w-20" type="number" min={1} max={168} value={settings.attributionConfig?.smsClickHours ?? 24} onChange={(event) => setSettings({ ...settings, attributionConfig: { ...(settings.attributionConfig ?? { model: 'last_touch', emailClickDays: 7, emailOpenEnabled: false, emailOpenDays: 3, smsClickHours: 24, dealDays: 60, formDays: 30, revenueMode: 'net_paid' }), smsClickHours: Number(event.target.value) } })} />
+            </label>
+            <label className="block text-sm">{t('marketing_automation.revenue.dealDays', 'Deal window (days)')}
+              <Input className="ml-2 w-20" type="number" min={1} max={180} value={settings.attributionConfig?.dealDays ?? 60} onChange={(event) => setSettings({ ...settings, attributionConfig: { ...(settings.attributionConfig ?? { model: 'last_touch', emailClickDays: 7, emailOpenEnabled: false, emailOpenDays: 3, smsClickHours: 24, dealDays: 60, formDays: 30, revenueMode: 'net_paid' }), dealDays: Number(event.target.value) } })} />
+            </label>
+            <label className="block text-sm">{t('marketing_automation.revenue.formDays', 'Form window (days)')}
+              <Input className="ml-2 w-20" type="number" min={1} max={90} value={settings.attributionConfig?.formDays ?? 30} onChange={(event) => setSettings({ ...settings, attributionConfig: { ...(settings.attributionConfig ?? { model: 'last_touch', emailClickDays: 7, emailOpenEnabled: false, emailOpenDays: 3, smsClickHours: 24, dealDays: 60, formDays: 30, revenueMode: 'net_paid' }), formDays: Number(event.target.value) } })} />
+            </label>
+            <Select
+              value={settings.attributionConfig?.revenueMode ?? 'net_paid'}
+              onValueChange={(value) => setSettings({ ...settings, attributionConfig: { ...(settings.attributionConfig ?? { model: 'last_touch', emailClickDays: 7, emailOpenEnabled: false, emailOpenDays: 3, smsClickHours: 24, dealDays: 60, formDays: 30, revenueMode: 'net_paid' }), revenueMode: value as 'net_paid' | 'gross_placed' } })}
+            >
+              <SelectTrigger aria-label={t('marketing_automation.revenue.defaultMode', 'Default revenue mode')}><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="net_paid">{t('marketing_automation.revenue.mode.net', 'True Net Paid')}</SelectItem>
+                <SelectItem value="gross_placed">{t('marketing_automation.revenue.mode.gross', 'Gross Placed')}</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="space-y-2 rounded-md border border-border p-3">
+            <CheckboxField
+              checked={settings.salesReplyAutoPauseConfig?.enabled !== false}
+              onCheckedChange={(checked) => setSettings({ ...settings, salesReplyAutoPauseConfig: { ...(settings.salesReplyAutoPauseConfig ?? { enabled: true, scope: 'person', reaction: 'pause', pauseDays: 14 }), enabled: checked === true } })}
+              label={t('marketing_automation.salesReplyPause.enabled', 'Pause journeys when a customer replies to sales')}
+            />
+            <Select
+              value={settings.salesReplyAutoPauseConfig?.scope ?? 'person'}
+              onValueChange={(value) => setSettings({ ...settings, salesReplyAutoPauseConfig: { ...(settings.salesReplyAutoPauseConfig ?? { enabled: true, scope: 'person', reaction: 'pause', pauseDays: 14 }), scope: value as 'person' | 'company' } })}
+            >
+              <SelectTrigger aria-label={t('marketing_automation.salesReplyPause.scope', 'Pause scope')}><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="person">{t('marketing_automation.salesReplyPause.scope.person', 'This person')}</SelectItem>
+                <SelectItem value="company">{t('marketing_automation.salesReplyPause.scope.company', 'Everyone at the company')}</SelectItem>
+              </SelectContent>
+            </Select>
+            <Select
+              value={settings.salesReplyAutoPauseConfig?.reaction ?? 'pause'}
+              onValueChange={(value) => setSettings({ ...settings, salesReplyAutoPauseConfig: { ...(settings.salesReplyAutoPauseConfig ?? { enabled: true, scope: 'person', reaction: 'pause', pauseDays: 14 }), reaction: value as 'pause' | 'exit' } })}
+            >
+              <SelectTrigger aria-label={t('marketing_automation.salesReplyPause.reaction', 'Reaction')}><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="pause">{t('marketing_automation.salesReplyPause.reaction.pause', 'Pause the journey')}</SelectItem>
+                <SelectItem value="exit">{t('marketing_automation.salesReplyPause.reaction.exit', 'Exit the journey')}</SelectItem>
+              </SelectContent>
+            </Select>
+            <label className="block text-sm">{t('marketing_automation.salesReplyPause.pauseDays', 'Pause length (days)')}
+              <Input className="ml-2 w-20" type="number" min={1} max={90} value={settings.salesReplyAutoPauseConfig?.pauseDays ?? 14} onChange={(event) => setSettings({ ...settings, salesReplyAutoPauseConfig: { ...(settings.salesReplyAutoPauseConfig ?? { enabled: true, scope: 'person', reaction: 'pause', pauseDays: 14 }), pauseDays: Number(event.target.value) } })} />
             </label>
           </div>
-          <CheckboxField
-            checked={settings.salesReplyAutoPauseConfig?.enabled !== false}
-            onCheckedChange={(checked) => setSettings({ ...settings, salesReplyAutoPauseConfig: { ...(settings.salesReplyAutoPauseConfig ?? { enabled: true, scope: 'person', reaction: 'pause', pauseDays: 14 }), enabled: checked === true } })}
-            label={t('marketing_automation.salesReplyPause.enabled', 'Pause journeys when a customer replies to sales')}
-          />
           <SectionHeader
             title={t('marketing_automation.settings.title', 'Marketing settings')}
             help={{

@@ -1,5 +1,7 @@
 'use client';
 import { notificationTypes } from "./notifications.js";
+import { ensureMarketingAiUiPartsRegistered } from "./lib/ai/register-ui-parts.client.js";
+ensureMarketingAiUiPartsRegistered();
 /**
  * No custom renderers: every notification this module sends is a sentence and a link, which the default
  * renderer already shows better than a bespoke component would.
