@@ -1,50 +1,54 @@
 # Open Mercato compatibility
 
-This package is a standalone module. Its peer range is the versions whose public API the source actually imports. It was checked against the newest **published** Open Mercato line, not against an unpublished git checkout.
+This package supports **Open Mercato `0.12` and later only**. `0.11` and `0.10` are not supported.
 
 | Line | Where it lives | Result |
 |---|---|---|
-| `0.10.1` | npm `latest` (also the newest stable tag) | Does not provide APIs this module imports. |
-| `0.11.0` | Not published. | No package to install. |
-| `0.11.1-develop.9457.1.7c6230e651` | npm `develop` dist-tag at the time of this audit | Dev dependency used by `npm test` and `npm run typecheck`. Imports resolve and the unit suite passes. |
-| `0.12.0` | `open-mercato/open-mercato` `main` (`package.json` version). Not on npm. | Not installed here. Treat it as unverified until a release is published. |
+| `0.10.1` | npm `latest` | Not supported. |
+| `0.11.1-develop.9457.1.7c6230e651` | npm `develop` dist-tag | Not supported. |
+| `0.12.0` | `open-mercato/open-mercato` `main` at `f6a30d7adb5fc999d7eb45984d89d4c7b77cce7d`. Not published to npm. | Dev dependency used by `npm test` and `npm run typecheck`. |
 
-`peerDependencies` for `@open-mercato/*` are `>=0.11.1-0`. That range matches the `0.11.1-develop.*` snapshots, a future stable `0.11.1`, and stable `0.12.0`. It does not match `0.10.1`.
+`peerDependencies` for `@open-mercato/*` are `>=0.12.0-0`.
 
-## Why `0.10.1` is not enough
+## Why the dev dependency is a vendored tarball
 
-These specifiers are imported by this module and are absent from the `0.10.1` packages:
+npm has no `0.12` release. The `develop` tag is still `0.11.1-develop.*`. `0.12.0` exists on the Open Mercato `main` branch and is not installable from the registry. A git install of that monorepo fails because the packages depend on each other with `workspace:*`.
 
-| Import | Used by | Present in `0.11.1-develop.9457` |
-|---|---|---|
-| `@open-mercato/shared/modules/privacy` | `privacy.ts`, `lib/privacy.ts` (GDPR handler) | `dist/modules/privacy.js` |
-| `@open-mercato/shared/lib/di/process-registrar` | `di.ts` (`defineProcessDiRegistrar`) | `dist/lib/di/process-registrar.js` |
-| `@open-mercato/ui/backend/HelpTip` | campaign results and customer profile pages | `dist/backend/HelpTip.js` |
+`vendor/open-mercato/` holds the `0.12.0` packages built from `f6a30d7`, with `workspace:*` rewritten to `0.12.0`. `package.json` `overrides` point every `@open-mercato/*` package in that closure at those tarballs, so `npm ci` does not fall back to a published `0.11` package.
 
-`DataTable` on both `0.10.1` and `0.11.1-develop` has `titleHelp` only on the newer package (`0.10.1` has neither `titleHelp` nor a table-level `description`). The inbound-requests screen used to pass `description` to `DataTable`. That prop is not on `DataTableProps`, so it never rendered. The filtered hook name is now part of the table `title`, which both lines render.
+When npm publishes `0.12`, replace the file dependencies with the published versions and delete the tarballs.
 
-Audience evaluation calls `@open-mercato/core/modules/business_rules/lib/expression-evaluator`. That path exists on `0.10.1` and on the develop snapshot. The unit tests exercise it through the develop build.
+## Contracts checked on `0.12.0`
+
+| Contract | `0.12.0` |
+|---|---|
+| Deal–person links | `customer_deal_people` (`deal_id`, `person_entity_id`, `is_primary`) |
+| Deals | `customer_deals`, default `status` `open`. Closed statuses include `win`, `won`, `lost`, `loose`, `closed`. |
+| Deal companies and stage history | `customer_deal_companies`, `customer_deal_stage_transitions` |
+| Person–company links | `customer_person_company_links` |
+| Deal events | `customers.deal.created`, `customers.deal.updated`, `customers.deal.won`, `customers.deal.lost`. There is no `customers.deal.stage_changed`. |
+| Commands | `customers.deals.create`, `customers.todos.create`, `customers.interactions.create`, `customers.activities.create`, `customers.comments.create`, `customers.people.create` |
+| Task assignee | `customers.todos.create` still maps `createdByUserId` to `authorUserId` and does not set `ownerUserId`. Assignment uses `customers.interactions.create` with `ownerUserId`. |
+| CRM tabs | `detail:customers.person:tabs`, `detail:customers.company:tabs`, `detail:customers.deal:tabs` |
+| UI | The primitives this module imports are present under `@open-mercato/ui/primitives`. |
+| AI tools | Mutation tools still use `loadBeforeRecord`. Tool results may carry `uiParts`. |
 
 ## Other peer ranges
 
-Aligned with what Open Mercato `0.10.1` / `0.11.1-develop` actually install, where this module's previous range was wrong:
-
 | Peer | This package | Notes |
 |---|---|---|
-| `zod` | `>=4.0.0` | `setup.ts` and its test call `z.uuid()`, which is Zod 4. `>=3.23.0` accepted an install that cannot parse those schemas. Open Mercato depends on `zod` `^4.6.6`. |
-| `@tanstack/react-table` | `>=8.0.0` | Screens import `LegacyColumnDef` from `@tanstack/react-table/legacy`. Open Mercato `0.10.1` installs table `^9.2.3`, which provides that entry. |
-| `next` | `>=15.0.0` | The host app at Open Mercato `0.10.1` is `next@16.4.5`. The canvas uses `next/dynamic` only. |
-| `ai` | `>=6.0.0` (optional) | This module dynamically loads `generateText`. The host installs `ai` `^7`. |
+| `zod` | `>=4.0.0` | Open Mercato `0.12.0` depends on `zod` `^4.6.6`. |
+| `@tanstack/react-table` | `>=8.0.0` | Screens import `LegacyColumnDef` from `@tanstack/react-table/legacy`. |
+| `next` | `>=15.0.0` | The canvas uses `next/dynamic` only. |
+| `ai` | `>=6.0.0` (optional) | The host installs `ai` `^7`. |
 | `awilix` | `>=12.0.0` | The host installs `^13`. |
-| `lucide-react` | `>=0.400.0` | Satisfied by the host's `^1.34.0` (semver `1.x` is greater than `0.400.0`). |
-| `@mikro-orm/*` | `>=7.1.0` | Host and this package use `^7.1.14`. Entities use `@mikro-orm/decorators/legacy`. |
+| `lucide-react` | `>=0.400.0` | Satisfied by the host's `^1.34.0`. |
+| `@mikro-orm/*` | `>=7.1.0` | Entities use `@mikro-orm/decorators/legacy`. Open Mercato `0.12.0` depends on `^7.1.14`. |
 
-`npm run typecheck` follows those packages' TypeScript sources. MikroORM nests its own `kysely`, and a second copy makes `Kysely` from `@mikro-orm/sql` incompatible with `Kysely` from the top-level package (`#private` differs). `overrides.kysely` pins every copy to `0.29.9`, which is the version `@mikro-orm/sql@7.2` ships. The two `*.pg.test.ts` files import that same package and skip unless `OM_MARKETING_AUTOMATION_PG_URL` is set.
+`overrides.kysely` stays at `0.29.9` so MikroORM and the top-level package share one `Kysely` type.
 
-## Undeclared imports in the published Open Mercato packages
-
-`@open-mercato/shared@0.11.1-develop` imports `tailwind-merge` and `clsx` from `lib/utils` without listing them in its own `dependencies`. `@open-mercato/ui` imports `class-variance-authority` and Radix packages the same way. A host app created from the monorepo already has them. This repository lists them as devDependencies so `tsc` and Jest can load the published source entrypoints in a fresh checkout. They are not peer dependencies of this module.
+`@open-mercato/shared` and `@open-mercato/ui` still import `tailwind-merge`, `clsx`, `class-variance-authority`, and Radix packages without listing all of them as their own dependencies. This repository keeps those as devDependencies so `tsc` and Jest can load the packages.
 
 ## What this checkout runs
 
-`devDependencies` pin `@open-mercato/{core,shared,ui,events,queue,telemetry,ai-assistant,search}` to `0.11.1-develop.9457.1.7c6230e651`. That is a moving develop line. Bump the pin when a newer snapshot (or a stable `0.11` / `0.12`) is what a host should install, and re-run `npm run typecheck` and `npm test`.
+`devDependencies` install `@open-mercato/{core,shared,ui,events,queue,telemetry,ai-assistant,search}` `0.12.0` from `vendor/open-mercato/`. Re-run `npm run typecheck` and `npm test` after replacing those tarballs.

@@ -202,7 +202,7 @@ The host dev server resolves this package through `node_modules`, which Next doe
 `dist` does NOT reach a running server: rebuild, then restart the host app, before trusting a red
 integration result.
 
-Peer ranges and the `0.10.1` / `0.11` / `0.12` gap are recorded in `COMPATIBILITY.md`.
+The peer range is Open Mercato `0.12+` only. Details are in `COMPATIBILITY.md`.
 
 ## Key Reference Files — Copy From Here
 
