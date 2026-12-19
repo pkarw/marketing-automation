@@ -1,3 +1,5 @@
+import { marketingErrorSchema, marketingJsonResponseSchema } from "../../openapi.js";
+import { z } from "zod";
 import { NextResponse } from "next/server";
 import { organizationScopeRequiredResponse, resolveActiveOrganizationId } from "@open-mercato/shared/lib/auth/organizationScope";
 import { getAuthFromRequest } from "@open-mercato/shared/lib/auth/server";
@@ -121,17 +123,43 @@ export async function DELETE(req) {
     return commandJsonResponse(executed.result, 200, executed.logEntry);
 }
 export const openApi = {
-    GET: { summary: 'Read a content block', tags: ['Marketing Automation'], responses: { 200: { description: 'The block' } } },
-    PUT: {
-        summary: 'Update a content block',
-        description: 'Name and HTML only — the key is immutable, because every message referencing it would otherwise quietly render nothing. Requires the version the client read.',
-        tags: ['Marketing Automation'],
-        responses: { 200: { description: 'Updated' }, 409: { description: 'Changed since it was read' } },
-    },
-    DELETE: {
-        summary: 'Remove a content block',
-        description: 'Soft delete, so a message still referencing it renders nothing rather than failing.',
-        tags: ['Marketing Automation'],
-        responses: { 200: { description: 'Removed' } },
+    tag: 'Marketing Automation',
+    summary: "Read content-blocks/id",
+    pathParams: z.object({ "id": z.string().min(1) }),
+    methods: {
+        GET: {
+            summary: "Read a content block",
+            tags: ['Marketing Automation'],
+            responses: [{ status: 200, description: 'Success', schema: marketingJsonResponseSchema }],
+            errors: [
+                { status: 400, description: 'Error', schema: marketingErrorSchema },
+                { status: 401, description: 'Error', schema: marketingErrorSchema },
+                { status: 403, description: 'Error', schema: marketingErrorSchema },
+                { status: 404, description: 'Error', schema: marketingErrorSchema },
+            ],
+        },
+        PUT: {
+            summary: "Update a content block",
+            tags: ['Marketing Automation'],
+            requestBody: { contentType: 'application/json', schema: contentBlockUpdateSchema },
+            responses: [{ status: 200, description: 'Success', schema: marketingJsonResponseSchema }],
+            errors: [
+                { status: 400, description: 'Error', schema: marketingErrorSchema },
+                { status: 401, description: 'Error', schema: marketingErrorSchema },
+                { status: 403, description: 'Error', schema: marketingErrorSchema },
+                { status: 404, description: 'Error', schema: marketingErrorSchema },
+            ],
+        },
+        DELETE: {
+            summary: "Remove a content block",
+            tags: ['Marketing Automation'],
+            responses: [{ status: 200, description: 'Success', schema: marketingJsonResponseSchema }],
+            errors: [
+                { status: 400, description: 'Error', schema: marketingErrorSchema },
+                { status: 401, description: 'Error', schema: marketingErrorSchema },
+                { status: 403, description: 'Error', schema: marketingErrorSchema },
+                { status: 404, description: 'Error', schema: marketingErrorSchema },
+            ],
+        },
     },
 };

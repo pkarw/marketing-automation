@@ -1,3 +1,6 @@
+import type { OpenApiRouteDoc } from '@open-mercato/shared/lib/openapi/types'
+import { marketingErrorSchema, marketingJsonResponseSchema } from '../../../openapi.js'
+import { z } from 'zod'
 import { NextResponse } from 'next/server'
 import { organizationScopeRequiredResponse, resolveActiveOrganizationId } from '@open-mercato/shared/lib/auth/organizationScope'
 import type { EntityManager } from '@mikro-orm/postgresql'
@@ -99,12 +102,22 @@ export async function GET(req: Request) {
   })
 }
 
-export const openApi = {
-  GET: {
-    summary: 'List members of a segment',
-    description:
-      'Narrowed in the database where the expression allows, then decided per candidate by the same matcher the dispatcher uses. Answers with a qualifier saying whether the result is exact or a sample.',
-    tags: ['Marketing Automation'],
-    responses: { 200: { description: 'Members and what kind of answer this is' }, 404: { description: 'No such segment' } },
+export const openApi: OpenApiRouteDoc = {
+  tag: 'Marketing Automation',
+  summary: "Read segments/id/members",
+  pathParams: z.object({ "id": z.string().min(1) }),
+  methods: {
+    GET: {
+      summary: "List members of a segment",
+      tags: ['Marketing Automation'],
+      responses: [{ status: 200, description: 'Success', schema: marketingJsonResponseSchema }],
+      errors: [
+        { status: 400, description: 'Error', schema: marketingErrorSchema },
+        { status: 401, description: 'Error', schema: marketingErrorSchema },
+        { status: 403, description: 'Error', schema: marketingErrorSchema },
+        { status: 404, description: 'Error', schema: marketingErrorSchema },
+      ],
+    },
   },
 }
+

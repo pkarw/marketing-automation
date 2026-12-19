@@ -1,3 +1,4 @@
+import { marketingErrorSchema, marketingJsonResponseSchema } from "../../../openapi.js";
 import { createHash } from "node:crypto";
 import { NextResponse } from "next/server";
 import { createRequestContainer } from "@open-mercato/shared/lib/di/container";
@@ -51,3 +52,19 @@ export async function GET(req) {
         return NextResponse.redirect(form.redirectUrl);
     return NextResponse.json({ ok: true, message: form.thankYouMessage ?? 'Confirmed' });
 }
+export const openApi = {
+    tag: 'Marketing Automation',
+    summary: "Read public/doi/confirm",
+    methods: {
+        GET: {
+            summary: "Read public/doi/confirm",
+            tags: ['Marketing Automation'],
+            responses: [{ status: 200, description: 'Success', schema: marketingJsonResponseSchema }],
+            errors: [
+                { status: 400, description: 'Error', schema: marketingErrorSchema },
+                { status: 404, description: 'Error', schema: marketingErrorSchema },
+                { status: 429, description: 'Error', schema: marketingErrorSchema },
+            ],
+        },
+    },
+};

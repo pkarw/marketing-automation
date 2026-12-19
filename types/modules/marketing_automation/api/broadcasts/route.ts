@@ -1,3 +1,5 @@
+import type { OpenApiRouteDoc } from "@open-mercato/shared/lib/openapi/types";
+import { marketingErrorSchema, marketingJsonBodySchema, marketingJsonResponseSchema } from "../openapi.js";
 import { NextResponse } from "next/server";
 import type { EntityManager } from "@mikro-orm/postgresql";
 import type { CommandBus } from "@open-mercato/shared/lib/commands/command-bus";
@@ -116,7 +118,29 @@ export async function POST(req: Request) {
         throw error;
     }
 }
-export const openApi = {
-    GET: { summary: 'List broadcasts', tags: ['Marketing Automation'], responses: { 200: { description: 'Broadcast drafts and scheduled sends' } } },
-    POST: { summary: 'Create a broadcast draft', tags: ['Marketing Automation'], responses: { 200: { description: 'Created disabled' } } },
+export const openApi: OpenApiRouteDoc = {
+    tag: 'Marketing Automation',
+    summary: "Read broadcasts",
+    methods: {
+        GET: {
+            summary: "Read broadcasts",
+            tags: ['Marketing Automation'],
+            responses: [{ status: 200, description: 'Success', schema: marketingJsonResponseSchema }],
+            errors: [
+                { status: 401, description: 'Error', schema: marketingErrorSchema },
+                { status: 403, description: 'Error', schema: marketingErrorSchema },
+            ],
+        },
+        POST: {
+            summary: "Create or run broadcasts",
+            tags: ['Marketing Automation'],
+            requestBody: { contentType: 'application/json', schema: marketingJsonBodySchema },
+            responses: [{ status: 200, description: 'Success', schema: marketingJsonResponseSchema }],
+            errors: [
+                { status: 400, description: 'Error', schema: marketingErrorSchema },
+                { status: 401, description: 'Error', schema: marketingErrorSchema },
+                { status: 403, description: 'Error', schema: marketingErrorSchema },
+            ],
+        },
+    },
 };

@@ -1,3 +1,5 @@
+import { marketingErrorSchema, marketingJsonBodySchema, marketingJsonResponseSchema } from "../../../openapi.js";
+import { z } from "zod";
 import { NextResponse } from "next/server";
 import { organizationScopeRequiredResponse, resolveActiveOrganizationId } from "@open-mercato/shared/lib/auth/organizationScope";
 import { getAuthFromRequest } from "@open-mercato/shared/lib/auth/server";
@@ -56,14 +58,21 @@ export async function PUT(req) {
     }
 }
 export const openApi = {
-    PUT: {
-        summary: 'Enable or disable a campaign',
-        description: 'Separate from save-graph and gated by `marketing_automation.campaigns.publish`, because enabling is what starts messaging real customers. Refuses to enable a campaign with no steps or no triggers, and honours the expected-version header.',
-        tags: ['Marketing Automation'],
-        responses: {
-            200: { description: 'The new state and version' },
-            400: { description: 'The campaign has nothing to run' },
-            409: { description: 'Somebody else changed the campaign first' },
+    tag: 'Marketing Automation',
+    summary: "Replace campaigns/id/enabled",
+    pathParams: z.object({ "id": z.string().min(1) }),
+    methods: {
+        PUT: {
+            summary: "Enable or disable a campaign",
+            tags: ['Marketing Automation'],
+            requestBody: { contentType: 'application/json', schema: marketingJsonBodySchema },
+            responses: [{ status: 200, description: 'Success', schema: marketingJsonResponseSchema }],
+            errors: [
+                { status: 400, description: 'Error', schema: marketingErrorSchema },
+                { status: 401, description: 'Error', schema: marketingErrorSchema },
+                { status: 403, description: 'Error', schema: marketingErrorSchema },
+                { status: 404, description: 'Error', schema: marketingErrorSchema },
+            ],
         },
     },
 };

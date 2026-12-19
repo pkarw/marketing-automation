@@ -1,3 +1,6 @@
+import type { OpenApiRouteDoc } from "@open-mercato/shared/lib/openapi/types";
+import { marketingErrorSchema, marketingJsonBodySchema, marketingJsonResponseSchema } from "../../../openapi.js";
+import { z } from "zod";
 import { createHash } from "node:crypto";
 import { NextResponse } from "next/server";
 import type { EntityManager } from "@mikro-orm/postgresql";
@@ -133,3 +136,21 @@ export async function POST(req: Request) {
         throw error;
     }
 }
+export const openApi: OpenApiRouteDoc = {
+    tag: 'Marketing Automation',
+    summary: "Create or run webhooks/esp/provider",
+    pathParams: z.object({ "provider": z.string().min(1) }),
+    methods: {
+        POST: {
+            summary: "Create or run webhooks/esp/provider",
+            tags: ['Marketing Automation'],
+            requestBody: { contentType: 'application/json', schema: marketingJsonBodySchema },
+            responses: [{ status: 200, description: 'Success', schema: marketingJsonResponseSchema }],
+            errors: [
+                { status: 400, description: 'Error', schema: marketingErrorSchema },
+                { status: 404, description: 'Error', schema: marketingErrorSchema },
+                { status: 429, description: 'Error', schema: marketingErrorSchema },
+            ],
+        },
+    },
+};

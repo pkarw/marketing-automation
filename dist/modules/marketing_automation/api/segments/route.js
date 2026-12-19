@@ -1,3 +1,4 @@
+import { marketingErrorSchema, marketingJsonResponseSchema, marketingPageQuerySchema } from "../openapi.js";
 import { NextResponse } from "next/server";
 import { organizationScopeRequiredResponse, resolveActiveOrganizationId } from "@open-mercato/shared/lib/auth/organizationScope";
 import { getAuthFromRequest } from "@open-mercato/shared/lib/auth/server";
@@ -103,16 +104,30 @@ export async function POST(req) {
     return commandJsonResponse(executed.result, 200, executed.logEntry);
 }
 export const openApi = {
-    GET: {
-        summary: 'List saved segments',
-        description: 'Definitions only. Sizes are asked for one segment at a time, because counting a segment the database cannot narrow is a scan.',
-        tags: ['Marketing Automation'],
-        responses: { 200: { description: 'Segments' } },
-    },
-    POST: {
-        summary: 'Create a segment',
-        description: 'The slug is derived from the name and immutable afterwards, because saved audiences reference it. A segment may not be defined in terms of segments.',
-        tags: ['Marketing Automation'],
-        responses: { 200: { description: 'The segment' }, 400: { description: 'Invalid, or self-referential' } },
+    tag: 'Marketing Automation',
+    summary: "Read segments",
+    methods: {
+        GET: {
+            summary: "List saved segments",
+            tags: ['Marketing Automation'],
+            query: marketingPageQuerySchema,
+            responses: [{ status: 200, description: 'Success', schema: marketingJsonResponseSchema }],
+            errors: [
+                { status: 400, description: 'Error', schema: marketingErrorSchema },
+                { status: 401, description: 'Error', schema: marketingErrorSchema },
+                { status: 403, description: 'Error', schema: marketingErrorSchema },
+            ],
+        },
+        POST: {
+            summary: "Create a segment",
+            tags: ['Marketing Automation'],
+            requestBody: { contentType: 'application/json', schema: segmentCreateSchema },
+            responses: [{ status: 200, description: 'Success', schema: marketingJsonResponseSchema }],
+            errors: [
+                { status: 400, description: 'Error', schema: marketingErrorSchema },
+                { status: 401, description: 'Error', schema: marketingErrorSchema },
+                { status: 403, description: 'Error', schema: marketingErrorSchema },
+            ],
+        },
     },
 };

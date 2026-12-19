@@ -57,6 +57,8 @@
     "check:decryption": "node scripts/check-decryption.cjs",
     "check:concurrency": "node scripts/check-concurrency.cjs",
     "check:commands": "node scripts/check-commands.cjs",
+    "check:openapi": "node scripts/check-openapi.cjs",
+    "check:ui-guards": "node scripts/check-ui-guards.cjs",
     "check:boundaries": "npx --yes dependency-cruiser@16 --config .dependency-cruiser.cjs \"src/**/*.ts\" \"src/**/*.tsx\"",
     "check:unused": "npx --yes knip@5 --config knip.json",
     "check:quality": "npm run check:boundaries && npm run check:unused",

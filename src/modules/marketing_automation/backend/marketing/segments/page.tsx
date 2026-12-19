@@ -246,6 +246,8 @@ export default function SegmentsPage() {
             : t('marketing_automation.segments.saveFailed', 'Could not save the segment.'),
           'error',
         )
+      } else {
+        flash(t('marketing_automation.errors.conflictReload', 'Somebody else saved this record. Reload the page to see the newer version, then try again.'), 'error')
       }
     } finally {
       setSaving(false)
@@ -268,6 +270,8 @@ export default function SegmentsPage() {
     } catch (error) {
       if (!extractOptimisticLockConflict(error)) {
         flash(t('marketing_automation.segments.deleteFailed', 'Could not remove the segment.'), 'error')
+      } else {
+        flash(t('marketing_automation.errors.conflictReload', 'Somebody else saved this record. Reload the page to see the newer version, then try again.'), 'error')
       }
     }
   }

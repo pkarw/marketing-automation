@@ -1,3 +1,6 @@
+import type { OpenApiRouteDoc } from "@open-mercato/shared/lib/openapi/types";
+import { marketingErrorSchema, marketingJsonBodySchema, marketingJsonResponseSchema } from "../../../openapi.js";
+import { z } from "zod";
 import { NextResponse } from "next/server";
 import { organizationScopeRequiredResponse, resolveActiveOrganizationId } from "@open-mercato/shared/lib/auth/organizationScope";
 import type { EntityManager } from "@mikro-orm/postgresql";
@@ -68,11 +71,23 @@ export async function POST(req: Request) {
         return executed.response;
     return commandJsonResponse(executed.result, 200, executed.logEntry);
 }
-export const openApi = {
-    POST: {
-        summary: 'Recalculate a customer\'s score rules',
-        description: 'Applies the current score rules to one customer immediately. Writes a ledger entry only when what the rules award has changed.',
-        tags: ['Marketing Automation'],
-        responses: { 200: { description: 'The customer\'s total, and the rules that match' }, 404: { description: 'No such customer' }, 409: { description: 'The customer\'s marketing data was erased' } },
+export const openApi: OpenApiRouteDoc = {
+    tag: 'Marketing Automation',
+    summary: "Create or run customers/id/rescore",
+    pathParams: z.object({ "id": z.string().min(1) }),
+    methods: {
+        POST: {
+            summary: "Recalculate a customer\\'s score rules",
+            tags: ['Marketing Automation'],
+            requestBody: { contentType: 'application/json', schema: marketingJsonBodySchema },
+            responses: [{ status: 200, description: 'Success', schema: marketingJsonResponseSchema }],
+            errors: [
+                { status: 400, description: 'Error', schema: marketingErrorSchema },
+                { status: 401, description: 'Error', schema: marketingErrorSchema },
+                { status: 403, description: 'Error', schema: marketingErrorSchema },
+                { status: 404, description: 'Error', schema: marketingErrorSchema },
+                { status: 409, description: 'Error', schema: marketingErrorSchema },
+            ],
+        },
     },
 };

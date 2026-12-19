@@ -1,3 +1,4 @@
+import { marketingErrorSchema, marketingJsonResponseSchema } from "../../openapi.js";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getAuthFromRequest } from "@open-mercato/shared/lib/auth/server";
@@ -67,5 +68,19 @@ export async function POST(req) {
     });
 }
 export const openApi = {
-    POST: { summary: 'Preview a compiled email document', tags: ['Marketing Automation'], responses: { 200: { description: 'HTML, subject and warnings' } } },
+    tag: 'Marketing Automation',
+    summary: "Create or run emails/preview",
+    methods: {
+        POST: {
+            summary: "Create or run emails/preview",
+            tags: ['Marketing Automation'],
+            requestBody: { contentType: 'application/json', schema: bodySchema },
+            responses: [{ status: 200, description: 'Success', schema: marketingJsonResponseSchema }],
+            errors: [
+                { status: 400, description: 'Error', schema: marketingErrorSchema },
+                { status: 401, description: 'Error', schema: marketingErrorSchema },
+                { status: 403, description: 'Error', schema: marketingErrorSchema },
+            ],
+        },
+    },
 };

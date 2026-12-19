@@ -685,6 +685,9 @@ export default function CampaignEditorPage({ params }) {
             if (!extractOptimisticLockConflict(toggleError)) {
                 flash(describeSaveError(toggleError, t), 'error');
             }
+            else {
+                flash(t('marketing_automation.errors.conflictReload', 'Somebody else saved this record. Reload the page to see the newer version, then try again.'), 'error');
+            }
         }
         finally {
             setSaving(false);
@@ -717,6 +720,9 @@ export default function CampaignEditorPage({ params }) {
             // dialog when one is registered) and only falls through for non-conflict failures.
             if (!extractOptimisticLockConflict(saveError)) {
                 flash(describeSaveError(saveError, t), 'error');
+            }
+            else {
+                flash(t('marketing_automation.errors.conflictReload', 'Somebody else saved this record. Reload the page to see the newer version, then try again.'), 'error');
             }
         }
         finally {
@@ -866,6 +872,9 @@ export default function CampaignEditorPage({ params }) {
         catch (error) {
             if (!extractOptimisticLockConflict(error)) {
                 flash(t('marketing_automation.history.restoreFailed', 'Could not restore that version.'), 'error');
+            }
+            else {
+                flash(t('marketing_automation.errors.conflictReload', 'Somebody else saved this record. Reload the page to see the newer version, then try again.'), 'error');
             }
         }
         finally {

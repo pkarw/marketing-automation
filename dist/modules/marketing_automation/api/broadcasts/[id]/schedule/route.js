@@ -1,3 +1,5 @@
+import { marketingErrorSchema, marketingJsonBodySchema, marketingJsonResponseSchema } from "../../../openapi.js";
+import { z } from "zod";
 import { NextResponse } from "next/server";
 import { getAuthFromRequest } from "@open-mercato/shared/lib/auth/server";
 import { organizationScopeRequiredResponse, resolveActiveOrganizationId } from "@open-mercato/shared/lib/auth/organizationScope";
@@ -36,5 +38,21 @@ export async function POST(req) {
     }
 }
 export const openApi = {
-    POST: { summary: 'Schedule a broadcast', tags: ['Marketing Automation'], responses: { 200: { description: 'Enabled and scheduled' } } },
+    tag: 'Marketing Automation',
+    summary: "Create or run broadcasts/id/schedule",
+    pathParams: z.object({ "id": z.string().min(1) }),
+    methods: {
+        POST: {
+            summary: "Create or run broadcasts/id/schedule",
+            tags: ['Marketing Automation'],
+            requestBody: { contentType: 'application/json', schema: marketingJsonBodySchema },
+            responses: [{ status: 200, description: 'Success', schema: marketingJsonResponseSchema }],
+            errors: [
+                { status: 400, description: 'Error', schema: marketingErrorSchema },
+                { status: 401, description: 'Error', schema: marketingErrorSchema },
+                { status: 403, description: 'Error', schema: marketingErrorSchema },
+                { status: 404, description: 'Error', schema: marketingErrorSchema },
+            ],
+        },
+    },
 };

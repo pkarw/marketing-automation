@@ -1,3 +1,5 @@
+import type { OpenApiRouteDoc } from "@open-mercato/shared/lib/openapi/types";
+import { marketingErrorSchema, marketingJsonResponseSchema, marketingPageQuerySchema } from "../../../openapi.js";
 import { NextResponse } from "next/server";
 import { organizationScopeRequiredResponse, resolveActiveOrganizationId } from "@open-mercato/shared/lib/auth/organizationScope";
 import type { EntityManager } from "@mikro-orm/postgresql";
@@ -237,12 +239,35 @@ export async function GET(req: Request) {
         pageSize,
     });
 }
-export const openApi = {
-    GET: {
-        summary: 'List runs of a campaign',
-        description: 'Who entered the campaign, where each run is, and what each step did. Gated by `marketing_automation.runs.view`, separately from seeing the campaign itself. Returns a curated row rather than the stored context blob.',
-        tags: ['Marketing Automation'],
-        responses: { 200: { description: 'A page of runs' }, 404: { description: 'Not found' } },
+export const openApi: OpenApiRouteDoc = {
+    tag: 'Marketing Automation',
+    summary: "Read campaigns/id/runs",
+    pathParams: z.object({ "id": z.string().min(1) }),
+    methods: {
+        GET: {
+            summary: "List runs of a campaign",
+            tags: ['Marketing Automation'],
+            query: marketingPageQuerySchema,
+            responses: [{ status: 200, description: 'Success', schema: marketingJsonResponseSchema }],
+            errors: [
+                { status: 400, description: 'Error', schema: marketingErrorSchema },
+                { status: 401, description: 'Error', schema: marketingErrorSchema },
+                { status: 403, description: 'Error', schema: marketingErrorSchema },
+                { status: 404, description: 'Error', schema: marketingErrorSchema },
+            ],
+        },
+        POST: {
+            summary: "Create or run campaigns/id/runs",
+            tags: ['Marketing Automation'],
+            requestBody: { contentType: 'application/json', schema: retryBodySchema },
+            responses: [{ status: 200, description: 'Success', schema: marketingJsonResponseSchema }],
+            errors: [
+                { status: 400, description: 'Error', schema: marketingErrorSchema },
+                { status: 401, description: 'Error', schema: marketingErrorSchema },
+                { status: 403, description: 'Error', schema: marketingErrorSchema },
+                { status: 404, description: 'Error', schema: marketingErrorSchema },
+            ],
+        },
     },
 };
 /**

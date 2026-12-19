@@ -14,6 +14,7 @@ export default function PublicQuizPage({ params }) {
     const [email, setEmail] = React.useState('');
     const [consent, setConsent] = React.useState(false);
     const [products, setProducts] = React.useState(null);
+    const [submitting, setSubmitting] = React.useState(false);
     const [error, setError] = React.useState(null);
     React.useEffect(() => {
         void apiCall(`/api/marketing_automation/public/quizzes/${encodeURIComponent(params.slug)}?org=${encodeURIComponent(params.orgSlug)}`)
@@ -25,6 +26,9 @@ export default function PublicQuizPage({ params }) {
         });
     }, [params.orgSlug, params.slug, t]);
     const submit = async (skipCapture) => {
+        if (submitting)
+            return;
+        setSubmitting(true);
         setError(null);
         const result = await apiCall(`/api/marketing_automation/public/quizzes/${encodeURIComponent(params.slug)}/complete`, {
             method: 'POST',
@@ -38,9 +42,11 @@ export default function PublicQuizPage({ params }) {
         });
         if (!result.ok) {
             setError(t('marketing_automation.v08.quiz.public.unavailable', 'This quiz is not available right now.'));
+            setSubmitting(false);
             return;
         }
         setProducts(result.result?.recommendations?.products ?? []);
+        setSubmitting(false);
     };
     if (products) {
         return (_jsxs("div", { className: "mx-auto max-w-md space-y-3 p-6", children: [_jsx("h1", { className: "text-xl font-semibold", children: t('marketing_automation.v08.quiz.public.recommendations', 'Recommended products') }), products.length === 0 ? (_jsx("p", { children: t('marketing_automation.v08.quiz.public.noMatch', 'No in-stock recommendation matched these answers.') })) : (_jsx("ul", { className: "space-y-2", children: products.map((product) => _jsx("li", { children: product.title }, product.sku)) }))] }));
@@ -64,5 +70,5 @@ export default function PublicQuizPage({ params }) {
                                     else {
                                         setAnswers({ ...answers, [question.key]: option.value });
                                     }
-                                } }), option.label] }, option.value)))] }, question.key))), quiz.captureMode !== 'optional' || email || consent ? (_jsxs(_Fragment, { children: [_jsx(Input, { type: "email", value: email, onChange: (event) => setEmail(event.target.value), placeholder: t('marketing_automation.v08.quiz.public.email', 'Email') }), _jsx(CheckboxField, { id: "quiz-consent", label: t('marketing_automation.v08.quiz.public.consent', 'I agree to receive email.'), checked: consent, onCheckedChange: (checked) => setConsent(checked === true) })] })) : (_jsxs(_Fragment, { children: [_jsx(Input, { type: "email", value: email, onChange: (event) => setEmail(event.target.value), placeholder: t('marketing_automation.v08.quiz.public.email', 'Email') }), _jsx(CheckboxField, { id: "quiz-consent", label: t('marketing_automation.v08.quiz.public.consent', 'I agree to receive email.'), checked: consent, onCheckedChange: (checked) => setConsent(checked === true) })] })), error ? _jsx(Alert, { status: "error", children: _jsx(AlertDescription, { children: error }) }) : null, _jsxs("div", { className: "flex flex-wrap gap-2", children: [_jsx(Button, { type: "submit", children: t('marketing_automation.v08.quiz.public.submit', 'See recommendations') }), quiz.captureMode === 'optional' ? (_jsx(Button, { type: "button", variant: "outline", onClick: () => { void submit(true); }, children: t('marketing_automation.v08.quiz.public.skip', 'Skip and see results') })) : null] })] }));
+                                } }), option.label] }, option.value)))] }, question.key))), quiz.captureMode !== 'optional' || email || consent ? (_jsxs(_Fragment, { children: [_jsx(Input, { type: "email", value: email, onChange: (event) => setEmail(event.target.value), placeholder: t('marketing_automation.v08.quiz.public.email', 'Email') }), _jsx(CheckboxField, { id: "quiz-consent", label: t('marketing_automation.v08.quiz.public.consent', 'I agree to receive email.'), checked: consent, onCheckedChange: (checked) => setConsent(checked === true) })] })) : (_jsxs(_Fragment, { children: [_jsx(Input, { type: "email", value: email, onChange: (event) => setEmail(event.target.value), placeholder: t('marketing_automation.v08.quiz.public.email', 'Email') }), _jsx(CheckboxField, { id: "quiz-consent", label: t('marketing_automation.v08.quiz.public.consent', 'I agree to receive email.'), checked: consent, onCheckedChange: (checked) => setConsent(checked === true) })] })), error ? _jsx(Alert, { status: "error", children: _jsx(AlertDescription, { children: error }) }) : null, _jsxs("div", { className: "flex flex-wrap gap-2", children: [_jsx(Button, { type: "submit", disabled: submitting, children: t('marketing_automation.v08.quiz.public.submit', 'See recommendations') }), quiz.captureMode === 'optional' ? (_jsx(Button, { type: "button", variant: "outline", disabled: submitting, onClick: () => { void submit(true); }, children: t('marketing_automation.v08.quiz.public.skip', 'Skip and see results') })) : null] })] }));
 }

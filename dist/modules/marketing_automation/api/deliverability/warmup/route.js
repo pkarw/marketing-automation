@@ -1,3 +1,4 @@
+import { marketingErrorSchema, marketingJsonResponseSchema } from "../../openapi.js";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getAuthFromRequest } from "@open-mercato/shared/lib/auth/server";
@@ -6,6 +7,7 @@ import { createRequestContainer } from "@open-mercato/shared/lib/di/container";
 import { warmupDashboard } from "../../../lib/warmup.js";
 import { commandJsonResponse, executeMarketingCommand } from "../../command-route.js";
 import { COMMUNICATION_CHANNELS } from "../../../lib/external/tables.js";
+import { withPrimaryRead } from "../../../lib/concurrency.js";
 export const metadata = {
     GET: { requireAuth: true, requireFeatures: ['marketing_automation.campaigns.view'] },
     POST: { requireAuth: true, requireFeatures: ['marketing_automation.settings.manage'] },
@@ -38,7 +40,7 @@ export async function GET(req) {
     catch {
         channels = [];
     }
-    const dashboard = await warmupDashboard(em, scope, new Date());
+    const dashboard = await withPrimaryRead(() => warmupDashboard(em, scope, new Date()));
     const labels = new Map(channels.map((channel) => [channel.id, channel.label]));
     return NextResponse.json({
         ...dashboard,
@@ -93,3 +95,30 @@ function channelDisplayLabel(row) {
         return name;
     return `${row.provider_key}${row.external_identifier ? ` · ${row.external_identifier}` : ''}`;
 }
+export const openApi = {
+    tag: 'Marketing Automation',
+    summary: "Read deliverability/warmup",
+    methods: {
+        GET: {
+            summary: "Read deliverability/warmup",
+            tags: ['Marketing Automation'],
+            responses: [{ status: 200, description: 'Success', schema: marketingJsonResponseSchema }],
+            errors: [
+                { status: 400, description: 'Error', schema: marketingErrorSchema },
+                { status: 401, description: 'Error', schema: marketingErrorSchema },
+                { status: 403, description: 'Error', schema: marketingErrorSchema },
+            ],
+        },
+        POST: {
+            summary: "Create or run deliverability/warmup",
+            tags: ['Marketing Automation'],
+            requestBody: { contentType: 'application/json', schema: bodySchema },
+            responses: [{ status: 200, description: 'Success', schema: marketingJsonResponseSchema }],
+            errors: [
+                { status: 400, description: 'Error', schema: marketingErrorSchema },
+                { status: 401, description: 'Error', schema: marketingErrorSchema },
+                { status: 403, description: 'Error', schema: marketingErrorSchema },
+            ],
+        },
+    },
+};

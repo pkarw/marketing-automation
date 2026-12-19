@@ -1,3 +1,5 @@
+import type { OpenApiRouteDoc } from "@open-mercato/shared/lib/openapi/types";
+import { marketingErrorSchema, marketingJsonResponseSchema, marketingPageQuerySchema } from "../openapi.js";
 import { NextResponse } from "next/server";
 import { organizationScopeRequiredResponse, resolveActiveOrganizationId } from "@open-mercato/shared/lib/auth/organizationScope";
 import type { EntityManager } from "@mikro-orm/postgresql";
@@ -89,17 +91,31 @@ export async function POST(req: Request) {
         return executed.response;
     return commandJsonResponse(executed.result, 200, executed.logEntry);
 }
-export const openApi = {
-    GET: {
-        summary: 'List reusable content blocks',
-        description: 'Named HTML fragments an author can reference from a message as `{{block:key}}`. Each row carries its version for an edit.',
-        tags: ['Marketing Automation'],
-        responses: { 200: { description: 'A page of blocks' } },
-    },
-    POST: {
-        summary: 'Create a content block',
-        description: 'The key is slug-shaped so it cannot smuggle syntax into the reference it appears in. A duplicate key answers 409.',
-        tags: ['Marketing Automation'],
-        responses: { 200: { description: 'Created' }, 400: { description: 'Invalid payload' }, 409: { description: 'That key is taken' } },
+export const openApi: OpenApiRouteDoc = {
+    tag: 'Marketing Automation',
+    summary: "Read content-blocks",
+    methods: {
+        GET: {
+            summary: "List reusable content blocks",
+            tags: ['Marketing Automation'],
+            query: marketingPageQuerySchema,
+            responses: [{ status: 200, description: 'Success', schema: marketingJsonResponseSchema }],
+            errors: [
+                { status: 400, description: 'Error', schema: marketingErrorSchema },
+                { status: 401, description: 'Error', schema: marketingErrorSchema },
+                { status: 403, description: 'Error', schema: marketingErrorSchema },
+            ],
+        },
+        POST: {
+            summary: "Create a content block",
+            tags: ['Marketing Automation'],
+            requestBody: { contentType: 'application/json', schema: contentBlockCreateSchema },
+            responses: [{ status: 200, description: 'Success', schema: marketingJsonResponseSchema }],
+            errors: [
+                { status: 400, description: 'Error', schema: marketingErrorSchema },
+                { status: 401, description: 'Error', schema: marketingErrorSchema },
+                { status: 403, description: 'Error', schema: marketingErrorSchema },
+            ],
+        },
     },
 };

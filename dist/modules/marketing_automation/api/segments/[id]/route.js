@@ -1,3 +1,5 @@
+import { marketingErrorSchema, marketingJsonResponseSchema } from "../../openapi.js";
+import { z } from "zod";
 import { NextResponse } from "next/server";
 import { organizationScopeRequiredResponse, resolveActiveOrganizationId } from "@open-mercato/shared/lib/auth/organizationScope";
 import { getAuthFromRequest } from "@open-mercato/shared/lib/auth/server";
@@ -122,17 +124,43 @@ export async function DELETE(req) {
     return commandJsonResponse(executed.result, 200, executed.logEntry);
 }
 export const openApi = {
-    GET: { summary: 'Read a segment', tags: ['Marketing Automation'], responses: { 200: { description: 'The segment' } } },
-    PUT: {
-        summary: 'Update a segment',
-        description: 'Name, description and expression. The slug is immutable, because saved audiences reference it.',
-        tags: ['Marketing Automation'],
-        responses: { 200: { description: 'Updated' }, 409: { description: 'Changed since it was read' } },
-    },
-    DELETE: {
-        summary: 'Remove a segment',
-        description: 'Soft delete. A campaign still targeting the slug matches nobody, which is what a deleted segment means.',
-        tags: ['Marketing Automation'],
-        responses: { 200: { description: 'Removed' } },
+    tag: 'Marketing Automation',
+    summary: "Read segments/id",
+    pathParams: z.object({ "id": z.string().min(1) }),
+    methods: {
+        GET: {
+            summary: "Read a segment",
+            tags: ['Marketing Automation'],
+            responses: [{ status: 200, description: 'Success', schema: marketingJsonResponseSchema }],
+            errors: [
+                { status: 400, description: 'Error', schema: marketingErrorSchema },
+                { status: 401, description: 'Error', schema: marketingErrorSchema },
+                { status: 403, description: 'Error', schema: marketingErrorSchema },
+                { status: 404, description: 'Error', schema: marketingErrorSchema },
+            ],
+        },
+        PUT: {
+            summary: "Update a segment",
+            tags: ['Marketing Automation'],
+            requestBody: { contentType: 'application/json', schema: segmentUpdateSchema },
+            responses: [{ status: 200, description: 'Success', schema: marketingJsonResponseSchema }],
+            errors: [
+                { status: 400, description: 'Error', schema: marketingErrorSchema },
+                { status: 401, description: 'Error', schema: marketingErrorSchema },
+                { status: 403, description: 'Error', schema: marketingErrorSchema },
+                { status: 404, description: 'Error', schema: marketingErrorSchema },
+            ],
+        },
+        DELETE: {
+            summary: "Remove a segment",
+            tags: ['Marketing Automation'],
+            responses: [{ status: 200, description: 'Success', schema: marketingJsonResponseSchema }],
+            errors: [
+                { status: 400, description: 'Error', schema: marketingErrorSchema },
+                { status: 401, description: 'Error', schema: marketingErrorSchema },
+                { status: 403, description: 'Error', schema: marketingErrorSchema },
+                { status: 404, description: 'Error', schema: marketingErrorSchema },
+            ],
+        },
     },
 };

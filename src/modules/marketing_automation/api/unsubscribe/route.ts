@@ -1,3 +1,6 @@
+import type { OpenApiRouteDoc } from '@open-mercato/shared/lib/openapi/types'
+import { marketingErrorSchema, marketingJsonBodySchema } from '../openapi.js'
+import { z } from 'zod'
 import { NextResponse } from 'next/server'
 import type { EntityManager } from '@mikro-orm/postgresql'
 import { createRequestContainer } from '@open-mercato/shared/lib/di/container'
@@ -197,19 +200,28 @@ export async function POST(req: Request) {
   return handle(req)
 }
 
-export const openApi = {
-  GET: {
-    summary: 'Ask to confirm an unsubscribe',
-    description:
-      'Answers a short HTML page with a button that POSTs. Deliberately changes nothing: link scanners, antivirus gateways and chat unfurlers fetch every URL in an email, and a GET that opted somebody out would let them do it on the recipient\'s behalf. Public, authorised only by the signed token, which names the run rather than the person.',
-    tags: ['Marketing Automation'],
-    responses: { 200: { description: 'The confirmation page' }, 400: { description: 'Unusable link' } },
-  },
-  POST: {
-    summary: 'Unsubscribe',
-    description:
-      'Records a marketing opt-out for the customer behind the signed token. Used by the button on the GET page and by RFC 8058 one-click mail clients, whose single action still lands here.',
-    tags: ['Marketing Automation'],
-    responses: { 200: { description: 'Unsubscribed' }, 400: { description: 'Unusable link' }, 404: { description: 'No such subscription' } },
+export const openApi: OpenApiRouteDoc = {
+  tag: 'Marketing Automation',
+  summary: "Read unsubscribe",
+  methods: {
+    GET: {
+      summary: "Ask to confirm an unsubscribe",
+      tags: ['Marketing Automation'],
+      responses: [{ status: 200, description: 'Success', schema: z.string(), mediaType: 'text/html' }],
+      errors: [
+        { status: 429, description: 'Error', schema: marketingErrorSchema },
+      ],
+    },
+    POST: {
+      summary: "Unsubscribe",
+      tags: ['Marketing Automation'],
+      requestBody: { contentType: 'application/json', schema: marketingJsonBodySchema },
+      responses: [{ status: 200, description: 'Success', schema: z.string(), mediaType: 'text/html' }],
+      errors: [
+        { status: 400, description: 'Error', schema: marketingErrorSchema },
+        { status: 429, description: 'Error', schema: marketingErrorSchema },
+      ],
+    },
   },
 }
+

@@ -1,3 +1,6 @@
+import type { OpenApiRouteDoc } from '@open-mercato/shared/lib/openapi/types'
+import { marketingErrorSchema } from '../../../../openapi.js'
+import { z } from 'zod'
 import { NextResponse } from 'next/server'
 import type { EntityManager } from '@mikro-orm/postgresql'
 import { createRequestContainer } from '@open-mercato/shared/lib/di/container'
@@ -37,4 +40,21 @@ export async function GET(req: Request) {
     status: 200,
     headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' },
   })
+}
+
+export const openApi: OpenApiRouteDoc = {
+  tag: 'Marketing Automation',
+  summary: "Read public/quizzes/slug/view",
+  pathParams: z.object({ "slug": z.string().min(1) }),
+  methods: {
+    GET: {
+      summary: "Read public/quizzes/slug/view",
+      tags: ['Marketing Automation'],
+      responses: [{ status: 200, description: 'Success', schema: z.string(), mediaType: 'text/html' }],
+      errors: [
+        { status: 404, description: 'Error', schema: marketingErrorSchema },
+        { status: 429, description: 'Error', schema: marketingErrorSchema },
+      ],
+    },
+  },
 }

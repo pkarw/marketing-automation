@@ -1,3 +1,6 @@
+import type { OpenApiRouteDoc } from "@open-mercato/shared/lib/openapi/types";
+import { marketingErrorSchema, marketingJsonResponseSchema } from "../../../openapi.js";
+import { z } from "zod";
 import { NextResponse } from "next/server";
 import { organizationScopeRequiredResponse, resolveActiveOrganizationId } from "@open-mercato/shared/lib/auth/organizationScope";
 import type { EntityManager } from "@mikro-orm/postgresql";
@@ -241,11 +244,21 @@ function variantLabel(steps: CampaignStep[], stepId: string, key: string, depth 
     }
     return undefined;
 }
-export const openApi = {
-    GET: {
-        summary: 'Results for a campaign: delivery, engagement, A/B and attributed revenue',
-        description: 'Sends and suppressions; the funnel from entered to converted counted in PEOPLE with the drop-off between stages; delivery events by type with unique-recipient counts alongside raw totals; per-variant A/B results read from the lane recorded on each run, each carrying what that lane earned and in which currency; any variant that has earned the right to be called a winner, judged on the clicks or the revenue the tenant chose; linearly attributed revenue per currency; a ranking of which links were clicked, counted in people with the raw clicks beside them; and the journey step by step in authored order, where each step is measured against its own predecessor and a split lane against the split rather than against the trunk. The funnel, the lane revenue and the attribution share one conversion window, so the three can be reconciled. Gated by `marketing_automation.runs.view`. Counts only — never which customer did what.',
-        tags: ['Marketing Automation'],
-        responses: { 200: { description: 'The counts' }, 404: { description: 'Not found' } },
+export const openApi: OpenApiRouteDoc = {
+    tag: 'Marketing Automation',
+    summary: "Read campaigns/id/tracking",
+    pathParams: z.object({ "id": z.string().min(1) }),
+    methods: {
+        GET: {
+            summary: "Results for a campaign: delivery, engagement, A/B and attributed revenue",
+            tags: ['Marketing Automation'],
+            responses: [{ status: 200, description: 'Success', schema: marketingJsonResponseSchema }],
+            errors: [
+                { status: 400, description: 'Error', schema: marketingErrorSchema },
+                { status: 401, description: 'Error', schema: marketingErrorSchema },
+                { status: 403, description: 'Error', schema: marketingErrorSchema },
+                { status: 404, description: 'Error', schema: marketingErrorSchema },
+            ],
+        },
     },
 };

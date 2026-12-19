@@ -1,3 +1,4 @@
+import { marketingErrorSchema, marketingJsonResponseSchema } from "../../openapi.js";
 import { NextResponse } from "next/server";
 import { organizationScopeRequiredResponse, resolveActiveOrganizationId } from "@open-mercato/shared/lib/auth/organizationScope";
 import { z } from "zod";
@@ -113,14 +114,19 @@ export async function POST(req) {
     return commandJsonResponse(result, 200, executed.logEntry);
 }
 export const openApi = {
-    POST: {
-        summary: 'Import a suppression list from another tool',
-        description: 'Takes a CSV of email addresses and records each matching customer as unsubscribed, with the operator\'s reason on every row. It can only SUPPRESS — there is deliberately no way to import "subscribed", because a CSV is not consent. Reports how many were suppressed, how many were already, how many addresses matched no customer here (with a small sample, so a typo is distinguishable from a stranger), how many rows held no address, and whether the file was longer than one request applies. Requires `marketing_automation.consent.manage`.',
-        tags: ['Marketing Automation'],
-        responses: {
-            200: { description: 'What the import did' },
-            400: { description: 'Unusable payload' },
-            413: { description: 'File too large' },
+    tag: 'Marketing Automation',
+    summary: "Create or run consent/import",
+    methods: {
+        POST: {
+            summary: "Import a suppression list from another tool",
+            tags: ['Marketing Automation'],
+            requestBody: { contentType: 'application/json', schema: bodySchema },
+            responses: [{ status: 200, description: 'Success', schema: marketingJsonResponseSchema }],
+            errors: [
+                { status: 400, description: 'Error', schema: marketingErrorSchema },
+                { status: 401, description: 'Error', schema: marketingErrorSchema },
+                { status: 403, description: 'Error', schema: marketingErrorSchema },
+            ],
         },
     },
 };

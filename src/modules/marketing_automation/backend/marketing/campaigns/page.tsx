@@ -272,6 +272,8 @@ export default function CampaignsListPage() {
     } catch (deleteError) {
       if (!extractOptimisticLockConflict(deleteError)) {
         flash(t('marketing_automation.errors.saveFailed', 'Could not save the campaign.'), 'error')
+      } else {
+        flash(t('marketing_automation.errors.conflictReload', 'Somebody else saved this record. Reload the page to see the newer version, then try again.'), 'error')
       }
     }
   }

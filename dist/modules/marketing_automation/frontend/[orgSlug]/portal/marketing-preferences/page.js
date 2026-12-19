@@ -35,6 +35,7 @@ export default function MarketingPreferencesPage() {
     const [notLinked, setNotLinked] = React.useState(false);
     const [saving, setSaving] = React.useState(false);
     const [saved, setSaved] = React.useState(false);
+    const [conflictError, setConflictError] = React.useState(null);
     const load = React.useCallback(async () => {
         setLoading(true);
         setLoadFailed(false);
@@ -57,8 +58,11 @@ export default function MarketingPreferencesPage() {
     }, []);
     React.useEffect(() => { void load(); }, [load]);
     const save = async (patch) => {
+        if (saving)
+            return;
         setSaving(true);
         setSaved(false);
+        setConflictError(null);
         try {
             const response = await apiCallOrThrow(PREFERENCES_PATH, {
                 method: 'PUT',
@@ -69,8 +73,14 @@ export default function MarketingPreferencesPage() {
                 setAnswer({ ...answer, ...response.result });
             setSaved(true);
         }
-        catch {
-            setLoadFailed(true);
+        catch (error) {
+            const status = error && typeof error === 'object' && 'status' in error ? error.status : undefined;
+            if (status === 409) {
+                setConflictError(t('marketing_automation.errors.conflictReload', 'Somebody else saved this record. Reload the page to see the newer version, then try again.'));
+            }
+            else {
+                setLoadFailed(true);
+            }
         }
         finally {
             setSaving(false);
@@ -91,7 +101,7 @@ export default function MarketingPreferencesPage() {
     const maxPerWeek = answer?.preference?.maxPerWeek ?? null;
     const pausedUntil = answer?.preference?.pausedUntil ?? null;
     const maxAllowed = answer?.limits?.maxPerWeek ?? 14;
-    return (_jsxs("div", { className: "mx-auto max-w-xl space-y-6 p-4", children: [_jsxs("div", { children: [_jsx("h1", { className: "text-lg font-medium", children: t('marketing_automation.portal.title', 'Email preferences') }), _jsx("p", { className: "mt-1 text-sm text-muted-foreground", children: t('marketing_automation.portal.intro', 'Choose how often you hear from us. You can pause for a while instead of unsubscribing.') })] }), loadFailed ? _jsx(ErrorMessage, { label: t('marketing_automation.portal.failed', 'Something went wrong. Please try again.') }) : null, _jsxs("div", { className: "space-y-2", children: [_jsx(Label, { children: t('marketing_automation.portal.status', 'Marketing emails') }), _jsxs("div", { className: "flex items-center gap-2", children: [_jsx(StatusBadge, { variant: unsubscribed ? 'error' : 'success', children: unsubscribed
+    return (_jsxs("div", { className: "mx-auto max-w-xl space-y-6 p-4", children: [_jsxs("div", { children: [_jsx("h1", { className: "text-lg font-medium", children: t('marketing_automation.portal.title', 'Email preferences') }), _jsx("p", { className: "mt-1 text-sm text-muted-foreground", children: t('marketing_automation.portal.intro', 'Choose how often you hear from us. You can pause for a while instead of unsubscribing.') })] }), loadFailed ? _jsx(ErrorMessage, { label: t('marketing_automation.portal.failed', 'Something went wrong. Please try again.') }) : null, conflictError ? _jsx(ErrorMessage, { label: conflictError }) : null, _jsxs("div", { className: "space-y-2", children: [_jsx(Label, { children: t('marketing_automation.portal.status', 'Marketing emails') }), _jsxs("div", { className: "flex items-center gap-2", children: [_jsx(StatusBadge, { variant: unsubscribed ? 'error' : 'success', children: unsubscribed
                                     ? t('marketing_automation.portal.unsubscribed', 'Unsubscribed')
                                     : t('marketing_automation.portal.subscribed', 'Subscribed') }), _jsx(Button, { variant: "outline", disabled: saving, onClick: () => { deferControlSave(() => { void save({ subscribed: unsubscribed }); }); }, children: unsubscribed
                                     ? t('marketing_automation.portal.resubscribe', 'Start receiving them again')

@@ -1,3 +1,5 @@
+import type { OpenApiRouteDoc } from '@open-mercato/shared/lib/openapi/types'
+import { marketingErrorSchema, marketingJsonResponseSchema, marketingPageQuerySchema } from '../openapi.js'
 import { NextResponse } from 'next/server'
 import { organizationScopeRequiredResponse, resolveActiveOrganizationId } from '@open-mercato/shared/lib/auth/organizationScope'
 import type { EntityManager } from '@mikro-orm/postgresql'
@@ -181,16 +183,34 @@ export async function POST(req: Request) {
   return commandJsonResponse(present(hook, campaign?.name ?? null, resolveTrackingSecret(), resolveTrackingBaseUrl(), true), 200, executed.logEntry)
 }
 
-export const openApi = {
-  GET: {
-    summary: 'List inbound hooks with their URLs',
-    tags: ['Marketing Automation'],
-    responses: { 200: { description: 'Hooks, each with the signed URL to post to' } },
-  },
-  POST: {
-    summary: 'Create an inbound hook for a campaign',
-    description: 'The campaign is fixed at creation. The returned URL is derived from the row and can be read again at any time.',
-    tags: ['Marketing Automation'],
-    responses: { 200: { description: 'The hook' }, 404: { description: 'No such campaign in this tenant' } },
+export const openApi: OpenApiRouteDoc = {
+  tag: 'Marketing Automation',
+  summary: "Read inbound-hooks",
+  methods: {
+    GET: {
+      summary: "List inbound hooks with their URLs",
+      tags: ['Marketing Automation'],
+      query: marketingPageQuerySchema,
+      responses: [{ status: 200, description: 'Success', schema: marketingJsonResponseSchema }],
+      errors: [
+        { status: 400, description: 'Error', schema: marketingErrorSchema },
+        { status: 401, description: 'Error', schema: marketingErrorSchema },
+        { status: 403, description: 'Error', schema: marketingErrorSchema },
+        { status: 404, description: 'Error', schema: marketingErrorSchema },
+      ],
+    },
+    POST: {
+      summary: "Create an inbound hook for a campaign",
+      tags: ['Marketing Automation'],
+      requestBody: { contentType: 'application/json', schema: inboundHookCreateSchema },
+      responses: [{ status: 200, description: 'Success', schema: marketingJsonResponseSchema }],
+      errors: [
+        { status: 400, description: 'Error', schema: marketingErrorSchema },
+        { status: 401, description: 'Error', schema: marketingErrorSchema },
+        { status: 403, description: 'Error', schema: marketingErrorSchema },
+        { status: 404, description: 'Error', schema: marketingErrorSchema },
+      ],
+    },
   },
 }
+

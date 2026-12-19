@@ -2635,5 +2635,18 @@
   "marketing_automation.audit.growth.apply_signal_action": "Act on growth signal",
   "marketing_automation.audit.operations.test_send": "Send test email",
   "marketing_automation.audit.operations.webhook_test": "Send test webhook",
-  "marketing_automation.audit.operations.push_test": "Send test push"
+  "marketing_automation.audit.operations.push_test": "Send test push",
+  "marketing_automation.errors.conflictReload": "Somebody else saved this record. Reload the page to see the newer version, then try again.",
+  "marketing_automation.errors.conflictRetry": "Reload this page, review the newer version, and try the save again.",
+  "marketing_automation.search.campaign": "Campaign",
+  "marketing_automation.search.segment": "Segment",
+  "marketing_automation.search.contentBlock": "Content block",
+  "marketing_automation.search.scoreRule": "Score rule",
+  "marketing_automation.search.form": "Form",
+  "marketing_automation.search.quiz": "Quiz",
+  "marketing_automation.search.emailTemplate": "Email template",
+  "marketing_automation.search.list": "Static list",
+  "marketing_automation.search.inboundHook": "Inbound hook",
+  "marketing_automation.search.holdout": "Holdout",
+  "marketing_automation.search.growth": "Growth briefing"
 }

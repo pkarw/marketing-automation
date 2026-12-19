@@ -1,3 +1,4 @@
+import { marketingErrorSchema, marketingJsonResponseSchema } from "../../openapi.js";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getAuthFromRequest } from "@open-mercato/shared/lib/auth/server";
@@ -31,3 +32,20 @@ export async function POST(req) {
     const byItem = await resolveAvailabilityBatch({ tenantId: auth.tenantId, organizationId }, parsed.data.items, { bypassCache: true, warehouseIds: parsed.data.warehouseIds ?? null, container });
     return NextResponse.json({ byItem });
 }
+export const openApi = {
+    tag: 'Marketing Automation',
+    summary: "Create or run demand/check-availability",
+    methods: {
+        POST: {
+            summary: "Create or run demand/check-availability",
+            tags: ['Marketing Automation'],
+            requestBody: { contentType: 'application/json', schema: bodySchema },
+            responses: [{ status: 200, description: 'Success', schema: marketingJsonResponseSchema }],
+            errors: [
+                { status: 400, description: 'Error', schema: marketingErrorSchema },
+                { status: 401, description: 'Error', schema: marketingErrorSchema },
+                { status: 403, description: 'Error', schema: marketingErrorSchema },
+            ],
+        },
+    },
+};

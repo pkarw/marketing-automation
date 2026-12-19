@@ -1,3 +1,6 @@
+import type { OpenApiRouteDoc } from "@open-mercato/shared/lib/openapi/types";
+import { marketingErrorSchema, marketingJsonResponseSchema } from "../../../openapi.js";
+import { z } from "zod";
 import { NextResponse } from "next/server";
 import { organizationScopeRequiredResponse, resolveActiveOrganizationId } from "@open-mercato/shared/lib/auth/organizationScope";
 import type { EntityManager } from "@mikro-orm/postgresql";
@@ -287,9 +290,21 @@ export async function GET(req: Request) {
         nextBeforeId,
     });
 }
-export const openApi = {
-    GET: {
-        summary: 'Everything this module recorded about one customer, newest first',
-        description: 'Merges the rows that already record what happened — runs entered, messages sent or held back, opens and clicks, score ledger entries, consent changes, NPS prompts and answers, referrals and inbound requests — into one stream ordered by time. Paged by an instant (`before`) rather than an offset, so a write between two pages cannot duplicate or skip a row. Gated by `marketing_automation.runs.view` and `customers.people.view`.',
+export const openApi: OpenApiRouteDoc = {
+    tag: 'Marketing Automation',
+    summary: "Read customers/id/timeline",
+    pathParams: z.object({ "id": z.string().min(1) }),
+    methods: {
+        GET: {
+            summary: "Everything this module recorded about one customer, newest first",
+            tags: ['Marketing Automation'],
+            responses: [{ status: 200, description: 'Success', schema: marketingJsonResponseSchema }],
+            errors: [
+                { status: 400, description: 'Error', schema: marketingErrorSchema },
+                { status: 401, description: 'Error', schema: marketingErrorSchema },
+                { status: 403, description: 'Error', schema: marketingErrorSchema },
+                { status: 404, description: 'Error', schema: marketingErrorSchema },
+            ],
+        },
     },
 };

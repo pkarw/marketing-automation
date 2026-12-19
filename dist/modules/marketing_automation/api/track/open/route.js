@@ -1,3 +1,4 @@
+import { marketingErrorSchema, marketingJsonResponseSchema } from "../../openapi.js";
 import { NextResponse } from "next/server";
 import { createRequestContainer } from "@open-mercato/shared/lib/di/container";
 import { enforceMarketingRateLimit, trackingRateLimitConfig } from "../../../lib/rate-limit.js";
@@ -87,10 +88,16 @@ export async function GET(req) {
     return pixelResponse();
 }
 export const openApi = {
-    GET: {
-        summary: 'Marketing open pixel',
-        description: 'Records an email open. Public, authorised solely by a signed token that carries the campaign, run, step and scope — never the recipient. Always answers with a 1×1 GIF, whatever the token turned out to be.',
-        tags: ['Marketing Automation'],
-        responses: { 200: { description: 'A 1×1 transparent GIF' } },
+    tag: 'Marketing Automation',
+    summary: "Read track/open",
+    methods: {
+        GET: {
+            summary: "Marketing open pixel",
+            tags: ['Marketing Automation'],
+            responses: [{ status: 200, description: 'Success', schema: marketingJsonResponseSchema }],
+            errors: [
+                { status: 429, description: 'Error', schema: marketingErrorSchema },
+            ],
+        },
     },
 };

@@ -1,3 +1,5 @@
+import { apiCall } from "@open-mercato/ui/backend/utils/apiCall";
+import { readJsonSafe } from "../readJsonSafe.js";
 /**
  * Open Mercato attachments upload.
  *
@@ -15,15 +17,20 @@ export async function uploadAttachment(file: File): Promise<string | null> {
         body.set('entityId', LIBRARY_ENTITY_ID);
         body.set('recordId', crypto.randomUUID());
         body.set('file', file);
-        const response = await fetch('/api/attachments', { method: 'POST', body });
-        if (!response.ok)
-            return null;
-        const payload = await response.json() as {
+        const result = await apiCall<{
             item?: {
                 url?: string;
             };
             url?: string;
-        };
+        }>('/api/attachments', { method: 'POST', body });
+        const payload = result.result ?? await readJsonSafe<{
+            item?: {
+                url?: string;
+            };
+            url?: string;
+        }>(result.response);
+        if (!result.ok || !payload)
+            return null;
         const url = payload.item?.url || payload.url;
         if (!url)
             return null;

@@ -226,6 +226,8 @@ export default function CampaignResultsPage({ params }: { params?: { id?: string
     } catch (error) {
       if (!extractOptimisticLockConflict(error)) {
         flash(t('marketing_automation.results.applyFailed', 'Could not promote the variant.'), 'error')
+      } else {
+        flash(t('marketing_automation.errors.conflictReload', 'Somebody else saved this record. Reload the page to see the newer version, then try again.'), 'error')
       }
     } finally {
       setApplying(null)

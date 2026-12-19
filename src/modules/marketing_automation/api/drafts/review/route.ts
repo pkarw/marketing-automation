@@ -1,3 +1,5 @@
+import type { OpenApiRouteDoc } from '@open-mercato/shared/lib/openapi/types'
+import { marketingErrorSchema, marketingJsonResponseSchema } from '../../openapi.js'
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
 import { getAuthFromRequest } from '@open-mercato/shared/lib/auth/server'
@@ -43,6 +45,21 @@ export async function POST(req: Request) {
   return commandJsonResponse(executed.result, 200, executed.logEntry)
 }
 
-export const openApi = {
-  POST: { summary: 'Mark an AI or MCP draft as reviewed without publishing it', tags: ['Marketing Automation'], responses: { 200: { description: 'Reviewed' } } },
+export const openApi: OpenApiRouteDoc = {
+  tag: 'Marketing Automation',
+  summary: "Create or run drafts/review",
+  methods: {
+    POST: {
+      summary: "Create or run drafts/review",
+      tags: ['Marketing Automation'],
+      requestBody: { contentType: 'application/json', schema: bodySchema },
+      responses: [{ status: 200, description: 'Success', schema: marketingJsonResponseSchema }],
+      errors: [
+        { status: 400, description: 'Error', schema: marketingErrorSchema },
+        { status: 401, description: 'Error', schema: marketingErrorSchema },
+        { status: 403, description: 'Error', schema: marketingErrorSchema },
+      ],
+    },
+  },
 }
+

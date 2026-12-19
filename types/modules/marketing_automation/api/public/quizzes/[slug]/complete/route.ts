@@ -1,3 +1,5 @@
+import type { OpenApiRouteDoc } from "@open-mercato/shared/lib/openapi/types";
+import { marketingErrorSchema, marketingJsonResponseSchema } from "../../../../openapi.js";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import type { EntityManager } from "@mikro-orm/postgresql";
@@ -58,3 +60,21 @@ export async function POST(req: Request) {
         anonymous: !(parsed.data.email && parsed.data.consent),
     });
 }
+export const openApi: OpenApiRouteDoc = {
+    tag: 'Marketing Automation',
+    summary: "Create or run public/quizzes/slug/complete",
+    pathParams: z.object({ "slug": z.string().min(1) }),
+    methods: {
+        POST: {
+            summary: "Create or run public/quizzes/slug/complete",
+            tags: ['Marketing Automation'],
+            requestBody: { contentType: 'application/json', schema: bodySchema },
+            responses: [{ status: 200, description: 'Success', schema: marketingJsonResponseSchema }],
+            errors: [
+                { status: 400, description: 'Error', schema: marketingErrorSchema },
+                { status: 404, description: 'Error', schema: marketingErrorSchema },
+                { status: 429, description: 'Error', schema: marketingErrorSchema },
+            ],
+        },
+    },
+};

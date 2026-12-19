@@ -1,3 +1,6 @@
+import type { OpenApiRouteDoc } from '@open-mercato/shared/lib/openapi/types'
+import { marketingErrorSchema, marketingJsonResponseSchema } from '../../../openapi.js'
+import { z } from 'zod'
 import { NextResponse } from 'next/server'
 import { organizationScopeRequiredResponse, resolveActiveOrganizationId } from '@open-mercato/shared/lib/auth/organizationScope'
 import type { EntityManager } from '@mikro-orm/postgresql'
@@ -112,12 +115,22 @@ export async function GET(req: Request) {
   })
 }
 
-export const openApi = {
-  GET: {
-    summary: 'Export a segment as CSV',
-    description:
-      'Customer id, display name and email for the segment members, capped. The `x-om-segment-export-complete` header says whether the file is the whole segment. Requires `customers.people.view`, because it is a file of personal data.',
-    tags: ['Marketing Automation'],
-    responses: { 200: { description: 'text/csv' }, 404: { description: 'No such segment' } },
+export const openApi: OpenApiRouteDoc = {
+  tag: 'Marketing Automation',
+  summary: "Read segments/id/export",
+  pathParams: z.object({ "id": z.string().min(1) }),
+  methods: {
+    GET: {
+      summary: "Export a segment as CSV",
+      tags: ['Marketing Automation'],
+      responses: [{ status: 200, description: 'Success', schema: marketingJsonResponseSchema }],
+      errors: [
+        { status: 400, description: 'Error', schema: marketingErrorSchema },
+        { status: 401, description: 'Error', schema: marketingErrorSchema },
+        { status: 403, description: 'Error', schema: marketingErrorSchema },
+        { status: 404, description: 'Error', schema: marketingErrorSchema },
+      ],
+    },
   },
 }
+

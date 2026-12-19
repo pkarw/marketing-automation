@@ -1,3 +1,5 @@
+import type { OpenApiRouteDoc } from "@open-mercato/shared/lib/openapi/types";
+import { marketingErrorSchema, marketingJsonResponseSchema, marketingPageQuerySchema } from "../openapi.js";
 import { NextResponse } from "next/server";
 import { organizationScopeRequiredResponse, resolveActiveOrganizationId } from "@open-mercato/shared/lib/auth/organizationScope";
 import { z } from "zod";
@@ -133,17 +135,31 @@ export async function POST(req: Request) {
         return executed.response;
     return commandJsonResponse(executed.result, 200, executed.logEntry);
 }
-export const openApi = {
-    GET: {
-        summary: 'What customers are waiting to get cheaper, by SKU',
-        description: 'Aggregated by SKU and ordered by how many people are waiting — the demand question, not a list of individual watches.',
-        tags: ['Marketing Automation'],
-        responses: { 200: { description: 'SKUs with watcher counts' } },
-    },
-    POST: {
-        summary: 'Start watching a product for a customer',
-        description: 'Idempotent per customer and SKU. The current list price becomes the reference a drop is measured against, and asking again does NOT reset it, because that would cancel a drop the customer was already owed.',
-        tags: ['Marketing Automation'],
-        responses: { 200: { description: 'The watch' }, 404: { description: 'No such customer' } },
+export const openApi: OpenApiRouteDoc = {
+    tag: 'Marketing Automation',
+    summary: "Read watches",
+    methods: {
+        GET: {
+            summary: "What customers are waiting to get cheaper, by SKU",
+            tags: ['Marketing Automation'],
+            query: marketingPageQuerySchema,
+            responses: [{ status: 200, description: 'Success', schema: marketingJsonResponseSchema }],
+            errors: [
+                { status: 400, description: 'Error', schema: marketingErrorSchema },
+                { status: 401, description: 'Error', schema: marketingErrorSchema },
+                { status: 403, description: 'Error', schema: marketingErrorSchema },
+            ],
+        },
+        POST: {
+            summary: "Start watching a product for a customer",
+            tags: ['Marketing Automation'],
+            requestBody: { contentType: 'application/json', schema: createSchema },
+            responses: [{ status: 200, description: 'Success', schema: marketingJsonResponseSchema }],
+            errors: [
+                { status: 400, description: 'Error', schema: marketingErrorSchema },
+                { status: 401, description: 'Error', schema: marketingErrorSchema },
+                { status: 403, description: 'Error', schema: marketingErrorSchema },
+            ],
+        },
     },
 };

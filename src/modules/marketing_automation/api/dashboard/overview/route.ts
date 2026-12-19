@@ -1,3 +1,5 @@
+import type { OpenApiRouteDoc } from '@open-mercato/shared/lib/openapi/types'
+import { marketingErrorSchema, marketingJsonResponseSchema } from '../../openapi.js'
 import { NextResponse } from 'next/server'
 import { organizationScopeRequiredResponse, resolveActiveOrganizationId } from '@open-mercato/shared/lib/auth/organizationScope'
 import type { EntityManager } from '@mikro-orm/postgresql'
@@ -128,12 +130,19 @@ export async function GET(req: Request) {
   })
 }
 
-export const openApi = {
-  GET: {
-    summary: 'Marketing activity for the whole organization',
-    description:
-      'Sends, suppressions, failures, unique openers and clickers, runs started and linearly attributed revenue over a window (7 days by default, 90 at most). Counts only, gated by `marketing_automation.runs.view`. Feeds the dashboard widget, and answers "what did marketing do this week" in one read.',
-    tags: ['Marketing Automation'],
-    responses: { 200: { description: 'The counts' }, 401: { description: 'Unauthorized' } },
+export const openApi: OpenApiRouteDoc = {
+  tag: 'Marketing Automation',
+  summary: "Read dashboard/overview",
+  methods: {
+    GET: {
+      summary: "Marketing activity for the whole organization",
+      tags: ['Marketing Automation'],
+      responses: [{ status: 200, description: 'Success', schema: marketingJsonResponseSchema }],
+      errors: [
+        { status: 401, description: 'Error', schema: marketingErrorSchema },
+        { status: 403, description: 'Error', schema: marketingErrorSchema },
+      ],
+    },
   },
 }
+

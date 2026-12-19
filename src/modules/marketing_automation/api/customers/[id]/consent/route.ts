@@ -1,3 +1,5 @@
+import type { OpenApiRouteDoc } from '@open-mercato/shared/lib/openapi/types'
+import { marketingErrorSchema, marketingJsonResponseSchema } from '../../../openapi.js'
 import { NextResponse } from 'next/server'
 import { organizationScopeRequiredResponse, resolveActiveOrganizationId } from '@open-mercato/shared/lib/auth/organizationScope'
 import { z } from 'zod'
@@ -98,16 +100,23 @@ export async function PUT(req: Request) {
   return commandJsonResponse(executed.result, 200, executed.logEntry)
 }
 
-export const openApi = {
-  PUT: {
-    summary: 'Record a consent decision on a customer\'s behalf',
-    description:
-      'For the request a customer makes to a person rather than through a link — "take me off the list". Records the change with source `operator`, appends to the consent trail, and logs who did it. Cannot set consent back to "nothing on record", because that state means "never asked". Requires `marketing_automation.consent.manage`.',
-    tags: ['Marketing Automation'],
-    responses: {
-      200: { description: 'The consent state now on record' },
-      400: { description: 'Unusable payload' },
-      404: { description: 'No such customer in this organization' },
+export const openApi: OpenApiRouteDoc = {
+  tag: 'Marketing Automation',
+  summary: "Replace customers/id/consent",
+  pathParams: z.object({ "id": z.string().min(1) }),
+  methods: {
+    PUT: {
+      summary: "Record a consent decision on a customer\\'s behalf",
+      tags: ['Marketing Automation'],
+      requestBody: { contentType: 'application/json', schema: bodySchema },
+      responses: [{ status: 200, description: 'Success', schema: marketingJsonResponseSchema }],
+      errors: [
+        { status: 400, description: 'Error', schema: marketingErrorSchema },
+        { status: 401, description: 'Error', schema: marketingErrorSchema },
+        { status: 403, description: 'Error', schema: marketingErrorSchema },
+        { status: 404, description: 'Error', schema: marketingErrorSchema },
+      ],
     },
   },
 }
+
