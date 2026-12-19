@@ -10,6 +10,7 @@ import type { WinnerMetric } from './analytics/split-results.js'
 import { loadWinnerMetric } from './winner-metric.js'
 import { buildCampaignCommandContext } from './command-context.js'
 import type { CampaignStep } from './engine/types.js'
+import { findWithDecryption } from '@open-mercato/shared/lib/encryption/find'
 
 /**
  * Concluding A/B tests that nobody remembered to conclude.
@@ -121,7 +122,7 @@ export async function applyEarnedWinners(
   const settings = await loadAutoWinnerSettings(container, scope)
   if (!settings.enabled) return []
 
-  const campaigns = await em.find(MarketingCampaign, { ...scope, deletedAt: null, isEnabled: true })
+  const campaigns = await findWithDecryption(em, MarketingCampaign, { ...scope, deletedAt: null, isEnabled: true }, undefined, scope)
   const applied: AppliedWinner[] = []
 
   for (const campaign of campaigns) {

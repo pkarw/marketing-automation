@@ -1,9 +1,12 @@
+import { marketingErrorSchema, marketingJsonResponseSchema } from "../openapi.js";
 import { NextResponse } from "next/server";
 import { getAuthFromRequest } from "@open-mercato/shared/lib/auth/server";
 import { organizationScopeRequiredResponse, resolveActiveOrganizationId } from "@open-mercato/shared/lib/auth/organizationScope";
 import { createRequestContainer } from "@open-mercato/shared/lib/di/container";
 import { listAdSyncConnections, listAdSyncRules, listAdSyncRuns } from "../../lib/ad-sync.js";
 import { MarketingSegment } from "../../data/entities.js";
+import { findWithDecryption } from "@open-mercato/shared/lib/encryption/find";
+import { withPrimaryRead } from "../../lib/concurrency.js";
 export const metadata = {
     GET: { requireAuth: true, requireFeatures: ['marketing_automation.ads.view'] },
 };
@@ -16,12 +19,12 @@ export async function GET(req) {
         return organizationScopeRequiredResponse();
     const em = (await createRequestContainer()).resolve('em');
     const scope = { tenantId: auth.tenantId, organizationId };
-    const [connections, rules, runs, segments] = await Promise.all([
+    const [connections, rules, runs, segments] = await withPrimaryRead(() => Promise.all([
         listAdSyncConnections(em, scope),
         listAdSyncRules(em, scope),
         listAdSyncRuns(em, scope),
-        em.find(MarketingSegment, { ...scope, deletedAt: null }, { orderBy: { name: 'ASC' }, limit: 100 }),
-    ]);
+        findWithDecryption(em, MarketingSegment, { ...scope, deletedAt: null }, { orderBy: { name: 'ASC' }, limit: 100 }, scope),
+    ]));
     const names = new Map(segments.map((segment) => [segment.id, segment.name]));
     return NextResponse.json({
         connections,
@@ -52,3 +55,18 @@ export async function GET(req) {
         })),
     });
 }
+export const openApi = {
+    tag: 'Marketing Automation',
+    summary: "Read ad-sync",
+    methods: {
+        GET: {
+            summary: "Read ad-sync",
+            tags: ['Marketing Automation'],
+            responses: [{ status: 200, description: 'Success', schema: marketingJsonResponseSchema }],
+            errors: [
+                { status: 401, description: 'Error', schema: marketingErrorSchema },
+                { status: 403, description: 'Error', schema: marketingErrorSchema },
+            ],
+        },
+    },
+};

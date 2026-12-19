@@ -1,3 +1,6 @@
+import type { OpenApiRouteDoc } from '@open-mercato/shared/lib/openapi/types'
+import { marketingErrorSchema, marketingJsonResponseSchema } from '../../../openapi.js'
+import { z } from 'zod'
 import { NextResponse } from 'next/server'
 import { organizationScopeRequiredResponse, resolveActiveOrganizationId } from '@open-mercato/shared/lib/auth/organizationScope'
 import type { EntityManager } from '@mikro-orm/postgresql'
@@ -155,26 +158,10 @@ export async function GET(req: Request) {
   const campaignIdOfRun = new Map(runs.map((run) => [run.id, run.campaignId]))
 
   const [sends, events, points, consents, surveys, referrals, inbound] = await Promise.all([
-    em.find(
-      MarketingMessageSend,
-      { subjectEntityId: customerId, ...scope, ...olderThan('sentAt') },
-      { orderBy: { sentAt: 'DESC' }, limit: page },
-    ),
-    runIds.length === 0 ? Promise.resolve([]) : em.find(
-      MarketingMessageSendEvent,
-      { runId: { $in: runIds }, ...scope, type: { $in: ['opened', 'clicked'] }, ...olderThan('occurredAt') },
-      { orderBy: { occurredAt: 'DESC' }, limit: page },
-    ),
-    em.find(
-      MarketingCustomerScoreEntry,
-      { subjectEntityId: customerId, ...scope, ...olderThan('occurredAt') },
-      { orderBy: { occurredAt: 'DESC' }, limit: page },
-    ),
-    em.find(
-      MarketingConsentEvent,
-      { subjectEntityId: customerId, ...scope, ...olderThan('occurredAt') },
-      { orderBy: { occurredAt: 'DESC' }, limit: page },
-    ),
+    findWithDecryption(em, MarketingMessageSend, { subjectEntityId: customerId, ...scope, ...olderThan('sentAt') }, { orderBy: { sentAt: 'DESC' }, limit: page }, scope),
+    runIds.length === 0 ? Promise.resolve([]) : findWithDecryption(em, MarketingMessageSendEvent, { runId: { $in: runIds }, ...scope, type: { $in: ['opened', 'clicked'] }, ...olderThan('occurredAt') }, { orderBy: { occurredAt: 'DESC' }, limit: page }, scope),
+    findWithDecryption(em, MarketingCustomerScoreEntry, { subjectEntityId: customerId, ...scope, ...olderThan('occurredAt') }, { orderBy: { occurredAt: 'DESC' }, limit: page }, scope),
+    findWithDecryption(em, MarketingConsentEvent, { subjectEntityId: customerId, ...scope, ...olderThan('occurredAt') }, { orderBy: { occurredAt: 'DESC' }, limit: page }, scope),
     // `comment` is encrypted at rest, and it is the only thing on this timeline the customer wrote themselves.
     findWithDecryption(
       em,
@@ -183,11 +170,7 @@ export async function GET(req: Request) {
       { orderBy: { askedAt: 'DESC' }, limit: page },
       scope,
     ),
-    em.find(
-      MarketingReferralRedemption,
-      { $or: [{ referrerEntityId: customerId }, { referredEntityId: customerId }], ...scope, ...olderThan('createdAt') },
-      { orderBy: { createdAt: 'DESC' }, limit: page },
-    ),
+    findWithDecryption(em, MarketingReferralRedemption, { $or: [{ referrerEntityId: customerId }, { referredEntityId: customerId }], ...scope, ...olderThan('createdAt') }, { orderBy: { createdAt: 'DESC' }, limit: page }, scope),
     // The body is encrypted at rest — nothing on this timeline reads it, but a raw `em.find` would still
     // leave a ciphertext-bearing entity loaded unmanaged alongside the ones the subscriber already cleans.
     findWithDecryption(
@@ -351,7 +334,7 @@ export async function GET(req: Request) {
    */
   const campaignIds = [...new Set(pageEntries.map((entry) => entry.campaignId).filter((id): id is string => !!id))]
   if (campaignIds.length > 0) {
-    const campaigns = await em.find(MarketingCampaign, { id: { $in: campaignIds }, ...scope })
+    const campaigns = await findWithDecryption(em, MarketingCampaign, { id: { $in: campaignIds }, ...scope }, undefined, scope)
     const nameOf = new Map(campaigns.map((campaign) => [campaign.id, campaign.name]))
     for (const entry of pageEntries) {
       entry.campaignName = entry.campaignId ? nameOf.get(entry.campaignId) ?? null : null
@@ -372,10 +355,22 @@ export async function GET(req: Request) {
   })
 }
 
-export const openApi = {
-  GET: {
-    summary: 'Everything this module recorded about one customer, newest first',
-    description:
-      'Merges the rows that already record what happened — runs entered, messages sent or held back, opens and clicks, score ledger entries, consent changes, NPS prompts and answers, referrals and inbound requests — into one stream ordered by time. Paged by an instant (`before`) rather than an offset, so a write between two pages cannot duplicate or skip a row. Gated by `marketing_automation.runs.view` and `customers.people.view`.',
+export const openApi: OpenApiRouteDoc = {
+  tag: 'Marketing Automation',
+  summary: "Read customers/id/timeline",
+  pathParams: z.object({ "id": z.string().min(1) }),
+  methods: {
+    GET: {
+      summary: "Everything this module recorded about one customer, newest first",
+      tags: ['Marketing Automation'],
+      responses: [{ status: 200, description: 'Success', schema: marketingJsonResponseSchema }],
+      errors: [
+        { status: 400, description: 'Error', schema: marketingErrorSchema },
+        { status: 401, description: 'Error', schema: marketingErrorSchema },
+        { status: 403, description: 'Error', schema: marketingErrorSchema },
+        { status: 404, description: 'Error', schema: marketingErrorSchema },
+      ],
+    },
   },
 }
+

@@ -5,6 +5,7 @@ import { emitMarketingAutomationEvent } from '../events.js'
 import { convertPendingReferral } from '../lib/referrals.js'
 import { logger } from '../lib/subscriber-forward.js'
 import type { SubscriberContext } from '../lib/subscriber-forward.js'
+import { findOneWithDecryption } from '@open-mercato/shared/lib/encryption/find'
 
 /**
  * Turns a pending referral into a converted one when the referred customer buys.
@@ -34,7 +35,8 @@ export default async function handle(
   const scope = { tenantId, organizationId }
 
   try {
-    const em = ctx.resolve<EntityManager>('em')
+    const rootEm = ctx.resolve<EntityManager>('em')
+    const em = typeof rootEm.fork === 'function' ? rootEm.fork() : rootEm
 
     /**
      * The order is re-read because the event carries only its id.
@@ -42,7 +44,7 @@ export default async function handle(
      * Documented in this module's guidance and true here too: `sales.order.created` says almost nothing about
      * the order, so the customer and the total have to be fetched.
      */
-    const order = await em.findOne(SalesOrder, { id: orderId, ...scope, deletedAt: null })
+    const order = await findOneWithDecryption(em, SalesOrder, { id: orderId, ...scope, deletedAt: null }, undefined, scope)
     const referredEntityId = order?.customerEntityId ?? null
     if (!referredEntityId) return
 

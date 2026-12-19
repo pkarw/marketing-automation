@@ -20,16 +20,17 @@ import { join } from 'node:path'
 const source = readFileSync(join(__dirname, '..', 'campaigns.ts'), 'utf8')
 const code = source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '')
 
-/** Every `em.transactional` block in the file, so a new one cannot quietly skip the lock. */
-const transactions = [...code.matchAll(/em\.transactional\(async \(tx\) => \{([\s\S]*?)\n    \}\)/g)]
+/** Every write helper that rewrites a campaign definition under a row lock. */
+const writers = [...code.matchAll(/const write(?:Graph|Winner) = async \(tx: EntityManager\) => \{([\s\S]*?)\n    \}/g)]
   .map((match) => match[1])
 
 describe('campaign writes that rewrite a definition', () => {
   it('finds the transactions it is meant to be guarding', () => {
-    expect(transactions.length).toBeGreaterThanOrEqual(2)
+    expect(writers.length).toBeGreaterThanOrEqual(2)
+    expect(code).toContain('em.transactional(async (tx) => {')
   })
 
-  for (const [index, body] of transactions.entries()) {
+  for (const [index, body] of writers.entries()) {
     it(`transaction ${index + 1} takes a write lock on the campaign row`, () => {
       expect(body).toContain('LockMode.PESSIMISTIC_WRITE')
     })

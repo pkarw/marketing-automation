@@ -1,3 +1,4 @@
+import { marketingErrorSchema, marketingJsonResponseSchema, marketingPageQuerySchema } from "../../../openapi.js";
 import { NextResponse } from "next/server";
 import { organizationScopeRequiredResponse, resolveActiveOrganizationId } from "@open-mercato/shared/lib/auth/organizationScope";
 import { getAuthFromRequest } from "@open-mercato/shared/lib/auth/server";
@@ -8,7 +9,7 @@ import { MarketingCampaign, MarketingCampaignRun } from "../../../../data/entiti
 import { findTrigger } from "../../../../lib/trigger-catalog.js";
 import { readPathUuid } from "../../../shared.js";
 import { toIso } from "../../../../lib/iso-timestamp.js";
-import { retryDeadRun } from "../../../../lib/runs.js";
+import { commandJsonResponse, executeMarketingCommand } from "../../../command-route.js";
 import { buildEngagementRunFilter } from "../../../../lib/analytics/engagement-filter.js";
 import { z } from "zod";
 /**
@@ -85,7 +86,7 @@ export async function GET(req) {
     const scope = { tenantId: auth.tenantId, organizationId };
     // Scoped through the campaign so a run id from another organization cannot be reached by
     // guessing a campaign id.
-    const campaign = await em.findOne(MarketingCampaign, { id: campaignId, ...scope, deletedAt: null });
+    const campaign = await findOneWithDecryption(em, MarketingCampaign, { id: campaignId, ...scope, deletedAt: null }, undefined, scope);
     if (!campaign)
         return NextResponse.json({ error: 'Not found' }, { status: 404 });
     /**
@@ -214,11 +215,34 @@ export async function GET(req) {
     });
 }
 export const openApi = {
-    GET: {
-        summary: 'List runs of a campaign',
-        description: 'Who entered the campaign, where each run is, and what each step did. Gated by `marketing_automation.runs.view`, separately from seeing the campaign itself. Returns a curated row rather than the stored context blob.',
-        tags: ['Marketing Automation'],
-        responses: { 200: { description: 'A page of runs' }, 404: { description: 'Not found' } },
+    tag: 'Marketing Automation',
+    summary: "Read campaigns/id/runs",
+    pathParams: z.object({ "id": z.string().min(1) }),
+    methods: {
+        GET: {
+            summary: "List runs of a campaign",
+            tags: ['Marketing Automation'],
+            query: marketingPageQuerySchema,
+            responses: [{ status: 200, description: 'Success', schema: marketingJsonResponseSchema }],
+            errors: [
+                { status: 400, description: 'Error', schema: marketingErrorSchema },
+                { status: 401, description: 'Error', schema: marketingErrorSchema },
+                { status: 403, description: 'Error', schema: marketingErrorSchema },
+                { status: 404, description: 'Error', schema: marketingErrorSchema },
+            ],
+        },
+        POST: {
+            summary: "Create or run campaigns/id/runs",
+            tags: ['Marketing Automation'],
+            requestBody: { contentType: 'application/json', schema: retryBodySchema },
+            responses: [{ status: 200, description: 'Success', schema: marketingJsonResponseSchema }],
+            errors: [
+                { status: 400, description: 'Error', schema: marketingErrorSchema },
+                { status: 401, description: 'Error', schema: marketingErrorSchema },
+                { status: 403, description: 'Error', schema: marketingErrorSchema },
+                { status: 404, description: 'Error', schema: marketingErrorSchema },
+            ],
+        },
     },
 };
 /**
@@ -262,15 +286,15 @@ export async function POST(req) {
     }, undefined, scope);
     if (!run)
         return NextResponse.json({ error: 'Not found' }, { status: 404 });
-    const revived = await retryDeadRun(em, scope, parsed.data.runId, new Date());
-    /**
-     * A run that was not dead is a 409, not a silent success.
-     *
-     * Two operators pressing the button together, or one pressing it on a stale list, must not be told something
-     * happened that did not — the conditional update is what makes only one of them the winner.
-     */
-    if (!revived) {
-        return NextResponse.json({ error: 'This run is not dead, so there is nothing to retry', code: 'marketing_automation.runs.notDead' }, { status: 409 });
-    }
-    return NextResponse.json({ retried: true });
+    const executed = await executeMarketingCommand({
+        req, container, auth,
+        commandId: 'marketing_automation.runs.retry',
+        input: { campaignId, runId: parsed.data.runId },
+        resourceKind: 'marketing_automation.campaign_run',
+        resourceId: parsed.data.runId,
+        operation: 'custom',
+    });
+    if ('response' in executed)
+        return executed.response;
+    return commandJsonResponse(executed.result, 200, executed.logEntry);
 }

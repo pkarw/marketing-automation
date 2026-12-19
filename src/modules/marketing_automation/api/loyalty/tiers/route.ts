@@ -1,3 +1,5 @@
+import type { OpenApiRouteDoc } from '@open-mercato/shared/lib/openapi/types'
+import { marketingErrorSchema, marketingJsonResponseSchema } from '../../openapi.js'
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
 import type { EntityManager } from '@mikro-orm/postgresql'
@@ -6,6 +8,8 @@ import { organizationScopeRequiredResponse, resolveActiveOrganizationId } from '
 import { createRequestContainer } from '@open-mercato/shared/lib/di/container'
 import { MarketingLoyaltyTier } from '../../../data/entities.js'
 import { loadOrCreateLoyaltyConfig } from '../../../lib/loyalty.js'
+import { findWithDecryption } from '@open-mercato/shared/lib/encryption/find'
+import { commandJsonResponse, executeMarketingCommand } from '../../command-route.js'
 
 export const metadata = {
   GET: { requireAuth: true, requireFeatures: ['marketing_automation.loyalty.view'] },
@@ -20,7 +24,7 @@ export async function GET(req: Request) {
   const em = (await createRequestContainer()).resolve<EntityManager>('em')
   const scope = { tenantId: auth.tenantId, organizationId }
   const config = await loadOrCreateLoyaltyConfig(em, scope)
-  const tiers = await em.find(MarketingLoyaltyTier, { ...scope, configId: config.id }, { orderBy: { sortOrder: 'ASC' } })
+  const tiers = await findWithDecryption(em, MarketingLoyaltyTier, { ...scope, configId: config.id }, { orderBy: { sortOrder: 'ASC' } }, scope)
   return NextResponse.json({ tiers })
 }
 
@@ -39,20 +43,42 @@ export async function POST(req: Request) {
   if (!organizationId) return organizationScopeRequiredResponse()
   const parsed = bodySchema.safeParse(await req.json().catch(() => null))
   if (!parsed.success) return NextResponse.json({ error: 'Invalid payload', code: 'marketing_automation.validation.invalidPayload' }, { status: 400 })
-  const em = (await createRequestContainer()).resolve<EntityManager>('em')
-  const scope = { tenantId: auth.tenantId, organizationId }
-  const config = await loadOrCreateLoyaltyConfig(em, scope)
-  const row = em.create(MarketingLoyaltyTier, {
-    ...scope,
-    configId: config.id,
-    key: parsed.data.key,
-    name: parsed.data.name,
-    threshold: String(parsed.data.threshold),
-    pointsMultiplier: String(parsed.data.pointsMultiplier ?? 1),
-    customerGroupId: parsed.data.customerGroupId ?? null,
-    sortOrder: 10,
+  const container = await createRequestContainer()
+  const executed = await executeMarketingCommand<{ id: string }>({
+    req, container, auth,
+    commandId: 'marketing_automation.loyalty.create_tier',
+    input: parsed.data,
+    resourceKind: 'marketing_automation.loyalty_tier',
+    operation: 'create',
   })
-  em.persist(row)
-  await em.flush()
-  return NextResponse.json({ id: row.id }, { status: 201 })
+  if ('response' in executed) return executed.response
+  return commandJsonResponse(executed.result, 201, executed.logEntry)
+}
+
+export const openApi: OpenApiRouteDoc = {
+  tag: 'Marketing Automation',
+  summary: "Read loyalty/tiers",
+  methods: {
+    GET: {
+      summary: "Read loyalty/tiers",
+      tags: ['Marketing Automation'],
+      responses: [{ status: 200, description: 'Success', schema: marketingJsonResponseSchema }],
+      errors: [
+        { status: 400, description: 'Error', schema: marketingErrorSchema },
+        { status: 401, description: 'Error', schema: marketingErrorSchema },
+        { status: 403, description: 'Error', schema: marketingErrorSchema },
+      ],
+    },
+    POST: {
+      summary: "Create or run loyalty/tiers",
+      tags: ['Marketing Automation'],
+      requestBody: { contentType: 'application/json', schema: bodySchema },
+      responses: [{ status: 201, description: 'Success', schema: marketingJsonResponseSchema }],
+      errors: [
+        { status: 400, description: 'Error', schema: marketingErrorSchema },
+        { status: 401, description: 'Error', schema: marketingErrorSchema },
+        { status: 403, description: 'Error', schema: marketingErrorSchema },
+      ],
+    },
+  },
 }

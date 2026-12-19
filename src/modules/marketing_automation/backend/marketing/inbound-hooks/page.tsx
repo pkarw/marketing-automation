@@ -143,6 +143,8 @@ export default function InboundHooksPage() {
     } catch (error) {
       if (!extractOptimisticLockConflict(error)) {
         flash(t('marketing_automation.hooks.saveFailed', 'Could not update the hook.'), 'error')
+      } else {
+        flash(t('marketing_automation.errors.conflictReload', 'Somebody else saved this record. Reload the page to see the newer version, then try again.'), 'error')
       }
     }
   }

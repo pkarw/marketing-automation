@@ -8,11 +8,11 @@ import { describeNarrowing, planNarrowing } from "../lib/engine/narrowing.js";
 import { createSqlCandidateSource, resolveCandidates } from "../lib/audience/set-resolver.js";
 import { buildCampaignCommandContext } from "../lib/command-context.js";
 import { requireToolScope } from "./types.js";
+import { executeAiToolCommand } from "./command.js";
 import { marketingStudioAiTools } from "./studio-pack.js";
 import { enqueuePreview, markdownFallback } from "../lib/ai/enqueue-preview.js";
 import { diffStepLists } from "../lib/ai/preview-diff.js";
-import { MarketingSegment } from "../data/entities.js";
-import { slugifySegmentName } from "../lib/engine/segment-expression.js";
+import { findOneWithDecryption, findWithDecryption } from "@open-mercato/shared/lib/encryption/find";
 /**
  * `marketing_automation.*` authoring tools for an agent.
  *
@@ -115,7 +115,7 @@ const listCampaignsTool = {
     async handler(input, context) {
         const scope = requireToolScope(context);
         const em = context.container.resolve('em');
-        const campaigns = await em.find(MarketingCampaign, { ...scope, deletedAt: null }, { orderBy: { updatedAt: 'DESC' }, limit: input.limit });
+        const campaigns = await findWithDecryption(em, MarketingCampaign, { ...scope, deletedAt: null }, { orderBy: { updatedAt: 'DESC' }, limit: input.limit }, scope);
         return {
             campaigns: campaigns.map((campaign) => {
                 const definition = campaignDefinitionSchema.safeParse(campaign.definition);
@@ -140,10 +140,10 @@ const getCampaignTool = {
     async handler(input, context) {
         const scope = requireToolScope(context);
         const em = context.container.resolve('em');
-        const campaign = await em.findOne(MarketingCampaign, { id: input.campaignId, ...scope, deletedAt: null });
+        const campaign = await findOneWithDecryption(em, MarketingCampaign, { id: input.campaignId, ...scope, deletedAt: null }, undefined, scope);
         if (!campaign)
             return { found: false };
-        const triggers = await em.find(MarketingCampaignTrigger, { campaignId: campaign.id, ...scope });
+        const triggers = await findWithDecryption(em, MarketingCampaignTrigger, { campaignId: campaign.id, ...scope }, undefined, scope);
         return {
             found: true,
             id: campaign.id,
@@ -260,19 +260,19 @@ const saveCampaignGraphTool = {
     async loadBeforeRecord(input, context) {
         const scope = requireToolScope(context);
         const em = context.container.resolve('em');
-        const campaign = await em.findOne(MarketingCampaign, {
+        const campaign = await findOneWithDecryption(em, MarketingCampaign, {
             id: input.campaignId,
             tenantId: scope.tenantId,
             organizationId: scope.organizationId,
             deletedAt: null,
-        });
+        }, undefined, { tenantId: scope.tenantId, organizationId: scope.organizationId });
         if (!campaign)
             return null;
-        const triggers = await em.find(MarketingCampaignTrigger, {
+        const triggers = await findWithDecryption(em, MarketingCampaignTrigger, {
             campaignId: campaign.id,
             tenantId: scope.tenantId,
             organizationId: scope.organizationId,
-        });
+        }, undefined, { tenantId: scope.tenantId, organizationId: scope.organizationId });
         return {
             recordId: campaign.id,
             entityType: 'marketing_campaign',
@@ -294,12 +294,12 @@ const saveCampaignGraphTool = {
         const commandBus = context.container.resolve('commandBus');
         try {
             const em = context.container.resolve('em');
-            const before = await em.findOne(MarketingCampaign, {
+            const before = await findOneWithDecryption(em, MarketingCampaign, {
                 id: input.campaignId,
                 tenantId: scope.tenantId,
                 organizationId: scope.organizationId,
                 deletedAt: null,
-            });
+            }, undefined, { tenantId: scope.tenantId, organizationId: scope.organizationId });
             const { result } = await commandBus.execute('marketing_automation.campaigns.save_graph', {
                 input: {
                     id: input.campaignId,
@@ -383,24 +383,16 @@ const createSegmentDraftTool = {
     requiredFeatures: ['marketing_automation.campaigns.manage'],
     isMutation: true,
     async handler(input, context) {
-        const scope = requireToolScope(context);
         const typed = input;
-        const em = context.container.resolve('em');
-        const slug = slugifySegmentName(typed.name);
-        const segment = em.create(MarketingSegment, {
-            ...scope,
-            slug,
+        const created = await executeAiToolCommand(context, 'marketing_automation.segments.create', {
             name: typed.name,
-            description: null,
-            expression: (typed.expression ?? null),
+            expression: typed.expression ?? null,
             origin: 'ai',
         });
-        em.persist(segment);
-        await em.flush();
         const reviewUrl = '/backend/marketing/segments';
         enqueuePreview(context, 'marketing_automation:segment-preview-card', {
-            segmentId: segment.id,
-            name: segment.name,
+            segmentId: created.id,
+            name: typed.name,
             status: 'draft',
             matchedCount: 0,
             totalContacts: 0,
@@ -410,7 +402,7 @@ const createSegmentDraftTool = {
             diff: { added: [typed.name] },
         });
         return {
-            id: segment.id,
+            id: created.id,
             status: 'draft',
             reviewUrl,
             markdown: markdownFallback(typed.name, reviewUrl, ['Segment draft saved.']),

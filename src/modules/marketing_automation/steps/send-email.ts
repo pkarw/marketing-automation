@@ -588,12 +588,12 @@ async function prepareSendCopy(
   let from: string | undefined
   let replyTo: string | undefined
   if (ctx.broadcast === true && ctx.campaignId) {
-    const campaign = await deps.em.findOne(MarketingCampaign, {
+    const campaign = await findOneWithDecryption(deps.em, MarketingCampaign, {
       id: ctx.campaignId,
       tenantId: deps.scope.tenantId,
       organizationId: deps.scope.organizationId,
       deletedAt: null,
-    })
+    }, undefined, { tenantId: deps.scope.tenantId, organizationId: deps.scope.organizationId })
     const parsed = broadcastConfigSchema.safeParse(campaign?.broadcastConfig ?? {})
     if (parsed.success && campaign) {
       const utm = resolveAutoUtm(parsed.data, broadcastSlug(campaign.name))

@@ -1,8 +1,10 @@
+import { marketingErrorSchema, marketingJsonResponseSchema } from "../openapi.js";
 import { NextResponse } from "next/server";
 import { getAuthFromRequest } from "@open-mercato/shared/lib/auth/server";
 import { organizationScopeRequiredResponse, resolveActiveOrganizationId } from "@open-mercato/shared/lib/auth/organizationScope";
 import { createRequestContainer } from "@open-mercato/shared/lib/di/container";
 import { MarketingCampaign, MarketingCampaignApproval, MarketingForm } from "../../data/entities.js";
+import { findWithDecryption } from "@open-mercato/shared/lib/encryption/find";
 const routeMetadata = {
     GET: { requireAuth: true, requireFeatures: ['marketing_automation.campaigns.view'] },
 };
@@ -18,14 +20,14 @@ export async function GET(req) {
     const scope = { tenantId: auth.tenantId, organizationId };
     const url = new URL(req.url);
     const status = url.searchParams.get('status');
-    const rows = await em.find(MarketingCampaignApproval, {
+    const rows = await findWithDecryption(em, MarketingCampaignApproval, {
         ...scope,
         ...(status ? { status: status } : {}),
-    }, { orderBy: { submittedAt: 'DESC' }, limit: 100 });
+    }, { orderBy: { submittedAt: 'DESC' }, limit: 100 }, scope);
     const campaignIds = rows.filter((row) => row.resourceType === 'campaign').map((row) => row.resourceId);
     const formIds = rows.filter((row) => row.resourceType === 'form').map((row) => row.resourceId);
-    const campaigns = campaignIds.length ? await em.find(MarketingCampaign, { ...scope, id: { $in: campaignIds } }) : [];
-    const forms = formIds.length ? await em.find(MarketingForm, { ...scope, id: { $in: formIds } }) : [];
+    const campaigns = campaignIds.length ? await findWithDecryption(em, MarketingCampaign, { ...scope, id: { $in: campaignIds } }, undefined, scope) : [];
+    const forms = formIds.length ? await findWithDecryption(em, MarketingForm, { ...scope, id: { $in: formIds } }, undefined, scope) : [];
     const names = new Map([
         ...campaigns.map((row) => [row.id, row.name]),
         ...forms.map((row) => [row.id, row.title]),
@@ -46,3 +48,18 @@ export async function GET(req) {
         })),
     });
 }
+export const openApi = {
+    tag: 'Marketing Automation',
+    summary: "Read approvals",
+    methods: {
+        GET: {
+            summary: "Read approvals",
+            tags: ['Marketing Automation'],
+            responses: [{ status: 200, description: 'Success', schema: marketingJsonResponseSchema }],
+            errors: [
+                { status: 401, description: 'Error', schema: marketingErrorSchema },
+                { status: 403, description: 'Error', schema: marketingErrorSchema },
+            ],
+        },
+    },
+};

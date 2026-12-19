@@ -4,6 +4,7 @@
  * Exposes module metadata and eagerly registers typed event declarations.
  */
 import './events.js'
+import './commands/index.js'
 
 import type { ModuleInfo } from '@open-mercato/shared/modules/registry'
 

@@ -1,9 +1,11 @@
+import type { OpenApiRouteDoc } from '@open-mercato/shared/lib/openapi/types'
+import { marketingErrorSchema, marketingJsonResponseSchema, marketingPageQuerySchema } from '../openapi.js'
 import { NextResponse } from 'next/server'
 import { organizationScopeRequiredResponse, resolveActiveOrganizationId } from '@open-mercato/shared/lib/auth/organizationScope'
 import type { EntityManager } from '@mikro-orm/postgresql'
 import { getAuthFromRequest } from '@open-mercato/shared/lib/auth/server'
 import { createRequestContainer } from '@open-mercato/shared/lib/di/container'
-import { findWithDecryption } from '@open-mercato/shared/lib/encryption/find'
+import { findAndCountWithDecryption, findWithDecryption } from '@open-mercato/shared/lib/encryption/find'
 import { CustomerEntity } from '@open-mercato/core/modules/customers/data/entities'
 import { MarketingConsent } from '../../data/entities.js'
 import { loadConsentPolicy } from '../../lib/consent-policy.js'
@@ -102,11 +104,11 @@ export async function GET(req: Request) {
   let searchTruncated = false
 
   if (!query) {
-    const [rows, counted] = await em.findAndCount(MarketingConsent, where, {
+    const [rows, counted] = await findAndCountWithDecryption(em, MarketingConsent, where, {
       limit: pageSize,
       offset: (page - 1) * pageSize,
       orderBy: { updatedAt: 'DESC', id: 'ASC' },
-    })
+    }, scope)
     items = await present(rows)
     total = counted
   } else {
@@ -117,10 +119,10 @@ export async function GET(req: Request) {
      * and filtered in memory. Past the cap the response says the search was truncated rather than
      * pretending the page is complete.
      */
-    const rows = await em.find(MarketingConsent, where, {
+    const rows = await findWithDecryption(em, MarketingConsent, where, {
       limit: SEARCH_CAP,
       orderBy: { updatedAt: 'DESC', id: 'ASC' },
-    })
+    }, scope)
     searchTruncated = rows.length === SEARCH_CAP
     const named = await present(rows)
     const matched = named.filter((row) => `${row.displayName ?? ''} ${row.email ?? ''}`.toLowerCase().includes(query))
@@ -143,4 +145,22 @@ export async function GET(req: Request) {
     unrecordedConsentAllowsSending: policy.unrecordedConsentAllowsSending,
     legacyUpgrade: policy.legacyUpgrade,
   })
+}
+
+export const openApi: OpenApiRouteDoc = {
+  tag: 'Marketing Automation',
+  summary: "Read consents",
+  methods: {
+    GET: {
+      summary: "Read consents",
+      tags: ['Marketing Automation'],
+      query: marketingPageQuerySchema,
+      responses: [{ status: 200, description: 'Success', schema: marketingJsonResponseSchema }],
+      errors: [
+        { status: 400, description: 'Error', schema: marketingErrorSchema },
+        { status: 401, description: 'Error', schema: marketingErrorSchema },
+        { status: 403, description: 'Error', schema: marketingErrorSchema },
+      ],
+    },
+  },
 }

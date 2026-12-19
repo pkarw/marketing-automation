@@ -31,6 +31,7 @@ import { reportError } from "@open-mercato/telemetry";
 import { readCapabilities } from "../lib/capabilities.js";
 import { takePredictiveDailySnapshot } from "../lib/predictive-snapshots.js";
 import { runGrowthScan } from "../lib/growth.js";
+import { findWithDecryption } from "@open-mercato/shared/lib/encryption/find";
 // See the note in dispatch.ts: this string must stay a literal.
 export const metadata = {
     queue: 'marketing-automation-sweep',
@@ -151,7 +152,7 @@ async function sweepCustomers(campaign, trigger, deps, scope, projection) {
             // A tag assignment or an order can point at a customer who has since been deleted, or at a
             // company rather than a person, so the candidate list is still filtered to live people —
             // the same predicate the unnarrowed scan applies.
-            const live = await em.find(CustomerEntity, { id: { $in: chunk }, tenantId: scope.tenantId, organizationId: scope.organizationId, ...LIVE_PERSON_FIELDS }, { fields: ['id'], orderBy: { id: 'ASC' } });
+            const live = await findWithDecryption(em, CustomerEntity, { id: { $in: chunk }, tenantId: scope.tenantId, organizationId: scope.organizationId, ...LIVE_PERSON_FIELDS }, { fields: ['id'], orderBy: { id: 'ASC' } }, { tenantId: scope.tenantId, organizationId: scope.organizationId });
             for (const candidate of live) {
                 if (await startForCandidate(campaign, candidate.id, policy, deps, scope, projection, started))
                     started += 1;
@@ -172,7 +173,7 @@ async function sweepCustomers(campaign, trigger, deps, scope, projection) {
         // whole entities here would decrypt every customer in the organization for nothing.
         // Annotated because the keyset cursor is derived from this page, which would otherwise make
         // the inferred type circular.
-        const page = await em.find(CustomerEntity, where, { fields: ['id'], orderBy: { id: 'ASC' }, limit: PAGE_SIZE });
+        const page = await findWithDecryption(em, CustomerEntity, where, { fields: ['id'], orderBy: { id: 'ASC' }, limit: PAGE_SIZE }, scope);
         if (!page.length)
             break;
         for (const candidate of page) {
@@ -401,6 +402,7 @@ export default async function handle(job, ctx) {
              * message, and the handler at the bottom reports it — it is deferred to the next interval, which is
              * the cheaper of the two mistakes.
              */
+            // om-decryption-exempt: non-PII atomic write on a non-encrypted table
             await deps.em.nativeUpdate(TriggerEntity, { id: trigger.id, tenantId: scope.tenantId, organizationId: scope.organizationId }, { lastSweptAt: deps.now });
             const rowSource = findRowSweepSource(trigger.sweepSource);
             /**
@@ -605,7 +607,9 @@ export default async function handle(job, ctx) {
         });
     }
     try {
-        await runGrowthScan(deps.em, scope, deps.now, deps.container);
+        await deps.em.transactional(async (tx) => {
+            await runGrowthScan(tx, scope, deps.now, deps.container);
+        });
     }
     catch (error) {
         logger.warn('[internal] marketing growth scan failed', {
@@ -614,7 +618,9 @@ export default async function handle(job, ctx) {
     }
     try {
         const { sweepInvoiceGuard } = await import("../lib/invoice-guard.js");
-        await sweepInvoiceGuard(deps.em, scope, deps.now);
+        await deps.em.transactional(async (tx) => {
+            await sweepInvoiceGuard(tx, scope, deps.now);
+        });
     }
     catch (error) {
         logger.warn('[internal] marketing invoice guard sweep failed', {
@@ -623,7 +629,9 @@ export default async function handle(job, ctx) {
     }
     try {
         const { recalculateAllBandits } = await import("../lib/bandit.js");
-        await recalculateAllBandits(deps.em, scope, deps.now);
+        await deps.em.transactional(async (tx) => {
+            await recalculateAllBandits(tx, scope, deps.now);
+        });
     }
     catch (error) {
         logger.warn('[internal] marketing bandit recalculation failed', {
@@ -632,7 +640,9 @@ export default async function handle(job, ctx) {
     }
     try {
         const { rollupWarmupDay } = await import("../lib/warmup.js");
-        await rollupWarmupDay(deps.em, scope, deps.now);
+        await deps.em.transactional(async (tx) => {
+            await rollupWarmupDay(tx, scope, deps.now);
+        });
     }
     catch (error) {
         logger.warn('[internal] marketing warmup rollup failed', {
@@ -650,7 +660,9 @@ export default async function handle(job, ctx) {
     }
     try {
         const { runDueAdSync } = await import("../lib/ad-sync.js");
-        await runDueAdSync(deps.em, scope, deps.now);
+        await deps.em.transactional(async (tx) => {
+            await runDueAdSync(tx, scope, deps.now);
+        });
     }
     catch (error) {
         logger.warn('[internal] marketing ad sync failed', {

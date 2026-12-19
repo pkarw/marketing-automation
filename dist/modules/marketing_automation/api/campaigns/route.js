@@ -1,3 +1,4 @@
+import { marketingErrorSchema, marketingJsonResponseSchema, marketingPageQuerySchema } from "../openapi.js";
 import { NextResponse } from "next/server";
 import { organizationScopeRequiredResponse, resolveActiveOrganizationId } from "@open-mercato/shared/lib/auth/organizationScope";
 import { z } from "zod";
@@ -9,6 +10,8 @@ import { findTrigger } from "../../lib/trigger-catalog.js";
 import { sweepSourceCatalog } from "../../lib/sweep-sources.js";
 import { buildRequestCommandContext, commandErrorResponse } from "../shared.js";
 import { parseSalesChannelFilter, salesChannelWhere } from "../../lib/channel-filter.js";
+import { findAndCountWithDecryption, findWithDecryption } from "@open-mercato/shared/lib/encryption/find";
+import { commandJsonResponse } from "../command-route.js";
 const routeMetadata = {
     GET: { requireAuth: true, requireFeatures: ['marketing_automation.campaigns.view'] },
     POST: { requireAuth: true, requireFeatures: ['marketing_automation.campaigns.manage'] },
@@ -40,10 +43,10 @@ export async function GET(req) {
     const em = container.resolve('em');
     const scope = { tenantId: auth.tenantId, organizationId };
     const channelFilter = parseSalesChannelFilter(url.searchParams.get('salesChannelId'));
-    const [campaigns, total] = await em.findAndCount(MarketingCampaign, { ...scope, deletedAt: null, ...salesChannelWhere(channelFilter) }, { orderBy: { updatedAt: 'DESC' }, limit: pageSize, offset: (page - 1) * pageSize });
+    const [campaigns, total] = await findAndCountWithDecryption(em, MarketingCampaign, { ...scope, deletedAt: null, ...salesChannelWhere(channelFilter) }, { orderBy: { updatedAt: 'DESC' }, limit: pageSize, offset: (page - 1) * pageSize }, scope);
     // One query for every campaign's triggers rather than one per row.
     const triggers = campaigns.length
-        ? await em.find(MarketingCampaignTrigger, { campaignId: { $in: campaigns.map((c) => c.id) }, ...scope })
+        ? await findWithDecryption(em, MarketingCampaignTrigger, { campaignId: { $in: campaigns.map((c) => c.id) }, ...scope }, undefined, scope)
         : [];
     const sweepLabels = new Map(sweepSourceCatalog().map((source) => [source.id, source.labelKey]));
     const triggersByCampaign = new Map();
@@ -110,24 +113,40 @@ export async function POST(req) {
     const container = await createRequestContainer();
     const commandBus = container.resolve('commandBus');
     try {
-        const { result } = await commandBus.execute('marketing_automation.campaigns.create', { input: parsed.data, ctx: buildRequestCommandContext(container, auth, req) });
-        return NextResponse.json({ id: result.id }, { status: 201 });
+        const { result, logEntry } = await commandBus.execute('marketing_automation.campaigns.create', { input: parsed.data, ctx: buildRequestCommandContext(container, auth, req) });
+        return commandJsonResponse({ id: result.id }, 201, logEntry);
     }
     catch (error) {
         return commandErrorResponse(error);
     }
 }
 export const openApi = {
-    GET: {
-        summary: 'List marketing campaigns',
-        description: 'Returns campaigns for the authenticated organization, with their trigger summary and step count.',
-        tags: ['Marketing Automation'],
-        responses: { 200: { description: 'A page of campaigns' } },
-    },
-    POST: {
-        summary: 'Create a marketing campaign',
-        description: 'Creates an empty, disabled campaign. The graph is authored separately through save-graph.',
-        tags: ['Marketing Automation'],
-        responses: { 201: { description: 'The created campaign id' } },
+    tag: 'Marketing Automation',
+    summary: "Read campaigns",
+    methods: {
+        GET: {
+            summary: "List marketing campaigns",
+            tags: ['Marketing Automation'],
+            query: marketingPageQuerySchema,
+            responses: [{ status: 200, description: 'Success', schema: marketingJsonResponseSchema }],
+            errors: [
+                { status: 400, description: 'Error', schema: marketingErrorSchema },
+                { status: 401, description: 'Error', schema: marketingErrorSchema },
+                { status: 403, description: 'Error', schema: marketingErrorSchema },
+                { status: 409, description: 'Error', schema: marketingErrorSchema },
+            ],
+        },
+        POST: {
+            summary: "Create a marketing campaign",
+            tags: ['Marketing Automation'],
+            requestBody: { contentType: 'application/json', schema: createBodySchema },
+            responses: [{ status: 201, description: 'Success', schema: marketingJsonResponseSchema }],
+            errors: [
+                { status: 400, description: 'Error', schema: marketingErrorSchema },
+                { status: 401, description: 'Error', schema: marketingErrorSchema },
+                { status: 403, description: 'Error', schema: marketingErrorSchema },
+                { status: 409, description: 'Error', schema: marketingErrorSchema },
+            ],
+        },
     },
 };

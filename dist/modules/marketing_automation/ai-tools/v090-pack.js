@@ -1,14 +1,13 @@
 import { z } from "zod";
-import { invoiceGuardStatus, saveInvoiceGuardPolicy } from "../lib/invoice-guard.js";
+import { invoiceGuardStatus } from "../lib/invoice-guard.js";
 import { banditPerformance } from "../lib/bandit.js";
 import { previewErpBlock } from "../lib/erp-preload.js";
-import { warmupDashboard, createWarmupDraft } from "../lib/warmup.js";
+import { warmupDashboard } from "../lib/warmup.js";
 import { loadSunsetPolicy, previewSunsetImpact } from "../lib/sunset.js";
-import { generateAuditPack } from "../lib/audit-pack.js";
-import { listAdSyncConnections, listAdSyncRules, saveAdSyncRuleDraft, previewAdSyncFunnel } from "../lib/ad-sync.js";
-import { MarketingCampaign } from "../data/entities.js";
+import { listAdSyncConnections, listAdSyncRules } from "../lib/ad-sync.js";
 import { findCampaignTemplate } from "../lib/templates.js";
 import { requireToolScope } from "./types.js";
+import { executeAiToolCommand } from "./command.js";
 export const marketingV090AiTools = [
     {
         name: 'marketing_automation.get_overdue_invoice_guard_status',
@@ -34,8 +33,8 @@ export const marketingV090AiTools = [
         async loadBeforeRecord() { return null; },
         async handler(input, context) {
             const scope = requireToolScope(context);
+            await executeAiToolCommand(context, 'marketing_automation.invoice_guard.upsert', input);
             const em = context.container.resolve('em');
-            await saveInvoiceGuardPolicy(em, scope, input);
             return invoiceGuardStatus(em, scope);
         },
     },
@@ -47,26 +46,26 @@ export const marketingV090AiTools = [
         isMutation: true,
         async loadBeforeRecord() { return null; },
         async handler(input, context) {
-            const scope = requireToolScope(context);
-            const em = context.container.resolve('em');
             const typed = input;
             const id = typed.template === 'quote_followup' ? 'b2b_quote_followup' : typed.template === 'soft_dunning' ? 'soft_invoice_dunning' : 'recurring_order_renewal';
             const template = findCampaignTemplate(id);
             if (!template)
                 return { error: 'missing_template' };
-            const campaign = em.create(MarketingCampaign, {
-                ...scope,
+            const created = await executeAiToolCommand(context, 'marketing_automation.campaigns.create', {
                 name: template.document.name,
                 description: template.document.description,
-                definition: template.document.definition,
-                isEnabled: false,
                 origin: 'ai',
             });
-            em.persist(campaign);
-            await em.flush();
-            const reviewUrl = `/backend/marketing/campaigns/${campaign.id}`;
-            context.uiParts?.enqueue({ componentId: 'marketing_automation:campaign-preview-card', payload: { name: campaign.name, reviewUrl } });
-            return { id: campaign.id, status: 'draft', reviewUrl };
+            await executeAiToolCommand(context, 'marketing_automation.campaigns.save_graph', {
+                id: created.id,
+                name: template.document.name,
+                description: template.document.description ?? null,
+                triggers: template.document.triggers,
+                definition: template.document.definition,
+            });
+            const reviewUrl = `/backend/marketing/campaigns/${created.id}`;
+            context.uiParts?.enqueue({ componentId: 'marketing_automation:campaign-preview-card', payload: { name: template.document.name, reviewUrl } });
+            return { id: created.id, status: 'draft', reviewUrl };
         },
     },
     {
@@ -139,7 +138,10 @@ export const marketingV090AiTools = [
             const em = context.container.resolve('em');
             const typed = input;
             if (typed.kind === 'warmup' && typed.communicationChannelId) {
-                const plan = await createWarmupDraft(em, scope, { communicationChannelId: typed.communicationChannelId, channelLabel: typed.communicationChannelId });
+                const plan = await executeAiToolCommand(context, 'marketing_automation.deliverability.create_warmup', {
+                    communicationChannelId: typed.communicationChannelId,
+                    channelLabel: typed.communicationChannelId,
+                });
                 context.uiParts?.enqueue({ componentId: 'marketing_automation:deliverability_plan', payload: { kind: 'warmup', id: plan.id, status: plan.status, reviewUrl: '/backend/marketing/deliverability' } });
                 return { id: plan.id, status: 'draft', reviewUrl: '/backend/marketing/deliverability' };
             }
@@ -159,14 +161,11 @@ export const marketingV090AiTools = [
         }),
         requiredFeatures: ['marketing_automation.privacy.audit'],
         async handler(input, context) {
-            const scope = requireToolScope(context);
-            const em = context.container.resolve('em');
             const typed = input;
-            return generateAuditPack(em, scope, {
+            return executeAiToolCommand(context, 'marketing_automation.privacy.export', {
                 scopeKind: typed.scopeKind,
                 subjectEntityId: typed.subjectEntityId ?? null,
                 format: typed.format ?? 'zip',
-                generatedBy: context.userId,
             });
         },
     },
@@ -199,8 +198,8 @@ export const marketingV090AiTools = [
             const scope = requireToolScope(context);
             const em = context.container.resolve('em');
             const typed = input;
-            const rule = await saveAdSyncRuleDraft(em, scope, typed);
-            const preview = await previewAdSyncFunnel(em, scope, rule.id);
+            const rule = await executeAiToolCommand(context, 'marketing_automation.ad_sync.create_rule', typed);
+            const preview = { funnel: rule.funnel };
             context.uiParts?.enqueue({
                 componentId: 'marketing_automation:ad_sync_proposal',
                 payload: { id: rule.id, ...typed, funnel: preview?.funnel ?? null, reviewUrl: '/backend/marketing/ad-sync' },

@@ -1,3 +1,5 @@
+import type { OpenApiRouteDoc } from "@open-mercato/shared/lib/openapi/types";
+import { marketingErrorSchema, marketingJsonBodySchema, marketingJsonResponseSchema } from "../../openapi.js";
 import { NextResponse } from "next/server";
 import { organizationScopeRequiredResponse, resolveActiveOrganizationId } from "@open-mercato/shared/lib/auth/organizationScope";
 import { reportError } from "@open-mercato/telemetry";
@@ -8,6 +10,8 @@ import type { CommandBus } from "@open-mercato/shared/lib/commands/command-bus";
 import { MarketingCampaign } from "../../../data/entities.js";
 import { findUnportableReferences, portableCampaignSchema } from "../../../lib/portable.js";
 import { buildRequestCommandContext, commandErrorResponse } from "../../shared.js";
+import { findOneWithDecryption } from "@open-mercato/shared/lib/encryption/find";
+import { commandJsonResponse } from "../../command-route.js";
 /**
  * Creates a campaign from an exported document, or from a template.
  *
@@ -80,15 +84,15 @@ export async function POST(req: Request) {
          * rule worth keeping absolute.
          */
         const em = container.resolve<EntityManager>('em');
-        const fresh = await em.findOne(MarketingCampaign, {
+        const fresh = await findOneWithDecryption(em, MarketingCampaign, {
             id: created.id,
             tenantId: auth.tenantId,
             organizationId,
             deletedAt: null,
-        });
+        }, undefined, { tenantId: auth.tenantId, organizationId: organizationId });
         if (!fresh)
             return NextResponse.json({ error: 'Not found' }, { status: 404 });
-        const { result: saved } = await commandBus.execute<Record<string, unknown>, {
+        const { result: saved, logEntry } = await commandBus.execute<Record<string, unknown>, {
             id: string;
             updatedAt: string;
         }>('marketing_automation.campaigns.save_graph', {
@@ -102,7 +106,7 @@ export async function POST(req: Request) {
             },
             ctx,
         });
-        return NextResponse.json({
+        return commandJsonResponse({
             id: created.id,
             updatedAt: saved.updatedAt,
             /**
@@ -113,7 +117,7 @@ export async function POST(req: Request) {
              * silently dropping the parameter would leave a step that looks configured and does nothing.
              */
             warnings: findUnportableReferences(parsed.data.definition),
-        }, { status: 201 });
+        }, 201, logEntry);
     }
     catch (error) {
         /**
@@ -130,12 +134,12 @@ export async function POST(req: Request) {
         if (createdId) {
             try {
                 const em = container.resolve<EntityManager>('em');
-                const orphan = await em.findOne(MarketingCampaign, {
+                const orphan = await findOneWithDecryption(em, MarketingCampaign, {
                     id: createdId,
                     tenantId: auth.tenantId,
                     organizationId,
                     deletedAt: null,
-                });
+                }, undefined, { tenantId: auth.tenantId, organizationId: organizationId });
                 if (orphan) {
                     await commandBus.execute('marketing_automation.campaigns.delete', { input: { id: createdId, updatedAt: orphan.updatedAt.toISOString() }, ctx });
                 }
@@ -151,14 +155,22 @@ export async function POST(req: Request) {
         return commandErrorResponse(error);
     }
 }
-export const openApi = {
-    POST: {
-        summary: 'Create a campaign from an exported document or a template',
-        description: 'Accepts the document the export endpoint produces. The campaign is created DISABLED whatever the document says, and the graph goes through the ordinary save command so every save-time rule applies. Answers 201 with any uuid-shaped step parameters that came from another installation and will not resolve here.',
-        tags: ['Marketing Automation'],
-        responses: {
-            201: { description: 'The created campaign id, and any unportable references' },
-            400: { description: 'Unusable document, or a graph the save rules refuse' },
+export const openApi: OpenApiRouteDoc = {
+    tag: 'Marketing Automation',
+    summary: "Create or run campaigns/import",
+    methods: {
+        POST: {
+            summary: "Create a campaign from an exported document or a template",
+            tags: ['Marketing Automation'],
+            requestBody: { contentType: 'application/json', schema: marketingJsonBodySchema },
+            responses: [{ status: 201, description: 'Success', schema: marketingJsonResponseSchema }],
+            errors: [
+                { status: 400, description: 'Error', schema: marketingErrorSchema },
+                { status: 401, description: 'Error', schema: marketingErrorSchema },
+                { status: 403, description: 'Error', schema: marketingErrorSchema },
+                { status: 404, description: 'Error', schema: marketingErrorSchema },
+                { status: 409, description: 'Error', schema: marketingErrorSchema },
+            ],
         },
     },
 };

@@ -1,3 +1,5 @@
+import type { OpenApiRouteDoc } from "@open-mercato/shared/lib/openapi/types";
+import { marketingErrorSchema, marketingJsonResponseSchema } from "../openapi.js";
 import { NextResponse } from "next/server";
 import { organizationScopeRequiredResponse, resolveActiveOrganizationId } from "@open-mercato/shared/lib/auth/organizationScope";
 import type { EntityManager } from "@mikro-orm/postgresql";
@@ -48,11 +50,18 @@ export async function GET(req: Request) {
         deadLetters: await listDeadLetters(em, scope, { limit }),
     });
 }
-export const openApi = {
-    GET: {
-        summary: 'List background job executions',
-        description: 'Newest first, with the counters each job produced. A `running` row with an old start time is a job that never finished, which is the state this endpoint exists to make visible.',
-        tags: ['Marketing Automation'],
-        responses: { 200: { description: 'Job runs, newest first' } },
+export const openApi: OpenApiRouteDoc = {
+    tag: 'Marketing Automation',
+    summary: "Read jobs",
+    methods: {
+        GET: {
+            summary: "List background job executions",
+            tags: ['Marketing Automation'],
+            responses: [{ status: 200, description: 'Success', schema: marketingJsonResponseSchema }],
+            errors: [
+                { status: 401, description: 'Error', schema: marketingErrorSchema },
+                { status: 403, description: 'Error', schema: marketingErrorSchema },
+            ],
+        },
     },
 };

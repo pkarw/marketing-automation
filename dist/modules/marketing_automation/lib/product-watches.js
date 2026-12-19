@@ -2,6 +2,7 @@ import { MarketingProductWatch } from "../data/entities.js";
 import { decidePriceDrop, nextReferencePrice } from "./engine/price-watch.js";
 import { CATALOG_PRODUCTS, CATALOG_PRODUCT_VARIANTS, CATALOG_PRODUCT_VARIANT_PRICES, } from "./external/tables.js";
 import { hasCatalog } from "./capabilities.js";
+import { findOneWithDecryption, findWithDecryption } from "@open-mercato/shared/lib/encryption/find";
 /**
  * The price a shopper would see, per SKU.
  *
@@ -66,13 +67,13 @@ export async function loadCurrentPrices(em, scope, currencyCode, skus) {
  * reset the reference price, because that would silently cancel a drop the customer was already owed.
  */
 export async function startWatch(em, scope, input) {
-    const existing = await em.findOne(MarketingProductWatch, {
+    const existing = await findOneWithDecryption(em, MarketingProductWatch, {
         ...scope,
         subjectEntityId: input.subjectEntityId,
         sku: input.sku,
         watchKind: 'price_drop',
         deletedAt: null,
-    });
+    }, undefined, scope);
     if (existing)
         return { watch: existing, created: false };
     const prices = await loadCurrentPrices(em, scope, input.currencyCode, [input.sku]);
@@ -115,7 +116,7 @@ export async function scanPriceWatches(em, scope, now, options = {}) {
      * never be told about, and nothing anywhere saying so. Nulls sort first, so a watch that has never been
      * scanned goes before one that has.
      */
-    const watches = await em.find(MarketingProductWatch, { ...scope, deletedAt: null, watchKind: 'price_drop' }, { orderBy: { lastScannedAt: 'ASC NULLS FIRST', createdAt: 'ASC' }, limit: options.limit ?? 5000 });
+    const watches = await findWithDecryption(em, MarketingProductWatch, { ...scope, deletedAt: null, watchKind: 'price_drop' }, { orderBy: { lastScannedAt: 'ASC NULLS FIRST', createdAt: 'ASC' }, limit: options.limit ?? 5000 }, scope);
     if (watches.length === 0)
         return { scanned: 0, fired: [], reasons: {} };
     const byCurrency = new Map();
@@ -162,12 +163,13 @@ export async function scanPriceWatches(em, scope, now, options = {}) {
      * One statement per tick, after the work, because a stamp written before it would skip a watch on a tick
      * that then failed.
      */
+    // om-decryption-exempt: non-PII atomic write on a non-encrypted table
     await em.nativeUpdate(MarketingProductWatch, { id: { $in: watches.map((watch) => watch.id) }, ...scope }, { lastScannedAt: now });
     return { scanned: watches.length, fired, reasons };
 }
 /** What the customer profile shows: what they are waiting for, and how the price has moved since. */
 export async function loadWatchSummaries(em, scope, subjectEntityId) {
-    const watches = await em.find(MarketingProductWatch, { ...scope, subjectEntityId, deletedAt: null }, { orderBy: { createdAt: 'DESC' }, limit: 50 });
+    const watches = await findWithDecryption(em, MarketingProductWatch, { ...scope, subjectEntityId, deletedAt: null }, { orderBy: { createdAt: 'DESC' }, limit: 50 }, scope);
     if (watches.length === 0)
         return [];
     const byCurrency = new Map();

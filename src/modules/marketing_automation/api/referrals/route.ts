@@ -1,14 +1,17 @@
+import type { OpenApiRouteDoc } from '@open-mercato/shared/lib/openapi/types'
+import { marketingErrorSchema, marketingJsonResponseSchema } from '../openapi.js'
 import { NextResponse } from 'next/server'
 import { organizationScopeRequiredResponse, resolveActiveOrganizationId } from '@open-mercato/shared/lib/auth/organizationScope'
 import { z } from 'zod'
 import type { EntityManager } from '@mikro-orm/postgresql'
 import { getAuthFromRequest } from '@open-mercato/shared/lib/auth/server'
 import { createRequestContainer } from '@open-mercato/shared/lib/di/container'
-import { findWithDecryption } from '@open-mercato/shared/lib/encryption/find'
+import { findOneWithDecryption, findWithDecryption } from '@open-mercato/shared/lib/encryption/find'
 import { CustomerEntity } from '@open-mercato/core/modules/customers/data/entities'
 import type { RbacService } from '@open-mercato/core/modules/auth/services/rbacService'
 import { MarketingReferralCode } from '../../data/entities.js'
-import { ensureReferralCode, loadReferralUrlTemplate } from '../../lib/referrals.js'
+import { loadReferralUrlTemplate } from '../../lib/referrals.js'
+import { commandJsonResponse, executeMarketingCommand } from '../command-route.js'
 import { referralUrlFor } from '../../lib/engine/referral-code.js'
 import { CUSTOMER_ENTITIES } from '../../lib/external/tables.js'
 
@@ -75,7 +78,7 @@ export async function GET(req: Request) {
   )
   if (liveIds.length === 0) return NextResponse.json({ items: [] })
   const order = new Map(liveIds.map((row, index) => [row.id, index]))
-  const codes = (await em.find(MarketingReferralCode, { ...scope, id: { $in: liveIds.map((row) => row.id) } }))
+  const codes = (await findWithDecryption(em, MarketingReferralCode, { ...scope, id: { $in: liveIds.map((row) => row.id) } }, undefined, scope))
     .sort((left, right) => (order.get(left.id) ?? 0) - (order.get(right.id) ?? 0))
 
   /**
@@ -156,31 +159,43 @@ export async function POST(req: Request) {
   }
 
   const container = await createRequestContainer()
-  const em = container.resolve<EntityManager>('em')
-  const scope = { tenantId: auth.tenantId, organizationId }
-
-  const customer = await em.findOne(CustomerEntity, { id: parsed.data.customerId, ...scope, deletedAt: null })
-  if (!customer) return NextResponse.json({ error: 'Not found' }, { status: 404 })
-
-  // Idempotent: a customer has one code, and asking twice returns it rather than replacing it. A replaced
-  // code would break every message that already printed the old one.
-  const code = await ensureReferralCode(em, scope, customer.id)
-  const template = await loadReferralUrlTemplate(container, scope)
-
-  return NextResponse.json({ customerId: customer.id, code, url: referralUrlFor(template, code) })
+  const executed = await executeMarketingCommand<{ customerId: string; code: string; url: string }>({
+    req, container, auth,
+    commandId: 'marketing_automation.referrals.issue',
+    input: parsed.data,
+    resourceKind: 'marketing_automation.referral_code',
+    resourceId: parsed.data.customerId,
+    operation: 'create',
+  })
+  if ('response' in executed) return executed.response
+  return commandJsonResponse(executed.result, 200, executed.logEntry)
 }
 
-export const openApi = {
-  GET: {
-    summary: 'List referral codes with how many people used them',
-    description: 'Ordered by conversions, then by claims — the question being asked is which customers bring people who actually buy.',
-    tags: ['Marketing Automation'],
-    responses: { 200: { description: 'Codes with claim and conversion counts' } },
-  },
-  POST: {
-    summary: 'Issue (or read back) a customer referral code',
-    description: 'Idempotent: one live code per customer, because a replaced code would break every message that already printed it.',
-    tags: ['Marketing Automation'],
-    responses: { 200: { description: 'The code and its shareable URL' }, 404: { description: 'No such customer' } },
+export const openApi: OpenApiRouteDoc = {
+  tag: 'Marketing Automation',
+  summary: "Read referrals",
+  methods: {
+    GET: {
+      summary: "List referral codes with how many people used them",
+      tags: ['Marketing Automation'],
+      responses: [{ status: 200, description: 'Success', schema: marketingJsonResponseSchema }],
+      errors: [
+        { status: 400, description: 'Error', schema: marketingErrorSchema },
+        { status: 401, description: 'Error', schema: marketingErrorSchema },
+        { status: 403, description: 'Error', schema: marketingErrorSchema },
+      ],
+    },
+    POST: {
+      summary: "Issue (or read back) a customer referral code",
+      tags: ['Marketing Automation'],
+      requestBody: { contentType: 'application/json', schema: issueSchema },
+      responses: [{ status: 200, description: 'Success', schema: marketingJsonResponseSchema }],
+      errors: [
+        { status: 400, description: 'Error', schema: marketingErrorSchema },
+        { status: 401, description: 'Error', schema: marketingErrorSchema },
+        { status: 403, description: 'Error', schema: marketingErrorSchema },
+      ],
+    },
   },
 }
+

@@ -10,11 +10,12 @@ import {
 import { DEFAULT_SUNSET, contactIsInactive, isAppleMppOpen, sunsetExempt } from './engine/sunset.js'
 import { recordConsent } from './consent.js'
 import { subjectHasOpenDeal } from './crm/deal-read.js'
+import { findOneWithDecryption, findWithDecryption } from '@open-mercato/shared/lib/encryption/find'
 
 type Scope = { tenantId: string; organizationId: string }
 
 export async function loadSunsetPolicy(em: EntityManager, scope: Scope, salesChannelId?: string | null) {
-  const existing = await em.findOne(MarketingSunsetPolicy, { ...scope, salesChannelId: salesChannelId ?? null })
+  const existing = await findOneWithDecryption(em, MarketingSunsetPolicy, { ...scope, salesChannelId: salesChannelId ?? null }, undefined, scope)
   if (existing) return existing
   const created = em.create(MarketingSunsetPolicy, {
     ...scope,
@@ -60,10 +61,10 @@ export async function saveSunsetPolicy(
 }
 
 async function engagementFor(em: EntityManager, scope: Scope, subjectEntityId: string, ignoreMpp: boolean) {
-  const sends = await em.find(MarketingMessageSend, { ...scope, subjectEntityId, status: 'sent' }, { orderBy: { sentAt: 'DESC' }, limit: 50 })
+  const sends = await findWithDecryption(em, MarketingMessageSend, { ...scope, subjectEntityId, status: 'sent' }, { orderBy: { sentAt: 'DESC' }, limit: 50 }, scope)
   const sendIds = sends.map((send) => send.id)
   const events = sendIds.length
-    ? await em.find(MarketingMessageSendEvent, { ...scope, sendId: { $in: sendIds } })
+    ? await findWithDecryption(em, MarketingMessageSendEvent, { ...scope, sendId: { $in: sendIds } }, undefined, scope)
     : []
   const lastClick = events.filter((event) => event.type === 'clicked').sort((a, b) => b.occurredAt.getTime() - a.occurredAt.getTime())[0]
   const opens = events.filter((event) => event.type === 'opened')
@@ -102,7 +103,7 @@ export async function previewSunsetImpact(em: EntityManager, scope: Scope, now: 
   const sample: string[] = []
   for (const row of subjects) {
     const engagement = await engagementFor(em, scope, row.subject_entity_id, policy.ignoreAppleMpp)
-    const loyalty = await em.findOne(MarketingLoyaltyAccount, { ...scope, subjectEntityId: row.subject_entity_id })
+    const loyalty = await findOneWithDecryption(em, MarketingLoyaltyAccount, { ...scope, subjectEntityId: row.subject_entity_id }, undefined, scope)
     const openDeal = policy.excludeOpenDeal ? await subjectHasOpenDeal(em, row.subject_entity_id, scope).catch(() => false) : false
     if (sunsetExempt({
       lastPurchaseAt: null,
@@ -135,7 +136,7 @@ export async function evaluateSunset(em: EntityManager, scope: Scope, now: Date)
   let started = 0
   let suppressed = 0
   for (const subjectEntityId of preview.sample.length ? preview.sample : []) {
-    let state = await em.findOne(MarketingSunsetState, { ...scope, subjectEntityId })
+    let state = await findOneWithDecryption(em, MarketingSunsetState, { ...scope, subjectEntityId }, undefined, scope)
     if (!state) {
       state = em.create(MarketingSunsetState, { ...scope, subjectEntityId, status: 'watching' })
       em.persist(state)
@@ -166,6 +167,6 @@ export async function evaluateSunset(em: EntityManager, scope: Scope, now: Date)
 }
 
 export async function listWinbackCampaigns(em: EntityManager, scope: Scope) {
-  const rows = await em.find(MarketingCampaign, { ...scope, deletedAt: null }, { orderBy: { name: 'ASC' }, limit: 100 })
+  const rows = await findWithDecryption(em, MarketingCampaign, { ...scope, deletedAt: null }, { orderBy: { name: 'ASC' }, limit: 100 }, scope)
   return rows.map((row) => ({ id: row.id, name: row.name }))
 }

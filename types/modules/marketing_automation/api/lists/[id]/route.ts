@@ -1,3 +1,5 @@
+import type { OpenApiRouteDoc } from "@open-mercato/shared/lib/openapi/types";
+import { marketingErrorSchema, marketingJsonBodySchema, marketingJsonResponseSchema } from "../../openapi.js";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import type { EntityManager } from "@mikro-orm/postgresql";
@@ -5,9 +7,10 @@ import type { CommandBus } from "@open-mercato/shared/lib/commands/command-bus";
 import { getAuthFromRequest } from "@open-mercato/shared/lib/auth/server";
 import { organizationScopeRequiredResponse, resolveActiveOrganizationId } from "@open-mercato/shared/lib/auth/organizationScope";
 import { createRequestContainer } from "@open-mercato/shared/lib/di/container";
-import { findWithDecryption } from "@open-mercato/shared/lib/encryption/find";
+import { findOneWithDecryption, findWithDecryption } from "@open-mercato/shared/lib/encryption/find";
 import { MarketingStaticList, MarketingStaticListMember } from "../../../data/entities.js";
 import { buildRequestCommandContext, commandErrorResponse, readPathUuid } from "../../shared.js";
+import { commandJsonResponse } from "../../command-route.js";
 export const metadata = {
     GET: { requireAuth: true, requireFeatures: ['marketing_automation.campaigns.view'] },
     PUT: { requireAuth: true, requireFeatures: ['marketing_automation.campaigns.manage'] },
@@ -26,7 +29,7 @@ export async function GET(req: Request) {
     const container = await createRequestContainer();
     const em = container.resolve<EntityManager>('em');
     const scope = { tenantId: auth.tenantId, organizationId };
-    const list = await em.findOne(MarketingStaticList, { id, ...scope, deletedAt: null });
+    const list = await findOneWithDecryption(em, MarketingStaticList, { id, ...scope, deletedAt: null }, undefined, scope);
     if (!list)
         return NextResponse.json({ error: 'Not found' }, { status: 404 });
     const members = await findWithDecryption(em, MarketingStaticListMember, { ...scope, listId: id }, { limit: 100, orderBy: { addedAt: 'DESC' } }, scope);
@@ -60,11 +63,11 @@ export async function PUT(req: Request) {
     const container = await createRequestContainer();
     const commandBus = container.resolve<CommandBus>('commandBus');
     try {
-        await commandBus.execute('marketing_automation.lists.update', {
+        const { logEntry } = await commandBus.execute('marketing_automation.lists.update', {
             input: { id, ...parsed.data },
             ctx: buildRequestCommandContext(container, auth, req),
         });
-        return NextResponse.json({ id });
+        return commandJsonResponse({ id }, 200, logEntry);
     }
     catch (error) {
         return commandErrorResponse(error);
@@ -83,13 +86,54 @@ export async function DELETE(req: Request) {
     const container = await createRequestContainer();
     const commandBus = container.resolve<CommandBus>('commandBus');
     try {
-        await commandBus.execute('marketing_automation.lists.delete', {
+        const { logEntry } = await commandBus.execute('marketing_automation.lists.delete', {
             input: { id },
             ctx: buildRequestCommandContext(container, auth, req),
         });
-        return NextResponse.json({ id });
+        return commandJsonResponse({ id }, 200, logEntry);
     }
     catch (error) {
         return commandErrorResponse(error);
     }
 }
+export const openApi: OpenApiRouteDoc = {
+    tag: 'Marketing Automation',
+    summary: "Read lists/id",
+    pathParams: z.object({ "id": z.string().min(1) }),
+    methods: {
+        GET: {
+            summary: "Read lists/id",
+            tags: ['Marketing Automation'],
+            responses: [{ status: 200, description: 'Success', schema: marketingJsonResponseSchema }],
+            errors: [
+                { status: 400, description: 'Error', schema: marketingErrorSchema },
+                { status: 401, description: 'Error', schema: marketingErrorSchema },
+                { status: 403, description: 'Error', schema: marketingErrorSchema },
+                { status: 404, description: 'Error', schema: marketingErrorSchema },
+            ],
+        },
+        PUT: {
+            summary: "Replace lists/id",
+            tags: ['Marketing Automation'],
+            requestBody: { contentType: 'application/json', schema: marketingJsonBodySchema },
+            responses: [{ status: 200, description: 'Success', schema: marketingJsonResponseSchema }],
+            errors: [
+                { status: 400, description: 'Error', schema: marketingErrorSchema },
+                { status: 401, description: 'Error', schema: marketingErrorSchema },
+                { status: 403, description: 'Error', schema: marketingErrorSchema },
+                { status: 404, description: 'Error', schema: marketingErrorSchema },
+            ],
+        },
+        DELETE: {
+            summary: "Delete lists/id",
+            tags: ['Marketing Automation'],
+            responses: [{ status: 200, description: 'Success', schema: marketingJsonResponseSchema }],
+            errors: [
+                { status: 400, description: 'Error', schema: marketingErrorSchema },
+                { status: 401, description: 'Error', schema: marketingErrorSchema },
+                { status: 403, description: 'Error', schema: marketingErrorSchema },
+                { status: 404, description: 'Error', schema: marketingErrorSchema },
+            ],
+        },
+    },
+};

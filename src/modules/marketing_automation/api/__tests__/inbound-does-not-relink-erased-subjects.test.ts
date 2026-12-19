@@ -33,7 +33,7 @@ describe('resolveSubject never re-links an erased subject', () => {
   })
 
   it('checks erasure before returning a customerId match', () => {
-    const idMatch = body.match(/const found = await em\.findOne\(CustomerEntity[\s\S]*?\n[^\n]*\n/)
+    const idMatch = body.match(/const found = await findOneWithDecryption\(em, CustomerEntity[\s\S]*?\n[^\n]*\n/)
     expect(idMatch).not.toBeNull()
     expect(idMatch?.[0]).toMatch(/isErasedSubject\(em, found\.id, scope\)/)
   })

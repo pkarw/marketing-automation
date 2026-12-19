@@ -1,3 +1,5 @@
+import type { OpenApiRouteDoc } from '@open-mercato/shared/lib/openapi/types'
+import { marketingErrorSchema, marketingJsonResponseSchema } from '../openapi.js'
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
 import type { EntityManager } from '@mikro-orm/postgresql'
@@ -8,6 +10,8 @@ import { createRequestContainer } from '@open-mercato/shared/lib/di/container'
 import { MarketingForm } from '../../data/entities.js'
 import { buildRequestCommandContext, commandErrorResponse } from '../shared.js'
 import { parseSalesChannelFilter, salesChannelWhere } from '../../lib/channel-filter.js'
+import { findWithDecryption } from '@open-mercato/shared/lib/encryption/find'
+import { commandJsonResponse } from '../command-route.js'
 
 export const metadata = {
   GET: { requireAuth: true, requireFeatures: ['marketing_automation.campaigns.view'] },
@@ -22,7 +26,7 @@ export async function GET(req: Request) {
   const container = await createRequestContainer()
   const em = container.resolve<EntityManager>('em')
   const channelFilter = parseSalesChannelFilter(new URL(req.url).searchParams.get('salesChannelId'))
-  const rows = await em.find(MarketingForm, { tenantId: auth.tenantId, organizationId, ...salesChannelWhere(channelFilter) }, { orderBy: { updatedAt: 'DESC' } })
+  const rows = await findWithDecryption(em, MarketingForm, { tenantId: auth.tenantId, organizationId, ...salesChannelWhere(channelFilter) }, { orderBy: { updatedAt: 'DESC' } }, { tenantId: auth.tenantId, organizationId: organizationId })
   return NextResponse.json({
     items: rows.map((row) => ({
       id: row.id,
@@ -51,12 +55,40 @@ export async function POST(req: Request) {
   const container = await createRequestContainer()
   const commandBus = container.resolve<CommandBus>('commandBus')
   try {
-    const { result } = await commandBus.execute<typeof parsed.data, { id: string }>(
+    const { result, logEntry } = await commandBus.execute<typeof parsed.data, { id: string }>(
       'marketing_automation.forms.create',
       { input: parsed.data, ctx: buildRequestCommandContext(container, auth, req) },
     )
-    return NextResponse.json({ id: result.id }, { status: 201 })
+    return commandJsonResponse({ id: result.id }, 201, logEntry)
   } catch (error) {
     return commandErrorResponse(error)
   }
+}
+
+export const openApi: OpenApiRouteDoc = {
+  tag: 'Marketing Automation',
+  summary: "Read forms",
+  methods: {
+    GET: {
+      summary: "Read forms",
+      tags: ['Marketing Automation'],
+      responses: [{ status: 200, description: 'Success', schema: marketingJsonResponseSchema }],
+      errors: [
+        { status: 400, description: 'Error', schema: marketingErrorSchema },
+        { status: 401, description: 'Error', schema: marketingErrorSchema },
+        { status: 403, description: 'Error', schema: marketingErrorSchema },
+      ],
+    },
+    POST: {
+      summary: "Create or run forms",
+      tags: ['Marketing Automation'],
+      requestBody: { contentType: 'application/json', schema: body },
+      responses: [{ status: 201, description: 'Success', schema: marketingJsonResponseSchema }],
+      errors: [
+        { status: 400, description: 'Error', schema: marketingErrorSchema },
+        { status: 401, description: 'Error', schema: marketingErrorSchema },
+        { status: 403, description: 'Error', schema: marketingErrorSchema },
+      ],
+    },
+  },
 }

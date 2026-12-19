@@ -1,6 +1,7 @@
 import type { EntityManager } from '@mikro-orm/postgresql'
 import { MarketingCampaign, MarketingCampaignTrigger } from '../data/entities.js'
 import type { RunScope } from './runs.js'
+import { findWithDecryption } from '@open-mercato/shared/lib/encryption/find'
 
 export type CampaignWithTrigger = {
   campaign: MarketingCampaign
@@ -19,21 +20,21 @@ export async function findCampaignsForEvent(
   eventId: string,
   scope: RunScope,
 ): Promise<CampaignWithTrigger[]> {
-  const triggers = await em.find(MarketingCampaignTrigger, {
+  const triggers = await findWithDecryption(em, MarketingCampaignTrigger, {
     kind: 'event',
     eventId,
     tenantId: scope.tenantId,
     organizationId: scope.organizationId,
-  })
+  }, undefined, { tenantId: scope.tenantId, organizationId: scope.organizationId })
   if (!triggers.length) return []
 
-  const campaigns = await em.find(MarketingCampaign, {
+  const campaigns = await findWithDecryption(em, MarketingCampaign, {
     id: { $in: triggers.map((trigger) => trigger.campaignId) },
     tenantId: scope.tenantId,
     organizationId: scope.organizationId,
     isEnabled: true,
     deletedAt: null,
-  })
+  }, undefined, { tenantId: scope.tenantId, organizationId: scope.organizationId })
   const byId = new Map(campaigns.map((campaign) => [campaign.id, campaign]))
 
   return triggers
@@ -49,20 +50,20 @@ export async function findScheduledCampaigns(
   em: EntityManager,
   scope: RunScope,
 ): Promise<CampaignWithTrigger[]> {
-  const triggers = await em.find(MarketingCampaignTrigger, {
+  const triggers = await findWithDecryption(em, MarketingCampaignTrigger, {
     kind: 'schedule',
     tenantId: scope.tenantId,
     organizationId: scope.organizationId,
-  })
+  }, undefined, { tenantId: scope.tenantId, organizationId: scope.organizationId })
   if (!triggers.length) return []
 
-  const campaigns = await em.find(MarketingCampaign, {
+  const campaigns = await findWithDecryption(em, MarketingCampaign, {
     id: { $in: triggers.map((trigger) => trigger.campaignId) },
     tenantId: scope.tenantId,
     organizationId: scope.organizationId,
     isEnabled: true,
     deletedAt: null,
-  })
+  }, undefined, { tenantId: scope.tenantId, organizationId: scope.organizationId })
   const byId = new Map(campaigns.map((campaign) => [campaign.id, campaign]))
 
   return triggers

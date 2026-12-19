@@ -1,9 +1,11 @@
+import { marketingErrorSchema, marketingJsonResponseSchema } from "../../../openapi.js";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { createRequestContainer } from "@open-mercato/shared/lib/di/container";
 import { MarketingQuizConfig } from "../../../../data/entities.js";
 import { previewRecommendations } from "../../../../lib/quizzes.js";
 import { enforceMarketingRateLimit, optOutRateLimitConfig } from "../../../../lib/rate-limit.js";
+import { findOneWithDecryption } from "@open-mercato/shared/lib/encryption/find";
 export const metadata = {
     POST: { requireAuth: false },
 };
@@ -32,9 +34,28 @@ export async function POST(req) {
     if (!parsed.success)
         return NextResponse.json({ error: 'Invalid payload', code: 'marketing_automation.validation.invalidPayload' }, { status: 400 });
     const em = container.resolve('em');
-    const quiz = await em.findOne(MarketingQuizConfig, { id: readId(req) });
+    // Public preview looks the quiz up by id before tenant/org are known.
+    const quiz = await findOneWithDecryption(em, MarketingQuizConfig, { id: readId(req) }, undefined, { tenantId: null, organizationId: null });
     if (!quiz)
         return NextResponse.json({ error: 'Not found' }, { status: 404 });
     const recommendations = await previewRecommendations(em, { tenantId: quiz.tenantId, organizationId: quiz.organizationId }, quiz, parsed.data.answers);
     return NextResponse.json({ recommendations, anonymous: true, crmWritten: false });
 }
+export const openApi = {
+    tag: 'Marketing Automation',
+    summary: "Create or run quizzes/id/preview-recommendations",
+    pathParams: z.object({ "id": z.string().min(1) }),
+    methods: {
+        POST: {
+            summary: "Create or run quizzes/id/preview-recommendations",
+            tags: ['Marketing Automation'],
+            requestBody: { contentType: 'application/json', schema: bodySchema },
+            responses: [{ status: 200, description: 'Success', schema: marketingJsonResponseSchema }],
+            errors: [
+                { status: 400, description: 'Error', schema: marketingErrorSchema },
+                { status: 404, description: 'Error', schema: marketingErrorSchema },
+                { status: 429, description: 'Error', schema: marketingErrorSchema },
+            ],
+        },
+    },
+};

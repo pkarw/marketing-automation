@@ -1,3 +1,4 @@
+import { marketingErrorSchema, marketingJsonResponseSchema } from "../openapi.js";
 import { NextResponse } from "next/server";
 import { organizationScopeRequiredResponse, resolveActiveOrganizationId } from "@open-mercato/shared/lib/auth/organizationScope";
 import { getAuthFromRequest } from "@open-mercato/shared/lib/auth/server";
@@ -157,10 +158,17 @@ export async function GET(req) {
     });
 }
 export const openApi = {
-    GET: {
-        summary: 'Whether this installation can run a campaign',
-        description: 'A checklist answered from live state rather than from a "setup completed" flag: the question is what is true now, not what somebody once clicked.',
-        tags: ['Marketing Automation'],
-        responses: { 200: { description: 'Checks, whether sending is possible, and how many remain' } },
+    tag: 'Marketing Automation',
+    summary: "Read readiness",
+    methods: {
+        GET: {
+            summary: "Whether this installation can run a campaign",
+            tags: ['Marketing Automation'],
+            responses: [{ status: 200, description: 'Success', schema: marketingJsonResponseSchema }],
+            errors: [
+                { status: 401, description: 'Error', schema: marketingErrorSchema },
+                { status: 403, description: 'Error', schema: marketingErrorSchema },
+            ],
+        },
     },
 };

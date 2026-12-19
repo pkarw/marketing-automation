@@ -12,6 +12,7 @@ import { loadValueHorizonYears } from '../lib/value-horizon.js'
 import { logger, readScope } from './shared.js'
 import type { HandlerContext, JobScope } from './shared.js'
 import { CUSTOMER_ENTITIES } from '../lib/external/tables.js'
+import { findWithDecryption } from '@open-mercato/shared/lib/encryption/find'
 
 // See the note in dispatch.ts: this string must stay a literal.
 export const metadata: WorkerMeta = {
@@ -85,17 +86,13 @@ export default async function handle(job: QueuedJob<ScoreRulesJob>, ctx: Handler
 }
 
 async function livePersonPage(em: EntityManager, scope: JobScope, cursor: string | null): Promise<string[]> {
-  const rows: { id: string }[] = await em.find(
-    CustomerEntity,
-    {
+  const rows: { id: string }[] = await findWithDecryption(em, CustomerEntity, {
       tenantId: scope.tenantId,
       organizationId: scope.organizationId,
       kind: 'person',
       deletedAt: null,
       ...(cursor ? { id: { $gt: cursor } } : {}),
-    },
-    { fields: ['id'], orderBy: { id: 'ASC' }, limit: PAGE_SIZE },
-  )
+    }, { fields: ['id'], orderBy: { id: 'ASC' }, limit: PAGE_SIZE }, { tenantId: scope.tenantId, organizationId: scope.organizationId })
   return rows.map((row) => row.id)
 }
 

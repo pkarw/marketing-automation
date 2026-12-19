@@ -1,11 +1,15 @@
+import type { OpenApiRouteDoc } from '@open-mercato/shared/lib/openapi/types'
+import { marketingErrorSchema, marketingJsonResponseSchema } from '../../openapi.js'
 import { NextResponse } from 'next/server'
 import type { EntityManager } from '@mikro-orm/postgresql'
 import { z } from 'zod'
 import { getAuthFromRequest } from '@open-mercato/shared/lib/auth/server'
 import { organizationScopeRequiredResponse, resolveActiveOrganizationId } from '@open-mercato/shared/lib/auth/organizationScope'
 import { createRequestContainer } from '@open-mercato/shared/lib/di/container'
-import { createWarmupDraft, warmupDashboard } from '../../../lib/warmup.js'
+import { warmupDashboard } from '../../../lib/warmup.js'
+import { commandJsonResponse, executeMarketingCommand } from '../../command-route.js'
 import { COMMUNICATION_CHANNELS } from '../../../lib/external/tables.js'
+import { withPrimaryRead } from '../../../lib/concurrency.js'
 
 export const metadata = {
   GET: { requireAuth: true, requireFeatures: ['marketing_automation.campaigns.view'] },
@@ -41,7 +45,7 @@ export async function GET(req: Request) {
   } catch {
     channels = []
   }
-  const dashboard = await warmupDashboard(em, scope, new Date())
+  const dashboard = await withPrimaryRead(() => warmupDashboard(em, scope, new Date()))
   const labels = new Map(channels.map((channel) => [channel.id, channel.label]))
   return NextResponse.json({
     ...dashboard,
@@ -66,7 +70,8 @@ export async function POST(req: Request) {
   if (!parsed.success) {
     return NextResponse.json({ error: 'Invalid payload', code: 'marketing_automation.validation.invalidPayload' }, { status: 400 })
   }
-  const em = (await createRequestContainer()).resolve<EntityManager>('em')
+  const container = await createRequestContainer()
+  const em = container.resolve<EntityManager>('em')
   const scope = { tenantId: auth.tenantId, organizationId }
   let channelLabel = parsed.data.communicationChannelId
   try {
@@ -79,15 +84,47 @@ export async function POST(req: Request) {
   } catch {
     channelLabel = parsed.data.communicationChannelId
   }
-  const plan = await createWarmupDraft(em, scope, {
-    ...parsed.data,
-    channelLabel,
+  const executed = await executeMarketingCommand<{ id: string; status: string }>({
+    req, container, auth,
+    commandId: 'marketing_automation.deliverability.create_warmup',
+    input: { ...parsed.data, channelLabel },
+    resourceKind: 'marketing_automation.warmup_plan',
+    operation: 'create',
   })
-  return NextResponse.json({ id: plan.id, status: plan.status })
+  if ('response' in executed) return executed.response
+  return commandJsonResponse(executed.result, 200, executed.logEntry)
 }
 
 function channelDisplayLabel(row: { display_name: string | null; provider_key: string; external_identifier: string | null }): string {
   const name = row.display_name?.trim()
   if (name) return name
   return `${row.provider_key}${row.external_identifier ? ` · ${row.external_identifier}` : ''}`
+}
+
+export const openApi: OpenApiRouteDoc = {
+  tag: 'Marketing Automation',
+  summary: "Read deliverability/warmup",
+  methods: {
+    GET: {
+      summary: "Read deliverability/warmup",
+      tags: ['Marketing Automation'],
+      responses: [{ status: 200, description: 'Success', schema: marketingJsonResponseSchema }],
+      errors: [
+        { status: 400, description: 'Error', schema: marketingErrorSchema },
+        { status: 401, description: 'Error', schema: marketingErrorSchema },
+        { status: 403, description: 'Error', schema: marketingErrorSchema },
+      ],
+    },
+    POST: {
+      summary: "Create or run deliverability/warmup",
+      tags: ['Marketing Automation'],
+      requestBody: { contentType: 'application/json', schema: bodySchema },
+      responses: [{ status: 200, description: 'Success', schema: marketingJsonResponseSchema }],
+      errors: [
+        { status: 400, description: 'Error', schema: marketingErrorSchema },
+        { status: 401, description: 'Error', schema: marketingErrorSchema },
+        { status: 403, description: 'Error', schema: marketingErrorSchema },
+      ],
+    },
+  },
 }

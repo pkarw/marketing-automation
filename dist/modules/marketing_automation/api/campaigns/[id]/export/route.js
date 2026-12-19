@@ -1,3 +1,5 @@
+import { marketingErrorSchema, marketingJsonResponseSchema } from "../../../openapi.js";
+import { z } from "zod";
 import { NextResponse } from "next/server";
 import { organizationScopeRequiredResponse, resolveActiveOrganizationId } from "@open-mercato/shared/lib/auth/organizationScope";
 import { getAuthFromRequest } from "@open-mercato/shared/lib/auth/server";
@@ -6,6 +8,7 @@ import { MarketingCampaign, MarketingCampaignTrigger } from "../../../../data/en
 import { campaignDefinitionSchema } from "../../../../data/validators.js";
 import { PORTABLE_FORMAT_VERSION } from "../../../../lib/portable.js";
 import { readPathUuid } from "../../../shared.js";
+import { findOneWithDecryption, findWithDecryption } from "@open-mercato/shared/lib/encryption/find";
 /**
  * A campaign as a file somebody can keep, review or move to another installation.
  *
@@ -37,10 +40,10 @@ export async function GET(req) {
     const container = await createRequestContainer();
     const em = container.resolve('em');
     const scope = { tenantId: auth.tenantId, organizationId };
-    const campaign = await em.findOne(MarketingCampaign, { id: campaignId, ...scope, deletedAt: null });
+    const campaign = await findOneWithDecryption(em, MarketingCampaign, { id: campaignId, ...scope, deletedAt: null }, undefined, scope);
     if (!campaign)
         return NextResponse.json({ error: 'Not found' }, { status: 404 });
-    const triggers = await em.find(MarketingCampaignTrigger, { campaignId: campaign.id, ...scope });
+    const triggers = await findWithDecryption(em, MarketingCampaignTrigger, { campaignId: campaign.id, ...scope }, undefined, scope);
     /**
      * Parsed on the way out, so an older stored shape is exported with this version's defaults filled in rather
      * than as a document the importer would then refuse.
@@ -78,10 +81,20 @@ export async function GET(req) {
     });
 }
 export const openApi = {
-    GET: {
-        summary: 'Export a campaign as a portable document',
-        description: 'The authored graph and its triggers, in the same shape the save endpoint accepts, so an export is a valid import. Carries no ids, timestamps, enabled flag or tenant — and no customer data, since a campaign definition describes intent. Requires `campaigns.view`.',
-        tags: ['Marketing Automation'],
-        responses: { 200: { description: 'application/json' }, 404: { description: 'Not found' } },
+    tag: 'Marketing Automation',
+    summary: "Read campaigns/id/export",
+    pathParams: z.object({ "id": z.string().min(1) }),
+    methods: {
+        GET: {
+            summary: "Export a campaign as a portable document",
+            tags: ['Marketing Automation'],
+            responses: [{ status: 200, description: 'Success', schema: marketingJsonResponseSchema }],
+            errors: [
+                { status: 400, description: 'Error', schema: marketingErrorSchema },
+                { status: 401, description: 'Error', schema: marketingErrorSchema },
+                { status: 403, description: 'Error', schema: marketingErrorSchema },
+                { status: 404, description: 'Error', schema: marketingErrorSchema },
+            ],
+        },
     },
 };

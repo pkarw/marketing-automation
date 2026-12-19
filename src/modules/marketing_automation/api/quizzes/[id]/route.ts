@@ -1,3 +1,5 @@
+import type { OpenApiRouteDoc } from '@open-mercato/shared/lib/openapi/types'
+import { marketingErrorSchema, marketingJsonResponseSchema } from '../../openapi.js'
 import { NextResponse } from 'next/server'
 import type { EntityManager } from '@mikro-orm/postgresql'
 import { getAuthFromRequest } from '@open-mercato/shared/lib/auth/server'
@@ -6,7 +8,9 @@ import { createRequestContainer } from '@open-mercato/shared/lib/di/container'
 
 import { z } from 'zod'
 import { MarketingQuizConfig } from '../../../data/entities.js'
-import { upsertQuizDraft, embedSnippet, quizQuestions } from '../../../lib/quizzes.js'
+import { embedSnippet, quizQuestions } from '../../../lib/quizzes.js'
+import { findOneWithDecryption } from '@open-mercato/shared/lib/encryption/find'
+import { commandJsonResponse, executeMarketingCommand } from '../../command-route.js'
 
 export const metadata = {
   GET: { requireAuth: true, requireFeatures: ['marketing_automation.campaigns.view'] },
@@ -24,7 +28,7 @@ export async function GET(req: Request) {
   const organizationId = resolveActiveOrganizationId(auth)
   if (!organizationId) return organizationScopeRequiredResponse()
   const em = (await createRequestContainer()).resolve<EntityManager>('em')
-  const row = await em.findOne(MarketingQuizConfig, { id: readId(req), tenantId: auth.tenantId, organizationId })
+  const row = await findOneWithDecryption(em, MarketingQuizConfig, { id: readId(req), tenantId: auth.tenantId, organizationId }, undefined, { tenantId: auth.tenantId, organizationId: organizationId })
   if (!row) return NextResponse.json({ error: 'Not found' }, { status: 404 })
   return NextResponse.json({
     id: row.id, title: row.title, slug: row.slug, status: row.status, presentation: row.presentation,
@@ -59,14 +63,46 @@ export async function PATCH(req: Request) {
   if (!organizationId) return organizationScopeRequiredResponse()
   const parsed = patchSchema.safeParse(await req.json().catch(() => null))
   if (!parsed.success) return NextResponse.json({ error: 'Invalid payload', code: 'marketing_automation.validation.invalidPayload' }, { status: 400 })
-  const em = (await createRequestContainer()).resolve<EntityManager>('em')
-  const existing = await em.findOne(MarketingQuizConfig, { id: readId(req), tenantId: auth.tenantId, organizationId })
-  if (!existing) return NextResponse.json({ error: 'Not found' }, { status: 404 })
-  const row = await upsertQuizDraft(em, { tenantId: auth.tenantId, organizationId }, {
-    id: existing.id,
-    title: parsed.data.title ?? existing.title,
-    slug: parsed.data.slug ?? existing.slug,
-    ...parsed.data,
-  } as never)
-  return NextResponse.json({ id: row.id, status: row.status })
+  const container = await createRequestContainer()
+  const executed = await executeMarketingCommand<{ id: string; status: string }>({
+    req, container, auth,
+    commandId: 'marketing_automation.quizzes.update',
+    input: { id: readId(req), ...parsed.data },
+    resourceKind: 'marketing_automation.quiz',
+    resourceId: readId(req),
+    operation: 'update',
+  })
+  if ('response' in executed) return executed.response
+  return commandJsonResponse(executed.result, 200, executed.logEntry)
+}
+
+export const openApi: OpenApiRouteDoc = {
+  tag: 'Marketing Automation',
+  summary: "Read quizzes/id",
+  pathParams: z.object({ "id": z.string().min(1) }),
+  methods: {
+    GET: {
+      summary: "Read quizzes/id",
+      tags: ['Marketing Automation'],
+      responses: [{ status: 200, description: 'Success', schema: marketingJsonResponseSchema }],
+      errors: [
+        { status: 400, description: 'Error', schema: marketingErrorSchema },
+        { status: 401, description: 'Error', schema: marketingErrorSchema },
+        { status: 403, description: 'Error', schema: marketingErrorSchema },
+        { status: 404, description: 'Error', schema: marketingErrorSchema },
+      ],
+    },
+    PATCH: {
+      summary: "Update quizzes/id",
+      tags: ['Marketing Automation'],
+      requestBody: { contentType: 'application/json', schema: patchSchema },
+      responses: [{ status: 200, description: 'Success', schema: marketingJsonResponseSchema }],
+      errors: [
+        { status: 400, description: 'Error', schema: marketingErrorSchema },
+        { status: 401, description: 'Error', schema: marketingErrorSchema },
+        { status: 403, description: 'Error', schema: marketingErrorSchema },
+        { status: 404, description: 'Error', schema: marketingErrorSchema },
+      ],
+    },
+  },
 }

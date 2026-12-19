@@ -1,3 +1,5 @@
+import type { OpenApiRouteDoc } from "@open-mercato/shared/lib/openapi/types";
+import { marketingErrorSchema, marketingJsonResponseSchema } from "../../openapi.js";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { organizationScopeRequiredResponse, resolveActiveOrganizationId } from "@open-mercato/shared/lib/auth/organizationScope";
@@ -7,6 +9,7 @@ import type { CommandBus } from "@open-mercato/shared/lib/commands/command-bus";
 import type { RbacService } from "@open-mercato/core/modules/auth/services/rbacService";
 import { CrudHttpError } from "@open-mercato/shared/lib/crud/errors";
 import { buildRequestCommandContext } from "../../shared.js";
+import { commandJsonResponse } from "../../command-route.js";
 /**
  * Enable, disable or delete several campaigns at once.
  *
@@ -95,3 +98,20 @@ export async function POST(req: Request) {
         failed: results.filter((result) => !result.ok).length,
     });
 }
+export const openApi: OpenApiRouteDoc = {
+    tag: 'Marketing Automation',
+    summary: "Create or run campaigns/bulk",
+    methods: {
+        POST: {
+            summary: "Create or run campaigns/bulk",
+            tags: ['Marketing Automation'],
+            requestBody: { contentType: 'application/json', schema: bodySchema },
+            responses: [{ status: 200, description: 'Success', schema: marketingJsonResponseSchema }],
+            errors: [
+                { status: 400, description: 'Error', schema: marketingErrorSchema },
+                { status: 401, description: 'Error', schema: marketingErrorSchema },
+                { status: 403, description: 'Error', schema: marketingErrorSchema },
+            ],
+        },
+    },
+};

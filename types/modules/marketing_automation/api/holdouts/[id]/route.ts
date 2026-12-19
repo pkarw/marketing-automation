@@ -1,3 +1,5 @@
+import type { OpenApiRouteDoc } from "@open-mercato/shared/lib/openapi/types";
+import { marketingErrorSchema, marketingJsonResponseSchema } from "../../openapi.js";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import type { EntityManager } from "@mikro-orm/postgresql";
@@ -7,6 +9,8 @@ import { createRequestContainer } from "@open-mercato/shared/lib/di/container";
 import { MarketingHoldoutGroup } from "../../../data/entities.js";
 import { readPathUuid } from "../../shared.js";
 import { clampHoldoutPercent } from "../../../lib/engine/holdout.js";
+import { findOneWithDecryption } from "@open-mercato/shared/lib/encryption/find";
+import { commandJsonResponse, executeMarketingCommand } from "../../command-route.js";
 const routeMetadata = {
     PATCH: { requireAuth: true, requireFeatures: ['marketing_automation.holdout.manage'] },
 };
@@ -32,20 +36,38 @@ export async function PATCH(req: Request) {
     if (!parsed.success) {
         return NextResponse.json({ error: 'Invalid payload', code: 'marketing_automation.validation.invalidPayload' }, { status: 400 });
     }
-    const em = (await createRequestContainer()).resolve<EntityManager>('em');
-    const row = await em.findOne(MarketingHoldoutGroup, { id, tenantId: auth.tenantId, organizationId });
-    if (!row)
-        return NextResponse.json({ error: 'Not found' }, { status: 404 });
-    if (parsed.data.name)
-        row.name = parsed.data.name;
-    if (parsed.data.holdoutPercent != null)
-        row.holdoutPercent = clampHoldoutPercent(parsed.data.holdoutPercent);
-    if (parsed.data.status)
-        row.status = parsed.data.status;
-    if (parsed.data.endsAt !== undefined)
-        row.endsAt = parsed.data.endsAt ? new Date(parsed.data.endsAt) : null;
-    if (parsed.data.autoEnd !== undefined)
-        row.autoEnd = parsed.data.autoEnd;
-    await em.flush();
-    return NextResponse.json({ id: row.id, status: row.status });
+    const container = await createRequestContainer();
+    const executed = await executeMarketingCommand<{
+        id: string;
+        status: string;
+    }>({
+        req, container, auth,
+        commandId: 'marketing_automation.holdouts.update',
+        input: { id, ...parsed.data },
+        resourceKind: 'marketing_automation.holdout',
+        resourceId: id,
+        operation: 'update',
+    });
+    if ('response' in executed)
+        return executed.response;
+    return commandJsonResponse(executed.result, 200, executed.logEntry);
 }
+export const openApi: OpenApiRouteDoc = {
+    tag: 'Marketing Automation',
+    summary: "Update holdouts/id",
+    pathParams: z.object({ "id": z.string().min(1) }),
+    methods: {
+        PATCH: {
+            summary: "Update holdouts/id",
+            tags: ['Marketing Automation'],
+            requestBody: { contentType: 'application/json', schema: patchSchema },
+            responses: [{ status: 200, description: 'Success', schema: marketingJsonResponseSchema }],
+            errors: [
+                { status: 400, description: 'Error', schema: marketingErrorSchema },
+                { status: 401, description: 'Error', schema: marketingErrorSchema },
+                { status: 403, description: 'Error', schema: marketingErrorSchema },
+                { status: 404, description: 'Error', schema: marketingErrorSchema },
+            ],
+        },
+    },
+};

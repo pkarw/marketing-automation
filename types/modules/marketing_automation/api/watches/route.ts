@@ -1,3 +1,5 @@
+import type { OpenApiRouteDoc } from "@open-mercato/shared/lib/openapi/types";
+import { marketingErrorSchema, marketingJsonResponseSchema, marketingPageQuerySchema } from "../openapi.js";
 import { NextResponse } from "next/server";
 import { organizationScopeRequiredResponse, resolveActiveOrganizationId } from "@open-mercato/shared/lib/auth/organizationScope";
 import { z } from "zod";
@@ -8,6 +10,9 @@ import { CustomerEntity } from "@open-mercato/core/modules/customers/data/entiti
 import { MarketingProductWatch } from "../../data/entities.js";
 import { startWatch } from "../../lib/product-watches.js";
 import { resolveAvailabilityBatch } from "../../lib/availability.js";
+import { findOneWithDecryption } from "@open-mercato/shared/lib/encryption/find";
+import { mayReadSubjectPii } from "../shared.js";
+import { commandJsonResponse, executeMarketingCommand } from "../command-route.js";
 /**
  * Product watches: what customers are waiting to get cheaper.
  *
@@ -116,39 +121,45 @@ export async function POST(req: Request) {
         }, { status: 400 });
     }
     const container = await createRequestContainer();
-    const em = container.resolve<EntityManager>('em');
-    const scope = { tenantId: auth.tenantId, organizationId };
-    // Checked in THIS tenant: the id arrived in a request, and a watch against somebody else's customer would
-    // mail a stranger about a price.
-    const customer = await em.findOne(CustomerEntity, { id: parsed.data.customerId, ...scope, deletedAt: null });
-    if (!customer)
-        return NextResponse.json({ error: 'Not found' }, { status: 404 });
-    const { watch, created } = await startWatch(em, scope, {
-        subjectEntityId: customer.id,
-        sku: parsed.data.sku,
-        currencyCode: parsed.data.currencyCode,
+    if (!await mayReadSubjectPii(container, auth)) {
+        return NextResponse.json({ error: 'Reading this customer needs the customers.people.view permission', code: 'marketing_automation.errors.subjectReadForbidden' }, { status: 403 });
+    }
+    const executed = await executeMarketingCommand<Record<string, unknown>>({
+        req, container, auth,
+        commandId: 'marketing_automation.watches.create',
+        input: parsed.data,
+        resourceKind: 'marketing_automation.product_watch',
+        operation: 'create',
     });
-    return NextResponse.json({
-        id: watch.id,
-        sku: watch.sku,
-        currencyCode: watch.currencyCode,
-        watchedPriceGross: watch.watchedPriceGross ?? null,
-        /** False when the customer was already watching it — asking twice must not reset their reference price. */
-        created,
-        updatedAt: watch.updatedAt.toISOString(),
-    });
+    if ('response' in executed)
+        return executed.response;
+    return commandJsonResponse(executed.result, 200, executed.logEntry);
 }
-export const openApi = {
-    GET: {
-        summary: 'What customers are waiting to get cheaper, by SKU',
-        description: 'Aggregated by SKU and ordered by how many people are waiting — the demand question, not a list of individual watches.',
-        tags: ['Marketing Automation'],
-        responses: { 200: { description: 'SKUs with watcher counts' } },
-    },
-    POST: {
-        summary: 'Start watching a product for a customer',
-        description: 'Idempotent per customer and SKU. The current list price becomes the reference a drop is measured against, and asking again does NOT reset it, because that would cancel a drop the customer was already owed.',
-        tags: ['Marketing Automation'],
-        responses: { 200: { description: 'The watch' }, 404: { description: 'No such customer' } },
+export const openApi: OpenApiRouteDoc = {
+    tag: 'Marketing Automation',
+    summary: "Read watches",
+    methods: {
+        GET: {
+            summary: "What customers are waiting to get cheaper, by SKU",
+            tags: ['Marketing Automation'],
+            query: marketingPageQuerySchema,
+            responses: [{ status: 200, description: 'Success', schema: marketingJsonResponseSchema }],
+            errors: [
+                { status: 400, description: 'Error', schema: marketingErrorSchema },
+                { status: 401, description: 'Error', schema: marketingErrorSchema },
+                { status: 403, description: 'Error', schema: marketingErrorSchema },
+            ],
+        },
+        POST: {
+            summary: "Start watching a product for a customer",
+            tags: ['Marketing Automation'],
+            requestBody: { contentType: 'application/json', schema: createSchema },
+            responses: [{ status: 200, description: 'Success', schema: marketingJsonResponseSchema }],
+            errors: [
+                { status: 400, description: 'Error', schema: marketingErrorSchema },
+                { status: 401, description: 'Error', schema: marketingErrorSchema },
+                { status: 403, description: 'Error', schema: marketingErrorSchema },
+            ],
+        },
     },
 };

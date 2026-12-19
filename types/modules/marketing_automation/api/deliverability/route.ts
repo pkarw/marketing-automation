@@ -1,11 +1,14 @@
+import type { OpenApiRouteDoc } from "@open-mercato/shared/lib/openapi/types";
+import { marketingErrorSchema, marketingJsonResponseSchema } from "../openapi.js";
 import { NextResponse } from "next/server";
 import type { EntityManager } from "@mikro-orm/postgresql";
 import { getAuthFromRequest } from "@open-mercato/shared/lib/auth/server";
 import { organizationScopeRequiredResponse, resolveActiveOrganizationId } from "@open-mercato/shared/lib/auth/organizationScope";
 import { createRequestContainer } from "@open-mercato/shared/lib/di/container";
-import { findWithDecryption } from "@open-mercato/shared/lib/encryption/find";
+import { findOneWithDecryption, findWithDecryption } from "@open-mercato/shared/lib/encryption/find";
 import { MarketingEmailSuppression, MarketingEspEvent, MarketingMessageSend, MarketingMessageSendEvent, MarketingStaticListMember } from "../../data/entities.js";
 import { marketingEmailHashCandidates } from "../../lib/email-lookup.js";
+import { commandJsonResponse, executeMarketingCommand } from "../command-route.js";
 export const metadata = {
     GET: { requireAuth: true, requireFeatures: ['marketing_automation.campaigns.view'] },
     DELETE: { requireAuth: true, requireFeatures: ['marketing_automation.consent.manage'] },
@@ -22,8 +25,8 @@ export async function GET(req: Request) {
     const scope = { tenantId: auth.tenantId, organizationId };
     const since = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
     const [suppressions, events, delivered, bounced, sent] = await Promise.all([
-        em.find(MarketingEmailSuppression, scope, { orderBy: { createdAt: 'DESC' }, limit: 100 }),
-        em.find(MarketingEspEvent, scope, { orderBy: { createdAt: 'DESC' }, limit: 50 }),
+        findWithDecryption(em, MarketingEmailSuppression, scope, { orderBy: { createdAt: 'DESC' }, limit: 100 }, scope),
+        findWithDecryption(em, MarketingEspEvent, scope, { orderBy: { createdAt: 'DESC' }, limit: 50 }, scope),
         em.count(MarketingMessageSendEvent, { ...scope, type: 'delivered', occurredAt: { $gte: since } }),
         em.count(MarketingEspEvent, { ...scope, kind: 'hard_bounce', createdAt: { $gte: since } }),
         em.count(MarketingMessageSend, { ...scope, channel: 'email', sentAt: { $gte: since } }),
@@ -78,11 +81,43 @@ export async function DELETE(req: Request) {
     if (!/^[0-9a-f-]{36}$/i.test(id))
         return NextResponse.json({ error: 'Invalid id' }, { status: 400 });
     const container = await createRequestContainer();
-    const em = container.resolve<EntityManager>('em');
-    const row = await em.findOne(MarketingEmailSuppression, { id, tenantId: auth.tenantId, organizationId });
-    if (!row)
-        return NextResponse.json({ error: 'Not found' }, { status: 404 });
-    em.remove(row);
-    await em.flush();
-    return NextResponse.json({ ok: true });
+    const executed = await executeMarketingCommand<{
+        ok: true;
+    }>({
+        req, container, auth,
+        commandId: 'marketing_automation.deliverability.delete_suppression',
+        input: { id },
+        resourceKind: 'marketing_automation.email_suppression',
+        resourceId: id,
+        operation: 'delete',
+    });
+    if ('response' in executed)
+        return executed.response;
+    return commandJsonResponse(executed.result, 200, executed.logEntry);
 }
+export const openApi: OpenApiRouteDoc = {
+    tag: 'Marketing Automation',
+    summary: "Read deliverability",
+    methods: {
+        GET: {
+            summary: "Read deliverability",
+            tags: ['Marketing Automation'],
+            responses: [{ status: 200, description: 'Success', schema: marketingJsonResponseSchema }],
+            errors: [
+                { status: 400, description: 'Error', schema: marketingErrorSchema },
+                { status: 401, description: 'Error', schema: marketingErrorSchema },
+                { status: 403, description: 'Error', schema: marketingErrorSchema },
+            ],
+        },
+        DELETE: {
+            summary: "Delete deliverability",
+            tags: ['Marketing Automation'],
+            responses: [{ status: 200, description: 'Success', schema: marketingJsonResponseSchema }],
+            errors: [
+                { status: 400, description: 'Error', schema: marketingErrorSchema },
+                { status: 401, description: 'Error', schema: marketingErrorSchema },
+                { status: 403, description: 'Error', schema: marketingErrorSchema },
+            ],
+        },
+    },
+};

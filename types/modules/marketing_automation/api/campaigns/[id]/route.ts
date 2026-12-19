@@ -1,3 +1,6 @@
+import type { OpenApiRouteDoc } from "@open-mercato/shared/lib/openapi/types";
+import { marketingErrorSchema, marketingJsonResponseSchema } from "../../openapi.js";
+import { z } from "zod";
 import { NextResponse } from "next/server";
 import { organizationScopeRequiredResponse, resolveActiveOrganizationId } from "@open-mercato/shared/lib/auth/organizationScope";
 import { getAuthFromRequest } from "@open-mercato/shared/lib/auth/server";
@@ -7,6 +10,8 @@ import type { EntityManager } from "@mikro-orm/postgresql";
 import { MarketingCampaign, MarketingCampaignTrigger } from "../../../data/entities.js";
 import { campaignDefinitionSchema } from "../../../data/validators.js";
 import { buildRequestCommandContext, commandErrorResponse, readPathUuid } from "../../shared.js";
+import { findOneWithDecryption, findWithDecryption } from "@open-mercato/shared/lib/encryption/find";
+import { commandJsonResponse } from "../../command-route.js";
 const routeMetadata = {
     GET: { requireAuth: true, requireFeatures: ['marketing_automation.campaigns.view'] },
     DELETE: { requireAuth: true, requireFeatures: ['marketing_automation.campaigns.manage'] },
@@ -35,10 +40,10 @@ export async function GET(req: Request) {
     const container = await createRequestContainer();
     const em = container.resolve<EntityManager>('em');
     const scope = { tenantId: auth.tenantId, organizationId };
-    const campaign = await em.findOne(MarketingCampaign, { id, ...scope, deletedAt: null });
+    const campaign = await findOneWithDecryption(em, MarketingCampaign, { id, ...scope, deletedAt: null }, undefined, scope);
     if (!campaign)
         return NextResponse.json({ error: 'Not found' }, { status: 404 });
-    const triggers = await em.find(MarketingCampaignTrigger, { campaignId: campaign.id, ...scope });
+    const triggers = await findWithDecryption(em, MarketingCampaignTrigger, { campaignId: campaign.id, ...scope }, undefined, scope);
     // Parsed rather than passed through raw: a definition written by an older version of the
     // module gets its defaults filled in here instead of surprising the canvas.
     const definition = campaignDefinitionSchema.parse(campaign.definition);
@@ -86,27 +91,43 @@ export async function DELETE(req: Request) {
     const container = await createRequestContainer();
     const commandBus = container.resolve<CommandBus>('commandBus');
     try {
-        await commandBus.execute('marketing_automation.campaigns.delete', {
+        const { logEntry } = await commandBus.execute('marketing_automation.campaigns.delete', {
             input: { id },
             ctx: buildRequestCommandContext(container, auth, req),
         });
+        return commandJsonResponse({ ok: true }, 200, logEntry);
     }
     catch (error) {
         // A delete carries an expected version too, so 409 is a real outcome here and not a server fault.
         return commandErrorResponse(error);
     }
-    return NextResponse.json({ ok: true });
 }
-export const openApi = {
-    GET: {
-        summary: 'Get a campaign with its full authored graph',
-        tags: ['Marketing Automation'],
-        responses: { 200: { description: 'The campaign, its triggers and its definition' }, 404: { description: 'Not found' } },
-    },
-    DELETE: {
-        summary: 'Delete a campaign',
-        description: 'Soft-deletes the campaign and disables it, so customers parked mid-journey stop instead of continuing.',
-        tags: ['Marketing Automation'],
-        responses: { 200: { description: 'Deleted' }, 404: { description: 'Not found' } },
+export const openApi: OpenApiRouteDoc = {
+    tag: 'Marketing Automation',
+    summary: "Read campaigns/id",
+    pathParams: z.object({ "id": z.string().min(1) }),
+    methods: {
+        GET: {
+            summary: "Get a campaign with its full authored graph",
+            tags: ['Marketing Automation'],
+            responses: [{ status: 200, description: 'Success', schema: marketingJsonResponseSchema }],
+            errors: [
+                { status: 400, description: 'Error', schema: marketingErrorSchema },
+                { status: 401, description: 'Error', schema: marketingErrorSchema },
+                { status: 403, description: 'Error', schema: marketingErrorSchema },
+                { status: 404, description: 'Error', schema: marketingErrorSchema },
+            ],
+        },
+        DELETE: {
+            summary: "Delete a campaign",
+            tags: ['Marketing Automation'],
+            responses: [{ status: 200, description: 'Success', schema: marketingJsonResponseSchema }],
+            errors: [
+                { status: 400, description: 'Error', schema: marketingErrorSchema },
+                { status: 401, description: 'Error', schema: marketingErrorSchema },
+                { status: 403, description: 'Error', schema: marketingErrorSchema },
+                { status: 404, description: 'Error', schema: marketingErrorSchema },
+            ],
+        },
     },
 };

@@ -1,3 +1,5 @@
+import type { OpenApiRouteDoc } from '@open-mercato/shared/lib/openapi/types'
+import { marketingErrorSchema, marketingJsonResponseSchema } from '../openapi.js'
 import { NextResponse } from 'next/server'
 import { organizationScopeRequiredResponse, resolveActiveOrganizationId } from '@open-mercato/shared/lib/auth/organizationScope'
 import { getAuthFromRequest } from '@open-mercato/shared/lib/auth/server'
@@ -58,12 +60,19 @@ export async function GET(req: Request) {
   })
 }
 
-export const openApi = {
-  GET: {
-    summary: 'List the ready-made campaign templates',
-    description:
-      'Static documents in the portable campaign format, each ready to POST to the import endpoint — which is the only way one becomes a campaign, so a template cannot produce something an import could not. Requires `campaigns.view`.',
-    tags: ['Marketing Automation'],
-    responses: { 200: { description: 'The templates, with their documents' } },
+export const openApi: OpenApiRouteDoc = {
+  tag: 'Marketing Automation',
+  summary: "Read templates",
+  methods: {
+    GET: {
+      summary: "List the ready-made campaign templates",
+      tags: ['Marketing Automation'],
+      responses: [{ status: 200, description: 'Success', schema: marketingJsonResponseSchema }],
+      errors: [
+        { status: 401, description: 'Error', schema: marketingErrorSchema },
+        { status: 403, description: 'Error', schema: marketingErrorSchema },
+      ],
+    },
   },
 }
+

@@ -196,6 +196,8 @@ export default function ScoreRulesPage() {
             : t('marketing_automation.scoreRules.saveFailed', 'Could not save the rule.'),
           'error',
         )
+      } else {
+        flash(t('marketing_automation.errors.conflictReload', 'Somebody else saved this record. Reload the page to see the newer version, then try again.'), 'error')
       }
     } finally {
       setSaving(false)
@@ -218,6 +220,8 @@ export default function ScoreRulesPage() {
     } catch (error) {
       if (!extractOptimisticLockConflict(error)) {
         flash(t('marketing_automation.scoreRules.deleteFailed', 'Could not remove the rule.'), 'error')
+      } else {
+        flash(t('marketing_automation.errors.conflictReload', 'Somebody else saved this record. Reload the page to see the newer version, then try again.'), 'error')
       }
     }
   }

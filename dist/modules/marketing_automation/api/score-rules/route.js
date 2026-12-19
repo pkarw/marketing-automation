@@ -1,3 +1,4 @@
+import { marketingErrorSchema, marketingJsonResponseSchema, marketingPageQuerySchema } from "../openapi.js";
 import { NextResponse } from "next/server";
 import { organizationScopeRequiredResponse, resolveActiveOrganizationId } from "@open-mercato/shared/lib/auth/organizationScope";
 import { getAuthFromRequest } from "@open-mercato/shared/lib/auth/server";
@@ -5,7 +6,9 @@ import { createRequestContainer } from "@open-mercato/shared/lib/di/container";
 import { MarketingScoreRule } from "../../data/entities.js";
 import { scoreRuleCreateSchema } from "../../data/validators.js";
 import { isForbiddenRuleExpression } from "../../lib/score-rules.js";
-import { forbiddenExpressionResponseBody, presentScoreRule, queueRecompute } from "./shared.js";
+import { forbiddenExpressionResponseBody, presentScoreRule } from "./shared.js";
+import { commandJsonResponse, executeMarketingCommand } from "../command-route.js";
+import { findAndCountWithDecryption } from "@open-mercato/shared/lib/encryption/find";
 /**
  * Score rules: list and create.
  *
@@ -39,7 +42,7 @@ export async function GET(req) {
     const container = await createRequestContainer();
     const em = container.resolve('em');
     const scope = { tenantId: auth.tenantId, organizationId };
-    const [items, total] = await em.findAndCount(MarketingScoreRule, { ...scope, deletedAt: null }, { orderBy: { name: 'ASC', id: 'ASC' }, limit: pageSize, offset: (page - 1) * pageSize });
+    const [items, total] = await findAndCountWithDecryption(em, MarketingScoreRule, { ...scope, deletedAt: null }, { orderBy: { name: 'ASC', id: 'ASC' }, limit: pageSize, offset: (page - 1) * pageSize }, scope);
     return NextResponse.json({ items: items.map(presentScoreRule), total, page, pageSize });
 }
 export async function POST(req) {
@@ -63,31 +66,44 @@ export async function POST(req) {
         return NextResponse.json(forbiddenExpressionResponseBody, { status: 400 });
     }
     const container = await createRequestContainer();
-    const em = container.resolve('em');
-    const scope = { tenantId: auth.tenantId, organizationId };
-    const rule = em.create(MarketingScoreRule, {
-        ...scope,
-        name: parsed.data.name,
-        description: parsed.data.description ?? null,
-        expression: (parsed.data.expression ?? null),
-        points: parsed.data.points,
-        isEnabled: parsed.data.isEnabled ?? true,
+    const executed = await executeMarketingCommand({
+        req,
+        container,
+        auth,
+        commandId: 'marketing_automation.score_rules.create',
+        input: parsed.data,
+        resourceKind: 'marketing_automation.score_rule',
+        operation: 'create',
     });
-    em.persist(rule);
-    await em.flush();
-    await queueRecompute(scope);
-    return NextResponse.json(presentScoreRule(rule));
+    if ('response' in executed)
+        return executed.response;
+    return commandJsonResponse(executed.result, 200, executed.logEntry);
 }
 export const openApi = {
-    GET: {
-        summary: 'List score rules',
-        tags: ['Marketing Automation'],
-        responses: { 200: { description: 'Score rules' } },
-    },
-    POST: {
-        summary: 'Create a score rule',
-        description: 'The condition is a segment expression and may not read `score` or `segments`. Creating a rule queues a pass that applies it to every customer.',
-        tags: ['Marketing Automation'],
-        responses: { 200: { description: 'The rule' }, 400: { description: 'Invalid, or reads score or segments' } },
+    tag: 'Marketing Automation',
+    summary: "Read score-rules",
+    methods: {
+        GET: {
+            summary: "List score rules",
+            tags: ['Marketing Automation'],
+            query: marketingPageQuerySchema,
+            responses: [{ status: 200, description: 'Success', schema: marketingJsonResponseSchema }],
+            errors: [
+                { status: 400, description: 'Error', schema: marketingErrorSchema },
+                { status: 401, description: 'Error', schema: marketingErrorSchema },
+                { status: 403, description: 'Error', schema: marketingErrorSchema },
+            ],
+        },
+        POST: {
+            summary: "Create a score rule",
+            tags: ['Marketing Automation'],
+            requestBody: { contentType: 'application/json', schema: scoreRuleCreateSchema },
+            responses: [{ status: 200, description: 'Success', schema: marketingJsonResponseSchema }],
+            errors: [
+                { status: 400, description: 'Error', schema: marketingErrorSchema },
+                { status: 401, description: 'Error', schema: marketingErrorSchema },
+                { status: 403, description: 'Error', schema: marketingErrorSchema },
+            ],
+        },
     },
 };

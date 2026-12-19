@@ -3,6 +3,7 @@ import { MarketingBrandKit } from "../data/entities.js";
 import { readCapabilities } from "./capabilities.js";
 import { COMMUNICATION_CHANNELS, SALES_CHANNELS } from "./external/tables.js";
 import type { SubjectScope } from "./scope.js";
+import { findWithDecryption } from "@open-mercato/shared/lib/encryption/find";
 export type BrandMapping = {
     salesChannelId: string;
     name: string;
@@ -60,7 +61,7 @@ export async function listBrandMappings(em: EntityManager, scope: SubjectScope):
             providerKey: row.provider_key,
         }));
     }
-    const kits = await em.find(MarketingBrandKit, scope);
+    const kits = await findWithDecryption(em, MarketingBrandKit, scope, undefined, scope);
     const kitByChannel = new Map(kits.map((kit) => [kit.salesChannelId ?? '', kit]));
     const kitName = (kit: MarketingBrandKit | undefined, fallback: string) => {
         const footer = (kit?.kit as {

@@ -1,5 +1,5 @@
 import type { EntityManager } from "@mikro-orm/postgresql";
-import { findWithDecryption } from "@open-mercato/shared/lib/encryption/find";
+import { findOneWithDecryption, findWithDecryption } from "@open-mercato/shared/lib/encryption/find";
 import { MarketingCampaignRun } from "../data/entities.js";
 import { findTrigger } from "./trigger-catalog.js";
 import { matchWaitingRunById, matchWaitingRuns } from "./run-waits.js";
@@ -49,11 +49,15 @@ export async function wakeRunsForEvent(em: EntityManager, scope: {
     const runIds = new Set([...matched, ...exitRuns.map((row) => row.id)]);
     if (runIds.size === 0)
         return;
-    await em.nativeUpdate(MarketingCampaignRun, {
+    const waitingRuns = await findWithDecryption(em, MarketingCampaignRun, {
         ...scope,
         id: { $in: [...runIds] },
         status: 'waiting',
-    }, { resumeAt: now });
+    }, undefined, scope);
+    for (const run of waitingRuns)
+        run.resumeAt = now;
+    if (waitingRuns.length > 0)
+        await em.flush();
     for (const runId of runIds)
         await enqueueResume(runId, scope, 0);
 }
@@ -65,7 +69,11 @@ export async function wakeRunForSignal(em: EntityManager, scope: {
     const matched = await matchWaitingRunById(em, scope, runId, eventId, new Date());
     if (!matched)
         return;
-    await em.nativeUpdate(MarketingCampaignRun, { ...scope, id: runId, status: 'waiting' }, { resumeAt: new Date() });
+    const run = await findOneWithDecryption(em, MarketingCampaignRun, { ...scope, id: runId, status: 'waiting' }, undefined, scope);
+    if (run) {
+        run.resumeAt = new Date();
+        await em.flush();
+    }
     await enqueueResume(runId, scope, 0);
 }
 function readId(value: unknown): string | null {

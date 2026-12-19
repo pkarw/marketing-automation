@@ -1,3 +1,5 @@
+import type { OpenApiRouteDoc } from '@open-mercato/shared/lib/openapi/types'
+import { marketingErrorSchema, marketingJsonResponseSchema } from '../../openapi.js'
 import { NextResponse } from 'next/server'
 import type { EntityManager } from '@mikro-orm/postgresql'
 import { findWithDecryption } from '@open-mercato/shared/lib/encryption/find'
@@ -50,4 +52,21 @@ export async function GET(req: Request) {
       isServiceNotice: message.isServiceNotice,
     } : null,
   })
+}
+
+export const openApi: OpenApiRouteDoc = {
+  tag: 'Marketing Automation',
+  summary: "Read portal/messages",
+  methods: {
+    GET: {
+      summary: "Read portal/messages",
+      tags: ['Marketing Automation'],
+      responses: [{ status: 200, description: 'Success', schema: marketingJsonResponseSchema }],
+      errors: [
+        { status: 401, description: 'Error', schema: marketingErrorSchema },
+        { status: 403, description: 'Error', schema: marketingErrorSchema },
+        { status: 429, description: 'Error', schema: marketingErrorSchema },
+      ],
+    },
+  },
 }

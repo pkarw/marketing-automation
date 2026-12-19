@@ -1,11 +1,12 @@
+import type { OpenApiRouteDoc } from "@open-mercato/shared/lib/openapi/types";
+import { marketingErrorSchema, marketingJsonResponseSchema } from "../../openapi.js";
 import { NextResponse } from "next/server";
 import { organizationScopeRequiredResponse, resolveActiveOrganizationId } from "@open-mercato/shared/lib/auth/organizationScope";
 import { z } from "zod";
-import type { EntityManager } from "@mikro-orm/postgresql";
 import { getAuthFromRequest } from "@open-mercato/shared/lib/auth/server";
 import { createRequestContainer } from "@open-mercato/shared/lib/di/container";
-import { CustomerEntity } from "@open-mercato/core/modules/customers/data/entities";
-import { claimReferral } from "../../../lib/referrals.js";
+import { mayReadSubjectPii } from "../../shared.js";
+import { commandJsonResponse, executeMarketingCommand } from "../../command-route.js";
 /**
  * Records that a customer arrived on somebody else's referral code.
  *
@@ -46,33 +47,37 @@ export async function POST(req: Request) {
         }, { status: 400 });
     }
     const container = await createRequestContainer();
-    const em = container.resolve<EntityManager>('em');
-    const scope = { tenantId: auth.tenantId, organizationId };
-    // The customer is checked in THIS tenant before anything is written against them.
-    const customer = await em.findOne(CustomerEntity, { id: parsed.data.customerId, ...scope, deletedAt: null });
-    if (!customer)
-        return NextResponse.json({ error: 'Not found' }, { status: 404 });
-    const outcome = await claimReferral(em, scope, {
-        code: parsed.data.code,
-        referredEntityId: customer.id,
-    });
-    if (outcome.status === 'claimed') {
-        // The REFERRER is deliberately not returned. The caller does not need to know whose code it was, and
-        // telling them turns a code somebody shared into a way to look up who shared it.
-        return NextResponse.json({ claimed: true });
+    if (!await mayReadSubjectPii(container, auth)) {
+        return NextResponse.json({ error: 'Reading this customer needs the customers.people.view permission', code: 'marketing_automation.errors.subjectReadForbidden' }, { status: 403 });
     }
-    const status = outcome.status === 'unknown_code' ? 404 : 409;
-    return NextResponse.json({ claimed: false, code: `marketing_automation.referral.${outcome.status}` }, { status });
+    const executed = await executeMarketingCommand<{
+        claimed: true;
+    }>({
+        req, container, auth,
+        commandId: 'marketing_automation.referrals.claim',
+        input: parsed.data,
+        resourceKind: 'marketing_automation.referral_redemption',
+        resourceId: parsed.data.customerId,
+        operation: 'custom',
+    });
+    if ('response' in executed)
+        return executed.response;
+    return commandJsonResponse(executed.result, 200, executed.logEntry);
 }
-export const openApi = {
-    POST: {
-        summary: 'Claim a referral code for a customer',
-        description: 'Records a pending referral. It converts on its own when that customer places their first non-cancelled order, which is what fires the referral trigger for the REFERRER. Refuses a self-referral, a second claim for the same customer, and a customer who has already bought — each with its own code.',
-        tags: ['Marketing Automation'],
-        responses: {
-            200: { description: 'Claimed' },
-            404: { description: 'No such customer, or no such code' },
-            409: { description: 'Already referred, already a customer, or the code belongs to this customer' },
+export const openApi: OpenApiRouteDoc = {
+    tag: 'Marketing Automation',
+    summary: "Create or run referrals/claim",
+    methods: {
+        POST: {
+            summary: "Claim a referral code for a customer",
+            tags: ['Marketing Automation'],
+            requestBody: { contentType: 'application/json', schema: bodySchema },
+            responses: [{ status: 200, description: 'Success', schema: marketingJsonResponseSchema }],
+            errors: [
+                { status: 400, description: 'Error', schema: marketingErrorSchema },
+                { status: 401, description: 'Error', schema: marketingErrorSchema },
+                { status: 403, description: 'Error', schema: marketingErrorSchema },
+            ],
         },
     },
 };

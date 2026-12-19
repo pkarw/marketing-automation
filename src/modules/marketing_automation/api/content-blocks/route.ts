@@ -1,11 +1,14 @@
+import type { OpenApiRouteDoc } from '@open-mercato/shared/lib/openapi/types'
+import { marketingErrorSchema, marketingJsonResponseSchema, marketingPageQuerySchema } from '../openapi.js'
 import { NextResponse } from 'next/server'
 import { organizationScopeRequiredResponse, resolveActiveOrganizationId } from '@open-mercato/shared/lib/auth/organizationScope'
 import type { EntityManager } from '@mikro-orm/postgresql'
-import { UniqueConstraintViolationException } from '@mikro-orm/core'
 import { getAuthFromRequest } from '@open-mercato/shared/lib/auth/server'
 import { createRequestContainer } from '@open-mercato/shared/lib/di/container'
 import { MarketingContentBlock } from '../../data/entities.js'
 import { contentBlockCreateSchema } from '../../data/validators.js'
+import { findAndCountWithDecryption } from '@open-mercato/shared/lib/encryption/find'
+import { commandJsonResponse, executeMarketingCommand } from '../command-route.js'
 
 /**
  * Reusable HTML blocks: list and create.
@@ -47,11 +50,7 @@ export async function GET(req: Request) {
   const em = container.resolve<EntityManager>('em')
   const scope = { tenantId: auth.tenantId, organizationId }
 
-  const [items, total] = await em.findAndCount(
-    MarketingContentBlock,
-    { ...scope, deletedAt: null },
-    { orderBy: { key: 'ASC' }, limit: pageSize, offset: (page - 1) * pageSize },
-  )
+  const [items, total] = await findAndCountWithDecryption(em, MarketingContentBlock, { ...scope, deletedAt: null }, { orderBy: { key: 'ASC' }, limit: pageSize, offset: (page - 1) * pageSize }, scope)
 
   return NextResponse.json({
     items: items.map((block) => ({
@@ -86,46 +85,45 @@ export async function POST(req: Request) {
   }
 
   const container = await createRequestContainer()
-  const em = container.resolve<EntityManager>('em')
-  const scope = { tenantId: auth.tenantId, organizationId }
-
-  const block = em.create(MarketingContentBlock, {
-    tenantId: scope.tenantId,
-    organizationId: scope.organizationId,
-    key: parsed.data.key,
-    name: parsed.data.name,
-    html: parsed.data.html,
-    deletedAt: null,
+  const executed = await executeMarketingCommand<{ id: string; updatedAt: string }>({
+    req,
+    container,
+    auth,
+    commandId: 'marketing_automation.content_blocks.create',
+    input: parsed.data,
+    resourceKind: 'marketing_automation.content_block',
+    operation: 'create',
   })
-
-  try {
-    em.persist(block)
-    await em.flush()
-  } catch (error) {
-    // The key is what authors type in a message, so a duplicate is a conflict worth naming rather than a 500.
-    if (error instanceof UniqueConstraintViolationException) {
-      return NextResponse.json(
-        { error: `A block with the key "${parsed.data.key}" already exists`, code: 'marketing_automation.errors.blockKeyTaken' },
-        { status: 409 },
-      )
-    }
-    throw error
-  }
-
-  return NextResponse.json({ id: block.id, updatedAt: block.updatedAt.toISOString() })
+  if ('response' in executed) return executed.response
+  return commandJsonResponse(executed.result, 200, executed.logEntry)
 }
 
-export const openApi = {
-  GET: {
-    summary: 'List reusable content blocks',
-    description: 'Named HTML fragments an author can reference from a message as `{{block:key}}`. Each row carries its version for an edit.',
-    tags: ['Marketing Automation'],
-    responses: { 200: { description: 'A page of blocks' } },
-  },
-  POST: {
-    summary: 'Create a content block',
-    description: 'The key is slug-shaped so it cannot smuggle syntax into the reference it appears in. A duplicate key answers 409.',
-    tags: ['Marketing Automation'],
-    responses: { 200: { description: 'Created' }, 400: { description: 'Invalid payload' }, 409: { description: 'That key is taken' } },
+export const openApi: OpenApiRouteDoc = {
+  tag: 'Marketing Automation',
+  summary: "Read content-blocks",
+  methods: {
+    GET: {
+      summary: "List reusable content blocks",
+      tags: ['Marketing Automation'],
+      query: marketingPageQuerySchema,
+      responses: [{ status: 200, description: 'Success', schema: marketingJsonResponseSchema }],
+      errors: [
+        { status: 400, description: 'Error', schema: marketingErrorSchema },
+        { status: 401, description: 'Error', schema: marketingErrorSchema },
+        { status: 403, description: 'Error', schema: marketingErrorSchema },
+      ],
+    },
+    POST: {
+      summary: "Create a content block",
+      tags: ['Marketing Automation'],
+      requestBody: { contentType: 'application/json', schema: contentBlockCreateSchema },
+      responses: [{ status: 200, description: 'Success', schema: marketingJsonResponseSchema }],
+      errors: [
+        { status: 400, description: 'Error', schema: marketingErrorSchema },
+        { status: 401, description: 'Error', schema: marketingErrorSchema },
+        { status: 403, description: 'Error', schema: marketingErrorSchema },
+      ],
+    },
   },
 }
+

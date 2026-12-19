@@ -1,3 +1,4 @@
+import { marketingErrorSchema, marketingJsonResponseSchema } from "../openapi.js";
 import { NextResponse } from "next/server";
 import { organizationScopeRequiredResponse, resolveActiveOrganizationId } from "@open-mercato/shared/lib/auth/organizationScope";
 import { getAuthFromRequest } from "@open-mercato/shared/lib/auth/server";
@@ -150,10 +151,17 @@ export async function GET(req) {
     });
 }
 export const openApi = {
-    GET: {
-        summary: 'List available campaign triggers, sweep sources and step types',
-        description: 'Drives the canvas palette and inspector. Derived from the live registries, so a third-party step type or sweep source appears automatically.',
-        tags: ['Marketing Automation'],
-        responses: { 200: { description: 'Triggers and step types with their UI metadata' } },
+    tag: 'Marketing Automation',
+    summary: "Read palette",
+    methods: {
+        GET: {
+            summary: "List available campaign triggers, sweep sources and step types",
+            tags: ['Marketing Automation'],
+            responses: [{ status: 200, description: 'Success', schema: marketingJsonResponseSchema }],
+            errors: [
+                { status: 401, description: 'Error', schema: marketingErrorSchema },
+                { status: 403, description: 'Error', schema: marketingErrorSchema },
+            ],
+        },
     },
 };

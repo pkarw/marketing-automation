@@ -1,3 +1,4 @@
+import { marketingErrorSchema, marketingJsonResponseSchema } from "../openapi.js";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getAuthFromRequest } from "@open-mercato/shared/lib/auth/server";
@@ -5,6 +6,7 @@ import { organizationScopeRequiredResponse, resolveActiveOrganizationId } from "
 import { createRequestContainer } from "@open-mercato/shared/lib/di/container";
 import { analyzeSms } from "../../lib/engine/sms-segments.js";
 import { substitutePreviewSamples } from "../../lib/email/preview-samples.js";
+import { commandJsonResponse, executeMarketingCommand } from "../command-route.js";
 export const metadata = {
     GET: { requireAuth: true, requireFeatures: ['marketing_automation.campaigns.view'] },
     PUT: { requireAuth: true, requireFeatures: ['marketing_automation.campaigns.manage'] },
@@ -48,11 +50,16 @@ export async function PUT(req) {
     if (!parsed.success)
         return NextResponse.json({ error: 'Invalid request body' }, { status: 400 });
     const container = await createRequestContainer();
-    const service = container.resolve('moduleConfigService');
-    if (service.setValue) {
-        await service.setValue('marketing_automation', CONFIG, parsed.data, { tenantId: ctx.auth.tenantId, organizationId: ctx.organizationId });
-    }
-    return NextResponse.json({ ok: true });
+    const executed = await executeMarketingCommand({
+        req, container, auth: ctx.auth,
+        commandId: 'marketing_automation.channels.update',
+        input: parsed.data,
+        resourceKind: 'marketing_automation.sms_channel',
+        operation: 'update',
+    });
+    if ('response' in executed)
+        return executed.response;
+    return commandJsonResponse(executed.result, 200, executed.logEntry);
 }
 export async function POST(req) {
     const ctx = await scopeOf(req);
@@ -63,3 +70,41 @@ export async function POST(req) {
     const stats = analyzeSms(message);
     return NextResponse.json({ ok: true, dryRun: !process.env.OM_MARKETING_SMS_ACCOUNT_SID, preview: message, stats });
 }
+export const openApi = {
+    tag: 'Marketing Automation',
+    summary: "Read channels",
+    methods: {
+        GET: {
+            summary: "Read channels",
+            tags: ['Marketing Automation'],
+            responses: [{ status: 200, description: 'Success', schema: marketingJsonResponseSchema }],
+            errors: [
+                { status: 400, description: 'Error', schema: marketingErrorSchema },
+                { status: 401, description: 'Error', schema: marketingErrorSchema },
+                { status: 403, description: 'Error', schema: marketingErrorSchema },
+            ],
+        },
+        PUT: {
+            summary: "Replace channels",
+            tags: ['Marketing Automation'],
+            requestBody: { contentType: 'application/json', schema: schema },
+            responses: [{ status: 200, description: 'Success', schema: marketingJsonResponseSchema }],
+            errors: [
+                { status: 400, description: 'Error', schema: marketingErrorSchema },
+                { status: 401, description: 'Error', schema: marketingErrorSchema },
+                { status: 403, description: 'Error', schema: marketingErrorSchema },
+            ],
+        },
+        POST: {
+            summary: "Create or run channels",
+            tags: ['Marketing Automation'],
+            requestBody: { contentType: 'application/json', schema: schema },
+            responses: [{ status: 200, description: 'Success', schema: marketingJsonResponseSchema }],
+            errors: [
+                { status: 400, description: 'Error', schema: marketingErrorSchema },
+                { status: 401, description: 'Error', schema: marketingErrorSchema },
+                { status: 403, description: 'Error', schema: marketingErrorSchema },
+            ],
+        },
+    },
+};

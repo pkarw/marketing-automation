@@ -1,3 +1,5 @@
+import type { OpenApiRouteDoc } from "@open-mercato/shared/lib/openapi/types";
+import { marketingErrorSchema, marketingJsonResponseSchema } from "../../../openapi.js";
 import { NextResponse } from "next/server";
 import { organizationScopeRequiredResponse, resolveActiveOrganizationId } from "@open-mercato/shared/lib/auth/organizationScope";
 import { z } from "zod";
@@ -69,10 +71,10 @@ export async function POST(req: Request) {
     const em = container.resolve<EntityManager>('em');
     const scope = { tenantId: auth.tenantId, organizationId };
     const now = new Date();
-    const campaign = await em.findOne(MarketingCampaign, { id: campaignId, ...scope, deletedAt: null });
+    const campaign = await findOneWithDecryption(em, MarketingCampaign, { id: campaignId, ...scope, deletedAt: null }, undefined, scope);
     if (!campaign)
         return NextResponse.json({ error: 'Not found' }, { status: 404 });
-    const customer = await em.findOne(CustomerEntity, { id: parsed.data.subjectEntityId, ...scope, deletedAt: null });
+    const customer = await findOneWithDecryption(em, CustomerEntity, { id: parsed.data.subjectEntityId, ...scope, deletedAt: null }, undefined, scope);
     if (!customer)
         return NextResponse.json({ error: 'No such customer' }, { status: 404 });
     const definition = readDefinition(campaign);
@@ -210,14 +212,22 @@ export async function POST(req: Request) {
             : null,
     });
 }
-export const openApi = {
-    POST: {
-        summary: 'Explain whether a named customer would receive this campaign now',
-        description: 'Asks every send gate the same question the engine asks — audience, consent, the customer\'s pause and their own frequency limit, quiet hours, the campaign cap — in the order the engine applies them, and names the one that decided. Reads the same facts the dispatcher reads and calls the same pure functions, so the answer cannot drift from what a send would do. A disabled campaign is reported as the decisive reason, because it is the commonest one. Requires `runs.view`.',
-        tags: ['Marketing Automation'],
-        responses: {
-            200: { description: 'The verdict, and every gate with its detail' },
-            404: { description: 'No such campaign, or no such customer in this organization' },
+export const openApi: OpenApiRouteDoc = {
+    tag: 'Marketing Automation',
+    summary: "Create or run campaigns/id/explain",
+    pathParams: z.object({ "id": z.string().min(1) }),
+    methods: {
+        POST: {
+            summary: "Explain whether a named customer would receive this campaign now",
+            tags: ['Marketing Automation'],
+            requestBody: { contentType: 'application/json', schema: bodySchema },
+            responses: [{ status: 200, description: 'Success', schema: marketingJsonResponseSchema }],
+            errors: [
+                { status: 400, description: 'Error', schema: marketingErrorSchema },
+                { status: 401, description: 'Error', schema: marketingErrorSchema },
+                { status: 403, description: 'Error', schema: marketingErrorSchema },
+                { status: 404, description: 'Error', schema: marketingErrorSchema },
+            ],
         },
     },
 };

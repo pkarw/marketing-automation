@@ -1,3 +1,6 @@
+import type { OpenApiRouteDoc } from '@open-mercato/shared/lib/openapi/types'
+import { marketingErrorSchema, marketingJsonResponseSchema } from '../../../openapi.js'
+import { z } from 'zod'
 import { NextResponse } from 'next/server'
 import type { EntityManager } from '@mikro-orm/postgresql'
 import { createRequestContainer } from '@open-mercato/shared/lib/di/container'
@@ -27,4 +30,21 @@ export async function GET(req: Request) {
   const loaded = await loadPublicQuiz(em, readSlug(req), orgSlug)
   if (!loaded) return NextResponse.json({ error: 'Not found' }, { status: 404 })
   return NextResponse.json(serializePublicQuiz(loaded.quiz, loaded.orgSlug))
+}
+
+export const openApi: OpenApiRouteDoc = {
+  tag: 'Marketing Automation',
+  summary: "Read public/quizzes/slug",
+  pathParams: z.object({ "slug": z.string().min(1) }),
+  methods: {
+    GET: {
+      summary: "Read public/quizzes/slug",
+      tags: ['Marketing Automation'],
+      responses: [{ status: 200, description: 'Success', schema: marketingJsonResponseSchema }],
+      errors: [
+        { status: 404, description: 'Error', schema: marketingErrorSchema },
+        { status: 429, description: 'Error', schema: marketingErrorSchema },
+      ],
+    },
+  },
 }

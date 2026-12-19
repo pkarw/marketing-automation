@@ -5,6 +5,7 @@ import { matchesAudience } from './engine/audience.js'
 import { SEGMENTS_FIELD } from './engine/segment-expression.js'
 import type { SubjectDocument } from './engine/types.js'
 import type { EngineLogger } from './engine/types.js'
+import { findWithDecryption } from '@open-mercato/shared/lib/encryption/find'
 
 /**
  * Saved segments: loading their definitions and deciding who is in them.
@@ -36,11 +37,7 @@ export async function loadSegmentDefinitions(
   em: EntityManager,
   scope: SegmentScope,
 ): Promise<SegmentDefinition[]> {
-  const rows = await em.find(
-    MarketingSegment,
-    { ...scope, deletedAt: null },
-    { orderBy: { slug: 'ASC' }, limit: MAX_EVALUATED_SEGMENTS },
-  )
+  const rows = await findWithDecryption(em, MarketingSegment, { ...scope, deletedAt: null }, { orderBy: { slug: 'ASC' }, limit: MAX_EVALUATED_SEGMENTS }, scope)
   return rows.map((row) => ({
     id: row.id,
     slug: row.slug,

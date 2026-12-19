@@ -6,6 +6,7 @@ import { requireToolScope } from './types.js'
 import type { MarketingAiToolDefinition } from './types.js'
 import { MarketingRfmSnapshot } from '../data/entities.js'
 import { RFM_GROUPS } from '../lib/engine/rfm-groups.js'
+import { findWithDecryption } from '@open-mercato/shared/lib/encryption/find'
 
 export const marketingAnalyticsAiTools: MarketingAiToolDefinition[] = [
   {
@@ -68,7 +69,7 @@ export const marketingAnalyticsAiTools: MarketingAiToolDefinition[] = [
     async handler(_input, context) {
       const scope = requireToolScope(context)
       const em = context.container.resolve<EntityManager>('em')
-      const rows = await em.find(MarketingRfmSnapshot, scope)
+      const rows = await findWithDecryption(em, MarketingRfmSnapshot, scope, undefined, scope)
       const counts: Record<string, number> = Object.fromEntries(RFM_GROUPS.map((group) => [group, 0]))
       let transitions = 0
       const since = Date.now() - 30 * 86_400_000

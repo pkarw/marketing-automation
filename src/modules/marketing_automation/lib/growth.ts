@@ -14,14 +14,15 @@ import {
 } from './engine/growth'
 import { readCapabilities } from './capabilities'
 import { SALES_ORDERS, USERS, WMS_INVENTORY_BALANCES } from './external/tables'
+import { findOneWithDecryption, findWithDecryption } from '@open-mercato/shared/lib/encryption/find'
 
 export type GrowthScope = { tenantId: string; organizationId: string }
 
 export async function listGrowthSignals(em: EntityManager, scope: GrowthScope, status?: string) {
   const where: Record<string, unknown> = { ...scope }
   if (status) where.status = status
-  const rows = await em.find(MarketingGrowthRecommendation, where, { orderBy: { detectedAt: 'DESC' }, limit: 50 })
-  const oldest = await em.find(MarketingPredictiveDailySnapshot, scope, { orderBy: { day: 'ASC' }, limit: 1 })
+  const rows = await findWithDecryption(em, MarketingGrowthRecommendation, where, { orderBy: { detectedAt: 'DESC' }, limit: 50 }, scope)
+  const oldest = await findWithDecryption(em, MarketingPredictiveDailySnapshot, scope, { orderBy: { day: 'ASC' }, limit: 1 }, scope)
   const days = oldest[0] ? Math.max(1, Math.round((Date.now() - new Date(oldest[0].day).getTime()) / 86_400_000)) : 0
   return {
     collecting: days < MIN_BASELINE_DAYS,
@@ -124,11 +125,11 @@ async function upsertSignal(
     now: Date
   },
 ) {
-  const existing = await em.findOne(MarketingGrowthRecommendation, {
+  const existing = await findOneWithDecryption(em, MarketingGrowthRecommendation, {
     ...scope,
     kind: input.kind,
     status: { $in: ['open', 'snoozed'] },
-  })
+  }, undefined, scope)
   if (existing) {
     if (existing.status === 'snoozed' && existing.snoozedUntil && existing.snoozedUntil.getTime() > input.now.getTime()) {
       return existing
@@ -246,7 +247,7 @@ export async function actOnSignal(
   action: 'snooze' | 'dismiss' | 'create_drafts',
   now: Date,
 ) {
-  const row = await em.findOne(MarketingGrowthRecommendation, { id, ...scope })
+  const row = await findOneWithDecryption(em, MarketingGrowthRecommendation, { id, ...scope }, undefined, scope)
   if (!row) return null
   if (action === 'snooze') {
     row.status = 'snoozed'

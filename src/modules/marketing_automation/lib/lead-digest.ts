@@ -3,6 +3,7 @@ import type { EntityManager } from '@mikro-orm/postgresql'
 import { MarketingJobRun } from '../data/entities.js'
 import { buildRepDigests, loadRoutingPool } from './lead-routing.js'
 import { digestIsWorthSending } from './engine/lead-routing.js'
+import { findWithDecryption } from '@open-mercato/shared/lib/encryption/find'
 
 /**
  * The weekly lead digest, delivered as an IN-APP notification.
@@ -55,11 +56,7 @@ export async function leadDigestIsDue(
   now: Date,
 ): Promise<boolean> {
   const since = new Date(now.getTime() - DIGEST_INTERVAL_DAYS * 86_400_000)
-  const recent = await em.find(
-    MarketingJobRun,
-    { ...scope, kind: DIGEST_JOB_KIND, startedAt: { $gte: since } },
-    { limit: 1 },
-  )
+  const recent = await findWithDecryption(em, MarketingJobRun, { ...scope, kind: DIGEST_JOB_KIND, startedAt: { $gte: since } }, { limit: 1 }, scope)
   return recent.length === 0
 }
 

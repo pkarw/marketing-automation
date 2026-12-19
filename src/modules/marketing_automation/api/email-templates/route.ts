@@ -1,3 +1,5 @@
+import type { OpenApiRouteDoc } from '@open-mercato/shared/lib/openapi/types'
+import { marketingErrorSchema, marketingJsonBodySchema, marketingJsonResponseSchema } from '../openapi.js'
 import { NextResponse } from 'next/server'
 import type { EntityManager } from '@mikro-orm/postgresql'
 import type { CommandBus } from '@open-mercato/shared/lib/commands/command-bus'
@@ -8,6 +10,8 @@ import { CrudHttpError } from '@open-mercato/shared/lib/crud/errors'
 import { MarketingEmailTemplate } from '../../data/entities.js'
 import { listStarterTemplates } from '../../lib/email/starter-templates.js'
 import { buildRequestCommandContext } from '../shared.js'
+import { commandJsonResponse } from '../command-route.js'
+import { findWithDecryption } from '@open-mercato/shared/lib/encryption/find'
 
 const routeMetadata = {
   GET: { requireAuth: true, requireFeatures: ['marketing_automation.campaigns.view'] },
@@ -23,11 +27,11 @@ export async function GET(req: Request) {
   if (!organizationId) return organizationScopeRequiredResponse()
   const container = await createRequestContainer()
   const em = container.resolve<EntityManager>('em')
-  const rows = await em.find(MarketingEmailTemplate, {
+  const rows = await findWithDecryption(em, MarketingEmailTemplate, {
     tenantId: auth.tenantId,
     organizationId,
     deletedAt: null,
-  }, { orderBy: { updatedAt: 'DESC' }, limit: 100 })
+  }, { orderBy: { updatedAt: 'DESC' }, limit: 100 }, { tenantId: auth.tenantId, organizationId: organizationId })
   return NextResponse.json({
     starters: listStarterTemplates().map((entry) => ({ key: entry.key, document: entry.document })),
     items: rows.map((row) => ({
@@ -51,18 +55,41 @@ export async function POST(req: Request) {
   const container = await createRequestContainer()
   const commandBus = container.resolve<CommandBus>('commandBus')
   try {
-    const { result } = await commandBus.execute('marketing_automation.email_templates.create', {
+    const { result, logEntry } = await commandBus.execute('marketing_automation.email_templates.create', {
       input: body ?? {},
       ctx: buildRequestCommandContext(container, auth, req),
     })
-    return NextResponse.json(result)
+    return commandJsonResponse(result, 200, logEntry)
   } catch (error) {
     if (error instanceof CrudHttpError) return NextResponse.json(error.body, { status: error.status })
     throw error
   }
 }
 
-export const openApi = {
-  GET: { summary: 'List starter and saved email templates', tags: ['Marketing Automation'], responses: { 200: { description: 'Starters plus saved templates' } } },
-  POST: { summary: 'Save an email template', tags: ['Marketing Automation'], responses: { 200: { description: 'Created' } } },
+export const openApi: OpenApiRouteDoc = {
+  tag: 'Marketing Automation',
+  summary: "Read email-templates",
+  methods: {
+    GET: {
+      summary: "Read email-templates",
+      tags: ['Marketing Automation'],
+      responses: [{ status: 200, description: 'Success', schema: marketingJsonResponseSchema }],
+      errors: [
+        { status: 401, description: 'Error', schema: marketingErrorSchema },
+        { status: 403, description: 'Error', schema: marketingErrorSchema },
+      ],
+    },
+    POST: {
+      summary: "Create or run email-templates",
+      tags: ['Marketing Automation'],
+      requestBody: { contentType: 'application/json', schema: marketingJsonBodySchema },
+      responses: [{ status: 200, description: 'Success', schema: marketingJsonResponseSchema }],
+      errors: [
+        { status: 400, description: 'Error', schema: marketingErrorSchema },
+        { status: 401, description: 'Error', schema: marketingErrorSchema },
+        { status: 403, description: 'Error', schema: marketingErrorSchema },
+      ],
+    },
+  },
 }
+

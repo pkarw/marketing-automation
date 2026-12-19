@@ -11,6 +11,7 @@ import { createRequestContainer } from "@open-mercato/shared/lib/di/container";
 import type { ConditionExpression } from "@open-mercato/core/modules/business_rules/lib/expression-evaluator";
 import { assertPublicHttpUrl, SsrfError } from "./ssrf-guard.js";
 import { fetchPublicHttp } from "./safe-fetch.js";
+import { markPrimarySticky, withMarketingXactLock } from "./concurrency.js";
 type Scope = {
     tenantId: string;
     organizationId: string;
@@ -67,10 +68,10 @@ export async function upsertAdSyncConnection(em: EntityManager, scope: Scope, in
     return row;
 }
 export async function listAdSyncRules(em: EntityManager, scope: Scope) {
-    return em.find(MarketingAdSyncRule, scope, { orderBy: { createdAt: 'DESC' } });
+    return findWithDecryption(em, MarketingAdSyncRule, scope, { orderBy: { createdAt: 'DESC' } }, scope);
 }
 export async function listAdSyncRuns(em: EntityManager, scope: Scope) {
-    return em.find(MarketingAdSyncRun, scope, { orderBy: { createdAt: 'DESC' }, limit: 50 });
+    return findWithDecryption(em, MarketingAdSyncRun, scope, { orderBy: { createdAt: 'DESC' }, limit: 50 }, scope);
 }
 export async function saveAdSyncRuleDraft(em: EntityManager, scope: Scope, input: Partial<MarketingAdSyncRule> & {
     platform: MarketingAdSyncRule['platform'];
@@ -98,12 +99,15 @@ export async function saveAdSyncRuleDraft(em: EntityManager, scope: Scope, input
     return rule;
 }
 export async function activateAdSyncRule(em: EntityManager, scope: Scope, ruleId: string) {
-    const rule = await em.findOne(MarketingAdSyncRule, { ...scope, id: ruleId });
-    if (!rule)
-        return null;
-    rule.status = 'active';
-    await em.flush();
-    return rule;
+    return withMarketingXactLock(em, `ad_sync:${ruleId}`, async (tx) => {
+        const rule = await findOneWithDecryption(tx, MarketingAdSyncRule, { ...scope, id: ruleId }, undefined, scope);
+        if (!rule)
+            return null;
+        rule.status = 'active';
+        await tx.flush();
+        markPrimarySticky();
+        return rule;
+    });
 }
 async function eligibleHashes(em: EntityManager, scope: Scope, rule: MarketingAdSyncRule): Promise<{
     hashes: string[];
@@ -117,7 +121,7 @@ async function eligibleHashes(em: EntityManager, scope: Scope, rule: MarketingAd
 }> {
     let memberIds: string[] = [];
     if (rule.segmentId) {
-        const segment = await em.findOne(MarketingSegment, { ...scope, id: rule.segmentId, deletedAt: null });
+        const segment = await findOneWithDecryption(em, MarketingSegment, { ...scope, id: rule.segmentId, deletedAt: null }, undefined, scope);
         if (segment) {
             const container = await createRequestContainer();
             const resolved = await resolveSegmentMembers(em, container, scope, (segment.expression ?? null) as ConditionExpression | null, { maxChecked: 5000, maxMatches: 5000 });
@@ -128,17 +132,17 @@ async function eligibleHashes(em: EntityManager, scope: Scope, rule: MarketingAd
     const hashes: string[] = [];
     const hashSubjects = new Map<string, string>();
     for (const subjectEntityId of memberIds) {
-        const consent = await em.findOne(MarketingConsent, { ...scope, subjectEntityId, channel: 'ads' });
+        const consent = await findOneWithDecryption(em, MarketingConsent, { ...scope, subjectEntityId, channel: 'ads' }, undefined, scope);
         if (consent?.state !== 'subscribed')
             continue;
         funnel.withAdsConsent += 1;
         if (rule.excludeHoldout) {
-            const held = await em.findOne(MarketingHoldoutAssignment, { ...scope, subjectId: subjectEntityId, bucket: 'holdout' });
+            const held = await findOneWithDecryption(em, MarketingHoldoutAssignment, { ...scope, subjectId: subjectEntityId, bucket: 'holdout' }, undefined, scope);
             if (held)
                 continue;
         }
         if (rule.excludeDebtors) {
-            const debt = await em.findOne(MarketingInvoiceGuardState, { ...scope, subjectEntityId, active: true });
+            const debt = await findOneWithDecryption(em, MarketingInvoiceGuardState, { ...scope, subjectEntityId, active: true }, undefined, scope);
             if (debt)
                 continue;
         }
@@ -157,7 +161,7 @@ async function eligibleHashes(em: EntityManager, scope: Scope, rule: MarketingAd
     return { hashes, funnel, hashSubjects };
 }
 export async function previewAdSyncFunnel(em: EntityManager, scope: Scope, ruleId: string) {
-    const rule = await em.findOne(MarketingAdSyncRule, { ...scope, id: ruleId });
+    const rule = await findOneWithDecryption(em, MarketingAdSyncRule, { ...scope, id: ruleId }, undefined, scope);
     if (!rule)
         return null;
     return eligibleHashes(em, scope, rule);
@@ -198,12 +202,15 @@ async function deliverDelta(connection: MarketingAdSyncConnection | null, payloa
     return { ok: true, matchRate: 0.7 };
 }
 export async function runAdSyncDelta(em: EntityManager, scope: Scope, ruleId: string, now: Date) {
-    const rule = await em.findOne(MarketingAdSyncRule, { ...scope, id: ruleId });
+    return withMarketingXactLock(em, `ad_sync:${ruleId}`, (tx) => runAdSyncDeltaLocked(tx, scope, ruleId, now));
+}
+async function runAdSyncDeltaLocked(em: EntityManager, scope: Scope, ruleId: string, now: Date) {
+    const rule = await findOneWithDecryption(em, MarketingAdSyncRule, { ...scope, id: ruleId }, undefined, scope);
     if (!rule)
         return null;
     const connection = await findOneWithDecryption(em, MarketingAdSyncConnection, { ...scope, platform: rule.platform }, undefined, scope);
     const { hashes, funnel, hashSubjects } = await eligibleHashes(em, scope, rule);
-    const previous = await em.find(MarketingAdSyncMembership, { ...scope, ruleId });
+    const previous = await findWithDecryption(em, MarketingAdSyncMembership, { ...scope, ruleId }, undefined, scope);
     const delta = diffMembership(previous.map((row) => row.identifierHash), hashes);
     const delivery = await deliverDelta(connection, {
         platform: rule.platform,
@@ -224,6 +231,7 @@ export async function runAdSyncDelta(em: EntityManager, scope: Scope, ruleId: st
     em.persist(run);
     if (delivery.ok) {
         for (const hash of delta.removed) {
+            // om-decryption-exempt: non-PII atomic write on a non-encrypted table
             await em.nativeDelete(MarketingAdSyncMembership, { ...scope, ruleId, identifierHash: hash });
         }
         for (const hash of delta.added) {
@@ -241,7 +249,7 @@ export async function runAdSyncDelta(em: EntityManager, scope: Scope, ruleId: st
     return { run, funnel, delta };
 }
 export async function runDueAdSync(em: EntityManager, scope: Scope, now: Date) {
-    const rules = await em.find(MarketingAdSyncRule, { ...scope, status: 'active' });
+    const rules = await findWithDecryption(em, MarketingAdSyncRule, { ...scope, status: 'active' }, undefined, scope);
     let ran = 0;
     for (const rule of rules) {
         if (rule.frequency === 'manual')
@@ -255,9 +263,10 @@ export async function runDueAdSync(em: EntityManager, scope: Scope, now: Date) {
     return ran;
 }
 export async function removeAdMembershipsForSubject(em: EntityManager, scope: Scope, subjectEntityId: string) {
-    const rows = await em.find(MarketingAdSyncMembership, { ...scope, subjectEntityId });
+    const rows = await findWithDecryption(em, MarketingAdSyncMembership, { ...scope, subjectEntityId }, undefined, scope);
     if (rows.length === 0)
         return 0;
+    // om-decryption-exempt: non-PII atomic write on a non-encrypted table
     await em.nativeDelete(MarketingAdSyncMembership, { id: { $in: rows.map((row) => row.id) } });
     return rows.length;
 }

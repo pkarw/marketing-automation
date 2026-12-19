@@ -1,3 +1,5 @@
+import { marketingErrorSchema, marketingJsonResponseSchema } from "../../../openapi.js";
+import { z } from "zod";
 import { NextResponse } from "next/server";
 import { campaignGraphSaveSchema } from "../../../../data/validators.js";
 import { organizationScopeRequiredResponse, resolveActiveOrganizationId } from "@open-mercato/shared/lib/auth/organizationScope";
@@ -5,6 +7,7 @@ import { getAuthFromRequest } from "@open-mercato/shared/lib/auth/server";
 import { createRequestContainer } from "@open-mercato/shared/lib/di/container";
 import { CrudHttpError } from "@open-mercato/shared/lib/crud/errors";
 import { buildRequestCommandContext, readPathUuid } from "../../../shared.js";
+import { commandJsonResponse } from "../../../command-route.js";
 const routeMetadata = {
     PUT: { requireAuth: true, requireFeatures: ['marketing_automation.campaigns.manage'] },
 };
@@ -52,7 +55,7 @@ export async function PUT(req) {
     const container = await createRequestContainer();
     const commandBus = container.resolve('commandBus');
     try {
-        const { result } = await commandBus.execute('marketing_automation.campaigns.save_graph', {
+        const { result, logEntry } = await commandBus.execute('marketing_automation.campaigns.save_graph', {
             /**
              * The fields the schema defines, named — never the body spread.
              *
@@ -74,7 +77,7 @@ export async function PUT(req) {
             },
             ctx: buildRequestCommandContext(container, auth, req),
         });
-        return NextResponse.json(result);
+        return commandJsonResponse(result, 200, logEntry);
     }
     catch (error) {
         // The 409 carries the current version so the client can show a conflict bar rather than a
@@ -86,14 +89,21 @@ export async function PUT(req) {
     }
 }
 export const openApi = {
-    PUT: {
-        summary: 'Save a campaign graph',
-        description: 'Replaces the campaign name, enabled flag, triggers and authored definition in one write. Requires the updatedAt the client last read; a mismatch answers 409 with the current value.',
-        tags: ['Marketing Automation'],
-        responses: {
-            200: { description: 'Saved, with the new updatedAt and the number of customers waiting mid-journey' },
-            400: { description: 'The graph is not runnable in this installation' },
-            409: { description: 'Somebody else saved the campaign first' },
+    tag: 'Marketing Automation',
+    summary: "Replace campaigns/id/save-graph",
+    pathParams: z.object({ "id": z.string().min(1) }),
+    methods: {
+        PUT: {
+            summary: "Save a campaign graph",
+            tags: ['Marketing Automation'],
+            requestBody: { contentType: 'application/json', schema: campaignGraphSaveSchema },
+            responses: [{ status: 200, description: 'Success', schema: marketingJsonResponseSchema }],
+            errors: [
+                { status: 400, description: 'Error', schema: marketingErrorSchema },
+                { status: 401, description: 'Error', schema: marketingErrorSchema },
+                { status: 403, description: 'Error', schema: marketingErrorSchema },
+                { status: 404, description: 'Error', schema: marketingErrorSchema },
+            ],
         },
     },
 };

@@ -1,3 +1,5 @@
+import type { OpenApiRouteDoc } from "@open-mercato/shared/lib/openapi/types";
+import { marketingErrorSchema, marketingJsonResponseSchema } from "../../../openapi.js";
 import { NextResponse } from "next/server";
 import { organizationScopeRequiredResponse, resolveActiveOrganizationId } from "@open-mercato/shared/lib/auth/organizationScope";
 import { z } from "zod";
@@ -13,6 +15,7 @@ import { getMarketingStep } from "../../../../lib/engine/registry.js";
 import { loadTierThresholds } from "../../../../lib/tiers.js";
 import { buildSubjectDocument } from "../../../../lib/subject-document.js";
 import { mayReadSubjectPii, readPathUuid } from "../../../shared.js";
+import { findOneWithDecryption } from "@open-mercato/shared/lib/encryption/find";
 const logger = createLogger('marketing_automation');
 /**
  * Dry run: answers "would this subject enter, and what would happen to them" without sending.
@@ -56,7 +59,7 @@ export async function POST(req: Request) {
     const container = await createRequestContainer();
     const em = container.resolve<EntityManager>('em');
     const scope = { tenantId: auth.tenantId, organizationId };
-    const campaign = await em.findOne(MarketingCampaign, { id, ...scope, deletedAt: null });
+    const campaign = await findOneWithDecryption(em, MarketingCampaign, { id, ...scope, deletedAt: null }, undefined, scope);
     if (!campaign)
         return NextResponse.json({ error: 'Not found' }, { status: 404 });
     const definition = campaignDefinitionSchema.parse(campaign.definition);
@@ -111,11 +114,22 @@ export async function POST(req: Request) {
         sent: false,
     });
 }
-export const openApi = {
-    POST: {
-        summary: 'Dry-run a campaign against one subject',
-        description: 'Reports whether the subject matches the audience and what the step plan would be, sending nothing. Uses the same evaluator and planner as the engine.',
-        tags: ['Marketing Automation'],
-        responses: { 200: { description: 'The dry-run report' }, 404: { description: 'Not found' } },
+export const openApi: OpenApiRouteDoc = {
+    tag: 'Marketing Automation',
+    summary: "Create or run campaigns/id/test-dispatch",
+    pathParams: z.object({ "id": z.string().min(1) }),
+    methods: {
+        POST: {
+            summary: "Dry-run a campaign against one subject",
+            tags: ['Marketing Automation'],
+            requestBody: { contentType: 'application/json', schema: bodySchema },
+            responses: [{ status: 200, description: 'Success', schema: marketingJsonResponseSchema }],
+            errors: [
+                { status: 400, description: 'Error', schema: marketingErrorSchema },
+                { status: 401, description: 'Error', schema: marketingErrorSchema },
+                { status: 403, description: 'Error', schema: marketingErrorSchema },
+                { status: 404, description: 'Error', schema: marketingErrorSchema },
+            ],
+        },
     },
 };

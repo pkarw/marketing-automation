@@ -1,3 +1,6 @@
+import type { OpenApiRouteDoc } from '@open-mercato/shared/lib/openapi/types'
+import { marketingErrorSchema, marketingJsonBodySchema, marketingJsonResponseSchema } from '../../openapi.js'
+import { z } from 'zod'
 import { NextResponse } from 'next/server'
 import type { CommandBus } from '@open-mercato/shared/lib/commands/command-bus'
 import { getAuthFromRequest } from '@open-mercato/shared/lib/auth/server'
@@ -5,6 +8,7 @@ import { organizationScopeRequiredResponse, resolveActiveOrganizationId } from '
 import { createRequestContainer } from '@open-mercato/shared/lib/di/container'
 import { CrudHttpError } from '@open-mercato/shared/lib/crud/errors'
 import { buildRequestCommandContext, readPathUuid } from '../../shared.js'
+import { commandJsonResponse } from '../../command-route.js'
 
 const routeMetadata = {
   PUT: { requireAuth: true, requireFeatures: ['marketing_automation.campaigns.manage'] },
@@ -23,17 +27,34 @@ export async function PUT(req: Request) {
   const container = await createRequestContainer()
   const commandBus = container.resolve<CommandBus>('commandBus')
   try {
-    const { result } = await commandBus.execute('marketing_automation.broadcasts.update', {
+    const { result, logEntry } = await commandBus.execute('marketing_automation.broadcasts.update', {
       input: { ...(body ?? {}), id },
       ctx: buildRequestCommandContext(container, auth, req),
     })
-    return NextResponse.json(result)
+    return commandJsonResponse(result, 200, logEntry)
   } catch (error) {
     if (error instanceof CrudHttpError) return NextResponse.json(error.body, { status: error.status })
     throw error
   }
 }
 
-export const openApi = {
-  PUT: { summary: 'Update a broadcast draft', tags: ['Marketing Automation'], responses: { 200: { description: 'Updated' }, 409: { description: 'The broadcast is already live' } } },
+export const openApi: OpenApiRouteDoc = {
+  tag: 'Marketing Automation',
+  summary: "Replace broadcasts/id",
+  pathParams: z.object({ "id": z.string().min(1) }),
+  methods: {
+    PUT: {
+      summary: "Replace broadcasts/id",
+      tags: ['Marketing Automation'],
+      requestBody: { contentType: 'application/json', schema: marketingJsonBodySchema },
+      responses: [{ status: 200, description: 'Success', schema: marketingJsonResponseSchema }],
+      errors: [
+        { status: 400, description: 'Error', schema: marketingErrorSchema },
+        { status: 401, description: 'Error', schema: marketingErrorSchema },
+        { status: 403, description: 'Error', schema: marketingErrorSchema },
+        { status: 404, description: 'Error', schema: marketingErrorSchema },
+      ],
+    },
+  },
 }
+

@@ -1,3 +1,5 @@
+import { marketingErrorSchema, marketingJsonBodySchema, marketingJsonResponseSchema } from "../../../../../openapi.js";
+import { z } from "zod";
 import { NextResponse } from "next/server";
 import { organizationScopeRequiredResponse, resolveActiveOrganizationId } from "@open-mercato/shared/lib/auth/organizationScope";
 import { getAuthFromRequest } from "@open-mercato/shared/lib/auth/server";
@@ -6,6 +8,8 @@ import { CrudHttpError, isCrudHttpError } from "@open-mercato/shared/lib/crud/er
 import { buildRequestCommandContext, readPathUuid } from "../../../../../shared.js";
 import { MarketingCampaign } from "../../../../../../data/entities.js";
 import { readRevision } from "../../../../../../lib/revisions.js";
+import { findOneWithDecryption } from "@open-mercato/shared/lib/encryption/find";
+import { commandJsonResponse } from "../../../../../command-route.js";
 /**
  * Puts an earlier version back.
  *
@@ -96,7 +100,7 @@ export async function POST(req) {
         }, { status: 400 });
     }
     const expectedUpdatedAt = typeof body?.updatedAt === 'string' ? body.updatedAt : undefined;
-    const campaign = await em.findOne(MarketingCampaign, { id: campaignId, ...scope, deletedAt: null });
+    const campaign = await findOneWithDecryption(em, MarketingCampaign, { id: campaignId, ...scope, deletedAt: null }, undefined, scope);
     if (!campaign)
         return NextResponse.json({ error: 'Not found' }, { status: 404 });
     const revision = await readRevision(em, scope, campaign.id, version);
@@ -104,7 +108,7 @@ export async function POST(req) {
         return NextResponse.json({ error: 'No such version' }, { status: 404 });
     const commandBus = container.resolve('commandBus');
     try {
-        const { result } = await commandBus.execute('marketing_automation.campaigns.save_graph', {
+        const { result, logEntry } = await commandBus.execute('marketing_automation.campaigns.save_graph', {
             input: {
                 id: campaign.id,
                 // The version the CLIENT last read — not the snapshot's, and not a fresh one. A restore is a write
@@ -117,7 +121,7 @@ export async function POST(req) {
             },
             ctx: buildRequestCommandContext(container, auth, req),
         });
-        return NextResponse.json(result);
+        return commandJsonResponse(result, 200, logEntry);
     }
     catch (error) {
         // The save's own errors are already the right ones — a 409 for a concurrent edit, a 400 with a
@@ -130,15 +134,21 @@ export async function POST(req) {
     }
 }
 export const openApi = {
-    POST: {
-        summary: 'Restore a saved version of a campaign',
-        description: 'Applies the snapshot through the ordinary save command, so it is validated and version-checked, and becomes a NEW version noted as a restore. Answers 409 if somebody edited the campaign since the caller read it, and 400 with a validation code if the snapshot no longer passes the current rules.',
-        tags: ['Marketing Automation'],
-        responses: {
-            200: { description: 'Restored' },
-            400: { description: 'The snapshot is no longer a valid campaign' },
-            404: { description: 'No such campaign or version' },
-            409: { description: 'Changed since it was read' },
+    tag: 'Marketing Automation',
+    summary: "Create or run campaigns/id/revisions/version/restore",
+    pathParams: z.object({ "id": z.string().min(1), "version": z.string().min(1) }),
+    methods: {
+        POST: {
+            summary: "Restore a saved version of a campaign",
+            tags: ['Marketing Automation'],
+            requestBody: { contentType: 'application/json', schema: marketingJsonBodySchema },
+            responses: [{ status: 200, description: 'Success', schema: marketingJsonResponseSchema }],
+            errors: [
+                { status: 400, description: 'Error', schema: marketingErrorSchema },
+                { status: 401, description: 'Error', schema: marketingErrorSchema },
+                { status: 403, description: 'Error', schema: marketingErrorSchema },
+                { status: 404, description: 'Error', schema: marketingErrorSchema },
+            ],
         },
     },
 };

@@ -1,3 +1,5 @@
+import type { OpenApiRouteDoc } from "@open-mercato/shared/lib/openapi/types";
+import { marketingErrorSchema, marketingJsonBodySchema, marketingJsonResponseSchema } from "../openapi.js";
 import { NextResponse } from "next/server";
 import type { EntityManager } from "@mikro-orm/postgresql";
 import { createRequestContainer } from "@open-mercato/shared/lib/di/container";
@@ -12,6 +14,7 @@ import { isErasedSubject } from "../../lib/gdpr.js";
 import { emitMarketingAutomationEvent } from "../../events.js";
 import { resolveTrackingSecret, resolveTrackingSecrets } from "../../lib/tracking/secret.js";
 import { INBOUND_TOKEN_PARAM, MAX_INBOUND_BODY_BYTES, readBoundedBody, readInboundPayload, verifyInboundTokenWithAny, } from "../../lib/inbound.js";
+import { findOneWithDecryption } from "@open-mercato/shared/lib/encryption/find";
 /**
  * The inbound hook receiver.
  *
@@ -91,7 +94,7 @@ export async function POST(req: Request) {
         const container = await createRequestContainer();
         const em = container.resolve<EntityManager>('em');
         const scope = { tenantId: claims.tenantId, organizationId: claims.organizationId };
-        const hook = await em.findOne(MarketingInboundHook, { id: claims.hookId, ...scope, deletedAt: null });
+        const hook = await findOneWithDecryption(em, MarketingInboundHook, { id: claims.hookId, ...scope, deletedAt: null }, undefined, scope);
         // A revoked hook answers exactly like an unknown one: a caller whose URL was withdrawn learns only
         // that it no longer works, which is all they are owed.
         if (!hook || hook.revokedAt)
@@ -206,7 +209,7 @@ async function resolveSubject(em: EntityManager, scope: {
          * recorded outcome say nobody matched.
          */
         if (UUID_PATTERN.test(customerId)) {
-            const found = await em.findOne(CustomerEntity, { id: customerId, ...scope, deletedAt: null });
+            const found = await findOneWithDecryption(em, CustomerEntity, { id: customerId, ...scope, deletedAt: null }, undefined, scope);
             if (found && !(await isErasedSubject(em, found.id, scope)))
                 return found.id;
         }
@@ -239,15 +242,20 @@ async function resolveSubject(em: EntityManager, scope: {
      */
     return null;
 }
-export const openApi = {
-    POST: {
-        summary: 'Start a campaign from outside the platform',
-        description: 'Public, authorised by the signed token in the `t` query parameter. Identify the customer with `customerId` or `email`; every other field is exposed to the campaign as `trigger.*`. Always answers 202 once the signature verifies, so the endpoint cannot be used to probe which addresses exist — what happened is shown on the hook in the admin UI.',
-        tags: ['Marketing Automation'],
-        responses: {
-            202: { description: 'Accepted' },
-            400: { description: 'Unusable token, revoked hook, or malformed body' },
-            413: { description: 'Body larger than the accepted limit' },
+export const openApi: OpenApiRouteDoc = {
+    tag: 'Marketing Automation',
+    summary: "Create or run inbound",
+    methods: {
+        POST: {
+            summary: "Start a campaign from outside the platform",
+            tags: ['Marketing Automation'],
+            requestBody: { contentType: 'application/json', schema: marketingJsonBodySchema },
+            responses: [{ status: 200, description: 'Success', schema: marketingJsonResponseSchema }],
+            errors: [
+                { status: 400, description: 'Error', schema: marketingErrorSchema },
+                { status: 409, description: 'Error', schema: marketingErrorSchema },
+                { status: 429, description: 'Error', schema: marketingErrorSchema },
+            ],
         },
     },
 };

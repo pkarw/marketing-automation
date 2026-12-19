@@ -1,10 +1,11 @@
+import type { OpenApiRouteDoc } from "@open-mercato/shared/lib/openapi/types";
+import { marketingErrorSchema, marketingJsonResponseSchema } from "../../openapi.js";
 import { NextResponse } from "next/server";
-import type { EntityManager } from "@mikro-orm/postgresql";
 import { z } from "zod";
 import { getAuthFromRequest } from "@open-mercato/shared/lib/auth/server";
 import { organizationScopeRequiredResponse, resolveActiveOrganizationId } from "@open-mercato/shared/lib/auth/organizationScope";
 import { createRequestContainer } from "@open-mercato/shared/lib/di/container";
-import { previewAdSyncFunnel, saveAdSyncRuleDraft } from "../../../lib/ad-sync.js";
+import { commandJsonResponse, executeMarketingCommand } from "../../command-route.js";
 export const metadata = {
     POST: { requireAuth: true, requireFeatures: ['marketing_automation.ads.manage'] },
 };
@@ -30,9 +31,36 @@ export async function POST(req: Request) {
     if (!parsed.success) {
         return NextResponse.json({ error: 'Invalid payload', code: 'marketing_automation.validation.invalidPayload' }, { status: 400 });
     }
-    const em = (await createRequestContainer()).resolve<EntityManager>('em');
-    const scope = { tenantId: auth.tenantId, organizationId };
-    const rule = await saveAdSyncRuleDraft(em, scope, parsed.data);
-    const preview = await previewAdSyncFunnel(em, scope, rule.id);
-    return NextResponse.json({ id: rule.id, status: rule.status, funnel: preview?.funnel ?? null });
+    const container = await createRequestContainer();
+    const executed = await executeMarketingCommand<{
+        id: string;
+        status: string;
+        funnel: unknown;
+    }>({
+        req, container, auth,
+        commandId: 'marketing_automation.ad_sync.create_rule',
+        input: parsed.data,
+        resourceKind: 'marketing_automation.ad_sync_rule',
+        operation: 'create',
+    });
+    if ('response' in executed)
+        return executed.response;
+    return commandJsonResponse(executed.result, 200, executed.logEntry);
 }
+export const openApi: OpenApiRouteDoc = {
+    tag: 'Marketing Automation',
+    summary: "Create or run ad-sync/rules",
+    methods: {
+        POST: {
+            summary: "Create or run ad-sync/rules",
+            tags: ['Marketing Automation'],
+            requestBody: { contentType: 'application/json', schema: bodySchema },
+            responses: [{ status: 200, description: 'Success', schema: marketingJsonResponseSchema }],
+            errors: [
+                { status: 400, description: 'Error', schema: marketingErrorSchema },
+                { status: 401, description: 'Error', schema: marketingErrorSchema },
+                { status: 403, description: 'Error', schema: marketingErrorSchema },
+            ],
+        },
+    },
+};

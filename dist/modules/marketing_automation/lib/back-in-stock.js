@@ -5,14 +5,15 @@ import { isRestocked, nextBatchSize } from "./engine/back-in-stock.js";
 import { emitMarketingAutomationEvent } from "../events.js";
 import { CATALOG_PRODUCT_VARIANTS } from "./external/tables.js";
 import { DEFAULT_BACK_IN_STOCK_CONFIG } from "./attribution-config.js";
+import { findOneWithDecryption, findWithDecryption } from "@open-mercato/shared/lib/encryption/find";
 export async function startBackInStockWatch(em, scope, input) {
-    const existing = await em.findOne(MarketingProductWatch, {
+    const existing = await findOneWithDecryption(em, MarketingProductWatch, {
         ...scope,
         subjectEntityId: input.subjectEntityId,
         sku: input.sku,
         watchKind: 'back_in_stock',
         deletedAt: null,
-    });
+    }, undefined, scope);
     if (existing)
         return { watch: existing, created: false };
     const watch = em.create(MarketingProductWatch, {
@@ -50,7 +51,7 @@ export async function processBackInStockWatches(em, scope, now, options) {
     };
     if (options?.catalogVariantId)
         where.catalogVariantId = options.catalogVariantId;
-    const watches = await em.find(MarketingProductWatch, where, { orderBy: { createdAt: 'ASC' }, limit: 500 });
+    const watches = await findWithDecryption(em, MarketingProductWatch, where, { orderBy: { createdAt: 'ASC' }, limit: 500 }, scope);
     if (watches.length === 0)
         return { notified: 0, halted: 0 };
     const items = [];

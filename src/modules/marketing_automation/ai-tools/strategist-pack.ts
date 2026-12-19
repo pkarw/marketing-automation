@@ -1,12 +1,14 @@
 import { z } from 'zod'
 import type { EntityManager } from '@mikro-orm/postgresql'
 import { MarketingGrowthRecommendation } from '../data/entities.js'
-import { listQuizzes, upsertQuizDraft } from '../lib/quizzes.js'
+import { listQuizzes } from '../lib/quizzes.js'
 import { loadLoyaltyBundle, customerLoyaltySummary } from '../lib/loyalty.js'
-import { listGrowthSignals, runGrowthScan, actOnSignal, planForSignal } from '../lib/growth.js'
+import { listGrowthSignals, planForSignal } from '../lib/growth.js'
 import { loadFatiguePolicy, toEnginePolicy, fatigueReport } from '../lib/fatigue.js'
 import { requireToolScope } from './types.js'
+import { executeAiToolCommand } from './command.js'
 import type { MarketingAiToolDefinition } from './types.js'
+import { findOneWithDecryption } from '@open-mercato/shared/lib/encryption/find'
 
 export const marketingStrategistAiTools: MarketingAiToolDefinition[] = [
   {
@@ -29,12 +31,10 @@ export const marketingStrategistAiTools: MarketingAiToolDefinition[] = [
     isMutation: true,
     async loadBeforeRecord() { return null },
     async handler(input, context) {
-      const scope = requireToolScope(context)
-      const em = context.container.resolve<EntityManager>('em')
       const typed = input as { title: string; slug: string; presentation?: 'inline' | 'lp' | 'popup' | 'slide_in' }
-      const row = await upsertQuizDraft(em, scope, { ...typed, status: 'draft' })
+      const row = await executeAiToolCommand<{ id: string; status: string }>(context, 'marketing_automation.quizzes.create', { ...typed, status: 'draft' })
       const reviewUrl = `/backend/marketing/quizzes/${row.id}`
-      context.uiParts?.enqueue({ componentId: 'marketing_automation:form-preview-card', payload: { name: row.title, reviewUrl, doubleOptIn: true } })
+      context.uiParts?.enqueue({ componentId: 'marketing_automation:form-preview-card', payload: { name: typed.title, reviewUrl, doubleOptIn: true } })
       return { id: row.id, status: row.status, reviewUrl }
     },
   },
@@ -75,14 +75,9 @@ export const marketingStrategistAiTools: MarketingAiToolDefinition[] = [
     isMutation: true,
     async loadBeforeRecord() { return null },
     async handler(input, context) {
-      const scope = requireToolScope(context)
-      const em = context.container.resolve<EntityManager>('em')
-      const bundle = await loadLoyaltyBundle(em, scope)
       const typed = input as { status?: 'draft' | 'paused'; gracePeriodDays?: number }
-      if (typed.status) bundle.config.status = typed.status
-      if (typed.gracePeriodDays != null) bundle.config.gracePeriodDays = typed.gracePeriodDays
-      await em.flush()
-      return { id: bundle.config.id, status: bundle.config.status, reviewUrl: '/backend/marketing/loyalty' }
+      const updated = await executeAiToolCommand<{ id: string; status: string }>(context, 'marketing_automation.loyalty.update_config', typed)
+      return { id: updated.id, status: updated.status, reviewUrl: '/backend/marketing/loyalty' }
     },
   },
   {
@@ -127,9 +122,7 @@ export const marketingStrategistAiTools: MarketingAiToolDefinition[] = [
     inputSchema: z.object({}),
     requiredFeatures: ['marketing_automation.growth.manage'],
     async handler(_input, context) {
-      const scope = requireToolScope(context)
-      const em = context.container.resolve<EntityManager>('em')
-      return runGrowthScan(em, scope, new Date(), context.container)
+      return executeAiToolCommand(context, 'marketing_automation.growth.scan', {})
     },
   },
   {
@@ -140,7 +133,7 @@ export const marketingStrategistAiTools: MarketingAiToolDefinition[] = [
     async handler(input, context) {
       const scope = requireToolScope(context)
       const em = context.container.resolve<EntityManager>('em')
-      const row = await em.findOne(MarketingGrowthRecommendation, { id: (input as { signalId: string }).signalId, ...scope })
+      const row = await findOneWithDecryption(em, MarketingGrowthRecommendation, { id: (input as { signalId: string }).signalId, ...scope }, undefined, scope)
       if (!row) return { error: 'not_found' }
       const plan = planForSignal(row)
       context.uiParts?.enqueue({ componentId: 'marketing_automation:growth_plan', payload: plan })
@@ -155,9 +148,10 @@ export const marketingStrategistAiTools: MarketingAiToolDefinition[] = [
     isMutation: true,
     async loadBeforeRecord() { return null },
     async handler(input, context) {
-      const scope = requireToolScope(context)
-      const em = context.container.resolve<EntityManager>('em')
-      return actOnSignal(em, scope, (input as { signalId: string }).signalId, 'create_drafts', new Date())
+      return executeAiToolCommand(context, 'marketing_automation.growth.apply_signal_action', {
+        id: (input as { signalId: string }).signalId,
+        action: 'create_drafts',
+      })
     },
   },
   {

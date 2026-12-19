@@ -112,7 +112,7 @@ export async function pauseRunsForInboundReply(em: EntityManager, container: {
     let paused = 0;
     const now = new Date();
     for (const run of runs) {
-        const campaign = await em.findOne(MarketingCampaign, { id: run.campaignId, ...scope, deletedAt: null });
+        const campaign = await findOneWithDecryption(em, MarketingCampaign, { id: run.campaignId, ...scope, deletedAt: null }, undefined, scope);
         const definition = (campaign?.definition ?? {}) as {
             exitCriteria?: {
                 salesReplyAutoPause?: {

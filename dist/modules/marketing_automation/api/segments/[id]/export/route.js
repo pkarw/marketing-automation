@@ -1,8 +1,10 @@
+import { marketingErrorSchema, marketingJsonResponseSchema } from "../../../openapi.js";
+import { z } from "zod";
 import { NextResponse } from "next/server";
 import { organizationScopeRequiredResponse, resolveActiveOrganizationId } from "@open-mercato/shared/lib/auth/organizationScope";
 import { getAuthFromRequest } from "@open-mercato/shared/lib/auth/server";
 import { createRequestContainer } from "@open-mercato/shared/lib/di/container";
-import { findWithDecryption } from "@open-mercato/shared/lib/encryption/find";
+import { findOneWithDecryption, findWithDecryption } from "@open-mercato/shared/lib/encryption/find";
 import { CustomerEntity } from "@open-mercato/core/modules/customers/data/entities";
 import { MarketingSegment } from "../../../../data/entities.js";
 import { REQUEST_MAX_CHECKED, resolveSegmentMembers } from "../../../../lib/segment-members.js";
@@ -63,7 +65,7 @@ export async function GET(req) {
     const container = await createRequestContainer();
     const em = container.resolve('em');
     const scope = { tenantId: auth.tenantId, organizationId };
-    const segment = await em.findOne(MarketingSegment, { id: segmentId, ...scope, deletedAt: null });
+    const segment = await findOneWithDecryption(em, MarketingSegment, { id: segmentId, ...scope, deletedAt: null }, undefined, scope);
     if (!segment)
         return NextResponse.json({ error: 'Not found' }, { status: 404 });
     const resolution = await resolveSegmentMembers(em, container, scope, (segment.expression ?? null), { maxChecked: REQUEST_MAX_CHECKED, maxMatches: MAX_ROWS });
@@ -91,10 +93,20 @@ export async function GET(req) {
     });
 }
 export const openApi = {
-    GET: {
-        summary: 'Export a segment as CSV',
-        description: 'Customer id, display name and email for the segment members, capped. The `x-om-segment-export-complete` header says whether the file is the whole segment. Requires `customers.people.view`, because it is a file of personal data.',
-        tags: ['Marketing Automation'],
-        responses: { 200: { description: 'text/csv' }, 404: { description: 'No such segment' } },
+    tag: 'Marketing Automation',
+    summary: "Read segments/id/export",
+    pathParams: z.object({ "id": z.string().min(1) }),
+    methods: {
+        GET: {
+            summary: "Export a segment as CSV",
+            tags: ['Marketing Automation'],
+            responses: [{ status: 200, description: 'Success', schema: marketingJsonResponseSchema }],
+            errors: [
+                { status: 400, description: 'Error', schema: marketingErrorSchema },
+                { status: 401, description: 'Error', schema: marketingErrorSchema },
+                { status: 403, description: 'Error', schema: marketingErrorSchema },
+                { status: 404, description: 'Error', schema: marketingErrorSchema },
+            ],
+        },
     },
 };

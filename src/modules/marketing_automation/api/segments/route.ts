@@ -1,12 +1,14 @@
+import type { OpenApiRouteDoc } from '@open-mercato/shared/lib/openapi/types'
+import { marketingErrorSchema, marketingJsonResponseSchema, marketingPageQuerySchema } from '../openapi.js'
 import { NextResponse } from 'next/server'
-import { UniqueConstraintViolationException } from '@mikro-orm/core'
 import { organizationScopeRequiredResponse, resolveActiveOrganizationId } from '@open-mercato/shared/lib/auth/organizationScope'
 import type { EntityManager } from '@mikro-orm/postgresql'
 import { getAuthFromRequest } from '@open-mercato/shared/lib/auth/server'
 import { createRequestContainer } from '@open-mercato/shared/lib/di/container'
 import { MarketingSegment } from '../../data/entities.js'
 import { segmentCreateSchema } from '../../data/validators.js'
-import { isSelfReferentialSegment, isValidSegmentSlug, slugifySegmentName } from '../../lib/engine/segment-expression.js'
+import { findAndCountWithDecryption } from '@open-mercato/shared/lib/encryption/find'
+import { commandJsonResponse, executeMarketingCommand } from '../command-route.js'
 
 /**
  * Saved segments: list and create.
@@ -29,8 +31,6 @@ const routeMetadata = {
  * Small on purpose: this only runs when two writes collide on the same name at the same instant,
  * and a name that collides five times in a row is a naming problem rather than a race.
  */
-const SLUG_INSERT_ATTEMPTS = 5
-
 export const metadata = routeMetadata
 
 const MAX_PAGE_SIZE = 100
@@ -77,12 +77,7 @@ export async function GET(req: Request) {
   const em = container.resolve<EntityManager>('em')
   const scope = { tenantId: auth.tenantId, organizationId }
 
-  const [items, total] = await em.findAndCount(
-    MarketingSegment,
-    { ...scope, deletedAt: null },
-    // Ordered by name and totally, so offset paging cannot show a row twice or skip one between requests.
-    { orderBy: { name: 'ASC', id: 'ASC' }, limit: pageSize, offset: (page - 1) * pageSize },
-  )
+  const [items, total] = await findAndCountWithDecryption(em, MarketingSegment, { ...scope, deletedAt: null }, { orderBy: { name: 'ASC', id: 'ASC' }, limit: pageSize, offset: (page - 1) * pageSize }, scope)
   return NextResponse.json({ items: items.map(present), total, page, pageSize })
 }
 
@@ -106,115 +101,46 @@ export async function POST(req: Request) {
     )
   }
 
-  // A segment defined in terms of segments would evaluate against a key that is still being computed, so it
-  // is refused at the writer rather than guarded at every reader.
-  if (isSelfReferentialSegment(parsed.data.expression)) {
-    return NextResponse.json(
-      { error: 'A segment cannot be defined in terms of segments', code: 'marketing_automation.errors.segmentSelfReference' },
-      { status: 400 },
-    )
-  }
-
   const container = await createRequestContainer()
-  const em = container.resolve<EntityManager>('em')
-  const scope = { tenantId: auth.tenantId, organizationId }
+  const executed = await executeMarketingCommand<Record<string, unknown>>({
+    req,
+    container,
+    auth,
+    commandId: 'marketing_automation.segments.create',
+    input: parsed.data,
+    resourceKind: 'marketing_automation.segment',
+    operation: 'create',
+  })
+  if ('response' in executed) return executed.response
+  return commandJsonResponse(executed.result, 200, executed.logEntry)
+}
 
-  /**
-   * The slug is derived once, here, and never changes again.
-   *
-   * Saved audiences reference it, so renaming it would silently empty every campaign that targeted the
-   * segment — the same reasoning as a content block's key. A collision gets a numeric suffix rather than an
-   * error, because two segments called "VIP" is a naming problem, not a failure.
-   */
-  const base = slugifySegmentName(parsed.data.name)
-  let slug = base
-  let stillTaken = false
-  for (let attempt = 2; attempt <= 50; attempt += 1) {
-    const taken = await em.findOne(MarketingSegment, { ...scope, slug, deletedAt: null })
-    if (!taken) {
-      stillTaken = false
-      break
-    }
-    stillTaken = true
-    /**
-     * Room for the suffix is made by trimming the BASE, not by trimming the result.
-     *
-     * `\`${base}-${attempt}\`.slice(0, 64)` returns the base unchanged once the base is already 64 characters,
-     * so a second segment whose name shares a 64-character prefix ran fifty pointless lookups and then inserted
-     * the slug that was taken — a 500 from the unique index, also reachable by double-clicking submit.
-     */
-    const suffix = `-${attempt}`
-    slug = `${base.slice(0, 64 - suffix.length)}${suffix}`
-  }
-  if (stillTaken) {
-    // Fifty variations of one name is a naming problem the author has to resolve, and saying so beats a 500.
-    return NextResponse.json(
-      {
-        error: 'Too many segments share this name — please give it a more distinct one',
-        code: 'marketing_automation.errors.segmentSlug',
-      },
-      { status: 400 },
-    )
-  }
-  if (!isValidSegmentSlug(slug)) {
-    return NextResponse.json(
-      { error: 'The name does not produce a usable reference', code: 'marketing_automation.errors.segmentSlug' },
-      { status: 400 },
-    )
-  }
-
-  /**
-   * The insert retries, because the lookup above cannot win a race it does not take part in.
-   *
-   * Deriving the slug was lookup-then-insert: two people creating "VIP" at the same moment both found the slug
-   * free and both inserted, and the unique index answered 500 to whichever lost — reachable by double-clicking
-   * submit. Losing that race is not a failure, it is the index doing its job, so the loser takes the next
-   * suffix and tries again. Same shape as `lib/preferences.ts`, which treats its own unique violation as the
-   * other write having already stored what this one meant to.
-   */
-  let candidate = slug
-  for (let attempt = 0; attempt < SLUG_INSERT_ATTEMPTS; attempt += 1) {
-    const segment = em.create(MarketingSegment, {
-      ...scope,
-      slug: candidate,
-      name: parsed.data.name,
-      description: parsed.data.description ?? null,
-      expression: (parsed.data.expression ?? null) as Record<string, unknown> | null,
-    })
-    try {
-      em.persist(segment)
-      await em.flush()
-      return NextResponse.json(present(segment))
-    } catch (error) {
-      // Only a slug collision is retried. Everything else is a real failure and must not be swallowed into
-      // "please give it a more distinct name".
-      if (!(error instanceof UniqueConstraintViolationException)) throw error
-      em.clear()
-      const suffix = `-${attempt + 2}`
-      candidate = `${base.slice(0, 64 - suffix.length)}${suffix}`
-    }
-  }
-
-  return NextResponse.json(
-    {
-      error: 'Too many segments share this name — please give it a more distinct one',
-      code: 'marketing_automation.errors.segmentSlug',
+export const openApi: OpenApiRouteDoc = {
+  tag: 'Marketing Automation',
+  summary: "Read segments",
+  methods: {
+    GET: {
+      summary: "List saved segments",
+      tags: ['Marketing Automation'],
+      query: marketingPageQuerySchema,
+      responses: [{ status: 200, description: 'Success', schema: marketingJsonResponseSchema }],
+      errors: [
+        { status: 400, description: 'Error', schema: marketingErrorSchema },
+        { status: 401, description: 'Error', schema: marketingErrorSchema },
+        { status: 403, description: 'Error', schema: marketingErrorSchema },
+      ],
     },
-    { status: 400 },
-  )
+    POST: {
+      summary: "Create a segment",
+      tags: ['Marketing Automation'],
+      requestBody: { contentType: 'application/json', schema: segmentCreateSchema },
+      responses: [{ status: 200, description: 'Success', schema: marketingJsonResponseSchema }],
+      errors: [
+        { status: 400, description: 'Error', schema: marketingErrorSchema },
+        { status: 401, description: 'Error', schema: marketingErrorSchema },
+        { status: 403, description: 'Error', schema: marketingErrorSchema },
+      ],
+    },
+  },
 }
 
-export const openApi = {
-  GET: {
-    summary: 'List saved segments',
-    description: 'Definitions only. Sizes are asked for one segment at a time, because counting a segment the database cannot narrow is a scan.',
-    tags: ['Marketing Automation'],
-    responses: { 200: { description: 'Segments' } },
-  },
-  POST: {
-    summary: 'Create a segment',
-    description: 'The slug is derived from the name and immutable afterwards, because saved audiences reference it. A segment may not be defined in terms of segments.',
-    tags: ['Marketing Automation'],
-    responses: { 200: { description: 'The segment' }, 400: { description: 'Invalid, or self-referential' } },
-  },
-}

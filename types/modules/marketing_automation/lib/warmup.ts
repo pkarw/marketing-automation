@@ -1,6 +1,9 @@
 import type { EntityManager } from "@mikro-orm/postgresql";
 import { MarketingDomainWarmupDailyLog, MarketingDomainWarmupPlan } from "../data/entities.js";
 import { DEFAULT_WARMUP, remainingWarmupCapacity, warmupBrakeTripped, warmupLimitForDay, warmupPlanDays, } from "./engine/warmup.js";
+import { findOneWithDecryption, findWithDecryption } from "@open-mercato/shared/lib/encryption/find";
+import { isUniqueViolation } from "@open-mercato/shared/lib/db/pg-errors";
+import { markPrimarySticky, withMarketingXactLock } from "./concurrency.js";
 type Scope = {
     tenantId: string;
     organizationId: string;
@@ -9,7 +12,7 @@ function dayKey(now: Date): string {
     return now.toISOString().slice(0, 10);
 }
 export async function listWarmupPlans(em: EntityManager, scope: Scope) {
-    return em.find(MarketingDomainWarmupPlan, scope, { orderBy: { createdAt: 'DESC' } });
+    return findWithDecryption(em, MarketingDomainWarmupPlan, scope, { orderBy: { createdAt: 'DESC' } }, scope);
 }
 export async function createWarmupDraft(em: EntityManager, scope: Scope, input: {
     communicationChannelId: string;
@@ -42,7 +45,7 @@ export async function createWarmupDraft(em: EntityManager, scope: Scope, input: 
     return plan;
 }
 export async function activateWarmupPlan(em: EntityManager, scope: Scope, planId: string) {
-    const plan = await em.findOne(MarketingDomainWarmupPlan, { ...scope, id: planId });
+    const plan = await findOneWithDecryption(em, MarketingDomainWarmupPlan, { ...scope, id: planId }, undefined, scope);
     if (!plan)
         return null;
     plan.status = 'active';
@@ -52,7 +55,7 @@ export async function activateWarmupPlan(em: EntityManager, scope: Scope, planId
     return plan;
 }
 export async function pauseWarmupPlan(em: EntityManager, scope: Scope, planId: string) {
-    const plan = await em.findOne(MarketingDomainWarmupPlan, { ...scope, id: planId });
+    const plan = await findOneWithDecryption(em, MarketingDomainWarmupPlan, { ...scope, id: planId }, undefined, scope);
     if (!plan)
         return null;
     plan.status = 'paused';
@@ -62,7 +65,7 @@ export async function pauseWarmupPlan(em: EntityManager, scope: Scope, planId: s
     return plan;
 }
 export async function resumeWarmupPlan(em: EntityManager, scope: Scope, planId: string, mode: 'same' | 'step_down') {
-    const plan = await em.findOne(MarketingDomainWarmupPlan, { ...scope, id: planId });
+    const plan = await findOneWithDecryption(em, MarketingDomainWarmupPlan, { ...scope, id: planId }, undefined, scope);
     if (!plan)
         return null;
     if (mode === 'step_down')
@@ -77,7 +80,7 @@ export async function warmupDashboard(em: EntityManager, scope: Scope, now: Date
     const plans = await listWarmupPlans(em, scope);
     const active = plans.find((plan) => plan.status === 'active' || plan.status === 'paused') ?? plans[0] ?? null;
     const logs = active
-        ? await em.find(MarketingDomainWarmupDailyLog, { ...scope, planId: active.id }, { orderBy: { day: 'ASC' } })
+        ? await findWithDecryption(em, MarketingDomainWarmupDailyLog, { ...scope, planId: active.id }, { orderBy: { day: 'ASC' } }, scope)
         : [];
     const today = active
         ? logs.find((log) => log.day === dayKey(now)) ?? null
@@ -133,8 +136,18 @@ export async function warmupDashboard(em: EntityManager, scope: Scope, now: Date
     };
 }
 export async function rollupWarmupDay(em: EntityManager, scope: Scope, now: Date): Promise<void> {
-    const plans = await em.find(MarketingDomainWarmupPlan, { ...scope, status: 'active' });
+    const plans = await findWithDecryption(em, MarketingDomainWarmupPlan, { ...scope, status: 'active' }, undefined, scope);
     for (const plan of plans) {
+        await withMarketingXactLock(em, `warmup:${plan.id}:${dayKey(now)}`, async (tx) => {
+            const locked = await findOneWithDecryption(tx, MarketingDomainWarmupPlan, { ...scope, id: plan.id }, undefined, scope);
+            if (!locked || locked.status !== 'active')
+                return;
+            await rollupOneWarmupPlan(tx, scope, locked, now);
+        });
+    }
+}
+async function rollupOneWarmupPlan(em: EntityManager, scope: Scope, plan: MarketingDomainWarmupPlan, now: Date): Promise<void> {
+    {
         const day = dayKey(now);
         const limit = warmupLimitForDay({
             dayIndex: plan.dayIndex,
@@ -143,7 +156,7 @@ export async function rollupWarmupDay(em: EntityManager, scope: Scope, now: Date
             profile: plan.profile,
             customRate: plan.customRate ? Number(plan.customRate) : undefined,
         });
-        let log = await em.findOne(MarketingDomainWarmupDailyLog, { planId: plan.id, day });
+        let log = await findOneWithDecryption(em, MarketingDomainWarmupDailyLog, { planId: plan.id, day }, undefined, scope);
         if (!log) {
             log = em.create(MarketingDomainWarmupDailyLog, { ...scope, planId: plan.id, day, dailyLimit: limit });
             em.persist(log);
@@ -175,28 +188,45 @@ export async function consumeWarmupSlot(em: EntityManager, scope: Scope, communi
 }> {
     if (!communicationChannelId)
         return { allowed: true, queued: false };
-    const plan = await em.findOne(MarketingDomainWarmupPlan, { ...scope, communicationChannelId, status: 'active' });
+    const plan = await findOneWithDecryption(em, MarketingDomainWarmupPlan, { ...scope, communicationChannelId, status: 'active' }, undefined, scope);
     if (!plan)
         return { allowed: true, queued: false };
     const day = dayKey(now);
-    const limit = warmupLimitForDay({
-        dayIndex: plan.dayIndex,
-        startPerDay: plan.startPerDay,
-        targetPerDay: plan.targetPerDay,
-        profile: plan.profile,
-        customRate: plan.customRate ? Number(plan.customRate) : undefined,
+    return withMarketingXactLock(em, `warmup:${plan.id}:${day}`, async (tx) => {
+        const locked = await findOneWithDecryption(tx, MarketingDomainWarmupPlan, { ...scope, id: plan.id, status: 'active' }, undefined, scope);
+        if (!locked)
+            return { allowed: true, queued: false };
+        const limit = warmupLimitForDay({
+            dayIndex: locked.dayIndex,
+            startPerDay: locked.startPerDay,
+            targetPerDay: locked.targetPerDay,
+            profile: locked.profile,
+            customRate: locked.customRate ? Number(locked.customRate) : undefined,
+        });
+        let log = await findOneWithDecryption(tx, MarketingDomainWarmupDailyLog, { planId: locked.id, day }, undefined, scope);
+        if (!log) {
+            log = tx.create(MarketingDomainWarmupDailyLog, { ...scope, planId: locked.id, day, dailyLimit: limit });
+            tx.persist(log);
+            try {
+                await tx.flush();
+            }
+            catch (error) {
+                if (!isUniqueViolation(error))
+                    throw error;
+                log = await findOneWithDecryption(tx, MarketingDomainWarmupDailyLog, { planId: locked.id, day }, undefined, scope);
+                if (!log)
+                    throw error;
+            }
+        }
+        if (log.sent >= limit) {
+            log.queued += 1;
+            await tx.flush();
+            markPrimarySticky();
+            return { allowed: false, queued: true };
+        }
+        log.sent += 1;
+        await tx.flush();
+        markPrimarySticky();
+        return { allowed: true, queued: false };
     });
-    let log = await em.findOne(MarketingDomainWarmupDailyLog, { planId: plan.id, day });
-    if (!log) {
-        log = em.create(MarketingDomainWarmupDailyLog, { ...scope, planId: plan.id, day, dailyLimit: limit });
-        em.persist(log);
-    }
-    if (log.sent >= limit) {
-        log.queued += 1;
-        await em.flush();
-        return { allowed: false, queued: true };
-    }
-    log.sent += 1;
-    await em.flush();
-    return { allowed: true, queued: false };
 }

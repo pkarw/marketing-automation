@@ -1,3 +1,5 @@
+import { marketingErrorSchema, marketingJsonResponseSchema } from "../../../openapi.js";
+import { z } from "zod";
 import { NextResponse } from "next/server";
 import { organizationScopeRequiredResponse, resolveActiveOrganizationId } from "@open-mercato/shared/lib/auth/organizationScope";
 import { getAuthFromRequest } from "@open-mercato/shared/lib/auth/server";
@@ -15,6 +17,7 @@ import { loadWinnerMetric } from "../../../../lib/winner-metric.js";
 import { hasSales } from "../../../../lib/capabilities.js";
 import { loadBroadcastVariantStats } from "../../../../lib/analytics/broadcast-variants.js";
 import { readPathUuid } from "../../../shared.js";
+import { findOneWithDecryption } from "@open-mercato/shared/lib/encryption/find";
 /**
  * What happened to this campaign's messages: how many were sent, and how many were opened, clicked,
  * delivered or bounced.
@@ -69,7 +72,7 @@ export async function GET(req) {
     const scope = { tenantId: auth.tenantId, organizationId };
     // Scoped through the campaign, so a campaign id from another organization answers 404 rather than
     // zeroes that look like a campaign nobody engaged with.
-    const campaign = await em.findOne(MarketingCampaign, { id: campaignId, ...scope, deletedAt: null });
+    const campaign = await findOneWithDecryption(em, MarketingCampaign, { id: campaignId, ...scope, deletedAt: null }, undefined, scope);
     if (!campaign)
         return NextResponse.json({ error: 'Not found' }, { status: 404 });
     const [sent, suppressed] = await Promise.all([
@@ -234,10 +237,20 @@ function variantLabel(steps, stepId, key, depth = 0) {
     return undefined;
 }
 export const openApi = {
-    GET: {
-        summary: 'Results for a campaign: delivery, engagement, A/B and attributed revenue',
-        description: 'Sends and suppressions; the funnel from entered to converted counted in PEOPLE with the drop-off between stages; delivery events by type with unique-recipient counts alongside raw totals; per-variant A/B results read from the lane recorded on each run, each carrying what that lane earned and in which currency; any variant that has earned the right to be called a winner, judged on the clicks or the revenue the tenant chose; linearly attributed revenue per currency; a ranking of which links were clicked, counted in people with the raw clicks beside them; and the journey step by step in authored order, where each step is measured against its own predecessor and a split lane against the split rather than against the trunk. The funnel, the lane revenue and the attribution share one conversion window, so the three can be reconciled. Gated by `marketing_automation.runs.view`. Counts only — never which customer did what.',
-        tags: ['Marketing Automation'],
-        responses: { 200: { description: 'The counts' }, 404: { description: 'Not found' } },
+    tag: 'Marketing Automation',
+    summary: "Read campaigns/id/tracking",
+    pathParams: z.object({ "id": z.string().min(1) }),
+    methods: {
+        GET: {
+            summary: "Results for a campaign: delivery, engagement, A/B and attributed revenue",
+            tags: ['Marketing Automation'],
+            responses: [{ status: 200, description: 'Success', schema: marketingJsonResponseSchema }],
+            errors: [
+                { status: 400, description: 'Error', schema: marketingErrorSchema },
+                { status: 401, description: 'Error', schema: marketingErrorSchema },
+                { status: 403, description: 'Error', schema: marketingErrorSchema },
+                { status: 404, description: 'Error', schema: marketingErrorSchema },
+            ],
+        },
     },
 };

@@ -1,3 +1,5 @@
+import type { OpenApiRouteDoc } from '@open-mercato/shared/lib/openapi/types'
+import { marketingErrorSchema, marketingJsonResponseSchema } from '../../../openapi.js'
 import { NextResponse } from 'next/server'
 import { organizationScopeRequiredResponse, resolveActiveOrganizationId } from '@open-mercato/shared/lib/auth/organizationScope'
 import { z } from 'zod'
@@ -16,6 +18,7 @@ import {
 } from '../../../../lib/ai-copy.js'
 import { COPY_PLACEHOLDERS } from '../../../../lib/interpolate.js'
 import { readPathUuid } from '../../../shared.js'
+import { findOneWithDecryption, findWithDecryption } from '@open-mercato/shared/lib/encryption/find'
 
 /**
  * Drafts a subject and body for one message in this campaign.
@@ -83,11 +86,11 @@ export async function POST(req: Request) {
   const em = container.resolve<EntityManager>('em')
   const scope = { tenantId: auth.tenantId, organizationId }
 
-  const campaign = await em.findOne(MarketingCampaign, { id: campaignId, ...scope, deletedAt: null })
+  const campaign = await findOneWithDecryption(em, MarketingCampaign, { id: campaignId, ...scope, deletedAt: null }, undefined, scope)
   if (!campaign) return NextResponse.json({ error: 'Not found' }, { status: 404 })
 
   const [triggers, blocks, brandVoice] = await Promise.all([
-    em.find(MarketingCampaignTrigger, { campaignId: campaign.id, ...scope }),
+    findWithDecryption(em, MarketingCampaignTrigger, { campaignId: campaign.id, ...scope }, undefined, scope),
     listContentBlockKeys(em, scope),
     loadBrandVoice(container, scope),
   ])
@@ -131,17 +134,23 @@ export async function POST(req: Request) {
   }
 }
 
-export const openApi = {
-  POST: {
-    summary: 'Draft a subject and body for a message in this campaign',
-    description:
-      'Returns a draft for the author to edit; saves nothing. Grounded in the campaign name, its triggers, the tenant brand voice and the placeholders and content blocks that actually exist. 503 when no model is configured, which includes an installation without the AI package.',
-    tags: ['Marketing Automation'],
-    responses: {
-      200: { description: 'The drafted subject, HTML body and plain-text body' },
-      404: { description: 'No such campaign in this tenant' },
-      502: { description: 'The model failed or returned nothing usable' },
-      503: { description: 'No model configured' },
+export const openApi: OpenApiRouteDoc = {
+  tag: 'Marketing Automation',
+  summary: "Create or run campaigns/id/draft-copy",
+  pathParams: z.object({ "id": z.string().min(1) }),
+  methods: {
+    POST: {
+      summary: "Draft a subject and body for a message in this campaign",
+      tags: ['Marketing Automation'],
+      requestBody: { contentType: 'application/json', schema: bodySchema },
+      responses: [{ status: 200, description: 'Success', schema: marketingJsonResponseSchema }],
+      errors: [
+        { status: 400, description: 'Error', schema: marketingErrorSchema },
+        { status: 401, description: 'Error', schema: marketingErrorSchema },
+        { status: 403, description: 'Error', schema: marketingErrorSchema },
+        { status: 404, description: 'Error', schema: marketingErrorSchema },
+      ],
     },
   },
 }
+

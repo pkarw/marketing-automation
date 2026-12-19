@@ -7,6 +7,7 @@ import { buildCampaignCommandContext } from "../lib/command-context.js";
 import { isErasedSubject } from "../lib/gdpr.js";
 import { recordJobRun } from "../lib/job-runs.js";
 import { logger, readScope } from "./shared.js";
+import { findOneWithDecryption } from "@open-mercato/shared/lib/encryption/find";
 // See the note in dispatch.ts: this string must stay a literal.
 export const metadata = {
     queue: 'marketing-automation-segment-action',
@@ -30,7 +31,8 @@ export default async function handle(job, ctx) {
     const scope = readScope(job.payload);
     if (!scope)
         return;
-    const em = ctx.resolve('em');
+    const rootEm = ctx.resolve('em');
+    const em = typeof rootEm.fork === 'function' ? rootEm.fork() : rootEm;
     const container = (ctx.container ?? { resolve: ctx.resolve });
     const progressContext = { tenantId: scope.tenantId, organizationId: scope.organizationId, userId: job.payload.actorId ?? null };
     let progress = null;
@@ -44,7 +46,7 @@ export default async function handle(job, ctx) {
     }
     try {
         await recordJobRun(em, scope, { kind: 'dispatch' }, async () => {
-            const segment = await em.findOne(MarketingSegment, { id: job.payload.segmentId, ...scope, deletedAt: null });
+            const segment = await findOneWithDecryption(em, MarketingSegment, { id: job.payload.segmentId, ...scope, deletedAt: null }, undefined, scope);
             if (!segment) {
                 await progress?.failJob(job.payload.progressJobId, { errorMessage: 'The segment no longer exists' }, progressContext);
                 return { counters: { applied: 0, skipped: 0, checked: 0 } };

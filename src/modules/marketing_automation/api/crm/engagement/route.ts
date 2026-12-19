@@ -1,3 +1,5 @@
+import type { OpenApiRouteDoc } from '@open-mercato/shared/lib/openapi/types'
+import { marketingErrorSchema, marketingJsonResponseSchema } from '../../openapi.js'
 import { NextResponse } from 'next/server'
 import type { EntityManager } from '@mikro-orm/postgresql'
 import { getAuthFromRequest } from '@open-mercato/shared/lib/auth/server'
@@ -93,16 +95,16 @@ export async function GET(req: Request) {
 
   const [runs, sends, consents, deals, openDeal, scores] = await Promise.all([
     findWithDecryption(em, MarketingCampaignRun, { ...scope, subjectEntityId: { $in: people } }, { orderBy: { startedAt: 'DESC' }, limit: 20 }, scope),
-    em.find(MarketingMessageSend, { ...scope, subjectEntityId: { $in: people } }, { orderBy: { sentAt: 'DESC' }, limit: 20 }),
-    em.find(MarketingConsent, { ...scope, subjectEntityId: { $in: people } }),
+    findWithDecryption(em, MarketingMessageSend, { ...scope, subjectEntityId: { $in: people } }, { orderBy: { sentAt: 'DESC' }, limit: 20 }, scope),
+    findWithDecryption(em, MarketingConsent, { ...scope, subjectEntityId: { $in: people } }, undefined, scope),
     loadSubjectDealFacts(em, people[0], scope, new Date()),
     subjectHasOpenDeal(em, people[0], scope),
-    em.find(MarketingCustomerScoreEntry, { ...scope, subjectEntityId: { $in: people } }),
+    findWithDecryption(em, MarketingCustomerScoreEntry, { ...scope, subjectEntityId: { $in: people } }, undefined, scope),
   ])
   const score = Math.max(0, Math.min(100, scores.reduce((sum, row) => sum + row.points, 0)))
   const campaignIds = [...new Set(runs.map((run) => run.campaignId))]
   const campaigns = campaignIds.length
-    ? await em.find(MarketingCampaign, { ...scope, id: { $in: campaignIds } })
+    ? await findWithDecryption(em, MarketingCampaign, { ...scope, id: { $in: campaignIds } }, undefined, scope)
     : []
   const names = new Map(campaigns.map((campaign) => [campaign.id, campaign.name]))
   const buyingGroup = normalized === 'company' ? await loadBuyingGroup(em, scope, entityId) : undefined
@@ -126,7 +128,7 @@ export async function GET(req: Request) {
   const pauses = await findWithDecryption(em, MarketingSalesReplyPause, { ...scope, subjectEntityId: { $in: people } }, { orderBy: { pausedAt: 'DESC' }, limit: 20 }, scope)
   const pauseCampaignIds = [...new Set(pauses.map((row) => row.campaignId))]
   const pauseCampaigns = pauseCampaignIds.length
-    ? await em.find(MarketingCampaign, { ...scope, id: { $in: pauseCampaignIds } })
+    ? await findWithDecryption(em, MarketingCampaign, { ...scope, id: { $in: pauseCampaignIds } }, undefined, scope)
     : []
   const pauseNames = new Map(pauseCampaigns.map((campaign) => [campaign.id, campaign.name]))
 
@@ -199,4 +201,21 @@ export async function GET(req: Request) {
       reaction: row.reaction,
     })),
   })
+}
+
+export const openApi: OpenApiRouteDoc = {
+  tag: 'Marketing Automation',
+  summary: "Read crm/engagement",
+  methods: {
+    GET: {
+      summary: "Read crm/engagement",
+      tags: ['Marketing Automation'],
+      responses: [{ status: 200, description: 'Success', schema: marketingJsonResponseSchema }],
+      errors: [
+        { status: 400, description: 'Error', schema: marketingErrorSchema },
+        { status: 401, description: 'Error', schema: marketingErrorSchema },
+        { status: 403, description: 'Error', schema: marketingErrorSchema },
+      ],
+    },
+  },
 }

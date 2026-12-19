@@ -1,3 +1,6 @@
+import type { OpenApiRouteDoc } from "@open-mercato/shared/lib/openapi/types";
+import { marketingErrorSchema, marketingJsonBodySchema, marketingJsonResponseSchema } from "../../../openapi.js";
+import { z } from "zod";
 import { NextResponse } from "next/server";
 import { organizationScopeRequiredResponse, resolveActiveOrganizationId } from "@open-mercato/shared/lib/auth/organizationScope";
 import type { EntityManager } from "@mikro-orm/postgresql";
@@ -9,6 +12,7 @@ import { estimateAudience } from "../../../../lib/audience/estimate.js";
 import { createSqlCandidateSource } from "../../../../lib/audience/set-resolver.js";
 import { countServiceGuardSubjects } from "../../../../lib/service-guard-read.js";
 import { readPathUuid } from "../../../shared.js";
+import { findOneWithDecryption } from "@open-mercato/shared/lib/encryption/find";
 /**
  * How many customers an audience would reach.
  *
@@ -56,7 +60,7 @@ export async function POST(req: Request) {
     const container = await createRequestContainer();
     const em = container.resolve<EntityManager>('em');
     const scope = { tenantId: auth.tenantId, organizationId };
-    const campaign = await em.findOne(MarketingCampaign, { id: campaignId, ...scope, deletedAt: null });
+    const campaign = await findOneWithDecryption(em, MarketingCampaign, { id: campaignId, ...scope, deletedAt: null }, undefined, scope);
     if (!campaign)
         return NextResponse.json({ error: 'Not found' }, { status: 404 });
     const estimate = await estimateAudience(em, container, scope, parsed.data, new Date());
@@ -65,15 +69,22 @@ export async function POST(req: Request) {
     const serviceGuardCount = await countServiceGuardSubjects(em, scope).catch(() => 0);
     return NextResponse.json({ ...publicEstimate, openDealCount: openDealIds.length, serviceGuardCount });
 }
-export const openApi = {
-    POST: {
-        summary: 'Estimate how many customers an audience reaches',
-        description: 'Pushes the audience expression down to the database as far as it can be expressed and counts the result. `qualifier` is `exact` when the whole expression was expressible and `atMost` when some leaf is only decidable per customer at send time. Takes the audience in the body so an unsaved edit can be estimated.',
-        tags: ['Marketing Automation'],
-        responses: {
-            200: { description: 'The estimate' },
-            400: { description: 'Invalid audience' },
-            404: { description: 'Not found' },
+export const openApi: OpenApiRouteDoc = {
+    tag: 'Marketing Automation',
+    summary: "Create or run campaigns/id/audience-estimate",
+    pathParams: z.object({ "id": z.string().min(1) }),
+    methods: {
+        POST: {
+            summary: "Estimate how many customers an audience reaches",
+            tags: ['Marketing Automation'],
+            requestBody: { contentType: 'application/json', schema: marketingJsonBodySchema },
+            responses: [{ status: 200, description: 'Success', schema: marketingJsonResponseSchema }],
+            errors: [
+                { status: 400, description: 'Error', schema: marketingErrorSchema },
+                { status: 401, description: 'Error', schema: marketingErrorSchema },
+                { status: 403, description: 'Error', schema: marketingErrorSchema },
+                { status: 404, description: 'Error', schema: marketingErrorSchema },
+            ],
         },
     },
 };

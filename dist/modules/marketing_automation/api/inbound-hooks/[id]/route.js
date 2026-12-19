@@ -1,12 +1,14 @@
+import { marketingErrorSchema, marketingJsonResponseSchema } from "../../openapi.js";
+import { z } from "zod";
 import { NextResponse } from "next/server";
 import { organizationScopeRequiredResponse, resolveActiveOrganizationId } from "@open-mercato/shared/lib/auth/organizationScope";
 import { getAuthFromRequest } from "@open-mercato/shared/lib/auth/server";
 import { createRequestContainer } from "@open-mercato/shared/lib/di/container";
-import { CrudHttpError } from "@open-mercato/shared/lib/crud/errors";
-import { enforceCommandOptimisticLockWithGuards } from "@open-mercato/shared/lib/crud/optimistic-lock-command";
 import { MarketingInboundHook } from "../../../data/entities.js";
 import { inboundHookUpdateSchema } from "../../../data/validators.js";
 import { readPathUuid } from "../../shared.js";
+import { findOneWithDecryption } from "@open-mercato/shared/lib/encryption/find";
+import { commandJsonResponse, executeMarketingCommand } from "../../command-route.js";
 /**
  * One inbound hook: rename, revoke, restore, remove.
  *
@@ -38,12 +40,12 @@ async function load(req) {
         return { error: NextResponse.json({ error: 'Missing id' }, { status: 400 }) };
     const container = await createRequestContainer();
     const em = container.resolve('em');
-    const hook = await em.findOne(MarketingInboundHook, {
+    const hook = await findOneWithDecryption(em, MarketingInboundHook, {
         id,
         tenantId: auth.tenantId,
         organizationId,
         deletedAt: null,
-    });
+    }, undefined, { tenantId: auth.tenantId, organizationId: organizationId });
     if (!hook)
         return { error: NextResponse.json({ error: 'Not found' }, { status: 404 }) };
     // The container travels with the loaded record so the guarded lock seam can reach the optional enterprise
@@ -59,72 +61,80 @@ export async function PUT(req) {
             code: 'marketing_automation.validation.invalidPayload',
         }, { status: 400 });
     }
-    const loaded = await load(req);
-    if ('error' in loaded)
-        return loaded.error;
-    const { em, hook, container } = loaded;
-    try {
-        await enforceCommandOptimisticLockWithGuards(container, {
-            resourceKind: 'marketing_automation.inbound_hook',
-            resourceId: hook.id,
-            current: hook.updatedAt,
-            expected: parsed.data.updatedAt,
-            request: req,
-        });
-    }
-    catch (error) {
-        if (error instanceof CrudHttpError)
-            return NextResponse.json(error.body, { status: error.status });
-        throw error;
-    }
-    if (parsed.data.name !== undefined)
-        hook.name = parsed.data.name;
-    if (parsed.data.revoked !== undefined) {
-        // Restoring clears the timestamp rather than writing a second column: "when was it withdrawn" has one
-        // answer at a time, and keeping a history of revocations would be a log, which this is not.
-        hook.revokedAt = parsed.data.revoked ? (hook.revokedAt ?? new Date()) : null;
-    }
-    await em.flush();
-    return NextResponse.json({
-        id: hook.id,
-        name: hook.name,
-        revokedAt: hook.revokedAt ? hook.revokedAt.toISOString() : null,
-        updatedAt: hook.updatedAt.toISOString(),
+    const auth = await getAuthFromRequest(req);
+    if (!auth?.tenantId)
+        return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    const organizationId = resolveActiveOrganizationId(auth);
+    if (!organizationId)
+        return organizationScopeRequiredResponse();
+    const id = readPathUuid(req, 1);
+    if (!id)
+        return NextResponse.json({ error: 'Missing id' }, { status: 400 });
+    const container = await createRequestContainer();
+    const executed = await executeMarketingCommand({
+        req, container, auth,
+        commandId: 'marketing_automation.inbound_hooks.update',
+        input: { id, ...parsed.data },
+        resourceKind: 'marketing_automation.inbound_hook',
+        resourceId: id,
+        operation: 'update',
     });
+    if ('response' in executed)
+        return executed.response;
+    return commandJsonResponse(executed.result, 200, executed.logEntry);
 }
 export async function DELETE(req) {
-    const loaded = await load(req);
-    if ('error' in loaded)
-        return loaded.error;
-    const { em, hook, container } = loaded;
-    try {
-        await enforceCommandOptimisticLockWithGuards(container, {
-            resourceKind: 'marketing_automation.inbound_hook',
-            resourceId: hook.id,
-            current: hook.updatedAt,
-            expected: undefined,
-            request: req,
-        });
-    }
-    catch (error) {
-        if (error instanceof CrudHttpError)
-            return NextResponse.json(error.body, { status: error.status });
-        throw error;
-    }
-    hook.deletedAt = new Date();
-    await em.flush();
-    return NextResponse.json({ ok: true });
+    const auth = await getAuthFromRequest(req);
+    if (!auth?.tenantId)
+        return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    const organizationId = resolveActiveOrganizationId(auth);
+    if (!organizationId)
+        return organizationScopeRequiredResponse();
+    const id = readPathUuid(req, 1);
+    if (!id)
+        return NextResponse.json({ error: 'Missing id' }, { status: 400 });
+    const container = await createRequestContainer();
+    const executed = await executeMarketingCommand({
+        req, container, auth,
+        commandId: 'marketing_automation.inbound_hooks.delete',
+        input: { id },
+        resourceKind: 'marketing_automation.inbound_hook',
+        resourceId: id,
+        operation: 'delete',
+    });
+    if ('response' in executed)
+        return executed.response;
+    return commandJsonResponse(executed.result, 200, executed.logEntry);
 }
 export const openApi = {
-    PUT: {
-        summary: 'Rename, revoke or restore an inbound hook',
-        tags: ['Marketing Automation'],
-        responses: { 200: { description: 'The hook' }, 409: { description: 'Changed since it was read' } },
-    },
-    DELETE: {
-        summary: 'Remove an inbound hook',
-        description: 'Soft delete. Revoking is usually what is wanted, since it keeps the record of what the hook received.',
-        tags: ['Marketing Automation'],
-        responses: { 200: { description: 'Removed' } },
+    tag: 'Marketing Automation',
+    summary: "Replace inbound-hooks/id",
+    pathParams: z.object({ "id": z.string().min(1) }),
+    methods: {
+        PUT: {
+            summary: "Rename, revoke or restore an inbound hook",
+            tags: ['Marketing Automation'],
+            requestBody: { contentType: 'application/json', schema: inboundHookUpdateSchema },
+            responses: [{ status: 200, description: 'Success', schema: marketingJsonResponseSchema }],
+            errors: [
+                { status: 400, description: 'Error', schema: marketingErrorSchema },
+                { status: 401, description: 'Error', schema: marketingErrorSchema },
+                { status: 403, description: 'Error', schema: marketingErrorSchema },
+                { status: 404, description: 'Error', schema: marketingErrorSchema },
+                { status: 409, description: 'Error', schema: marketingErrorSchema },
+            ],
+        },
+        DELETE: {
+            summary: "Remove an inbound hook",
+            tags: ['Marketing Automation'],
+            responses: [{ status: 200, description: 'Success', schema: marketingJsonResponseSchema }],
+            errors: [
+                { status: 400, description: 'Error', schema: marketingErrorSchema },
+                { status: 401, description: 'Error', schema: marketingErrorSchema },
+                { status: 403, description: 'Error', schema: marketingErrorSchema },
+                { status: 404, description: 'Error', schema: marketingErrorSchema },
+                { status: 409, description: 'Error', schema: marketingErrorSchema },
+            ],
+        },
     },
 };

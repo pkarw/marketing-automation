@@ -11,6 +11,7 @@ import {
   SALES_ORDER_LINES,
 } from './external/tables.js'
 import type { MarketingCapabilities } from './capabilities.js'
+import { findWithDecryption } from '@open-mercato/shared/lib/encryption/find'
 
 /**
  * What a scheduled campaign iterates over.
@@ -113,9 +114,7 @@ const expiringQuotes: RowSweepSource = {
   async collect(em, scope, params, now, limit, offset = 0) {
     const withinDays = params.withinDays ?? this.defaultWithinDays
     const horizon = new Date(now.getTime() + withinDays * MS_PER_DAY)
-    const quotes = await em.find(
-      SalesQuote,
-      {
+    const quotes = await findWithDecryption(em, SalesQuote, {
         tenantId: scope.tenantId,
         organizationId: scope.organizationId,
         deletedAt: null,
@@ -123,10 +122,7 @@ const expiringQuotes: RowSweepSource = {
         // An accepted or cancelled quote has nothing left to remind anybody about. Both spellings
         // of cancelled appear in the codebase.
         status: { $nin: ['confirmed', 'canceled', 'cancelled'] },
-      },
-      // `id` breaks ties: two quotes expiring at the same instant must not be able to swap pages.
-      { orderBy: { validUntil: 'ASC', id: 'ASC' }, limit, offset },
-    )
+      }, { orderBy: { validUntil: 'ASC', id: 'ASC' }, limit, offset }, { tenantId: scope.tenantId, organizationId: scope.organizationId })
 
     const candidates: SweepCandidate[] = []
     for (const quote of quotes) {
@@ -176,18 +172,14 @@ const fulfilledOrders: RowSweepSource = {
     const notAfter = new Date(now.getTime() - withinDays * MS_PER_DAY)
     const notBefore = new Date(now.getTime() - (withinDays + FULFILLED_LOOKBACK_DAYS) * MS_PER_DAY)
 
-    const orders = await em.find(
-      SalesOrder,
-      {
+    const orders = await findWithDecryption(em, SalesOrder, {
         tenantId: scope.tenantId,
         organizationId: scope.organizationId,
         deletedAt: null,
         placedAt: { $gte: notBefore, $lte: notAfter },
         fulfillmentStatus: { $in: FULFILLED_STATUSES },
         status: { $nin: ['canceled', 'cancelled'] },
-      },
-      { orderBy: { placedAt: 'DESC', id: 'ASC' }, limit, offset },
-    )
+      }, { orderBy: { placedAt: 'DESC', id: 'ASC' }, limit, offset }, { tenantId: scope.tenantId, organizationId: scope.organizationId })
 
     const candidates: SweepCandidate[] = []
     for (const order of orders) {

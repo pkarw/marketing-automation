@@ -1,3 +1,6 @@
+import type { OpenApiRouteDoc } from '@open-mercato/shared/lib/openapi/types'
+import { marketingErrorSchema, marketingJsonBodySchema, marketingJsonResponseSchema } from '../../../openapi.js'
+import { z } from 'zod'
 import { NextResponse } from 'next/server'
 import type { EntityManager } from '@mikro-orm/postgresql'
 import { organizationScopeRequiredResponse, resolveActiveOrganizationId } from '@open-mercato/shared/lib/auth/organizationScope'
@@ -6,9 +9,11 @@ import { createRequestContainer } from '@open-mercato/shared/lib/di/container'
 import { CrudHttpError } from '@open-mercato/shared/lib/crud/errors'
 import type { CommandBus } from '@open-mercato/shared/lib/commands/command-bus'
 import { buildRequestCommandContext, readPathUuid } from '../../../shared.js'
+import { commandJsonResponse } from '../../../command-route.js'
 import { MarketingCampaign } from '../../../../data/entities.js'
 import { applyBroadcastWinnerConfig, canApplyBroadcastWinner } from '../../../../lib/broadcast/apply-winner.js'
 import { loadBroadcastVariantStats } from '../../../../lib/analytics/broadcast-variants.js'
+import { findOneWithDecryption } from '@open-mercato/shared/lib/encryption/find'
 
 /**
  * Ends an A/B test by promoting the winning lane.
@@ -48,12 +53,12 @@ export async function POST(req: Request) {
 
   const container = await createRequestContainer()
   const em = container.resolve<EntityManager>('em')
-  const campaign = await em.findOne(MarketingCampaign, {
+  const campaign = await findOneWithDecryption(em, MarketingCampaign, {
     id,
     tenantId: auth.tenantId,
     organizationId,
     deletedAt: null,
-  })
+  }, undefined, { tenantId: auth.tenantId, organizationId: organizationId })
   if (!campaign) return NextResponse.json({ error: 'Campaign not found' }, { status: 404 })
 
   if (campaign.mode === 'broadcast') {
@@ -83,7 +88,7 @@ export async function POST(req: Request) {
   const commandBus = container.resolve<CommandBus>('commandBus')
 
   try {
-    const { result } = await commandBus.execute<Record<string, unknown>, unknown>(
+    const { result, logEntry } = await commandBus.execute<Record<string, unknown>, unknown>(
       'marketing_automation.campaigns.apply_split_winner',
       {
         // Deliberately NOT `?? ''`: an empty string is a value, and the platform guard only falls back
@@ -94,7 +99,7 @@ export async function POST(req: Request) {
         ctx: buildRequestCommandContext(container, auth, req),
       },
     )
-    return NextResponse.json(result)
+    return commandJsonResponse(result, 200, logEntry)
   } catch (error) {
     if (error instanceof CrudHttpError) {
       return NextResponse.json(error.body, { status: error.status })
@@ -103,16 +108,24 @@ export async function POST(req: Request) {
   }
 }
 
-export const openApi = {
-  POST: {
-    summary: 'Promote the winning variant of a split',
-    description:
-      'Replaces the split with the winning lane\'s steps, in place, so subjects already in that lane keep walking the same chain. Requires the updatedAt the client last read; a mismatch answers 409. Refuses a promotion whose result would not be runnable.',
-    tags: ['Marketing Automation'],
-    responses: {
-      200: { description: 'Applied, with the new updatedAt' },
-      404: { description: 'No such split or variant' },
-      409: { description: 'The campaign changed since it was read' },
+export const openApi: OpenApiRouteDoc = {
+  tag: 'Marketing Automation',
+  summary: "Create or run campaigns/id/apply-split-winner",
+  pathParams: z.object({ "id": z.string().min(1) }),
+  methods: {
+    POST: {
+      summary: "Promote the winning variant of a split",
+      tags: ['Marketing Automation'],
+      requestBody: { contentType: 'application/json', schema: marketingJsonBodySchema },
+      responses: [{ status: 200, description: 'Success', schema: marketingJsonResponseSchema }],
+      errors: [
+        { status: 400, description: 'Error', schema: marketingErrorSchema },
+        { status: 401, description: 'Error', schema: marketingErrorSchema },
+        { status: 403, description: 'Error', schema: marketingErrorSchema },
+        { status: 404, description: 'Error', schema: marketingErrorSchema },
+        { status: 409, description: 'Error', schema: marketingErrorSchema },
+      ],
     },
   },
 }
+

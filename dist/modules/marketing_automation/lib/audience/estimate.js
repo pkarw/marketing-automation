@@ -3,6 +3,7 @@ import { MarketingConsent } from "../../data/entities.js";
 import { describeNarrowing, planNarrowing } from "../engine/narrowing.js";
 import { createSqlCandidateSource, resolveCandidates } from "./set-resolver.js";
 import { loadConsentPolicy } from "../consent-policy.js";
+import { findWithDecryption } from "@open-mercato/shared/lib/encryption/find";
 /**
  * How many customers an audience would reach, without needing a saved campaign.
  *
@@ -52,7 +53,7 @@ export async function estimateAudience(em, container, scope, audience, now) {
                 qualifier: plan.complete ? 'exact' : 'atMost',
             };
             if (plan.complete && total > 0) {
-                const rows = await em.find(CustomerEntity, { ...scope, kind: 'person', deletedAt: null }, { fields: ['id'], limit: 5, orderBy: { id: 'ASC' } });
+                const rows = await findWithDecryption(em, CustomerEntity, { ...scope, kind: 'person', deletedAt: null }, { fields: ['id'], limit: 5, orderBy: { id: 'ASC' } }, scope);
                 sampleIds = rows.map((row) => row.id);
             }
         }
@@ -81,7 +82,7 @@ export async function estimateAudience(em, container, scope, audience, now) {
     let queries = candidates.queries;
     for (let offset = 0; offset < candidates.ids.length; offset += VERIFY_CHUNK) {
         const chunk = candidates.ids.slice(offset, offset + VERIFY_CHUNK);
-        const rows = await em.find(CustomerEntity, { id: { $in: chunk }, ...livePerson }, { fields: ['id'] });
+        const rows = await findWithDecryption(em, CustomerEntity, { id: { $in: chunk }, ...livePerson }, { fields: ['id'] }, scope);
         liveIds.push(...rows.map((row) => row.id));
         queries += 1;
     }

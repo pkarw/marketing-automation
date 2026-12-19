@@ -1,8 +1,13 @@
 import { MarketingBanditState, MarketingBanditWeightLog, MarketingCampaign, MarketingCampaignRun, MarketingMessageSend, MarketingMessageSendEvent } from "../data/entities.js";
 import { DEFAULT_EXPLORATION_FLOOR, DEFAULT_MIN_CONVERSIONS, DEFAULT_MIN_SAMPLE_SIZE, estimatedLiftVsEqual, thompsonWeights, } from "./engine/bandit.js";
-import { findWithDecryption } from "@open-mercato/shared/lib/encryption/find";
+import { findOneWithDecryption, findWithDecryption } from "@open-mercato/shared/lib/encryption/find";
+import { isUniqueViolation } from "@open-mercato/shared/lib/db/pg-errors";
+import { markPrimarySticky, withMarketingXactLock } from "./concurrency.js";
 export async function loadOrCreateBanditState(em, scope, campaignId, stepId, goal = 'net_revenue') {
-    const existing = await em.findOne(MarketingBanditState, { ...scope, campaignId, stepId });
+    return withMarketingXactLock(em, `bandit:${campaignId}`, (tx) => loadOrCreateBanditStateUnlocked(tx, scope, campaignId, stepId, goal));
+}
+async function loadOrCreateBanditStateUnlocked(em, scope, campaignId, stepId, goal = 'net_revenue') {
+    const existing = await findOneWithDecryption(em, MarketingBanditState, { ...scope, campaignId, stepId }, undefined, scope);
     if (existing)
         return existing;
     const created = em.create(MarketingBanditState, {
@@ -17,7 +22,17 @@ export async function loadOrCreateBanditState(em, scope, campaignId, stepId, goa
         stats: {},
     });
     em.persist(created);
-    await em.flush();
+    try {
+        await em.flush();
+    }
+    catch (error) {
+        if (!isUniqueViolation(error))
+            throw error;
+        const raced = await findOneWithDecryption(em, MarketingBanditState, { ...scope, campaignId, stepId }, undefined, scope);
+        if (raced)
+            return raced;
+        throw error;
+    }
     return created;
 }
 async function collectArmStats(em, scope, campaignId, stepId, keys) {
@@ -30,7 +45,7 @@ async function collectArmStats(em, scope, campaignId, stepId, keys) {
             continue;
         const arm = stats.get(key);
         arm.impressions += 1;
-        const sends = await em.find(MarketingMessageSend, { ...scope, runId: run.id });
+        const sends = await findWithDecryption(em, MarketingMessageSend, { ...scope, runId: run.id }, undefined, scope);
         const sendIds = sends.map((send) => send.id);
         if (sendIds.length > 0) {
             const clicks = await em.count(MarketingMessageSendEvent, { ...scope, sendId: { $in: sendIds }, type: 'clicked' });
@@ -45,7 +60,12 @@ async function collectArmStats(em, scope, campaignId, stepId, keys) {
     return [...stats.values()];
 }
 export async function recalculateBandit(em, scope, campaignId, stepId, keys, now) {
-    const state = await loadOrCreateBanditState(em, scope, campaignId, stepId);
+    return withMarketingXactLock(em, `bandit:${campaignId}`, async (tx) => {
+        return recalculateBanditLocked(tx, scope, campaignId, stepId, keys, now);
+    });
+}
+async function recalculateBanditLocked(em, scope, campaignId, stepId, keys, now) {
+    const state = await loadOrCreateBanditStateUnlocked(em, scope, campaignId, stepId);
     if (state.lockedWinner) {
         const weights = Object.fromEntries(keys.map((key) => [key, key === state.lockedWinner ? 1 : 0]));
         state.weights = weights;
@@ -80,10 +100,11 @@ export async function recalculateBandit(em, scope, campaignId, stepId, keys, now
         stats: state.stats,
     }));
     await em.flush();
+    markPrimarySticky();
     return state;
 }
 export async function recalculateAllBandits(em, scope, now) {
-    const campaigns = await em.find(MarketingCampaign, { ...scope, deletedAt: null, isEnabled: true });
+    const campaigns = await findWithDecryption(em, MarketingCampaign, { ...scope, deletedAt: null, isEnabled: true }, undefined, scope);
     let updated = 0;
     for (const campaign of campaigns) {
         const definition = campaign.definition;
@@ -128,18 +149,21 @@ export async function recalculateAllBandits(em, scope, now) {
     return updated;
 }
 export async function lockBanditWinner(em, scope, campaignId, stepId, winner) {
-    const state = await loadOrCreateBanditState(em, scope, campaignId, stepId);
-    state.lockedWinner = winner;
-    const keys = Object.keys(state.weights);
-    state.weights = Object.fromEntries((keys.length ? keys : [winner]).map((key) => [key, key === winner ? 1 : 0]));
-    state.coldStart = false;
-    await em.flush();
-    return state;
+    return withMarketingXactLock(em, `bandit:${campaignId}`, async (tx) => {
+        const state = await loadOrCreateBanditStateUnlocked(tx, scope, campaignId, stepId);
+        state.lockedWinner = winner;
+        const keys = Object.keys(state.weights);
+        state.weights = Object.fromEntries((keys.length ? keys : [winner]).map((key) => [key, key === winner ? 1 : 0]));
+        state.coldStart = false;
+        await tx.flush();
+        markPrimarySticky();
+        return state;
+    });
 }
 export async function banditPerformance(em, scope, campaignId, stepId) {
     const where = stepId ? { ...scope, campaignId, stepId } : { ...scope, campaignId };
-    const states = await em.find(MarketingBanditState, where);
-    const logs = await em.find(MarketingBanditWeightLog, { ...scope, campaignId }, { orderBy: { createdAt: 'DESC' }, limit: 50 });
+    const states = await findWithDecryption(em, MarketingBanditState, where, undefined, scope);
+    const logs = await findWithDecryption(em, MarketingBanditWeightLog, { ...scope, campaignId }, { orderBy: { createdAt: 'DESC' }, limit: 50 }, scope);
     return {
         states: states.map((state) => ({
             stepId: state.stepId,
@@ -161,7 +185,7 @@ export async function banditPerformance(em, scope, campaignId, stepId) {
     };
 }
 export async function banditWeightsForStep(em, scope, campaignId, stepId) {
-    const state = await em.findOne(MarketingBanditState, { ...scope, campaignId, stepId });
+    const state = await findOneWithDecryption(em, MarketingBanditState, { ...scope, campaignId, stepId }, undefined, scope);
     if (!state || Object.keys(state.weights).length === 0)
         return null;
     return state.weights;

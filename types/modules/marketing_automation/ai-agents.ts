@@ -1,6 +1,7 @@
 import type { EntityManager } from "@mikro-orm/postgresql";
 import type { AiAgentDefinition, AiAgentPageContextInput, } from "@open-mercato/ai-assistant/modules/ai_assistant/lib/ai-agent-definition";
 import { MarketingCampaign } from "./data/entities.js";
+import { findOneWithDecryption } from "@open-mercato/shared/lib/encryption/find";
 /**
  * The campaign authoring agent.
  *
@@ -144,12 +145,12 @@ async function resolveCampaignPageContext(input: AiAgentPageContextInput): Promi
         return null;
     try {
         const em = input.container.resolve<EntityManager>('em');
-        const campaign = await em.findOne(MarketingCampaign, {
+        const campaign = await findOneWithDecryption(em, MarketingCampaign, {
             id: input.recordId,
             tenantId: input.tenantId,
             organizationId: input.organizationId,
             deletedAt: null,
-        });
+        }, undefined, { tenantId: input.tenantId, organizationId: input.organizationId });
         if (!campaign)
             return null;
         /**

@@ -2,6 +2,7 @@
 import * as React from "react";
 import { Input } from "@open-mercato/ui/primitives/input";
 import { useT } from "@open-mercato/shared/lib/i18n/context";
+import { apiCall } from "@open-mercato/ui/backend/utils/apiCall";
 import { catalogProductFromRow, type CatalogProductHit } from "../../lib/catalog/product-hit.js";
 /**
  * Searchable catalog picker.
@@ -24,25 +25,22 @@ export function ProductCombobox({ onPick }: {
                 setEmpty(false);
                 return;
             }
-            void fetch(`/api/catalog/products?search=${encodeURIComponent(search)}&pageSize=8`)
-                .then(async (response) => {
-                if (!response.ok) {
+            void apiCall<{
+                items?: Array<Record<string, unknown>>;
+            }>(`/api/catalog/products?search=${encodeURIComponent(search)}&pageSize=8`).then((result) => {
+                if (!result.ok) {
                     setFailed(true);
                     setHits([]);
                     return;
                 }
                 setFailed(false);
-                const payload = await response.json() as {
-                    items?: Array<Record<string, unknown>>;
-                };
-                const next = (payload.items ?? []).flatMap((row) => {
+                const next = (result.result?.items ?? []).flatMap((row) => {
                     const hit = catalogProductFromRow(row);
                     return hit ? [hit] : [];
                 });
                 setHits(next);
                 setEmpty(next.length === 0);
-            })
-                .catch(() => {
+            }).catch(() => {
                 setFailed(true);
                 setHits([]);
             });

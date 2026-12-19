@@ -1,3 +1,5 @@
+import type { OpenApiRouteDoc } from "@open-mercato/shared/lib/openapi/types";
+import { marketingErrorSchema, marketingJsonBodySchema, marketingJsonResponseSchema } from "../openapi.js";
 import { NextResponse } from "next/server";
 import type { EntityManager } from "@mikro-orm/postgresql";
 import type { CommandBus } from "@open-mercato/shared/lib/commands/command-bus";
@@ -8,7 +10,9 @@ import { CrudHttpError } from "@open-mercato/shared/lib/crud/errors";
 import { MarketingBrandKit } from "../../data/entities.js";
 import { DEFAULT_BRAND_KIT, brandKitSchema } from "../../lib/email/schema.js";
 import { buildRequestCommandContext } from "../shared.js";
+import { commandJsonResponse } from "../command-route.js";
 import { parseSalesChannelFilter } from "../../lib/channel-filter.js";
+import { findOneWithDecryption } from "@open-mercato/shared/lib/encryption/find";
 const routeMetadata = {
     GET: { requireAuth: true, requireFeatures: ['marketing_automation.campaigns.view'] },
     PUT: { requireAuth: true, requireFeatures: ['marketing_automation.campaigns.manage'] },
@@ -24,11 +28,11 @@ export async function GET(req: Request) {
     const container = await createRequestContainer();
     const em = container.resolve<EntityManager>('em');
     const channelFilter = parseSalesChannelFilter(new URL(req.url).searchParams.get('salesChannelId'));
-    const row = await em.findOne(MarketingBrandKit, {
+    const row = await findOneWithDecryption(em, MarketingBrandKit, {
         tenantId: auth.tenantId,
         organizationId,
         salesChannelId: channelFilter.mode === 'channel' ? channelFilter.salesChannelId : null,
-    });
+    }, undefined, { tenantId: auth.tenantId, organizationId: organizationId });
     const parsed = brandKitSchema.safeParse(row?.kit);
     return NextResponse.json({ kit: parsed.success ? parsed.data : DEFAULT_BRAND_KIT, updatedAt: row?.updatedAt.toISOString() ?? null });
 }
@@ -43,11 +47,11 @@ export async function PUT(req: Request) {
     const container = await createRequestContainer();
     const commandBus = container.resolve<CommandBus>('commandBus');
     try {
-        const { result } = await commandBus.execute('marketing_automation.brand_kit.upsert', {
+        const { result, logEntry } = await commandBus.execute('marketing_automation.brand_kit.upsert', {
             input: { kit: body?.kit ?? body },
             ctx: buildRequestCommandContext(container, auth, req),
         });
-        return NextResponse.json(result);
+        return commandJsonResponse(result, 200, logEntry);
     }
     catch (error) {
         if (error instanceof CrudHttpError)
@@ -55,7 +59,29 @@ export async function PUT(req: Request) {
         throw error;
     }
 }
-export const openApi = {
-    GET: { summary: 'Read the brand kit', tags: ['Marketing Automation'], responses: { 200: { description: 'The kit, or the defaults when none is saved' } } },
-    PUT: { summary: 'Replace the brand kit', tags: ['Marketing Automation'], responses: { 200: { description: 'Saved' }, 400: { description: 'Invalid kit' } } },
+export const openApi: OpenApiRouteDoc = {
+    tag: 'Marketing Automation',
+    summary: "Read brand-kit",
+    methods: {
+        GET: {
+            summary: "Read brand-kit",
+            tags: ['Marketing Automation'],
+            responses: [{ status: 200, description: 'Success', schema: marketingJsonResponseSchema }],
+            errors: [
+                { status: 401, description: 'Error', schema: marketingErrorSchema },
+                { status: 403, description: 'Error', schema: marketingErrorSchema },
+            ],
+        },
+        PUT: {
+            summary: "Replace brand-kit",
+            tags: ['Marketing Automation'],
+            requestBody: { contentType: 'application/json', schema: marketingJsonBodySchema },
+            responses: [{ status: 200, description: 'Success', schema: marketingJsonResponseSchema }],
+            errors: [
+                { status: 400, description: 'Error', schema: marketingErrorSchema },
+                { status: 401, description: 'Error', schema: marketingErrorSchema },
+                { status: 403, description: 'Error', schema: marketingErrorSchema },
+            ],
+        },
+    },
 };

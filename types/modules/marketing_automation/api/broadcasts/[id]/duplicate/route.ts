@@ -1,3 +1,6 @@
+import type { OpenApiRouteDoc } from "@open-mercato/shared/lib/openapi/types";
+import { marketingErrorSchema, marketingJsonBodySchema, marketingJsonResponseSchema } from "../../../openapi.js";
+import { z } from "zod";
 import { NextResponse } from "next/server";
 import type { CommandBus } from "@open-mercato/shared/lib/commands/command-bus";
 import { getAuthFromRequest } from "@open-mercato/shared/lib/auth/server";
@@ -5,6 +8,7 @@ import { organizationScopeRequiredResponse, resolveActiveOrganizationId } from "
 import { createRequestContainer } from "@open-mercato/shared/lib/di/container";
 import { CrudHttpError } from "@open-mercato/shared/lib/crud/errors";
 import { buildRequestCommandContext, readPathUuid } from "../../../shared.js";
+import { commandJsonResponse } from "../../../command-route.js";
 const routeMetadata = {
     POST: { requireAuth: true, requireFeatures: ['marketing_automation.campaigns.manage'] },
 };
@@ -23,11 +27,11 @@ export async function POST(req: Request) {
     const container = await createRequestContainer();
     const commandBus = container.resolve<CommandBus>('commandBus');
     try {
-        const { result } = await commandBus.execute('marketing_automation.broadcasts.duplicate', {
+        const { result, logEntry } = await commandBus.execute('marketing_automation.broadcasts.duplicate', {
             input: { id, name: body?.name },
             ctx: buildRequestCommandContext(container, auth, req),
         });
-        return NextResponse.json(result);
+        return commandJsonResponse(result, 200, logEntry);
     }
     catch (error) {
         if (error instanceof CrudHttpError)
@@ -35,6 +39,22 @@ export async function POST(req: Request) {
         throw error;
     }
 }
-export const openApi = {
-    POST: { summary: 'Duplicate a broadcast as a new draft', tags: ['Marketing Automation'], responses: { 200: { description: 'The new draft id' } } },
+export const openApi: OpenApiRouteDoc = {
+    tag: 'Marketing Automation',
+    summary: "Create or run broadcasts/id/duplicate",
+    pathParams: z.object({ "id": z.string().min(1) }),
+    methods: {
+        POST: {
+            summary: "Create or run broadcasts/id/duplicate",
+            tags: ['Marketing Automation'],
+            requestBody: { contentType: 'application/json', schema: marketingJsonBodySchema },
+            responses: [{ status: 200, description: 'Success', schema: marketingJsonResponseSchema }],
+            errors: [
+                { status: 400, description: 'Error', schema: marketingErrorSchema },
+                { status: 401, description: 'Error', schema: marketingErrorSchema },
+                { status: 403, description: 'Error', schema: marketingErrorSchema },
+                { status: 404, description: 'Error', schema: marketingErrorSchema },
+            ],
+        },
+    },
 };

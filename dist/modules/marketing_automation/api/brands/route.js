@@ -1,10 +1,11 @@
+import { marketingErrorSchema, marketingJsonBodySchema, marketingJsonResponseSchema } from "../openapi.js";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getAuthFromRequest } from "@open-mercato/shared/lib/auth/server";
 import { organizationScopeRequiredResponse, resolveActiveOrganizationId } from "@open-mercato/shared/lib/auth/organizationScope";
 import { createRequestContainer } from "@open-mercato/shared/lib/di/container";
-import { MarketingBrandKit } from "../../data/entities.js";
 import { listBrandMappings } from "../../lib/brands.js";
+import { commandJsonResponse, executeMarketingCommand } from "../command-route.js";
 const routeMetadata = {
     GET: { requireAuth: true, requireFeatures: ['marketing_automation.campaigns.view'] },
     PUT: { requireAuth: true, requireFeatures: ['marketing_automation.brands.manage'] },
@@ -36,25 +37,43 @@ export async function PUT(req) {
     if (!parsed.success) {
         return NextResponse.json({ error: 'Invalid payload', code: 'marketing_automation.validation.invalidPayload' }, { status: 400 });
     }
-    const em = (await createRequestContainer()).resolve('em');
-    const scope = { tenantId: auth.tenantId, organizationId };
-    let kit = parsed.data.brandKitId
-        ? await em.findOne(MarketingBrandKit, { id: parsed.data.brandKitId, ...scope })
-        : await em.findOne(MarketingBrandKit, { ...scope, salesChannelId: parsed.data.salesChannelId });
-    if (!kit) {
-        const fallback = await em.findOne(MarketingBrandKit, { ...scope, salesChannelId: null });
-        kit = em.create(MarketingBrandKit, {
-            ...scope,
-            salesChannelId: parsed.data.salesChannelId,
-            kit: parsed.data.kit ?? fallback?.kit ?? {},
-        });
-        em.persist(kit);
-    }
-    else {
-        kit.salesChannelId = parsed.data.salesChannelId;
-        if (parsed.data.kit)
-            kit.kit = parsed.data.kit;
-    }
-    await em.flush();
-    return NextResponse.json({ id: kit.id, salesChannelId: kit.salesChannelId });
+    const container = await createRequestContainer();
+    const executed = await executeMarketingCommand({
+        req, container, auth,
+        commandId: 'marketing_automation.brands.upsert',
+        input: parsed.data,
+        resourceKind: 'marketing_automation.brand',
+        resourceId: parsed.data.brandKitId ?? parsed.data.salesChannelId,
+        operation: 'update',
+    });
+    if ('response' in executed)
+        return executed.response;
+    return commandJsonResponse(executed.result, 200, executed.logEntry);
 }
+export const openApi = {
+    tag: 'Marketing Automation',
+    summary: "Read brands",
+    methods: {
+        GET: {
+            summary: "Read brands",
+            tags: ['Marketing Automation'],
+            responses: [{ status: 200, description: 'Success', schema: marketingJsonResponseSchema }],
+            errors: [
+                { status: 400, description: 'Error', schema: marketingErrorSchema },
+                { status: 401, description: 'Error', schema: marketingErrorSchema },
+                { status: 403, description: 'Error', schema: marketingErrorSchema },
+            ],
+        },
+        PUT: {
+            summary: "Replace brands",
+            tags: ['Marketing Automation'],
+            requestBody: { contentType: 'application/json', schema: marketingJsonBodySchema },
+            responses: [{ status: 200, description: 'Success', schema: marketingJsonResponseSchema }],
+            errors: [
+                { status: 400, description: 'Error', schema: marketingErrorSchema },
+                { status: 401, description: 'Error', schema: marketingErrorSchema },
+                { status: 403, description: 'Error', schema: marketingErrorSchema },
+            ],
+        },
+    },
+};

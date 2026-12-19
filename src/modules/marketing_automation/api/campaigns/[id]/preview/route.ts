@@ -1,3 +1,5 @@
+import type { OpenApiRouteDoc } from '@open-mercato/shared/lib/openapi/types'
+import { marketingErrorSchema, marketingJsonResponseSchema } from '../../../openapi.js'
 import { NextResponse } from 'next/server'
 import { organizationScopeRequiredResponse, resolveActiveOrganizationId } from '@open-mercato/shared/lib/auth/organizationScope'
 import { z } from 'zod'
@@ -16,6 +18,7 @@ import { loadTierThresholds } from '../../../../lib/tiers.js'
 import { buildCampaignCommandContext } from '../../../../lib/command-context.js'
 import type { AutomationContext } from '../../../../lib/engine/types.js'
 import { mayReadSubjectPii, readPathUuid } from '../../../shared.js'
+import { findOneWithDecryption } from '@open-mercato/shared/lib/encryption/find'
 
 /**
  * What one named customer would receive from this campaign, and when.
@@ -74,7 +77,7 @@ export async function POST(req: Request) {
   const scope = { tenantId: auth.tenantId, organizationId }
   const now = new Date()
 
-  const campaign = await em.findOne(MarketingCampaign, { id: campaignId, ...scope, deletedAt: null })
+  const campaign = await findOneWithDecryption(em, MarketingCampaign, { id: campaignId, ...scope, deletedAt: null }, undefined, scope)
   if (!campaign) return NextResponse.json({ error: 'Not found' }, { status: 404 })
 
   const definition = readDefinition(campaign)
@@ -150,16 +153,23 @@ export async function POST(req: Request) {
   })
 }
 
-export const openApi = {
-  POST: {
-    summary: 'Preview a campaign for one customer',
-    description:
-      'Simulates the whole journey for a named customer by driving the real engine with recording side effects: every step, whether the audience admits them, which A/B lane they take, and when each step would happen once waits, quiet hours, the frequency cap and the learned send hour are applied. Sends nothing and writes nothing. Gated by `marketing_automation.campaigns.manage`.',
-    tags: ['Marketing Automation'],
-    responses: {
-      200: { description: 'The simulated timeline' },
-      400: { description: 'Invalid request body' },
-      404: { description: 'Not found' },
+export const openApi: OpenApiRouteDoc = {
+  tag: 'Marketing Automation',
+  summary: "Create or run campaigns/id/preview",
+  pathParams: z.object({ "id": z.string().min(1) }),
+  methods: {
+    POST: {
+      summary: "Preview a campaign for one customer",
+      tags: ['Marketing Automation'],
+      requestBody: { contentType: 'application/json', schema: bodySchema },
+      responses: [{ status: 200, description: 'Success', schema: marketingJsonResponseSchema }],
+      errors: [
+        { status: 400, description: 'Error', schema: marketingErrorSchema },
+        { status: 401, description: 'Error', schema: marketingErrorSchema },
+        { status: 403, description: 'Error', schema: marketingErrorSchema },
+        { status: 404, description: 'Error', schema: marketingErrorSchema },
+      ],
     },
   },
 }
+

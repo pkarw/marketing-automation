@@ -1,14 +1,16 @@
 import { z } from "zod";
-import { MarketingHoldoutGroup, MarketingCampaignApproval } from "../data/entities.js";
+import { MarketingCampaignApproval } from "../data/entities.js";
 import { loadIncrementalLift } from "../lib/analytics/lift.js";
 import { loadCohortRetention } from "../lib/analytics/cohort-read.js";
 import { loadPredictiveSummary } from "../lib/analytics/predictive-read.js";
 import { loadExplainableSto } from "../lib/analytics/sto.js";
 import { listBrandMappings } from "../lib/brands.js";
-import { buildCampaignPreflight, submitForReview } from "../lib/approvals.js";
+import { buildCampaignPreflight } from "../lib/approvals.js";
 import { MarketingCampaign } from "../data/entities.js";
 import { clampHoldoutPercent } from "../lib/engine/holdout.js";
 import { requireToolScope } from "./types.js";
+import { executeAiToolCommand } from "./command.js";
+import { findOneWithDecryption, findWithDecryption } from "@open-mercato/shared/lib/encryption/find";
 export const marketingEnterpriseAiTools = [
     {
         name: 'marketing_automation.create_holdout_draft',
@@ -20,20 +22,13 @@ export const marketingEnterpriseAiTools = [
         }),
         requiredFeatures: ['marketing_automation.holdout.manage'],
         async handler(input, context) {
-            const scope = requireToolScope(context);
-            const em = context.container.resolve('em');
             const typed = input;
-            const row = em.create(MarketingHoldoutGroup, {
-                ...scope,
+            const row = await executeAiToolCommand(context, 'marketing_automation.holdouts.create', {
                 name: typed.name,
                 scope: 'global',
                 holdoutPercent: clampHoldoutPercent(typed.holdoutPercent ?? 10),
                 salesChannelId: typed.salesChannelId ?? null,
-                status: 'draft',
-                createdBy: context.userId,
             });
-            em.persist(row);
-            await em.flush();
             const reviewUrl = '/backend/marketing/experiments';
             context.uiParts?.enqueue({ componentId: 'marketing_automation:holdout_lift', payload: { holdoutId: row.id, reviewUrl, draft: true } });
             return { id: row.id, status: row.status, reviewUrl };
@@ -112,7 +107,7 @@ export const marketingEnterpriseAiTools = [
         async handler(input, context) {
             const scope = requireToolScope(context);
             const em = context.container.resolve('em');
-            const campaign = await em.findOne(MarketingCampaign, { id: input.campaignId, ...scope, deletedAt: null });
+            const campaign = await findOneWithDecryption(em, MarketingCampaign, { id: input.campaignId, ...scope, deletedAt: null }, undefined, scope);
             if (!campaign)
                 return { error: 'not_found' };
             return buildCampaignPreflight(em, scope, campaign, new Date());
@@ -124,17 +119,14 @@ export const marketingEnterpriseAiTools = [
         inputSchema: z.object({ resourceType: z.enum(['campaign', 'form']), resourceId: z.string().uuid(), comment: z.string().optional() }),
         requiredFeatures: ['marketing_automation.campaigns.manage'],
         async handler(input, context) {
-            const scope = requireToolScope(context);
-            const em = context.container.resolve('em');
             const typed = input;
             if (!context.userId)
                 return { error: 'user_required' };
-            const approval = await submitForReview(em, scope, {
+            const approval = await executeAiToolCommand(context, 'marketing_automation.approvals.submit', {
                 resourceType: typed.resourceType,
                 resourceId: typed.resourceId,
-                submittedBy: context.userId,
                 comment: typed.comment,
-                now: new Date(),
+                submittedBy: context.userId,
             });
             const reviewUrl = `/backend/marketing/approvals/${approval.id}`;
             context.uiParts?.enqueue({ componentId: 'marketing_automation:approval_review', payload: { id: approval.id, reviewUrl, status: approval.status } });
@@ -151,9 +143,9 @@ export const marketingEnterpriseAiTools = [
             const em = context.container.resolve('em');
             const typed = input;
             if (typed.approvalId) {
-                return em.findOne(MarketingCampaignApproval, { id: typed.approvalId, ...scope });
+                return findOneWithDecryption(em, MarketingCampaignApproval, { id: typed.approvalId, ...scope }, undefined, scope);
             }
-            const rows = await em.find(MarketingCampaignApproval, { ...scope, status: 'in_review' }, { limit: 50 });
+            const rows = await findWithDecryption(em, MarketingCampaignApproval, { ...scope, status: 'in_review' }, { limit: 50 }, scope);
             return { pending: rows.map((row) => ({ id: row.id, resourceId: row.resourceId, status: row.status })) };
         },
     },

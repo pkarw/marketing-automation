@@ -1,10 +1,11 @@
+import type { OpenApiRouteDoc } from '@open-mercato/shared/lib/openapi/types'
+import { marketingErrorSchema, marketingJsonResponseSchema } from '../../../openapi.js'
 import { NextResponse } from 'next/server'
-import type { EntityManager } from '@mikro-orm/postgresql'
 import { z } from 'zod'
 import { getAuthFromRequest } from '@open-mercato/shared/lib/auth/server'
 import { organizationScopeRequiredResponse, resolveActiveOrganizationId } from '@open-mercato/shared/lib/auth/organizationScope'
 import { createRequestContainer } from '@open-mercato/shared/lib/di/container'
-import { lockBanditWinner } from '../../../../lib/bandit.js'
+import { commandJsonResponse, executeMarketingCommand } from '../../../command-route.js'
 
 export const metadata = {
   POST: { requireAuth: true, requireFeatures: ['marketing_automation.campaigns.publish'] },
@@ -26,7 +27,35 @@ export async function POST(req: Request) {
   if (!parsed.success) {
     return NextResponse.json({ error: 'Invalid payload', code: 'marketing_automation.validation.invalidPayload' }, { status: 400 })
   }
-  const em = (await createRequestContainer()).resolve<EntityManager>('em')
-  const state = await lockBanditWinner(em, { tenantId: auth.tenantId, organizationId }, campaignId, parsed.data.stepId, parsed.data.winner)
-  return NextResponse.json({ lockedWinner: state.lockedWinner, weights: state.weights })
+  const container = await createRequestContainer()
+  const executed = await executeMarketingCommand<{ lockedWinner: string | null; weights: Record<string, number> }>({
+    req, container, auth,
+    commandId: 'marketing_automation.bandit.lock_winner',
+    input: { campaignId, ...parsed.data },
+    resourceKind: 'marketing_automation.bandit_state',
+    resourceId: campaignId,
+    operation: 'custom',
+  })
+  if ('response' in executed) return executed.response
+  return commandJsonResponse(executed.result, 200, executed.logEntry)
+}
+
+export const openApi: OpenApiRouteDoc = {
+  tag: 'Marketing Automation',
+  summary: "Create or run bandit/campaignId/lock",
+  pathParams: z.object({ "campaignId": z.string().min(1) }),
+  methods: {
+    POST: {
+      summary: "Create or run bandit/campaignId/lock",
+      tags: ['Marketing Automation'],
+      requestBody: { contentType: 'application/json', schema: bodySchema },
+      responses: [{ status: 200, description: 'Success', schema: marketingJsonResponseSchema }],
+      errors: [
+        { status: 400, description: 'Error', schema: marketingErrorSchema },
+        { status: 401, description: 'Error', schema: marketingErrorSchema },
+        { status: 403, description: 'Error', schema: marketingErrorSchema },
+        { status: 404, description: 'Error', schema: marketingErrorSchema },
+      ],
+    },
+  },
 }

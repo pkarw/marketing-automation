@@ -5,6 +5,7 @@ import type { ValueBoundaries } from "./engine/rfm.js";
 import { PLACED_ORDER_FILTER_SQL } from "./order-filter.js";
 import { SALES_ORDERS } from "./external/tables.js";
 import { hasSales } from "./capabilities.js";
+import { findOneWithDecryption } from "@open-mercato/shared/lib/encryption/find";
 /** Declared locally rather than imported from the document builder, which imports this file. */
 type BoundaryScope = {
     tenantId: string;
@@ -104,7 +105,7 @@ export async function refreshValueBoundaries(em: EntityManager, scope: BoundaryS
         buyerCount: row?.buyer_count ?? 0,
         computedAt: now.toISOString(),
     };
-    const existing = await em.findOne(MarketingValueBoundaries, { ...scope });
+    const existing = await findOneWithDecryption(em, MarketingValueBoundaries, { ...scope }, undefined, scope);
     if (existing) {
         existing.boundaries = computed as unknown as Record<string, unknown>;
         existing.buyerCount = computed.buyerCount;
@@ -129,7 +130,7 @@ export async function refreshValueBoundaries(em: EntityManager, scope: BoundaryS
  * put every customer in a bucket and none of those buckets would mean anything.
  */
 export async function loadValueBoundaries(em: EntityManager, scope: BoundaryScope): Promise<ValueBoundaries> {
-    const row = await em.findOne(MarketingValueBoundaries, { ...scope });
+    const row = await findOneWithDecryption(em, MarketingValueBoundaries, { ...scope }, undefined, scope);
     if (!row)
         return EMPTY_VALUE_BOUNDARIES;
     const stored = row.boundaries as Partial<ValueBoundaries> | null;

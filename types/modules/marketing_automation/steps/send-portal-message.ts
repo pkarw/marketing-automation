@@ -7,6 +7,7 @@ import { CUSTOMER_USERS } from "../lib/external/tables.js";
 import type { StepHandler } from "../lib/engine/registry.js";
 import type { AutomationContext } from "../lib/engine/types.js";
 import type { StepDeps } from "./deps.js";
+import { findOneWithDecryption } from "@open-mercato/shared/lib/encryption/find";
 export const sendPortalMessageParamsSchema = z.object({
     placement: z.enum(['home', 'dashboard', 'both']).optional(),
     variant: z.enum(['banner', 'card', 'info']).optional(),
@@ -49,10 +50,10 @@ export const sendPortalMessageStep: StepHandler<StepDeps> = {
         if (!(await hasPortalAccount(deps, ctx.subjectEntityId))) {
             return { status: 'skipped', detail: 'skipped: no_portal_account' };
         }
-        const preference = await deps.em.findOne(MarketingContactPreference, {
+        const preference = await findOneWithDecryption(deps.em, MarketingContactPreference, {
             ...deps.scope,
             subjectEntityId: ctx.subjectEntityId,
-        });
+        }, undefined, deps.scope);
         const service = params.isServiceNotice === true || params.variant === 'info';
         if (!service) {
             if (preference?.consentPortal === 'unsubscribed') {

@@ -1,3 +1,6 @@
+import type { OpenApiRouteDoc } from "@open-mercato/shared/lib/openapi/types";
+import { marketingErrorSchema, marketingJsonResponseSchema } from "../../openapi.js";
+import { z } from "zod";
 import type { AwilixContainer } from "awilix";
 import { organizationScopeRequiredResponse, resolveActiveOrganizationId } from "@open-mercato/shared/lib/auth/organizationScope";
 import { NextResponse } from "next/server";
@@ -10,7 +13,9 @@ import { MarketingScoreRule } from "../../../data/entities.js";
 import { scoreRuleUpdateSchema } from "../../../data/validators.js";
 import { isForbiddenRuleExpression } from "../../../lib/score-rules.js";
 import { readPathUuid } from "../../shared.js";
-import { forbiddenExpressionResponseBody, presentScoreRule, queueRecompute } from "../shared.js";
+import { forbiddenExpressionResponseBody, presentScoreRule } from "../shared.js";
+import { commandJsonResponse, executeMarketingCommand } from "../../command-route.js";
+import { findOneWithDecryption } from "@open-mercato/shared/lib/encryption/find";
 /**
  * One score rule: read, edit, remove.
  *
@@ -44,7 +49,7 @@ async function load(req: Request) {
     const container = await createRequestContainer();
     const em = container.resolve<EntityManager>('em');
     const scope = { tenantId: auth.tenantId, organizationId };
-    const rule = await em.findOne(MarketingScoreRule, { id, ...scope, deletedAt: null });
+    const rule = await findOneWithDecryption(em, MarketingScoreRule, { id, ...scope, deletedAt: null }, undefined, scope);
     if (!rule)
         return { error: NextResponse.json({ error: 'Not found' }, { status: 404 }) };
     // The container travels with the loaded record so the guarded lock seam can reach the optional enterprise
@@ -86,53 +91,94 @@ export async function PUT(req: Request) {
     if (parsed.data.expression !== undefined && isForbiddenRuleExpression(parsed.data.expression)) {
         return NextResponse.json(forbiddenExpressionResponseBody, { status: 400 });
     }
-    const loaded = await load(req);
-    if ('error' in loaded)
-        return loaded.error;
-    const { em, rule, scope, container } = loaded;
-    const conflict = await lock(container, req, rule, parsed.data.updatedAt);
-    if (conflict)
-        return conflict;
-    if (parsed.data.name !== undefined)
-        rule.name = parsed.data.name;
-    if (parsed.data.description !== undefined)
-        rule.description = parsed.data.description;
-    if (parsed.data.expression !== undefined) {
-        rule.expression = (parsed.data.expression ?? null) as Record<string, unknown> | null;
-    }
-    if (parsed.data.points !== undefined)
-        rule.points = parsed.data.points;
-    if (parsed.data.isEnabled !== undefined)
-        rule.isEnabled = parsed.data.isEnabled;
-    await em.flush();
-    await queueRecompute(scope);
-    return NextResponse.json(presentScoreRule(rule));
+    const auth = await getAuthFromRequest(req);
+    if (!auth?.tenantId)
+        return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    const organizationId = resolveActiveOrganizationId(auth);
+    if (!organizationId)
+        return organizationScopeRequiredResponse();
+    const id = readPathUuid(req, 1);
+    if (!id)
+        return NextResponse.json({ error: 'Missing id' }, { status: 400 });
+    const container = await createRequestContainer();
+    const executed = await executeMarketingCommand<Record<string, unknown>>({
+        req, container, auth,
+        commandId: 'marketing_automation.score_rules.update',
+        input: { id, ...parsed.data },
+        resourceKind: 'marketing_automation.score_rule',
+        resourceId: id,
+        operation: 'update',
+    });
+    if ('response' in executed)
+        return executed.response;
+    return commandJsonResponse(executed.result, 200, executed.logEntry);
 }
 export async function DELETE(req: Request) {
-    const loaded = await load(req);
-    if ('error' in loaded)
-        return loaded.error;
-    const { em, rule, scope, container } = loaded;
-    const conflict = await lock(container, req, rule, undefined);
-    if (conflict)
-        return conflict;
-    rule.deletedAt = new Date();
-    await em.flush();
-    await queueRecompute(scope);
-    return NextResponse.json({ ok: true });
+    const auth = await getAuthFromRequest(req);
+    if (!auth?.tenantId)
+        return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    const organizationId = resolveActiveOrganizationId(auth);
+    if (!organizationId)
+        return organizationScopeRequiredResponse();
+    const id = readPathUuid(req, 1);
+    if (!id)
+        return NextResponse.json({ error: 'Missing id' }, { status: 400 });
+    const container = await createRequestContainer();
+    const executed = await executeMarketingCommand<{
+        ok: true;
+    }>({
+        req, container, auth,
+        commandId: 'marketing_automation.score_rules.delete',
+        input: { id },
+        resourceKind: 'marketing_automation.score_rule',
+        resourceId: id,
+        operation: 'delete',
+    });
+    if ('response' in executed)
+        return executed.response;
+    return commandJsonResponse(executed.result, 200, executed.logEntry);
 }
-export const openApi = {
-    GET: { summary: 'Read a score rule', tags: ['Marketing Automation'], responses: { 200: { description: 'The rule' } } },
-    PUT: {
-        summary: 'Update a score rule',
-        description: 'Queues a pass that applies the change to every customer.',
-        tags: ['Marketing Automation'],
-        responses: { 200: { description: 'Updated' }, 400: { description: 'Invalid' }, 409: { description: 'Changed since it was read' } },
-    },
-    DELETE: {
-        summary: 'Remove a score rule',
-        description: 'Soft delete. The pass it queues takes the rule\'s points back from everybody who had them.',
-        tags: ['Marketing Automation'],
-        responses: { 200: { description: 'Removed' } },
+export const openApi: OpenApiRouteDoc = {
+    tag: 'Marketing Automation',
+    summary: "Read score-rules/id",
+    pathParams: z.object({ "id": z.string().min(1) }),
+    methods: {
+        GET: {
+            summary: "Read a score rule",
+            tags: ['Marketing Automation'],
+            responses: [{ status: 200, description: 'Success', schema: marketingJsonResponseSchema }],
+            errors: [
+                { status: 400, description: 'Error', schema: marketingErrorSchema },
+                { status: 401, description: 'Error', schema: marketingErrorSchema },
+                { status: 403, description: 'Error', schema: marketingErrorSchema },
+                { status: 404, description: 'Error', schema: marketingErrorSchema },
+                { status: 409, description: 'Error', schema: marketingErrorSchema },
+            ],
+        },
+        PUT: {
+            summary: "Update a score rule",
+            tags: ['Marketing Automation'],
+            requestBody: { contentType: 'application/json', schema: scoreRuleUpdateSchema },
+            responses: [{ status: 200, description: 'Success', schema: marketingJsonResponseSchema }],
+            errors: [
+                { status: 400, description: 'Error', schema: marketingErrorSchema },
+                { status: 401, description: 'Error', schema: marketingErrorSchema },
+                { status: 403, description: 'Error', schema: marketingErrorSchema },
+                { status: 404, description: 'Error', schema: marketingErrorSchema },
+                { status: 409, description: 'Error', schema: marketingErrorSchema },
+            ],
+        },
+        DELETE: {
+            summary: "Remove a score rule",
+            tags: ['Marketing Automation'],
+            responses: [{ status: 200, description: 'Success', schema: marketingJsonResponseSchema }],
+            errors: [
+                { status: 400, description: 'Error', schema: marketingErrorSchema },
+                { status: 401, description: 'Error', schema: marketingErrorSchema },
+                { status: 403, description: 'Error', schema: marketingErrorSchema },
+                { status: 404, description: 'Error', schema: marketingErrorSchema },
+                { status: 409, description: 'Error', schema: marketingErrorSchema },
+            ],
+        },
     },
 };

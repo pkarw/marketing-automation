@@ -1,13 +1,13 @@
+import type { OpenApiRouteDoc } from "@open-mercato/shared/lib/openapi/types";
+import { marketingErrorSchema, marketingJsonResponseSchema } from "../../../openapi.js";
 import { NextResponse } from "next/server";
 import { organizationScopeRequiredResponse, resolveActiveOrganizationId } from "@open-mercato/shared/lib/auth/organizationScope";
 import { z } from "zod";
-import type { EntityManager } from "@mikro-orm/postgresql";
 import { getAuthFromRequest } from "@open-mercato/shared/lib/auth/server";
 import { createRequestContainer } from "@open-mercato/shared/lib/di/container";
 import { createLogger } from "@open-mercato/shared/lib/logger";
-import { CustomerEntity } from "@open-mercato/core/modules/customers/data/entities";
-import { loadConsentState, recordConsent } from "../../../../lib/consent.js";
-import { readPathUuid } from "../../../shared.js";
+import { mayReadSubjectPii, readPathUuid } from "../../../shared.js";
+import { commandJsonResponse, executeMarketingCommand } from "../../../command-route.js";
 /**
  * Records a marketing consent decision a customer gave to a PERSON.
  *
@@ -69,47 +69,46 @@ export async function PUT(req: Request) {
         }, { status: 400 });
     }
     const container = await createRequestContainer();
-    const em = container.resolve<EntityManager>('em');
-    const scope = { tenantId: auth.tenantId, organizationId };
-    // Scoped through the customer, so an id from another organization answers 404 rather than writing a consent
-    // row for somebody this caller cannot see.
-    const customer = await em.findOne(CustomerEntity, { id: customerId, ...scope, deletedAt: null });
-    if (!customer)
-        return NextResponse.json({ error: 'Not found' }, { status: 404 });
-    await recordConsent(em, {
-        scope,
-        subjectEntityId: customerId,
-        channel: parsed.data.channel,
-        state: parsed.data.state,
-        reason: parsed.data.reason,
-        source: 'operator',
-        campaignId: null,
-        now: new Date(),
+    if (!await mayReadSubjectPii(container, auth)) {
+        return NextResponse.json({ error: 'Reading this customer needs the customers.people.view permission', code: 'marketing_automation.errors.subjectReadForbidden' }, { status: 403 });
+    }
+    const executed = await executeMarketingCommand<{
+        channel: string;
+        state: string | null;
+    }>({
+        req, container, auth,
+        commandId: 'marketing_automation.consent.update',
+        input: { customerId, ...parsed.data },
+        resourceKind: 'marketing_automation.consent',
+        resourceId: customerId,
+        operation: 'update',
     });
-    /**
-     * Logged deliberately, and with `sub`.
-     *
-     * An unsubscribe recorded on somebody's behalf is the one marketing action a person may later have to account
-     * for — "who took this customer off the list, and when" is a question with a real answer only if it was
-     * written down. `sub` rather than `userId` because the latter is optional on a session context.
-     */
+    if ('response' in executed)
+        return executed.response;
     logger.info('marketing consent recorded by an operator', {
         subjectEntityId: customerId,
         channel: parsed.data.channel,
         state: parsed.data.state,
         actor: auth.sub,
     });
-    return NextResponse.json({ channel: parsed.data.channel, state: await loadConsentState(em, customerId, scope, 'email') });
+    return commandJsonResponse(executed.result, 200, executed.logEntry);
 }
-export const openApi = {
-    PUT: {
-        summary: 'Record a consent decision on a customer\'s behalf',
-        description: 'For the request a customer makes to a person rather than through a link — "take me off the list". Records the change with source `operator`, appends to the consent trail, and logs who did it. Cannot set consent back to "nothing on record", because that state means "never asked". Requires `marketing_automation.consent.manage`.',
-        tags: ['Marketing Automation'],
-        responses: {
-            200: { description: 'The consent state now on record' },
-            400: { description: 'Unusable payload' },
-            404: { description: 'No such customer in this organization' },
+export const openApi: OpenApiRouteDoc = {
+    tag: 'Marketing Automation',
+    summary: "Replace customers/id/consent",
+    pathParams: z.object({ "id": z.string().min(1) }),
+    methods: {
+        PUT: {
+            summary: "Record a consent decision on a customer\\'s behalf",
+            tags: ['Marketing Automation'],
+            requestBody: { contentType: 'application/json', schema: bodySchema },
+            responses: [{ status: 200, description: 'Success', schema: marketingJsonResponseSchema }],
+            errors: [
+                { status: 400, description: 'Error', schema: marketingErrorSchema },
+                { status: 401, description: 'Error', schema: marketingErrorSchema },
+                { status: 403, description: 'Error', schema: marketingErrorSchema },
+                { status: 404, description: 'Error', schema: marketingErrorSchema },
+            ],
         },
     },
 };

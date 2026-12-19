@@ -4,6 +4,8 @@ import { runPreflightGuardrails } from "./engine/preflight.js";
 import { loadActiveHoldouts } from "./holdout.js";
 import { USER_TASKS } from "./external/tables.js";
 import { inspectCampaignContent, contrastRatio } from "./preflight-inspect.js";
+import { findOneWithDecryption } from "@open-mercato/shared/lib/encryption/find";
+import { markPrimarySticky, withMarketingXactLock } from "./concurrency.js";
 export const ENTERPRISE_REVIEW_CONFIG = 'enterpriseReview';
 export const REQUIRE_DIFFERENT_REVIEWER_CONFIG = 'requireDifferentReviewer';
 export const WORKFLOWS_BRIDGE_CONFIG = 'approvalsWorkflowBridge';
@@ -26,11 +28,11 @@ export async function readReviewSettings(container, scope) {
     }
 }
 async function currentRevisionId(em, scope, campaignId) {
-    const latest = await em.findOne(MarketingCampaignRevision, { ...scope, campaignId }, { orderBy: { version: 'DESC' } });
+    const latest = await findOneWithDecryption(em, MarketingCampaignRevision, { ...scope, campaignId }, { orderBy: { version: 'DESC' } }, scope);
     return latest ? String(latest.version) : '0';
 }
 export async function loadApproval(em, scope, resourceType, resourceId) {
-    return em.findOne(MarketingCampaignApproval, { ...scope, resourceType, resourceId }, { orderBy: { submittedAt: 'DESC' } });
+    return findOneWithDecryption(em, MarketingCampaignApproval, { ...scope, resourceType, resourceId }, { orderBy: { submittedAt: 'DESC' } }, scope);
 }
 export async function invalidateApprovalOnEdit(em, scope, resourceType, resourceId) {
     const approval = await loadApproval(em, scope, resourceType, resourceId);
@@ -67,10 +69,10 @@ export async function buildCampaignPreflight(em, scope, campaign, now) {
     const definition = (campaign.definition ?? {});
     const inspected = inspectCampaignContent(definition);
     const holdouts = await loadActiveHoldouts(em, scope, now, campaign.id);
-    const kitRow = await em.findOne(MarketingBrandKit, {
+    const kitRow = await findOneWithDecryption(em, MarketingBrandKit, {
         ...scope,
         salesChannelId: campaign.salesChannelId ?? null,
-    }) ?? await em.findOne(MarketingBrandKit, { ...scope, salesChannelId: null });
+    }, undefined, scope) ?? await findOneWithDecryption(em, MarketingBrandKit, { ...scope, salesChannelId: null }, undefined, scope);
     const kit = (kitRow?.kit ?? {});
     const broadcast = (campaign.broadcastConfig ?? {});
     const hasSender = Boolean((typeof broadcast.fromName === 'string' && broadcast.fromName.trim())
@@ -101,6 +103,9 @@ export async function buildCampaignPreflight(em, scope, campaign, now) {
     return runPreflightGuardrails(input);
 }
 export async function submitForReview(em, scope, input) {
+    return withMarketingXactLock(em, `approvals:${scope.tenantId}:${scope.organizationId}:${input.resourceType}:${input.resourceId}`, (tx) => submitForReviewLocked(tx, scope, input));
+}
+async function submitForReviewLocked(em, scope, input) {
     const revisionId = input.resourceType === 'campaign'
         ? await currentRevisionId(em, scope, input.resourceId)
         : '0';
@@ -153,10 +158,14 @@ export async function submitForReview(em, scope, input) {
         }));
     }
     await em.flush();
+    markPrimarySticky();
     return approval;
 }
 export async function reviewApproval(em, container, scope, input) {
-    const approval = await em.findOne(MarketingCampaignApproval, { id: input.approvalId, ...scope });
+    return withMarketingXactLock(em, `approvals:${scope.tenantId}:${scope.organizationId}:${input.approvalId}`, (tx) => reviewApprovalLocked(tx, container, scope, input));
+}
+async function reviewApprovalLocked(em, container, scope, input) {
+    const approval = await findOneWithDecryption(em, MarketingCampaignApproval, { id: input.approvalId, ...scope }, undefined, scope);
     if (!approval)
         throw new Error('Approval not found');
     const settings = await readReviewSettings(container, scope);
@@ -187,6 +196,7 @@ export async function reviewApproval(em, container, scope, input) {
         }));
     }
     await em.flush();
+    markPrimarySticky();
     return approval;
 }
 export async function writeApprovalAudit(container, scope, input) {

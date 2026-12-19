@@ -1,8 +1,9 @@
+import { marketingErrorSchema, marketingJsonBodySchema, marketingJsonResponseSchema } from "../../../openapi.js";
 import { NextResponse } from "next/server";
 import { getAuthFromRequest } from "@open-mercato/shared/lib/auth/server";
 import { organizationScopeRequiredResponse, resolveActiveOrganizationId } from "@open-mercato/shared/lib/auth/organizationScope";
 import { createRequestContainer } from "@open-mercato/shared/lib/di/container";
-import { invoiceGuardStatus, sweepInvoiceGuard } from "../../../../lib/invoice-guard.js";
+import { commandJsonResponse, executeMarketingCommand } from "../../../command-route.js";
 export const metadata = {
     POST: { requireAuth: true, requireFeatures: ['marketing_automation.settings.manage'] },
 };
@@ -13,8 +14,32 @@ export async function POST(req) {
     const organizationId = resolveActiveOrganizationId(auth);
     if (!organizationId)
         return organizationScopeRequiredResponse();
-    const em = (await createRequestContainer()).resolve('em');
-    const scope = { tenantId: auth.tenantId, organizationId };
-    await sweepInvoiceGuard(em, scope, new Date());
-    return NextResponse.json(await invoiceGuardStatus(em, scope));
+    const container = await createRequestContainer();
+    const executed = await executeMarketingCommand({
+        req, container, auth,
+        commandId: 'marketing_automation.invoice_guard.sweep',
+        input: {},
+        resourceKind: 'marketing_automation.invoice_guard',
+        operation: 'custom',
+    });
+    if ('response' in executed)
+        return executed.response;
+    return commandJsonResponse(executed.result, 200, executed.logEntry);
 }
+export const openApi = {
+    tag: 'Marketing Automation',
+    summary: "Create or run guards/invoice/sweep",
+    methods: {
+        POST: {
+            summary: "Create or run guards/invoice/sweep",
+            tags: ['Marketing Automation'],
+            requestBody: { contentType: 'application/json', schema: marketingJsonBodySchema },
+            responses: [{ status: 200, description: 'Success', schema: marketingJsonResponseSchema }],
+            errors: [
+                { status: 400, description: 'Error', schema: marketingErrorSchema },
+                { status: 401, description: 'Error', schema: marketingErrorSchema },
+                { status: 403, description: 'Error', schema: marketingErrorSchema },
+            ],
+        },
+    },
+};

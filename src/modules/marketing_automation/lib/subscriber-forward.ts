@@ -55,7 +55,8 @@ export async function forwardEventToCampaigns(
   }
 
   try {
-    const em = ctx.resolve<EntityManager>('em')
+    const rootEm = ctx.resolve<EntityManager>('em')
+    const em = typeof rootEm.fork === 'function' ? rootEm.fork() : rootEm
     try {
       await wakeRunsForEvent(em, scope, eventId, payload)
     } catch (error) {

@@ -7,6 +7,7 @@ import { hasSales } from '../capabilities.js'
 import { loadValueBoundaries } from '../value-boundaries.js'
 import { loadExplainableSto } from './sto.js'
 import type { SubjectScope } from '../scope.js'
+import { findOneWithDecryption, findWithDecryption } from '@open-mercato/shared/lib/encryption/find'
 
 export type PredictiveContactRow = {
   subjectEntityId: string
@@ -27,11 +28,11 @@ async function recentEngagementCount(
   now: Date,
 ): Promise<number> {
   const since = new Date(now.getTime() - 90 * 86_400_000)
-  const sends = await em.find(MarketingMessageSend, {
+  const sends = await findWithDecryption(em, MarketingMessageSend, {
     ...scope,
     subjectEntityId,
     sentAt: { $gte: since },
-  }, { fields: ['id', 'runId'] })
+  }, { fields: ['id', 'runId'] }, scope)
   if (sends.length === 0) return 0
   const sendIds = sends.map((send) => send.id)
   const runIds = sends.map((send) => send.runId).filter((id): id is string => Boolean(id))
@@ -78,7 +79,7 @@ export async function computeContactPredictive(
     firstPlacedAt: first?.toISOString(),
     daysSinceLast: daysSinceLast ?? undefined,
   }, now)
-  const snapshot = await em.findOne(MarketingRfmSnapshot, { ...scope, subjectEntityId })
+  const snapshot = await findOneWithDecryption(em, MarketingRfmSnapshot, { ...scope, subjectEntityId }, undefined, scope)
   const recentEngagements = await recentEngagementCount(em, scope, subjectEntityId, now)
   const contact = {
     orderCount: placed.length,
@@ -124,7 +125,7 @@ export async function loadPredictiveSummary(em: EntityManager, scope: SubjectSco
       contacts: [] as PredictiveContactRow[],
     }
   }
-  const snapshots = await em.find(MarketingRfmSnapshot, scope)
+  const snapshots = await findWithDecryption(em, MarketingRfmSnapshot, scope, undefined, scope)
   const contacts: PredictiveContactRow[] = []
   let highChurn = 0
   let atRiskLtv = 0

@@ -6,6 +6,7 @@ import { loadSegmentDefinitions } from './segments.js'
 import { resolveSegmentMembers, SCREEN_MAX_CHECKED } from './segment-members.js'
 import type { SubjectDocument } from './engine/types.js'
 import type { MemberScope } from './segment-members.js'
+import { findWithDecryption } from '@open-mercato/shared/lib/encryption/find'
 
 /**
  * The daily size of each segment.
@@ -45,7 +46,7 @@ export async function takeSegmentSnapshots(
   if (definitions.length === 0) return { taken: 0, skipped: 0 }
 
   const day = dayKey(now)
-  const existing = await em.find(MarketingSegmentSnapshot, { ...scope, day })
+  const existing = await findWithDecryption(em, MarketingSegmentSnapshot, { ...scope, day }, undefined, scope)
   const done = new Set(existing.map((row) => row.segmentId))
 
   let taken = 0
@@ -102,5 +103,6 @@ export async function pruneSegmentSnapshots(
   retentionDays = SNAPSHOT_RETENTION_DAYS,
 ): Promise<number> {
   const cutoff = dayKey(new Date(now.getTime() - retentionDays * 86_400_000))
+  // om-decryption-exempt: non-PII atomic write on a non-encrypted table
   return em.nativeDelete(MarketingSegmentSnapshot, { ...scope, day: { $lt: cutoff } })
 }

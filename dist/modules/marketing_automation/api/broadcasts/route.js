@@ -1,3 +1,4 @@
+import { marketingErrorSchema, marketingJsonBodySchema, marketingJsonResponseSchema } from "../openapi.js";
 import { NextResponse } from "next/server";
 import { getAuthFromRequest } from "@open-mercato/shared/lib/auth/server";
 import { organizationScopeRequiredResponse, resolveActiveOrganizationId } from "@open-mercato/shared/lib/auth/organizationScope";
@@ -6,6 +7,8 @@ import { CrudHttpError } from "@open-mercato/shared/lib/crud/errors";
 import { MarketingCampaign } from "../../data/entities.js";
 import { sqlIn } from "../../lib/sql-in.js";
 import { buildRequestCommandContext } from "../shared.js";
+import { commandJsonResponse } from "../command-route.js";
+import { findWithDecryption } from "@open-mercato/shared/lib/encryption/find";
 const routeMetadata = {
     GET: { requireAuth: true, requireFeatures: ['marketing_automation.campaigns.view'] },
     POST: { requireAuth: true, requireFeatures: ['marketing_automation.campaigns.manage'] },
@@ -20,12 +23,12 @@ export async function GET(req) {
         return organizationScopeRequiredResponse();
     const container = await createRequestContainer();
     const em = container.resolve('em');
-    const rows = await em.find(MarketingCampaign, {
+    const rows = await findWithDecryption(em, MarketingCampaign, {
         tenantId: auth.tenantId,
         organizationId,
         mode: 'broadcast',
         deletedAt: null,
-    }, { orderBy: { updatedAt: 'DESC' }, limit: 50 });
+    }, { orderBy: { updatedAt: 'DESC' }, limit: 50 }, { tenantId: auth.tenantId, organizationId: organizationId });
     const ids = rows.map((row) => row.id);
     const sentByCampaign = new Map();
     const openedByCampaign = new Map();
@@ -86,11 +89,11 @@ export async function POST(req) {
     const container = await createRequestContainer();
     const commandBus = container.resolve('commandBus');
     try {
-        const { result } = await commandBus.execute('marketing_automation.broadcasts.create', {
+        const { result, logEntry } = await commandBus.execute('marketing_automation.broadcasts.create', {
             input: body ?? {},
             ctx: buildRequestCommandContext(container, auth, req),
         });
-        return NextResponse.json(result);
+        return commandJsonResponse(result, 200, logEntry);
     }
     catch (error) {
         if (error instanceof CrudHttpError)
@@ -99,6 +102,28 @@ export async function POST(req) {
     }
 }
 export const openApi = {
-    GET: { summary: 'List broadcasts', tags: ['Marketing Automation'], responses: { 200: { description: 'Broadcast drafts and scheduled sends' } } },
-    POST: { summary: 'Create a broadcast draft', tags: ['Marketing Automation'], responses: { 200: { description: 'Created disabled' } } },
+    tag: 'Marketing Automation',
+    summary: "Read broadcasts",
+    methods: {
+        GET: {
+            summary: "Read broadcasts",
+            tags: ['Marketing Automation'],
+            responses: [{ status: 200, description: 'Success', schema: marketingJsonResponseSchema }],
+            errors: [
+                { status: 401, description: 'Error', schema: marketingErrorSchema },
+                { status: 403, description: 'Error', schema: marketingErrorSchema },
+            ],
+        },
+        POST: {
+            summary: "Create or run broadcasts",
+            tags: ['Marketing Automation'],
+            requestBody: { contentType: 'application/json', schema: marketingJsonBodySchema },
+            responses: [{ status: 200, description: 'Success', schema: marketingJsonResponseSchema }],
+            errors: [
+                { status: 400, description: 'Error', schema: marketingErrorSchema },
+                { status: 401, description: 'Error', schema: marketingErrorSchema },
+                { status: 403, description: 'Error', schema: marketingErrorSchema },
+            ],
+        },
+    },
 };

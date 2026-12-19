@@ -1,3 +1,5 @@
+import type { OpenApiRouteDoc } from "@open-mercato/shared/lib/openapi/types";
+import { marketingErrorSchema, marketingJsonResponseSchema } from "../../../openapi.js";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import type { CommandBus } from "@open-mercato/shared/lib/commands/command-bus";
@@ -6,6 +8,7 @@ import { organizationScopeRequiredResponse, resolveActiveOrganizationId } from "
 import { createRequestContainer } from "@open-mercato/shared/lib/di/container";
 import { buildRequestCommandContext, commandErrorResponse, readPathUuid } from "../../../shared.js";
 import { planCsvImport } from "../../../../lib/lists/import-plan.js";
+import { commandJsonResponse } from "../../../command-route.js";
 export const metadata = {
     POST: { requireAuth: true, requireFeatures: ['marketing_automation.campaigns.manage'] },
 };
@@ -47,13 +50,32 @@ export async function POST(req: Request) {
     const container = await createRequestContainer();
     const commandBus = container.resolve<CommandBus>('commandBus');
     try {
-        const { result } = await commandBus.execute('marketing_automation.lists.import_csv', {
+        const { result, logEntry } = await commandBus.execute('marketing_automation.lists.import_csv', {
             input: { listId: id, ...parsed.data },
             ctx: buildRequestCommandContext(container, auth, req),
         });
-        return NextResponse.json(result);
+        return commandJsonResponse(result, 200, logEntry);
     }
     catch (error) {
         return commandErrorResponse(error);
     }
 }
+export const openApi: OpenApiRouteDoc = {
+    tag: 'Marketing Automation',
+    summary: "Create or run lists/id/import",
+    pathParams: z.object({ "id": z.string().min(1) }),
+    methods: {
+        POST: {
+            summary: "Create or run lists/id/import",
+            tags: ['Marketing Automation'],
+            requestBody: { contentType: 'application/json', schema: body },
+            responses: [{ status: 200, description: 'Success', schema: marketingJsonResponseSchema }],
+            errors: [
+                { status: 400, description: 'Error', schema: marketingErrorSchema },
+                { status: 401, description: 'Error', schema: marketingErrorSchema },
+                { status: 403, description: 'Error', schema: marketingErrorSchema },
+                { status: 404, description: 'Error', schema: marketingErrorSchema },
+            ],
+        },
+    },
+};

@@ -4,6 +4,7 @@ import { orderRevenue } from "../engine/net-revenue.js";
 import { CUSTOMER_DEAL_PEOPLE, CUSTOMER_DEALS, SALES_ORDERS } from "../external/tables.js";
 import { hasSales } from "../capabilities.js";
 import { channelBucketKey, UNASSIGNED_CHANNEL_ID } from "../engine/channel-bucket.js";
+import { findOneWithDecryption, findWithDecryption } from "@open-mercato/shared/lib/encryption/find";
 function asDate(value) {
     if (!value)
         return null;
@@ -11,10 +12,10 @@ function asDate(value) {
     return Number.isNaN(date.getTime()) ? null : date;
 }
 export async function loadIncrementalLift(em, scope, holdoutId, options = {}) {
-    const holdout = await em.findOne(MarketingHoldoutGroup, { id: holdoutId, ...scope });
+    const holdout = await findOneWithDecryption(em, MarketingHoldoutGroup, { id: holdoutId, ...scope }, undefined, scope);
     if (!holdout)
         return null;
-    const assignments = await em.find(MarketingHoldoutAssignment, { ...scope, holdoutGroupId: holdoutId });
+    const assignments = await findWithDecryption(em, MarketingHoldoutAssignment, { ...scope, holdoutGroupId: holdoutId }, undefined, scope);
     const treatedIds = assignments.filter((row) => row.bucket === 'treated').map((row) => row.subjectId);
     const holdoutIds = assignments.filter((row) => row.bucket === 'holdout').map((row) => row.subjectId);
     const stream = options.stream ?? 'orders';

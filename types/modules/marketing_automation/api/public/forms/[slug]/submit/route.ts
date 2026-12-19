@@ -1,3 +1,5 @@
+import type { OpenApiRouteDoc } from "@open-mercato/shared/lib/openapi/types";
+import { marketingErrorSchema, marketingJsonResponseSchema } from "../../../../openapi.js";
 import { createHash, randomBytes } from "node:crypto";
 import { NextResponse } from "next/server";
 import { z } from "zod";
@@ -51,10 +53,10 @@ export async function GET(req: Request) {
     const scope = await scopeFor(em, orgSlug);
     if (!scope)
         return NextResponse.json({ error: 'Not found' }, { status: 404 });
-    const form = await em.findOne(MarketingForm, { ...scope, slug, status: 'published' });
+    const form = await findOneWithDecryption(em, MarketingForm, { ...scope, slug, status: 'published' }, undefined, scope);
     if (!form)
         return NextResponse.json({ error: 'Not found' }, { status: 404 });
-    const kit = await em.findOne(MarketingBrandKit, scope);
+    const kit = await findOneWithDecryption(em, MarketingBrandKit, scope, undefined, scope);
     return NextResponse.json({
         title: form.title,
         description: form.description ?? null,
@@ -94,7 +96,7 @@ export async function POST(req: Request) {
     const scope = await scopeFor(em, orgSlug);
     if (!scope)
         return NextResponse.json({ ok: false, error: 'Not found' }, { status: 404 });
-    const form = await em.findOne(MarketingForm, { ...scope, slug, status: 'published' });
+    const form = await findOneWithDecryption(em, MarketingForm, { ...scope, slug, status: 'published' }, undefined, scope);
     if (!form)
         return NextResponse.json({ ok: false, error: 'Not found' }, { status: 404 });
     if (form.consentText && parsed.data.consent !== true) {
@@ -184,3 +186,31 @@ export async function completeSubmission(container: Awaited<ReturnType<typeof cr
         organizationId: scope.organizationId,
     }, { persistent: true });
 }
+export const openApi: OpenApiRouteDoc = {
+    tag: 'Marketing Automation',
+    summary: "Read public/forms/slug/submit",
+    pathParams: z.object({ "slug": z.string().min(1) }),
+    methods: {
+        GET: {
+            summary: "Read public/forms/slug/submit",
+            tags: ['Marketing Automation'],
+            responses: [{ status: 200, description: 'Success', schema: marketingJsonResponseSchema }],
+            errors: [
+                { status: 400, description: 'Error', schema: marketingErrorSchema },
+                { status: 404, description: 'Error', schema: marketingErrorSchema },
+                { status: 429, description: 'Error', schema: marketingErrorSchema },
+            ],
+        },
+        POST: {
+            summary: "Create or run public/forms/slug/submit",
+            tags: ['Marketing Automation'],
+            requestBody: { contentType: 'application/json', schema: submitSchema },
+            responses: [{ status: 200, description: 'Success', schema: marketingJsonResponseSchema }],
+            errors: [
+                { status: 400, description: 'Error', schema: marketingErrorSchema },
+                { status: 404, description: 'Error', schema: marketingErrorSchema },
+                { status: 429, description: 'Error', schema: marketingErrorSchema },
+            ],
+        },
+    },
+};

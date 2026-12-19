@@ -1,3 +1,4 @@
+import { marketingErrorSchema, marketingJsonResponseSchema } from "../../openapi.js";
 import { NextResponse } from "next/server";
 import { findWithDecryption } from "@open-mercato/shared/lib/encryption/find";
 import { MarketingPortalMessage } from "../../../data/entities.js";
@@ -47,3 +48,19 @@ export async function GET(req) {
         } : null,
     });
 }
+export const openApi = {
+    tag: 'Marketing Automation',
+    summary: "Read portal/messages",
+    methods: {
+        GET: {
+            summary: "Read portal/messages",
+            tags: ['Marketing Automation'],
+            responses: [{ status: 200, description: 'Success', schema: marketingJsonResponseSchema }],
+            errors: [
+                { status: 401, description: 'Error', schema: marketingErrorSchema },
+                { status: 403, description: 'Error', schema: marketingErrorSchema },
+                { status: 429, description: 'Error', schema: marketingErrorSchema },
+            ],
+        },
+    },
+};

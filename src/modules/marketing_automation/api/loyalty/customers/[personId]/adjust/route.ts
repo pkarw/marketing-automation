@@ -1,10 +1,11 @@
+import type { OpenApiRouteDoc } from '@open-mercato/shared/lib/openapi/types'
+import { marketingErrorSchema, marketingJsonResponseSchema } from '../../../../openapi.js'
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
-import type { EntityManager } from '@mikro-orm/postgresql'
 import { getAuthFromRequest } from '@open-mercato/shared/lib/auth/server'
 import { organizationScopeRequiredResponse, resolveActiveOrganizationId } from '@open-mercato/shared/lib/auth/organizationScope'
 import { createRequestContainer } from '@open-mercato/shared/lib/di/container'
-import { adjustPoints } from '../../../../../lib/loyalty.js'
+import { commandJsonResponse, executeMarketingCommand } from '../../../../command-route.js'
 
 export const metadata = { POST: { requireAuth: true, requireFeatures: ['marketing_automation.loyalty.adjust'] } }
 
@@ -25,13 +26,35 @@ export async function POST(req: Request) {
   if (!organizationId) return organizationScopeRequiredResponse()
   const parsed = bodySchema.safeParse(await req.json().catch(() => null))
   if (!parsed.success) return NextResponse.json({ error: 'Invalid payload', code: 'marketing_automation.validation.invalidPayload' }, { status: 400 })
-  const em = (await createRequestContainer()).resolve<EntityManager>('em')
-  const result = await adjustPoints(em, { tenantId: auth.tenantId, organizationId }, {
-    subjectEntityId: readId(req),
-    delta: parsed.data.delta,
-    reason: parsed.data.reason,
-    actorUserId: auth.sub ?? '00000000-0000-4000-8000-000000000000',
+  const container = await createRequestContainer()
+  const executed = await executeMarketingCommand<{ availablePoints: number }>({
+    req, container, auth,
+    commandId: 'marketing_automation.loyalty.adjust_points',
+    input: { subjectEntityId: readId(req), ...parsed.data },
+    resourceKind: 'marketing_automation.loyalty_account',
+    resourceId: readId(req),
+    operation: 'custom',
   })
-  if ('error' in result) return NextResponse.json({ error: result.error }, { status: 400 })
-  return NextResponse.json({ availablePoints: result.account.availablePoints })
+  if ('response' in executed) return executed.response
+  return commandJsonResponse(executed.result, 200, executed.logEntry)
+}
+
+export const openApi: OpenApiRouteDoc = {
+  tag: 'Marketing Automation',
+  summary: "Create or run loyalty/customers/personId/adjust",
+  pathParams: z.object({ "personId": z.string().min(1) }),
+  methods: {
+    POST: {
+      summary: "Create or run loyalty/customers/personId/adjust",
+      tags: ['Marketing Automation'],
+      requestBody: { contentType: 'application/json', schema: bodySchema },
+      responses: [{ status: 200, description: 'Success', schema: marketingJsonResponseSchema }],
+      errors: [
+        { status: 400, description: 'Error', schema: marketingErrorSchema },
+        { status: 401, description: 'Error', schema: marketingErrorSchema },
+        { status: 403, description: 'Error', schema: marketingErrorSchema },
+        { status: 404, description: 'Error', schema: marketingErrorSchema },
+      ],
+    },
+  },
 }

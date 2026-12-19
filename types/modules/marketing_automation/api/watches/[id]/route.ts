@@ -1,3 +1,6 @@
+import type { OpenApiRouteDoc } from "@open-mercato/shared/lib/openapi/types";
+import { marketingErrorSchema, marketingJsonResponseSchema } from "../../openapi.js";
+import { z } from "zod";
 import { NextResponse } from "next/server";
 import { organizationScopeRequiredResponse, resolveActiveOrganizationId } from "@open-mercato/shared/lib/auth/organizationScope";
 import type { EntityManager } from "@mikro-orm/postgresql";
@@ -7,6 +10,8 @@ import { CrudHttpError } from "@open-mercato/shared/lib/crud/errors";
 import { enforceCommandOptimisticLockWithGuards } from "@open-mercato/shared/lib/crud/optimistic-lock-command";
 import { MarketingProductWatch } from "../../../data/entities.js";
 import { readPathUuid } from "../../shared.js";
+import { findOneWithDecryption } from "@open-mercato/shared/lib/encryption/find";
+import { commandJsonResponse, executeMarketingCommand } from "../../command-route.js";
 /**
  * Stops a watch.
  *
@@ -37,34 +42,36 @@ export async function DELETE(req: Request) {
     if (!id)
         return NextResponse.json({ error: 'Missing id' }, { status: 400 });
     const container = await createRequestContainer();
-    const em = container.resolve<EntityManager>('em');
-    const scope = { tenantId: auth.tenantId, organizationId };
-    const watch = await em.findOne(MarketingProductWatch, { id, ...scope, deletedAt: null });
-    if (!watch)
-        return NextResponse.json({ error: 'Not found' }, { status: 404 });
-    try {
-        await enforceCommandOptimisticLockWithGuards(container, {
-            resourceKind: 'marketing_automation.product_watch',
-            resourceId: watch.id,
-            current: watch.updatedAt,
-            expected: undefined,
-            request: req,
-        });
-    }
-    catch (error) {
-        if (error instanceof CrudHttpError)
-            return NextResponse.json(error.body, { status: error.status });
-        throw error;
-    }
-    watch.deletedAt = new Date();
-    await em.flush();
-    return NextResponse.json({ ok: true });
+    const executed = await executeMarketingCommand<{
+        ok: true;
+    }>({
+        req, container, auth,
+        commandId: 'marketing_automation.watches.delete',
+        input: { id },
+        resourceKind: 'marketing_automation.product_watch',
+        resourceId: id,
+        operation: 'delete',
+    });
+    if ('response' in executed)
+        return executed.response;
+    return commandJsonResponse(executed.result, 200, executed.logEntry);
 }
-export const openApi = {
-    DELETE: {
-        summary: 'Stop watching a product',
-        description: 'Soft delete, so the demand figures keep the history and the customer may watch the same product again from a new reference price.',
-        tags: ['Marketing Automation'],
-        responses: { 200: { description: 'Stopped' }, 404: { description: 'No such watch' } },
+export const openApi: OpenApiRouteDoc = {
+    tag: 'Marketing Automation',
+    summary: "Delete watches/id",
+    pathParams: z.object({ "id": z.string().min(1) }),
+    methods: {
+        DELETE: {
+            summary: "Stop watching a product",
+            tags: ['Marketing Automation'],
+            responses: [{ status: 200, description: 'Success', schema: marketingJsonResponseSchema }],
+            errors: [
+                { status: 400, description: 'Error', schema: marketingErrorSchema },
+                { status: 401, description: 'Error', schema: marketingErrorSchema },
+                { status: 403, description: 'Error', schema: marketingErrorSchema },
+                { status: 404, description: 'Error', schema: marketingErrorSchema },
+                { status: 409, description: 'Error', schema: marketingErrorSchema },
+            ],
+        },
     },
 };

@@ -14,7 +14,7 @@ const DEFAULT_RULES = [
     { kind: 'quiz', enabled: true, flatPoints: 30 },
 ];
 export async function loadOrCreateLoyaltyConfig(em, scope) {
-    let config = await em.findOne(MarketingLoyaltyConfig, { ...scope, salesChannelId: null });
+    let config = await findOneWithDecryption(em, MarketingLoyaltyConfig, { ...scope, salesChannelId: null }, undefined, scope);
     if (!config) {
         config = em.create(MarketingLoyaltyConfig, {
             id: randomUUID(),
@@ -48,13 +48,13 @@ export async function loadOrCreateLoyaltyConfig(em, scope) {
 }
 export async function loadLoyaltyBundle(em, scope) {
     const config = await loadOrCreateLoyaltyConfig(em, scope);
-    const tiers = await em.find(MarketingLoyaltyTier, { ...scope, configId: config.id }, { orderBy: { sortOrder: 'ASC' } });
-    const rewards = await em.find(MarketingLoyaltyReward, { ...scope, configId: config.id });
+    const tiers = await findWithDecryption(em, MarketingLoyaltyTier, { ...scope, configId: config.id }, { orderBy: { sortOrder: 'ASC' } }, scope);
+    const rewards = await findWithDecryption(em, MarketingLoyaltyReward, { ...scope, configId: config.id }, undefined, scope);
     return { config, tiers, rewards };
 }
 async function ensureAccount(em, scope, subjectEntityId, lock = false) {
     const options = lock ? { lockMode: LockMode.PESSIMISTIC_WRITE } : undefined;
-    let account = await em.findOne(MarketingLoyaltyAccount, { ...scope, subjectEntityId }, options);
+    let account = await findOneWithDecryption(em, MarketingLoyaltyAccount, { ...scope, subjectEntityId }, options, scope);
     if (!account) {
         account = em.create(MarketingLoyaltyAccount, { ...scope, subjectEntityId });
         em.persist(account);
@@ -214,7 +214,7 @@ async function syncCustomerGroup(em, scope, customerId, groupId) {
 }
 export async function redeemReward(em, scope, input) {
     return withPrimaryRead(() => withMarketingXactLock(em, loyaltyLockKey(scope, input.subjectEntityId), async (tx) => {
-        const reward = await tx.findOne(MarketingLoyaltyReward, { id: input.rewardId, ...scope, status: 'active' });
+        const reward = await findOneWithDecryption(tx, MarketingLoyaltyReward, { id: input.rewardId, ...scope, status: 'active' }, undefined, scope);
         if (!reward)
             return { error: 'reward_missing' };
         const account = await ensureAccount(tx, scope, input.subjectEntityId, true);
@@ -259,20 +259,23 @@ export async function redeemReward(em, scope, input) {
 export async function adjustPoints(em, scope, input) {
     if (input.reason.trim().length < 5)
         return { error: 'reason_required' };
-    const account = await ensureAccount(em, scope, input.subjectEntityId);
-    await appendLedger(em, scope, account, {
-        delta: input.delta,
-        kind: 'manual_adjust',
-        reason: input.reason.trim(),
-        actorUserId: input.actorUserId,
+    return withMarketingXactLock(em, loyaltyLockKey(scope, input.subjectEntityId), async (tx) => {
+        const account = await ensureAccount(tx, scope, input.subjectEntityId, true);
+        await appendLedger(tx, scope, account, {
+            delta: input.delta,
+            kind: 'manual_adjust',
+            reason: input.reason.trim(),
+            actorUserId: input.actorUserId,
+        });
+        markPrimarySticky();
+        return { account };
     });
-    return { account };
 }
 export async function customerLoyaltySummary(em, scope, subjectEntityId) {
     const { config, tiers, rewards } = await loadLoyaltyBundle(em, scope);
     const account = await ensureAccount(em, scope, subjectEntityId);
     const ledger = await findWithDecryption(em, MarketingLoyaltyLedger, { ...scope, subjectEntityId }, { orderBy: { createdAt: 'DESC' }, limit: 50 }, scope);
-    const redemptions = await em.find(MarketingLoyaltyRedemption, { ...scope, subjectEntityId }, { orderBy: { createdAt: 'DESC' }, limit: 20 });
+    const redemptions = await findWithDecryption(em, MarketingLoyaltyRedemption, { ...scope, subjectEntityId }, { orderBy: { createdAt: 'DESC' }, limit: 20 }, scope);
     const referral = await ensureReferralCode(em, scope, subjectEntityId).catch(() => null);
     const ladder = tiers.map((tier) => ({
         key: tier.key,

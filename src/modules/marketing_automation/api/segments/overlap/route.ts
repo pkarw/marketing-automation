@@ -1,3 +1,5 @@
+import type { OpenApiRouteDoc } from '@open-mercato/shared/lib/openapi/types'
+import { marketingErrorSchema, marketingJsonResponseSchema } from '../../openapi.js'
 import { NextResponse } from 'next/server'
 import { organizationScopeRequiredResponse, resolveActiveOrganizationId } from '@open-mercato/shared/lib/auth/organizationScope'
 import type { EntityManager } from '@mikro-orm/postgresql'
@@ -7,6 +9,7 @@ import type { ConditionExpression } from '@open-mercato/core/modules/business_ru
 import { MarketingSegment } from '../../../data/entities.js'
 import { resolveSegmentMembers, SCREEN_MAX_CHECKED } from '../../../lib/segment-members.js'
 import { readQueryUuid } from '../../shared.js'
+import { findWithDecryption } from '@open-mercato/shared/lib/encryption/find'
 
 /**
  * How much two segments share.
@@ -55,7 +58,7 @@ export async function GET(req: Request) {
   const em = container.resolve<EntityManager>('em')
   const scope = { tenantId: auth.tenantId, organizationId }
 
-  const segments = await em.find(MarketingSegment, { id: { $in: [first, second] }, ...scope, deletedAt: null })
+  const segments = await findWithDecryption(em, MarketingSegment, { id: { $in: [first, second] }, ...scope, deletedAt: null }, undefined, scope)
   const a = segments.find((segment) => segment.id === first)
   const b = segments.find((segment) => segment.id === second)
   if (!a || !b) return NextResponse.json({ error: 'Not found' }, { status: 404 })
@@ -86,11 +89,21 @@ export async function GET(req: Request) {
   })
 }
 
-export const openApi = {
-  GET: {
-    summary: 'How much two segments overlap',
-    description: 'Both sets are resolved at the same instant and intersected. Counts only — no identities — and the answer says whether it is exact or a sample.',
-    tags: ['Marketing Automation'],
-    responses: { 200: { description: 'Sizes and the shared count' }, 400: { description: 'Missing or identical ids' }, 404: { description: 'No such segment' } },
+export const openApi: OpenApiRouteDoc = {
+  tag: 'Marketing Automation',
+  summary: "Read segments/overlap",
+  methods: {
+    GET: {
+      summary: "How much two segments overlap",
+      tags: ['Marketing Automation'],
+      responses: [{ status: 200, description: 'Success', schema: marketingJsonResponseSchema }],
+      errors: [
+        { status: 400, description: 'Error', schema: marketingErrorSchema },
+        { status: 401, description: 'Error', schema: marketingErrorSchema },
+        { status: 403, description: 'Error', schema: marketingErrorSchema },
+        { status: 404, description: 'Error', schema: marketingErrorSchema },
+      ],
+    },
   },
 }
+

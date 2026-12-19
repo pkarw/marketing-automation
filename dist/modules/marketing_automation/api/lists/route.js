@@ -1,3 +1,4 @@
+import { marketingErrorSchema, marketingJsonResponseSchema } from "../openapi.js";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getAuthFromRequest } from "@open-mercato/shared/lib/auth/server";
@@ -5,6 +6,8 @@ import { organizationScopeRequiredResponse, resolveActiveOrganizationId } from "
 import { createRequestContainer } from "@open-mercato/shared/lib/di/container";
 import { MarketingStaticList } from "../../data/entities.js";
 import { buildRequestCommandContext, commandErrorResponse } from "../shared.js";
+import { findWithDecryption } from "@open-mercato/shared/lib/encryption/find";
+import { commandJsonResponse } from "../command-route.js";
 export const metadata = {
     GET: { requireAuth: true, requireFeatures: ['marketing_automation.campaigns.view'] },
     POST: { requireAuth: true, requireFeatures: ['marketing_automation.campaigns.manage'] },
@@ -18,7 +21,7 @@ export async function GET(req) {
         return organizationScopeRequiredResponse();
     const container = await createRequestContainer();
     const em = container.resolve('em');
-    const rows = await em.find(MarketingStaticList, { tenantId: auth.tenantId, organizationId, deletedAt: null }, { orderBy: { updatedAt: 'DESC' } });
+    const rows = await findWithDecryption(em, MarketingStaticList, { tenantId: auth.tenantId, organizationId, deletedAt: null }, { orderBy: { updatedAt: 'DESC' } }, { tenantId: auth.tenantId, organizationId: organizationId });
     return NextResponse.json({
         items: rows.map((row) => ({
             id: row.id,
@@ -44,10 +47,37 @@ export async function POST(req) {
     const container = await createRequestContainer();
     const commandBus = container.resolve('commandBus');
     try {
-        const { result } = await commandBus.execute('marketing_automation.lists.create', { input: parsed.data, ctx: buildRequestCommandContext(container, auth, req) });
-        return NextResponse.json({ id: result.id }, { status: 201 });
+        const { result, logEntry } = await commandBus.execute('marketing_automation.lists.create', { input: parsed.data, ctx: buildRequestCommandContext(container, auth, req) });
+        return commandJsonResponse({ id: result.id }, 201, logEntry);
     }
     catch (error) {
         return commandErrorResponse(error);
     }
 }
+export const openApi = {
+    tag: 'Marketing Automation',
+    summary: "Read lists",
+    methods: {
+        GET: {
+            summary: "Read lists",
+            tags: ['Marketing Automation'],
+            responses: [{ status: 200, description: 'Success', schema: marketingJsonResponseSchema }],
+            errors: [
+                { status: 400, description: 'Error', schema: marketingErrorSchema },
+                { status: 401, description: 'Error', schema: marketingErrorSchema },
+                { status: 403, description: 'Error', schema: marketingErrorSchema },
+            ],
+        },
+        POST: {
+            summary: "Create or run lists",
+            tags: ['Marketing Automation'],
+            requestBody: { contentType: 'application/json', schema: body },
+            responses: [{ status: 201, description: 'Success', schema: marketingJsonResponseSchema }],
+            errors: [
+                { status: 400, description: 'Error', schema: marketingErrorSchema },
+                { status: 401, description: 'Error', schema: marketingErrorSchema },
+                { status: 403, description: 'Error', schema: marketingErrorSchema },
+            ],
+        },
+    },
+};

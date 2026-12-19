@@ -1,3 +1,6 @@
+import type { OpenApiRouteDoc } from '@open-mercato/shared/lib/openapi/types'
+import { marketingErrorSchema, marketingJsonBodySchema, marketingJsonResponseSchema } from '../../../openapi.js'
+import { z } from 'zod'
 import { createHash } from 'node:crypto'
 import { NextResponse } from 'next/server'
 import type { EntityManager } from '@mikro-orm/postgresql'
@@ -14,6 +17,7 @@ import { computeEmailHmac, emailIndexSecrets } from '../../../../lib/email-index
 import { enforceMarketingRateLimit, optOutRateLimitConfig } from '../../../../lib/rate-limit.js'
 import { readBoundedText } from '../../../../lib/bounded-json.js'
 import { confirmSnsSubscription, SnsVerifyError, verifySnsMessage } from '../../../../lib/sns-verify.js'
+import { findOneWithDecryption } from '@open-mercato/shared/lib/encryption/find'
 
 export const metadata = { POST: { requireAuth: false } }
 
@@ -36,7 +40,8 @@ async function resolveScope(
   const secrets = emailIndexSecrets()
   for (const secret of secrets) {
     const hmac = computeEmailHmac(email, secret)
-    const row = await em.findOne(MarketingEmailIndex, { emailHmac: hmac })
+    // Cross-tenant email-index resolution: the webhook payload is untrusted for tenant/org.
+    const row = await findOneWithDecryption(em, MarketingEmailIndex, { emailHmac: hmac }, undefined, { tenantId: null, organizationId: null })
     if (row) return { tenantId: row.tenantId, organizationId: row.organizationId }
   }
   return null
@@ -97,12 +102,12 @@ export async function POST(req: Request) {
 
   try {
     const duplicate = await em.transactional(async (tx) => {
-      const seen = await tx.findOne(MarketingEspEvent, { ...scope, provider, eventKey })
+      const seen = await findOneWithDecryption(tx, MarketingEspEvent, { ...scope, provider, eventKey }, undefined, scope)
       if (seen) return true
       tx.persist(tx.create(MarketingEspEvent, { ...scope, provider, eventKey, kind: parsed.kind }))
       if ((parsed.kind === 'hard_bounce' || parsed.kind === 'spam_complaint') && parsed.email) {
         const hash = emailHash(parsed.email)
-        const existing = await tx.findOne(MarketingEmailSuppression, { ...scope, emailHash: { $in: marketingEmailHashCandidates(parsed.email) } })
+        const existing = await findOneWithDecryption(tx, MarketingEmailSuppression, { ...scope, emailHash: { $in: marketingEmailHashCandidates(parsed.email) } }, undefined, scope)
         if (!existing) {
           tx.persist(tx.create(MarketingEmailSuppression, { ...scope, emailHash: hash, reason: parsed.kind, source: provider }))
         }
@@ -126,4 +131,23 @@ export async function POST(req: Request) {
     }
     throw error
   }
+}
+
+export const openApi: OpenApiRouteDoc = {
+  tag: 'Marketing Automation',
+  summary: "Create or run webhooks/esp/provider",
+  pathParams: z.object({ "provider": z.string().min(1) }),
+  methods: {
+    POST: {
+      summary: "Create or run webhooks/esp/provider",
+      tags: ['Marketing Automation'],
+      requestBody: { contentType: 'application/json', schema: marketingJsonBodySchema },
+      responses: [{ status: 200, description: 'Success', schema: marketingJsonResponseSchema }],
+      errors: [
+        { status: 400, description: 'Error', schema: marketingErrorSchema },
+        { status: 404, description: 'Error', schema: marketingErrorSchema },
+        { status: 429, description: 'Error', schema: marketingErrorSchema },
+      ],
+    },
+  },
 }

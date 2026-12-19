@@ -1,3 +1,5 @@
+import type { OpenApiRouteDoc } from '@open-mercato/shared/lib/openapi/types'
+import { marketingErrorSchema, marketingJsonResponseSchema } from '../../openapi.js'
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
 import type { EntityManager } from '@mikro-orm/postgresql'
@@ -7,6 +9,8 @@ import { organizationScopeRequiredResponse, resolveActiveOrganizationId } from '
 import { createRequestContainer } from '@open-mercato/shared/lib/di/container'
 import { MarketingForm } from '../../../data/entities.js'
 import { buildRequestCommandContext, commandErrorResponse, readPathUuid } from '../../shared.js'
+import { findOneWithDecryption } from '@open-mercato/shared/lib/encryption/find'
+import { commandJsonResponse } from '../../command-route.js'
 
 export const metadata = {
   GET: { requireAuth: true, requireFeatures: ['marketing_automation.campaigns.view'] },
@@ -49,7 +53,7 @@ export async function GET(req: Request) {
   if ('error' in ctx && ctx.error) return ctx.error
   const container = await createRequestContainer()
   const em = container.resolve<EntityManager>('em')
-  const row = await em.findOne(MarketingForm, { id: ctx.id, tenantId: ctx.auth.tenantId!, organizationId: ctx.organizationId })
+  const row = await findOneWithDecryption(em, MarketingForm, { id: ctx.id, tenantId: ctx.auth.tenantId!, organizationId: ctx.organizationId }, undefined, { tenantId: ctx.auth.tenantId!, organizationId: ctx.organizationId })
   if (!row) return NextResponse.json({ error: 'Not found' }, { status: 404 })
   return NextResponse.json(serialize(row))
 }
@@ -76,11 +80,11 @@ export async function PATCH(req: Request) {
   const container = await createRequestContainer()
   const commandBus = container.resolve<CommandBus>('commandBus')
   try {
-    await commandBus.execute('marketing_automation.forms.update', {
+    const { logEntry } = await commandBus.execute('marketing_automation.forms.update', {
       input: { id: ctx.id, ...parsed.data },
       ctx: buildRequestCommandContext(container, ctx.auth, req),
     })
-    return NextResponse.json({ ok: true })
+    return commandJsonResponse({ ok: true }, 200, logEntry)
   } catch (error) {
     return commandErrorResponse(error)
   }
@@ -92,11 +96,11 @@ export async function DELETE(req: Request) {
   const container = await createRequestContainer()
   const commandBus = container.resolve<CommandBus>('commandBus')
   try {
-    await commandBus.execute('marketing_automation.forms.archive', {
+    const { logEntry } = await commandBus.execute('marketing_automation.forms.archive', {
       input: { id: ctx.id },
       ctx: buildRequestCommandContext(container, ctx.auth, req),
     })
-    return NextResponse.json({ ok: true })
+    return commandJsonResponse({ ok: true }, 200, logEntry)
   } catch (error) {
     return commandErrorResponse(error)
   }
@@ -113,12 +117,66 @@ export async function POST(req: Request) {
   const container = await createRequestContainer()
   const commandBus = container.resolve<CommandBus>('commandBus')
   try {
-    const { result } = await commandBus.execute<{ id: string }, { id: string; status: string }>(
+    const { result, logEntry } = await commandBus.execute<{ id: string }, { id: string; status: string }>(
       action === 'publish' ? 'marketing_automation.forms.publish' : 'marketing_automation.forms.unpublish',
       { input: { id: ctx.id }, ctx: buildRequestCommandContext(container, ctx.auth, req) },
     )
-    return NextResponse.json(result)
+    return commandJsonResponse(result, 200, logEntry)
   } catch (error) {
     return commandErrorResponse(error)
   }
+}
+
+export const openApi: OpenApiRouteDoc = {
+  tag: 'Marketing Automation',
+  summary: "Read forms/id",
+  pathParams: z.object({ "id": z.string().min(1) }),
+  methods: {
+    GET: {
+      summary: "Read forms/id",
+      tags: ['Marketing Automation'],
+      responses: [{ status: 200, description: 'Success', schema: marketingJsonResponseSchema }],
+      errors: [
+        { status: 400, description: 'Error', schema: marketingErrorSchema },
+        { status: 401, description: 'Error', schema: marketingErrorSchema },
+        { status: 403, description: 'Error', schema: marketingErrorSchema },
+        { status: 404, description: 'Error', schema: marketingErrorSchema },
+      ],
+    },
+    PATCH: {
+      summary: "Update forms/id",
+      tags: ['Marketing Automation'],
+      requestBody: { contentType: 'application/json', schema: patchSchema },
+      responses: [{ status: 200, description: 'Success', schema: marketingJsonResponseSchema }],
+      errors: [
+        { status: 400, description: 'Error', schema: marketingErrorSchema },
+        { status: 401, description: 'Error', schema: marketingErrorSchema },
+        { status: 403, description: 'Error', schema: marketingErrorSchema },
+        { status: 404, description: 'Error', schema: marketingErrorSchema },
+      ],
+    },
+    DELETE: {
+      summary: "Delete forms/id",
+      tags: ['Marketing Automation'],
+      responses: [{ status: 200, description: 'Success', schema: marketingJsonResponseSchema }],
+      errors: [
+        { status: 400, description: 'Error', schema: marketingErrorSchema },
+        { status: 401, description: 'Error', schema: marketingErrorSchema },
+        { status: 403, description: 'Error', schema: marketingErrorSchema },
+        { status: 404, description: 'Error', schema: marketingErrorSchema },
+      ],
+    },
+    POST: {
+      summary: "Create or run forms/id",
+      tags: ['Marketing Automation'],
+      requestBody: { contentType: 'application/json', schema: patchSchema },
+      responses: [{ status: 200, description: 'Success', schema: marketingJsonResponseSchema }],
+      errors: [
+        { status: 400, description: 'Error', schema: marketingErrorSchema },
+        { status: 401, description: 'Error', schema: marketingErrorSchema },
+        { status: 403, description: 'Error', schema: marketingErrorSchema },
+        { status: 404, description: 'Error', schema: marketingErrorSchema },
+      ],
+    },
+  },
 }

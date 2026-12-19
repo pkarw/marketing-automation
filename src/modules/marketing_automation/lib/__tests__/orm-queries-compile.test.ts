@@ -39,7 +39,7 @@ afterAll(async () => {
 })
 
 const compile = (where: Record<string, unknown>): string =>
-  orm.em.fork().createQueryBuilder(MarketingCampaignRun).update({ occurrenceKey: null }).where(where).getQuery()
+  orm.em.fork().createQueryBuilder(MarketingCampaignRun).select('*').where(where).getQuery()
 
 describe('the occurrence-key expiry clause', () => {
   const scope = { tenantId: 't1', organizationId: 'o1' }
@@ -57,7 +57,7 @@ describe('the occurrence-key expiry clause', () => {
   it('compiles to a negated LIKE, not to a bare operator', () => {
     const sql = compile(clause)
     // What Postgres accepts.
-    expect(sql).toContain('not ("occurrence_key" like ?)')
+    expect(sql).toMatch(/not \(("m0"\.)?"occurrence_key" like \?\)/)
     // What it produced before, and what a syntax error looks like when the ORM has already accepted it.
     expect(sql).not.toMatch(/"occurrence_key"\s+not\s+\?/)
   })

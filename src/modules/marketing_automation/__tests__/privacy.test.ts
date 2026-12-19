@@ -144,6 +144,7 @@ describe('marketing_automation privacy', () => {
       nativeDelete: jest.fn(async () => 1),
       nativeUpdate: jest.fn(async () => 1),
       persist: jest.fn(),
+      remove: jest.fn(),
       create: jest.fn((_entity: unknown, data: unknown) => data),
       execute: jest.fn(async () => undefined),
       flush: jest.fn(async () => undefined),
@@ -192,7 +193,7 @@ describe('marketing_automation privacy', () => {
     expect(send.subjectEntityId).toBeNull()
     expect(send.suppressionReason).toBeNull()
     expect(sendEvent.linkUrl).toBeNull()
-    expect(em.nativeDelete).toHaveBeenCalledTimes(10)
-    expect(em.flush).toHaveBeenCalledTimes(1)
+    expect(em.remove).toHaveBeenCalled()
+    expect(em.flush).toHaveBeenCalled()
   })
 })

@@ -1,3 +1,5 @@
+import type { OpenApiRouteDoc } from "@open-mercato/shared/lib/openapi/types";
+import { marketingErrorSchema, marketingJsonResponseSchema } from "../../openapi.js";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import type { EntityManager } from "@mikro-orm/postgresql";
@@ -13,6 +15,7 @@ import { MAX_PAUSE_DAYS } from "../../../lib/engine/gates.js";
 import { enforceMarketingRateLimit, portalRateLimitConfig } from "../../../lib/rate-limit.js";
 import { readBoundedJson } from "../../../lib/bounded-json.js";
 import { markPrimarySticky } from "../../../lib/concurrency.js";
+import { findOneWithDecryption } from "@open-mercato/shared/lib/encryption/find";
 /**
  * The preference centre, for the recipient themselves.
  *
@@ -99,7 +102,7 @@ export async function GET(req: Request) {
         loadConsentState(em, subjectEntityId, scope, 'email'),
         loadPreferenceSummary(em, scope, subjectEntityId),
     ]);
-    const row = await em.findOne(MarketingContactPreference, { ...scope, subjectEntityId });
+    const row = await findOneWithDecryption(em, MarketingContactPreference, { ...scope, subjectEntityId }, undefined, scope);
     const { listBrandMappings } = await import("../../../lib/brands.js");
     const brands = await listBrandMappings(em, scope);
     return NextResponse.json({
@@ -196,7 +199,7 @@ export async function PATCH(req: Request) {
             now,
         });
     }
-    let row = await em.findOne(MarketingContactPreference, { ...scope, subjectEntityId });
+    let row = await findOneWithDecryption(em, MarketingContactPreference, { ...scope, subjectEntityId }, undefined, scope);
     if (!row) {
         row = em.create(MarketingContactPreference, {
             tenantId: scope.tenantId,
@@ -316,17 +319,44 @@ export async function PUT(req: Request) {
         return NextResponse.json({ ok: false, error: 'Could not save your preferences', code: 'marketing_automation.errors.preferenceSaveFailed' }, { status: 500 });
     }
 }
-export const openApi = {
-    GET: {
-        summary: 'The signed-in customer own marketing preferences',
-        description: 'Portal session only, and always scoped to the customer that session is linked to — never to an id in the request.',
-        tags: ['Marketing Automation'],
-        responses: { 200: { description: 'Consent, preference and the limits the form should offer' }, 401: { description: 'No portal session' } },
-    },
-    PUT: {
-        summary: 'Update the signed-in customer own marketing preferences',
-        description: 'Consent is recorded with source `portal` on the same append-only trail as a one-click unsubscribe. The frequency preference and the pause are the middle ground consent lacks, which is what makes this page reduce unsubscribes rather than collect them.',
-        tags: ['Marketing Automation'],
-        responses: { 200: { description: 'The stored preferences' }, 400: { description: 'Invalid payload' }, 401: { description: 'No portal session' } },
+export const openApi: OpenApiRouteDoc = {
+    tag: 'Marketing Automation',
+    summary: "Read portal/preferences",
+    methods: {
+        GET: {
+            summary: "The signed-in customer own marketing preferences",
+            tags: ['Marketing Automation'],
+            responses: [{ status: 200, description: 'Success', schema: marketingJsonResponseSchema }],
+            errors: [
+                { status: 400, description: 'Error', schema: marketingErrorSchema },
+                { status: 401, description: 'Error', schema: marketingErrorSchema },
+                { status: 403, description: 'Error', schema: marketingErrorSchema },
+                { status: 429, description: 'Error', schema: marketingErrorSchema },
+            ],
+        },
+        PATCH: {
+            summary: "Update portal/preferences",
+            tags: ['Marketing Automation'],
+            requestBody: { contentType: 'application/json', schema: bodySchema },
+            responses: [{ status: 200, description: 'Success', schema: marketingJsonResponseSchema }],
+            errors: [
+                { status: 400, description: 'Error', schema: marketingErrorSchema },
+                { status: 401, description: 'Error', schema: marketingErrorSchema },
+                { status: 403, description: 'Error', schema: marketingErrorSchema },
+                { status: 429, description: 'Error', schema: marketingErrorSchema },
+            ],
+        },
+        PUT: {
+            summary: "Update the signed-in customer own marketing preferences",
+            tags: ['Marketing Automation'],
+            requestBody: { contentType: 'application/json', schema: bodySchema },
+            responses: [{ status: 200, description: 'Success', schema: marketingJsonResponseSchema }],
+            errors: [
+                { status: 400, description: 'Error', schema: marketingErrorSchema },
+                { status: 401, description: 'Error', schema: marketingErrorSchema },
+                { status: 403, description: 'Error', schema: marketingErrorSchema },
+                { status: 429, description: 'Error', schema: marketingErrorSchema },
+            ],
+        },
     },
 };

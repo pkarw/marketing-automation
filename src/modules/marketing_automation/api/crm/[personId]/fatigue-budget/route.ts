@@ -1,3 +1,6 @@
+import type { OpenApiRouteDoc } from '@open-mercato/shared/lib/openapi/types'
+import { marketingErrorSchema, marketingJsonResponseSchema } from '../../../openapi.js'
+import { z } from 'zod'
 import { NextResponse } from 'next/server'
 import type { EntityManager } from '@mikro-orm/postgresql'
 import { getAuthFromRequest } from '@open-mercato/shared/lib/auth/server'
@@ -19,4 +22,22 @@ export async function GET(req: Request) {
   if (!organizationId) return organizationScopeRequiredResponse()
   const em = (await createRequestContainer()).resolve<EntityManager>('em')
   return NextResponse.json(await crmFatigueBudget(em, { tenantId: auth.tenantId, organizationId }, readId(req), new Date()))
+}
+
+export const openApi: OpenApiRouteDoc = {
+  tag: 'Marketing Automation',
+  summary: "Read crm/personId/fatigue-budget",
+  pathParams: z.object({ "personId": z.string().min(1) }),
+  methods: {
+    GET: {
+      summary: "Read crm/personId/fatigue-budget",
+      tags: ['Marketing Automation'],
+      responses: [{ status: 200, description: 'Success', schema: marketingJsonResponseSchema }],
+      errors: [
+        { status: 401, description: 'Error', schema: marketingErrorSchema },
+        { status: 403, description: 'Error', schema: marketingErrorSchema },
+        { status: 404, description: 'Error', schema: marketingErrorSchema },
+      ],
+    },
+  },
 }

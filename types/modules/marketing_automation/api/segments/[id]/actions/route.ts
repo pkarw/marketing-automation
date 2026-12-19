@@ -1,3 +1,5 @@
+import type { OpenApiRouteDoc } from "@open-mercato/shared/lib/openapi/types";
+import { marketingErrorSchema, marketingJsonResponseSchema } from "../../../openapi.js";
 import { NextResponse } from "next/server";
 import { organizationScopeRequiredResponse, resolveActiveOrganizationId } from "@open-mercato/shared/lib/auth/organizationScope";
 import { z } from "zod";
@@ -9,6 +11,8 @@ import { MarketingSegment } from "../../../../data/entities.js";
 import { enqueueSegmentAction } from "../../../../lib/queue.js";
 import { readPathUuid } from "../../../shared.js";
 import type { RbacService } from "@open-mercato/core/modules/auth/services/rbacService";
+import { findOneWithDecryption } from "@open-mercato/shared/lib/encryption/find";
+import { commandJsonResponse, executeMarketingCommand } from "../../../command-route.js";
 /**
  * Starts a bulk action over everybody in a segment.
  *
@@ -81,49 +85,37 @@ export async function POST(req: Request) {
             }, { status: 403 });
         }
     }
-    const segment = await em.findOne(MarketingSegment, { id: segmentId, ...scope, deletedAt: null });
-    if (!segment)
-        return NextResponse.json({ error: 'Not found' }, { status: 404 });
-    let progress: ProgressService;
-    try {
-        progress = container.resolve<ProgressService>('progressService');
-    }
-    catch {
-        // Without the progress module there is nothing to track the work with, and starting untrackable bulk
-        // work is worse than declining it.
-        return NextResponse.json({ error: 'Progress tracking is not available in this installation', code: 'marketing_automation.errors.progressUnavailable' }, { status: 503 });
-    }
-    const actorId = typeof auth.sub === 'string' ? auth.sub : null;
-    const progressContext = { tenantId: scope.tenantId, organizationId: scope.organizationId, userId: actorId };
-    const job = await progress.createJob({
-        jobType: 'marketing_automation.segment_action',
-        name: parsed.data.kind === 'add_tag'
-            ? `Tag members of ${segment.name}`
-            : `Award points to members of ${segment.name}`,
-        description: `Segment ${segment.slug}`,
-        // Unknown until membership is resolved, which the worker does; it sets the total then.
-        totalCount: 0,
-        cancellable: true,
-        meta: { segmentId: segment.id, action: parsed.data.kind },
-    }, progressContext);
-    await enqueueSegmentAction({
-        scope,
-        segmentId: segment.id,
-        progressJobId: job.id,
-        actorId,
-        action: parsed.data,
+    const executed = await executeMarketingCommand<{
+        ok: true;
+        progressJobId: string;
+    }>({
+        req, container, auth,
+        commandId: 'marketing_automation.segments.run_action',
+        input: { segmentId, action: parsed.data },
+        resourceKind: 'marketing_automation.segment',
+        resourceId: segmentId,
+        operation: 'custom',
     });
-    return NextResponse.json({ ok: true, progressJobId: job.id }, { status: 202 });
+    if ('response' in executed)
+        return executed.response;
+    return commandJsonResponse(executed.result, 202, executed.logEntry);
 }
-export const openApi = {
-    POST: {
-        summary: 'Apply an action to everybody in a segment',
-        description: 'Queues the work and answers 202 with a progress job id. Membership is resolved when the job runs, not when it is requested, so the action applies to who is in the segment then.',
-        tags: ['Marketing Automation'],
-        responses: {
-            202: { description: 'Queued, with the progress job id' },
-            404: { description: 'No such segment' },
-            503: { description: 'No progress tracking in this installation' },
+export const openApi: OpenApiRouteDoc = {
+    tag: 'Marketing Automation',
+    summary: "Create or run segments/id/actions",
+    pathParams: z.object({ "id": z.string().min(1) }),
+    methods: {
+        POST: {
+            summary: "Apply an action to everybody in a segment",
+            tags: ['Marketing Automation'],
+            requestBody: { contentType: 'application/json', schema: bodySchema },
+            responses: [{ status: 200, description: 'Success', schema: marketingJsonResponseSchema }],
+            errors: [
+                { status: 400, description: 'Error', schema: marketingErrorSchema },
+                { status: 401, description: 'Error', schema: marketingErrorSchema },
+                { status: 403, description: 'Error', schema: marketingErrorSchema },
+                { status: 404, description: 'Error', schema: marketingErrorSchema },
+            ],
         },
     },
 };

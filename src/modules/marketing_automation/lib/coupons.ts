@@ -14,6 +14,7 @@ import {
   PROMOTION_RULES,
   PROMOTIONS,
 } from './external/tables.js'
+import { findOneWithDecryption, findWithDecryption } from '@open-mercato/shared/lib/encryption/find'
 
 export type CouponScope = { tenantId: string; organizationId: string }
 
@@ -67,12 +68,12 @@ export async function findReusableCoupon(
   promotionId: string | null,
   now: Date,
 ): Promise<MarketingIssuedCoupon | null> {
-  const existing = await em.find(MarketingIssuedCoupon, {
+  const existing = await findWithDecryption(em, MarketingIssuedCoupon, {
     ...scope,
     contactId,
     campaignId,
     redeemedAt: null,
-  }, { orderBy: { createdAt: 'DESC' }, limit: 5 })
+  }, { orderBy: { createdAt: 'DESC' }, limit: 5 }, scope)
   return existing.find((row) => (
     (!promotionId || row.promotionId === promotionId)
     && (!row.expiresAt || row.expiresAt.getTime() > now.getTime())
@@ -178,7 +179,7 @@ export async function markCouponRedeemed(
   currencyCode: string | null,
   now: Date,
 ): Promise<void> {
-  const row = await em.findOne(MarketingIssuedCoupon, { ...scope, code })
+  const row = await findOneWithDecryption(em, MarketingIssuedCoupon, { ...scope, code }, undefined, scope)
   if (!row || row.redeemedAt) return
   row.redeemedAt = now
   row.orderId = orderId
