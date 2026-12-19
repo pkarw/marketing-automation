@@ -16,6 +16,7 @@ import { apiCall } from '@open-mercato/ui/backend/utils/apiCall'
 import { useT } from '@open-mercato/shared/lib/i18n/context'
 import { ISSUE_PROMOTION_CODE_DEFAULTS, previewCouponCode } from '../lib/engine/coupon-code'
 import { SEND_PORTAL_MESSAGE_DEFAULTS, NOTIFY_STAFF_PUSH_DEFAULTS } from '../lib/engine/portal-message'
+import { formatIsoDuration, parseDurationMinutes } from '../lib/canvas/iso-duration'
 import { substitutePreviewSamples } from '../lib/email/preview-samples'
 
 type Values = Record<string, unknown>
@@ -49,10 +50,9 @@ export function IssuePromotionCodeInspector({ values, onChange }: { values: Valu
         </SelectContent>
       </Select>
       <Label>{t('marketing_automation.journey.steps.issuePromotionCode.expiry', 'Code validity')}</Label>
-      <DurationInput aria-label={t('marketing_automation.journey.steps.issuePromotionCode.expiry', 'Code validity')} value={`${Math.max(1, Math.round(expires / 60))}h`} onChange={(next) => {
-        const match = /^(\d+)(m|h|d)$/.exec(next.trim())
-        if (!match) return
-        const minutes = match[2] === 'd' ? Number(match[1]) * 1440 : match[2] === 'h' ? Number(match[1]) * 60 : Number(match[1])
+      <DurationInput aria-label={t('marketing_automation.journey.steps.issuePromotionCode.expiry', 'Code validity')} value={formatIsoDuration(expires)} onChange={(next) => {
+        const minutes = parseDurationMinutes(next)
+        if (minutes === null || minutes <= 0) return
         onChange({ ...values, expiresInMinutes: minutes })
       }} />
       <Label>{t('marketing_automation.journey.steps.issuePromotionCode.maxUses', 'Uses per customer')}</Label>
@@ -106,10 +106,9 @@ export function SendPortalMessageInspector({ values, onChange }: { values: Value
       <Label>{t('marketing_automation.journey.steps.sendPortalMessage.ctaUrl', 'CTA URL')}</Label>
       <Input value={typeof values.ctaUrl === 'string' ? values.ctaUrl : ''} placeholder="/portal/cart" onChange={(event) => onChange({ ...values, ctaUrl: event.target.value })} />
       <Label>{t('marketing_automation.journey.steps.sendPortalMessage.ttl', 'Show for')}</Label>
-      <DurationInput aria-label={t('marketing_automation.journey.steps.sendPortalMessage.ttl', 'Show for')} value={`${Math.max(1, Math.round(expires / 1440))}d`} onChange={(next) => {
-        const match = /^(\d+)(m|h|d)$/.exec(next.trim())
-        if (!match) return
-        const minutes = match[2] === 'd' ? Number(match[1]) * 1440 : match[2] === 'h' ? Number(match[1]) * 60 : Number(match[1])
+      <DurationInput aria-label={t('marketing_automation.journey.steps.sendPortalMessage.ttl', 'Show for')} value={formatIsoDuration(expires)} onChange={(next) => {
+        const minutes = parseDurationMinutes(next)
+        if (minutes === null || minutes <= 0) return
         onChange({ ...values, expiresInMinutes: minutes })
       }} />
       <p className="text-xs text-muted-foreground">{t('marketing_automation.journey.steps.sendPortalMessage.noAccount', 'Contacts without a portal account are skipped.')}</p>
@@ -201,10 +200,9 @@ export function NotifyStaffPushInspector({ values, onChange }: { values: Values;
       <Textarea value={body} maxLength={160} placeholder={t('marketing_automation.journey.steps.notifyStaffPush.bodyPlaceholder', 'Open the customer card in Open Mercato.')} onChange={(event) => onChange({ ...values, body: event.target.value })} />
       <div className="text-xs text-muted-foreground">{body.length} / 160</div>
       <Label>{t('marketing_automation.journey.steps.notifyStaffPush.throttle', 'Throttle window')}</Label>
-      <DurationInput aria-label={t('marketing_automation.journey.steps.notifyStaffPush.throttle', 'Throttle window')} value="4h" onChange={(next) => {
-        const match = /^(\d+)(m|h|d)$/.exec(next.trim())
-        if (!match) return
-        const minutes = match[2] === 'd' ? Number(match[1]) * 1440 : match[2] === 'h' ? Number(match[1]) * 60 : Number(match[1])
+      <DurationInput aria-label={t('marketing_automation.journey.steps.notifyStaffPush.throttle', 'Throttle window')} value={formatIsoDuration(typeof values.throttleMinutes === 'number' ? values.throttleMinutes : NOTIFY_STAFF_PUSH_DEFAULTS.throttleMinutes)} onChange={(next) => {
+        const minutes = parseDurationMinutes(next)
+        if (minutes === null || minutes <= 0) return
         onChange({ ...values, throttleMinutes: minutes, throttleCount: values.throttleCount ?? 1 })
       }} />
       <div className="rounded-xl border border-border bg-muted p-3 text-sm">
