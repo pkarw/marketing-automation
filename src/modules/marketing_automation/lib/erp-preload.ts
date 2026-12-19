@@ -136,14 +136,14 @@ export async function previewErpBlock(
   scope: Scope,
   input: { kind: string; customerId?: string | null; productId?: string | null; simulator?: 'sample' | 'fallback' | 'live' },
 ): Promise<{ data: unknown; fallback: boolean }> {
+  if (input.simulator === 'sample' || (!input.simulator && !input.customerId)) {
+    if (input.kind === 'erp_quote_summary') return { data: SAMPLE_ERP_QUOTE, fallback: false }
+    if (input.kind === 'erp_invoice_status') return { data: SAMPLE_ERP_INVOICE, fallback: false }
+    if (input.kind === 'erp_shipment_tracking') return { data: SAMPLE_ERP_SHIPMENT, fallback: false }
+    if (input.kind === 'erp_recurring_order') return { data: SAMPLE_ERP_RECURRING, fallback: false }
+    return { data: SAMPLE_ERP_CATALOG, fallback: false }
+  }
   if (input.simulator === 'fallback' || !input.customerId) {
-    if (input.simulator === 'sample' || !input.customerId) {
-      if (input.kind === 'erp_quote_summary') return { data: SAMPLE_ERP_QUOTE, fallback: false }
-      if (input.kind === 'erp_invoice_status') return { data: SAMPLE_ERP_INVOICE, fallback: false }
-      if (input.kind === 'erp_shipment_tracking') return { data: SAMPLE_ERP_SHIPMENT, fallback: false }
-      if (input.kind === 'erp_recurring_order') return { data: SAMPLE_ERP_RECURRING, fallback: false }
-      return { data: SAMPLE_ERP_CATALOG, fallback: false }
-    }
     return { data: null, fallback: true }
   }
   if (input.kind === 'erp_catalog_live_sku' && input.productId && await hasCatalog(em)) {

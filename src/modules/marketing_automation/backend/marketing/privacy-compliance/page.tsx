@@ -10,6 +10,7 @@ import { Radio, RadioGroup } from '@open-mercato/ui/primitives/radio'
 import { StatusBadge } from '@open-mercato/ui/primitives/status-badge'
 import { Spinner } from '@open-mercato/ui/primitives/spinner'
 import { apiCall, apiCallOrThrow } from '@open-mercato/ui/backend/utils/apiCall'
+import { formatDateTime } from '@open-mercato/shared/lib/time'
 import { useT } from '@open-mercato/shared/lib/i18n/context'
 import { MarketingSubNav, SETTINGS_TABS } from '../../../components/MarketingSubNav'
 import { CustomerPicker } from '../../../components/CustomerPicker'
@@ -23,6 +24,22 @@ type ExportRow = {
   format: string
   fileSha256: string
   createdAt: string
+}
+
+function toCsv(payload: unknown): string {
+  if (!payload || typeof payload !== 'object') return ''
+  const record = payload as Record<string, unknown>
+  const rows: string[][] = [['section', 'field', 'value']]
+  for (const [section, value] of Object.entries(record)) {
+    if (Array.isArray(value)) {
+      value.forEach((item, index) => {
+        rows.push([section, String(index), typeof item === 'object' ? JSON.stringify(item) : String(item)])
+      })
+    } else {
+      rows.push([section, '', typeof value === 'object' ? JSON.stringify(value) : String(value ?? '')])
+    }
+  }
+  return rows.map((row) => row.map((cell) => `"${cell.replace(/"/g, '""')}"`).join(',')).join('\n')
 }
 
 export default function PrivacyCompliancePage() {
@@ -39,12 +56,37 @@ export default function PrivacyCompliancePage() {
   }, [])
   React.useEffect(() => { void load() }, [load])
 
+  const downloadPack = React.useCallback(async (row: ExportRow) => {
+    const result = await apiCall<{ id: string; format: string; payload: unknown }>(`/api/marketing_automation/privacy-compliance/export/${row.id}`)
+    if (!result.ok || !result.result) return
+    const asCsv = row.format === 'csv'
+    const body = asCsv ? toCsv(result.result.payload) : JSON.stringify(result.result.payload, null, 2)
+    const blob = new Blob([body], { type: asCsv ? 'text/csv;charset=utf-8' : 'application/json' })
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = url
+    link.download = `gdpr-pke-audit-pack-${row.id}.${asCsv ? 'csv' : 'json'}`
+    document.body.appendChild(link)
+    link.click()
+    link.remove()
+    URL.revokeObjectURL(url)
+  }, [])
+
   const columns = React.useMemo<ColumnDef<ExportRow>[]>(() => [
-    { accessorKey: 'createdAt', header: t('marketing_automation.v09.privacy.when', 'Generated') },
-    { accessorKey: 'scopeKind', header: t('marketing_automation.v09.privacy.scope', 'Scope') },
+    { accessorKey: 'createdAt', header: t('marketing_automation.v09.privacy.when', 'Generated'), cell: ({ row }) => formatDateTime(row.original.createdAt) ?? '' },
+    { accessorKey: 'scopeKind', header: t('marketing_automation.v09.privacy.scope', 'Scope'), cell: ({ row }) => row.original.scopeKind === 'tenant' ? t('marketing_automation.v09.privacy.tenant', 'Whole organization') : t('marketing_automation.v09.privacy.dsar', 'One contact (DSAR)') },
     { accessorKey: 'format', header: t('marketing_automation.v09.privacy.format', 'Format') },
     { accessorKey: 'fileSha256', header: 'SHA-256' },
-  ], [t])
+    {
+      id: 'download',
+      header: t('marketing_automation.v09.privacy.download', 'Download'),
+      cell: ({ row }) => (
+        <Button size="sm" variant="outline" onClick={() => void downloadPack(row.original)}>
+          {t('marketing_automation.v09.privacy.download', 'Download')}
+        </Button>
+      ),
+    },
+  ], [downloadPack, t])
 
   if (!data) return <Page><PageBody><Spinner /></PageBody></Page>
 
@@ -77,8 +119,8 @@ export default function PrivacyCompliancePage() {
           </AlertDescription>
         </Alert>
         <div className="my-3 flex gap-2">
-          <StatusBadge variant="success">privacy.ts</StatusBadge>
-          <StatusBadge variant="success">data-exit.ts</StatusBadge>
+          <StatusBadge variant="success">{t('marketing_automation.v09.privacy.registry', 'GDPR Privacy Registry')}</StatusBadge>
+          <StatusBadge variant="success">{t('marketing_automation.v09.privacy.dataExit', 'Data Exit Policy')}</StatusBadge>
           <StatusBadge variant="neutral">{data.retainedHashes} {t('marketing_automation.v09.privacy.hashes', 'retained hashes')}</StatusBadge>
         </div>
         <DataTable title={t('marketing_automation.v09.privacy.history', 'Recent audit packs')} columns={columns} data={data.exports} />

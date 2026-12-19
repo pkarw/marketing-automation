@@ -30,14 +30,26 @@ export async function GET(req) {
     const scope = { tenantId: auth.tenantId, organizationId };
     let channels = [];
     try {
-        const rows = await em.execute(`select id, provider_key, external_identifier from ${COMMUNICATION_CHANNELS}
+        const rows = await em.execute(`select id, display_name, provider_key, external_identifier from ${COMMUNICATION_CHANNELS}
         where tenant_id = ? and organization_id = ? limit 50`, [scope.tenantId, scope.organizationId]);
-        channels = rows.map((row) => ({ id: row.id, label: `${row.provider_key}${row.external_identifier ? ` · ${row.external_identifier}` : ''}` }));
+        channels = rows.map((row) => ({ id: row.id, label: channelDisplayLabel(row) }));
     }
     catch {
         channels = [];
     }
-    return NextResponse.json({ ...(await warmupDashboard(em, scope, new Date())), channels });
+    const dashboard = await warmupDashboard(em, scope, new Date());
+    const labels = new Map(channels.map((channel) => [channel.id, channel.label]));
+    return NextResponse.json({
+        ...dashboard,
+        plans: dashboard.plans.map((plan) => ({
+            ...plan,
+            channelLabel: labels.get(plan.communicationChannelId) ?? (looksLikeUuid(plan.channelLabel) ? (labels.get(plan.channelLabel) ?? plan.channelLabel) : plan.channelLabel),
+        })),
+        channels,
+    });
+}
+function looksLikeUuid(value) {
+    return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
 }
 export async function POST(req) {
     const auth = await getAuthFromRequest(req);
@@ -52,9 +64,25 @@ export async function POST(req) {
     }
     const em = (await createRequestContainer()).resolve('em');
     const scope = { tenantId: auth.tenantId, organizationId };
+    let channelLabel = parsed.data.communicationChannelId;
+    try {
+        const rows = await em.execute(`select id, display_name, provider_key, external_identifier from ${COMMUNICATION_CHANNELS}
+        where id = ? and tenant_id = ? limit 1`, [parsed.data.communicationChannelId, scope.tenantId]);
+        if (rows[0])
+            channelLabel = channelDisplayLabel(rows[0]);
+    }
+    catch {
+        channelLabel = parsed.data.communicationChannelId;
+    }
     const plan = await createWarmupDraft(em, scope, {
         ...parsed.data,
-        channelLabel: parsed.data.communicationChannelId,
+        channelLabel,
     });
     return NextResponse.json({ id: plan.id, status: plan.status });
+}
+function channelDisplayLabel(row) {
+    const name = row.display_name?.trim();
+    if (name)
+        return name;
+    return `${row.provider_key}${row.external_identifier ? ` · ${row.external_identifier}` : ''}`;
 }

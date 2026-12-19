@@ -14,6 +14,9 @@ import { SAMPLE_CART_LINES, decideCartLine, CART_SUMMARY_DEFAULTS } from '../../
 import { availabilityForSimulator } from '../../lib/email/stock-preview'
 import { visibilityBadgeLabel } from '../../lib/engine/visibility'
 import { blockVisibleFor, type VisibilityPersona } from '../../lib/engine/visibility'
+import { ErpBlockPreview, type ErpPreviewResult } from './ErpBlockPreview'
+
+const ERP_BLOCK_TYPES = new Set(['erp_quote_summary', 'erp_invoice_status', 'erp_shipment_tracking', 'erp_recurring_order', 'erp_catalog_live_sku'])
 
 export function EmailCanvas({
   brandKit,
@@ -32,6 +35,9 @@ export function EmailCanvas({
   onRemoveSection,
   persona,
   showHidden = false,
+  erpMode = 'sample',
+  onErpMode,
+  erpPreviewByKind,
 }: {
   brandKit?: BrandKit | null
   subject: string
@@ -49,10 +55,14 @@ export function EmailCanvas({
   onRemoveSection: (sectionId: string) => void
   persona?: VisibilityPersona | null
   showHidden?: boolean
+  erpMode?: 'sample' | 'fallback' | 'live'
+  onErpMode?: (mode: 'sample' | 'fallback' | 'live') => void
+  erpPreviewByKind?: Record<string, ErpPreviewResult | null>
 }) {
   const t = useT()
   const [stockMode, setStockMode] = React.useState<StockSimulatorMode>('in_stock')
   const hasGuardedProduct = sections.some((section) => section.columns.some((column) => column.blocks.some((block) => (block.type === 'product_card' && block.stockGuardrail?.enabled !== false && block.productId) || (block.type === 'cart_summary' && block.stockGuardrail?.enabled !== false))))
+  const hasErpBlock = sections.some((section) => section.columns.some((column) => column.blocks.some((block) => ERP_BLOCK_TYPES.has(block.type))))
   return (
     <div className="min-w-0 flex-1 overflow-auto bg-muted/40 p-4">
       <div className="mx-auto mb-3 max-w-[600px] space-y-2">
@@ -75,6 +85,16 @@ export function EmailCanvas({
               <SegmentedControlItem value="in_stock">{t('marketing_automation.stockGuardrail.inStock', 'In stock')}</SegmentedControlItem>
               <SegmentedControlItem value="low_stock">{t('marketing_automation.stockGuardrail.lowStock', 'Low stock')}</SegmentedControlItem>
               <SegmentedControlItem value="out_of_stock">{t('marketing_automation.stockGuardrail.outOfStock', 'Out of stock')}</SegmentedControlItem>
+            </SegmentedControl>
+          </div>
+        ) : null}
+        {hasErpBlock ? (
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-xs text-muted-foreground">{t('marketing_automation.v09.erp.simulator', 'ERP data simulator')}</span>
+            <SegmentedControl value={erpMode} onValueChange={(value) => onErpMode?.(value as 'sample' | 'fallback' | 'live')}>
+              <SegmentedControlItem value="sample">{t('marketing_automation.v09.erp.mode.sample', 'Sample')}</SegmentedControlItem>
+              <SegmentedControlItem value="fallback">{t('marketing_automation.v09.erp.mode.fallback', 'Fallback')}</SegmentedControlItem>
+              <SegmentedControlItem value="live">{t('marketing_automation.v09.erp.mode.live', 'Live contact')}</SegmentedControlItem>
             </SegmentedControl>
           </div>
         ) : null}
@@ -113,6 +133,7 @@ export function EmailCanvas({
                       stockMode={stockMode}
                       persona={persona}
                       showHidden={showHidden}
+                      erpPreview={erpPreviewByKind?.[block.type] ?? null}
                       selected={block.id === selectedBlockId}
                       onSelect={() => onSelect(block.id)}
                       onMove={onMove}
@@ -142,6 +163,7 @@ function BlockCard({
   stockMode,
   persona,
   showHidden,
+  erpPreview,
   selected,
   onSelect,
   onMove,
@@ -153,6 +175,7 @@ function BlockCard({
   stockMode: StockSimulatorMode
   persona?: VisibilityPersona | null
   showHidden?: boolean
+  erpPreview?: ErpPreviewResult | null
   selected: boolean
   onSelect: () => void
   onMove: (blockId: string, direction: -1 | 1) => void
@@ -208,10 +231,10 @@ function BlockCard({
             {block.showExpiry ? <div className="text-xs text-muted-foreground">{t('marketing_automation.emailStudio.blocks.couponCode.previewExpiry', 'Valid for 48 hours')}</div> : null}
           </div>
         ) : null}
-        {block.type === 'erp_quote_summary' || block.type === 'erp_invoice_status' || block.type === 'erp_shipment_tracking' || block.type === 'erp_recurring_order' || block.type === 'erp_catalog_live_sku' ? (
+        {ERP_BLOCK_TYPES.has(block.type) ? (
           <div className="rounded-md border border-border p-2 text-xs">
-            <div className="font-medium">{t(`marketing_automation.studio.block.${block.type}`, block.type)}</div>
-            <div>{t('marketing_automation.v09.erp.samplePreview', 'Live ERP preview uses sample records, never raw tokens.')}</div>
+            <div className="mb-1 font-medium">{t(`marketing_automation.studio.block.${block.type}`, block.type)}</div>
+            <ErpBlockPreview kind={block.type} preview={erpPreview ?? null} />
           </div>
         ) : null}
         {block.type === 'cart_summary' ? (

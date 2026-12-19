@@ -11,6 +11,7 @@ import { useConfirmDialog } from '@open-mercato/ui/backend/confirm-dialog'
 import { useT } from '@open-mercato/shared/lib/i18n/context'
 import { useMarketingMutation } from '../../../../../components/useMarketingMutation'
 import { canApplyBroadcastWinner, winningBroadcastVariant } from '../../../../../lib/broadcast/apply-winner'
+import { BanditPanel } from '../../../../../components/BanditPanel'
 
 type Tracking = {
   sends?: { sent: number }
@@ -112,6 +113,9 @@ export default function BroadcastResultsPage({ params }: { params?: { id?: strin
             })()}
           </div>
         ) : null}
+        <div className="mt-6">
+          <BanditPanel campaignId={id} />
+        </div>
         {ConfirmDialogElement}
       </PageBody>
     </Page>

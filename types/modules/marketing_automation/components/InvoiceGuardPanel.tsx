@@ -11,6 +11,7 @@ import { EmptyState } from "@open-mercato/ui/primitives/empty-state";
 import { Spinner } from "@open-mercato/ui/primitives/spinner";
 import { Input } from "@open-mercato/ui/primitives/input";
 import { apiCall, apiCallOrThrow } from "@open-mercato/ui/backend/utils/apiCall";
+import { formatDateTime } from "@open-mercato/shared/lib/time";
 import { useT } from "@open-mercato/shared/lib/i18n/context";
 import { useMarketingMutation } from "./useMarketingMutation.js";
 type Status = {
@@ -69,7 +70,7 @@ export function InvoiceGuardPanel() {
       <div className="flex flex-wrap items-center gap-2 text-sm">
         <StatusBadge variant={data.stale ? 'warning' : 'success'}>
           {data.lastSweptAt
-            ? t('marketing_automation.v09.guards.invoice.lastSweep', 'Last invoice check') + `: ${data.lastSweptAt}`
+            ? t('marketing_automation.v09.guards.invoice.lastSweep', 'Last invoice check') + `: ${formatDateTime(data.lastSweptAt) ?? data.lastSweptAt}`
             : t('marketing_automation.v09.guards.invoice.neverSwept', 'No invoice sweep yet')}
         </StatusBadge>
         <span>{t('marketing_automation.v09.guards.invoice.activeCustomers', 'Customers on hold')}: {data.activeCustomers}</span>

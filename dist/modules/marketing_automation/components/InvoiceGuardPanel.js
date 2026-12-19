@@ -12,6 +12,7 @@ import { EmptyState } from "@open-mercato/ui/primitives/empty-state";
 import { Spinner } from "@open-mercato/ui/primitives/spinner";
 import { Input } from "@open-mercato/ui/primitives/input";
 import { apiCall, apiCallOrThrow } from "@open-mercato/ui/backend/utils/apiCall";
+import { formatDateTime } from "@open-mercato/shared/lib/time";
 import { useT } from "@open-mercato/shared/lib/i18n/context";
 import { useMarketingMutation } from "./useMarketingMutation.js";
 export function InvoiceGuardPanel() {
@@ -43,7 +44,7 @@ export function InvoiceGuardPanel() {
         setSaving(false);
     };
     return (_jsxs("div", { className: "space-y-3 rounded-md border border-border bg-card p-4", children: [_jsxs("div", { className: "flex items-center justify-between gap-3", children: [_jsxs("div", { children: [_jsx("div", { className: "font-medium", children: t('marketing_automation.v09.guards.invoice.title', 'Overdue Invoice Guard') }), _jsx("p", { className: "text-sm text-muted-foreground", children: t('marketing_automation.v09.guards.invoice.help', 'Holds promotional and upsell campaigns while a customer has an unpaid invoice past its due date. Transactional, dunning and DOI mail still go out.') })] }), _jsx(Switch, { checked: data.policy.enabled, onCheckedChange: (enabled) => void save({ enabled }) })] }), _jsxs("div", { className: "flex flex-wrap items-center gap-2 text-sm", children: [_jsx(StatusBadge, { variant: data.stale ? 'warning' : 'success', children: data.lastSweptAt
-                            ? t('marketing_automation.v09.guards.invoice.lastSweep', 'Last invoice check') + `: ${data.lastSweptAt}`
+                            ? t('marketing_automation.v09.guards.invoice.lastSweep', 'Last invoice check') + `: ${formatDateTime(data.lastSweptAt) ?? data.lastSweptAt}`
                             : t('marketing_automation.v09.guards.invoice.neverSwept', 'No invoice sweep yet') }), _jsxs("span", { children: [t('marketing_automation.v09.guards.invoice.activeCustomers', 'Customers on hold'), ": ", data.activeCustomers] }), _jsx(Button, { type: "button", variant: "outline", size: "sm", disabled: saving, onClick: () => void runMutation(async () => {
                             await apiCallOrThrow('/api/marketing_automation/guards/invoice/sweep', { method: 'POST' });
                             await load();

@@ -12,8 +12,8 @@ const bodySchema = z.object({
     platform: z.enum(['meta', 'google', 'linkedin', 'webhook']),
     action: z.enum(['connect', 'disconnect', 'refresh']),
     accountLabel: z.string().max(120).optional(),
-    webhookUrl: z.string().url().optional(),
-    webhookSecret: z.string().max(200).optional(),
+    webhookUrl: z.string().url().refine((value) => value.startsWith('https://'), { message: 'https required' }).optional(),
+    webhookSecret: z.string().min(1).max(200).optional(),
 });
 export async function POST(req: Request) {
     const auth = await getAuthFromRequest(req);
@@ -25,6 +25,11 @@ export async function POST(req: Request) {
     const parsed = bodySchema.safeParse(await req.json().catch(() => null));
     if (!parsed.success) {
         return NextResponse.json({ error: 'Invalid payload', code: 'marketing_automation.validation.invalidPayload' }, { status: 400 });
+    }
+    if (parsed.data.platform === 'webhook' && parsed.data.action === 'connect') {
+        if (!parsed.data.webhookUrl?.startsWith('https://') || !parsed.data.webhookSecret) {
+            return NextResponse.json({ error: 'Webhook URL must use https:// and a secret is required', code: 'marketing_automation.validation.invalidPayload' }, { status: 400 });
+        }
     }
     const em = (await createRequestContainer()).resolve<EntityManager>('em');
     const status = parsed.data.action === 'disconnect' ? 'disconnected' : 'connected';

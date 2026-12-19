@@ -35,6 +35,16 @@ export async function activateWarmupPlan(em, scope, planId) {
     await em.flush();
     return plan;
 }
+export async function pauseWarmupPlan(em, scope, planId) {
+    const plan = await em.findOne(MarketingDomainWarmupPlan, { ...scope, id: planId });
+    if (!plan)
+        return null;
+    plan.status = 'paused';
+    plan.pausedAt = new Date();
+    plan.brakeReason = plan.brakeReason ?? 'manual';
+    await em.flush();
+    return plan;
+}
 export async function resumeWarmupPlan(em, scope, planId, mode) {
     const plan = await em.findOne(MarketingDomainWarmupPlan, { ...scope, id: planId });
     if (!plan)

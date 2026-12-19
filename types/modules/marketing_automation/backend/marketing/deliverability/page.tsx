@@ -87,6 +87,7 @@ export default function DeliverabilityPage() {
             inactiveDays: number;
             minCampaigns: number;
             ignoreAppleMpp: boolean;
+            excludeRecentBuyersDays: number;
             excludeVip: boolean;
             excludeOpenDeal: boolean;
             winbackCampaignId: string | null;
@@ -96,11 +97,16 @@ export default function DeliverabilityPage() {
         preview: {
             matched: number;
             base: number;
+            sample?: string[];
         };
         campaigns: Array<{
             id: string;
             name: string;
         }>;
+    } | null>(null);
+    const [sunsetPreview, setSunsetPreview] = React.useState<{
+        matched: number;
+        base: number;
     } | null>(null);
     const [sheetOpen, setSheetOpen] = React.useState(false);
     const [channelId, setChannelId] = React.useState('');
@@ -147,12 +153,36 @@ export default function DeliverabilityPage() {
             <div className="mb-3 flex justify-end">
               <Button type="button" onClick={() => setSheetOpen(true)}>{t('marketing_automation.v09.warmup.newPlan', 'New warmup plan')}</Button>
             </div>
+            {(warmup?.plans ?? []).length > 0 ? (<div className="mb-4 space-y-2">
+                {(warmup?.plans ?? []).map((plan) => (<div key={plan.id} className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border p-3 text-sm">
+                    <div>
+                      <div className="font-medium">{plan.channelLabel}</div>
+                      <div className="text-muted-foreground">{t('marketing_automation.v09.warmup.day', 'Day')} {plan.dayIndex + 1} / {plan.days}</div>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <StatusBadge variant={plan.status === 'active' ? 'success' : plan.status === 'paused' ? 'warning' : 'neutral'}>
+                        {plan.status === 'active' ? t('marketing_automation.v09.warmup.status.active', 'Active')
+                    : plan.status === 'paused' ? t('marketing_automation.v09.warmup.status.paused', 'Paused')
+                        : plan.status === 'completed' ? t('marketing_automation.v09.warmup.status.completed', 'Completed')
+                            : t('marketing_automation.v09.warmup.status.draft', 'Draft')}
+                      </StatusBadge>
+                      {plan.status === 'draft' || plan.status === 'paused' ? (<Button size="sm" onClick={() => void runMutation(() => apiCallOrThrow(`/api/marketing_automation/deliverability/warmup/${plan.id}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: plan.status === 'paused' ? 'resume' : 'activate' }) })).then(() => load())}>
+                          {plan.status === 'paused' ? t('marketing_automation.v09.warmup.resume', 'Resume current stage') : t('marketing_automation.v09.warmup.activate', 'Activate')}
+                        </Button>) : null}
+                      {plan.status === 'active' ? (<Button size="sm" variant="outline" onClick={() => void runMutation(() => apiCallOrThrow(`/api/marketing_automation/deliverability/warmup/${plan.id}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'pause' }) })).then(() => load())}>
+                          {t('marketing_automation.v09.warmup.pause', 'Pause')}
+                        </Button>) : null}
+                    </div>
+                  </div>))}
+              </div>) : null}
             {warmup?.active ? (<div className="space-y-3">
                 <div className="text-sm">{t('marketing_automation.v09.warmup.today', 'Today')}: {warmup.active.sent} / {warmup.active.limit}</div>
                 <Progress value={warmup.active.limit ? (warmup.active.sent / warmup.active.limit) * 100 : 0}/>
-                <LineChart data={warmup.series.map((row) => ({ day: row.day, limit: row.limit, spam: row.spamRate * 100 }))} index="day" categories={['limit', 'spam']}/>
-                <BarChart data={warmup.series.map((row) => ({ day: row.day, sent: row.sent }))} index="day" categories={['sent']}/>
-              </div>) : <EmptyState title={t('marketing_automation.v09.warmup.empty', 'No warmup plan yet.')}/>}
+                {warmup.series.length === 0 ? (<EmptyState title={t('marketing_automation.v09.warmup.noSeries', 'No daily warmup history yet. Charts appear after the first sending day.')}/>) : (<>
+                    <LineChart data={warmup.series.map((row) => ({ day: row.day, limit: row.limit, spam: row.spamRate * 100 }))} index="day" categories={['limit', 'spam']}/>
+                    <BarChart data={warmup.series.map((row) => ({ day: row.day, sent: row.sent }))} index="day" categories={['sent']}/>
+                  </>)}
+              </div>) : (warmup?.plans ?? []).length === 0 ? <EmptyState title={t('marketing_automation.v09.warmup.empty', 'No warmup plan yet.')}/> : null}
             <Sheet open={sheetOpen} onOpenChange={setSheetOpen}>
               <SheetContent>
                 <SheetHeader><SheetTitle>{t('marketing_automation.v09.warmup.newPlan', 'New warmup plan')}</SheetTitle></SheetHeader>
@@ -202,6 +232,27 @@ export default function DeliverabilityPage() {
                   </SelectContent>
                 </Select>
                 <label className="flex items-center gap-2 text-sm"><Switch checked={sunset.policy.ignoreAppleMpp} onCheckedChange={(ignoreAppleMpp) => void runMutation(() => apiCallOrThrow('/api/marketing_automation/deliverability/sunset', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ignoreAppleMpp }) })).then(() => load())}/>{t('marketing_automation.v09.sunset.mpp', 'Ignore Apple MPP opens under 2 seconds')}</label>
+                <Label>{t('marketing_automation.v09.sunset.minCampaigns', 'Minimum campaigns received')}</Label>
+                <Select value={String(sunset.policy.minCampaigns)} onValueChange={(value) => void runMutation(() => apiCallOrThrow('/api/marketing_automation/deliverability/sunset', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ minCampaigns: Number(value) }) })).then(() => load())}>
+                  <SelectTrigger className="w-56"><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="3">3</SelectItem>
+                    <SelectItem value="6">6</SelectItem>
+                    <SelectItem value="10">10</SelectItem>
+                  </SelectContent>
+                </Select>
+                <Label>{t('marketing_automation.v09.sunset.excludeBuyers', 'Exclude buyers from the last N days')}</Label>
+                <Select value={String(sunset.policy.excludeRecentBuyersDays)} onValueChange={(value) => void runMutation(() => apiCallOrThrow('/api/marketing_automation/deliverability/sunset', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ excludeRecentBuyersDays: Number(value) }) })).then(() => load())}>
+                  <SelectTrigger className="w-56"><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="0">{t('marketing_automation.v09.sunset.excludeBuyersOff', 'Do not exclude recent buyers')}</SelectItem>
+                    <SelectItem value="90">90</SelectItem>
+                    <SelectItem value="180">180</SelectItem>
+                    <SelectItem value="365">365</SelectItem>
+                  </SelectContent>
+                </Select>
+                <label className="flex items-center justify-between text-sm">{t('marketing_automation.v09.sunset.excludeVip', 'Exclude VIP contacts')}<Switch checked={sunset.policy.excludeVip} onCheckedChange={(excludeVip) => void runMutation(() => apiCallOrThrow('/api/marketing_automation/deliverability/sunset', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ excludeVip }) })).then(() => load())}/></label>
+                <label className="flex items-center justify-between text-sm">{t('marketing_automation.v09.sunset.excludeDeal', 'Exclude contacts with an open deal')}<Switch checked={sunset.policy.excludeOpenDeal} onCheckedChange={(excludeOpenDeal) => void runMutation(() => apiCallOrThrow('/api/marketing_automation/deliverability/sunset', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ excludeOpenDeal }) })).then(() => load())}/></label>
                 <Label>{t('marketing_automation.v09.sunset.winback', 'Win-back journey')}</Label>
                 <Select value={sunset.policy.winbackCampaignId ?? ''} onValueChange={(winbackCampaignId) => void runMutation(() => apiCallOrThrow('/api/marketing_automation/deliverability/sunset', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ winbackCampaignId }) })).then(() => load())}>
                   <SelectTrigger><SelectValue /></SelectTrigger>
@@ -209,7 +260,32 @@ export default function DeliverabilityPage() {
                     {sunset.campaigns.map((campaign) => <SelectItem key={campaign.id} value={campaign.id}>{campaign.name}</SelectItem>)}
                   </SelectContent>
                 </Select>
-                <p className="text-sm">{t('marketing_automation.v09.sunset.preview', 'This policy would cover')} {sunset.preview.matched} / {sunset.preview.base}</p>
+                <Label>{t('marketing_automation.v09.sunset.winbackDays', 'Days to wait after win-back')}</Label>
+                <Select value={String(sunset.policy.winbackDays)} onValueChange={(value) => void runMutation(() => apiCallOrThrow('/api/marketing_automation/deliverability/sunset', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ winbackDays: Number(value) }) })).then(() => load())}>
+                  <SelectTrigger className="w-56"><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="7">7</SelectItem>
+                    <SelectItem value="14">14</SelectItem>
+                    <SelectItem value="30">30</SelectItem>
+                  </SelectContent>
+                </Select>
+                <Label>{t('marketing_automation.v09.sunset.afterWinback', 'After the win-back window')}</Label>
+                <Select value={sunset.policy.afterWinback} onValueChange={(afterWinback) => void runMutation(() => apiCallOrThrow('/api/marketing_automation/deliverability/sunset', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ afterWinback }) })).then(() => load())}>
+                  <SelectTrigger className="w-72"><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="suppress">{t('marketing_automation.v09.sunset.suppress', 'Suppress the contact')}</SelectItem>
+                    <SelectItem value="keep">{t('marketing_automation.v09.sunset.keep', 'Keep the contact mailable')}</SelectItem>
+                  </SelectContent>
+                </Select>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button type="button" variant="outline" onClick={() => void apiCall<typeof sunset>('/api/marketing_automation/deliverability/sunset').then((result) => {
+                if (result.ok && result.result) {
+                    setSunset(result.result);
+                    setSunsetPreview(result.result.preview);
+                }
+            })}>{t('marketing_automation.v09.sunset.dryRun', 'Preview dry-run')}</Button>
+                  <p className="text-sm">{t('marketing_automation.v09.sunset.preview', 'This policy would cover')} {(sunsetPreview ?? sunset.preview).matched} / {(sunsetPreview ?? sunset.preview).base}</p>
+                </div>
               </div>) : <Spinner />}
           </TabsContent>
           <TabsContent value="overview">

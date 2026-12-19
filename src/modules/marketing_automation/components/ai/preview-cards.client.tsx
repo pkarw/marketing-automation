@@ -51,7 +51,15 @@ export function AdSyncProposalCard({ payload }: AiUiPartProps) {
   const data = (payload ?? {}) as { platform?: string; mode?: string; reviewUrl?: string }
   return (
     <CardShell title={t('marketing_automation.v09.adSync.title', 'Paid ad audiences')} badge={t('marketing_automation.v09.adSync.consentLock', 'SHA-256 + consent required')} href={data.reviewUrl ?? '/backend/marketing/ad-sync'} cta={t('marketing_automation.v09.adSync.open', 'Open ad audience sync')}>
-      <p>{data.platform} · {data.mode}</p>
+      <p>
+        {data.platform === 'meta' ? t('marketing_automation.v09.adSync.platform.meta', 'Meta Ads')
+          : data.platform === 'google' ? t('marketing_automation.v09.adSync.platform.google', 'Google Ads')
+            : data.platform === 'linkedin' ? t('marketing_automation.v09.adSync.platform.linkedin', 'LinkedIn Ads')
+              : data.platform === 'webhook' ? t('marketing_automation.v09.adSync.platform.webhook', 'Signed Webhook')
+                : data.platform}
+        {' · '}
+        {data.mode === 'suppress' ? t('marketing_automation.v09.adSync.suppress', 'Suppress') : t('marketing_automation.v09.adSync.include', 'Include')}
+      </p>
     </CardShell>
   )
 }

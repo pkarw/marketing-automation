@@ -4,12 +4,12 @@ import { z } from "zod";
 import { getAuthFromRequest } from "@open-mercato/shared/lib/auth/server";
 import { organizationScopeRequiredResponse, resolveActiveOrganizationId } from "@open-mercato/shared/lib/auth/organizationScope";
 import { createRequestContainer } from "@open-mercato/shared/lib/di/container";
-import { activateWarmupPlan, resumeWarmupPlan } from "../../../../lib/warmup.js";
+import { activateWarmupPlan, pauseWarmupPlan, resumeWarmupPlan } from "../../../../lib/warmup.js";
 export const metadata = {
     POST: { requireAuth: true, requireFeatures: ['marketing_automation.campaigns.publish'] },
 };
 const bodySchema = z.object({
-    action: z.enum(['activate', 'resume', 'step_down']),
+    action: z.enum(['activate', 'pause', 'resume', 'step_down']),
 });
 export async function POST(req: Request) {
     const auth = await getAuthFromRequest(req);
@@ -27,7 +27,9 @@ export async function POST(req: Request) {
     const scope = { tenantId: auth.tenantId, organizationId };
     const plan = parsed.data.action === 'activate'
         ? await activateWarmupPlan(em, scope, id)
-        : await resumeWarmupPlan(em, scope, id, parsed.data.action === 'step_down' ? 'step_down' : 'same');
+        : parsed.data.action === 'pause'
+            ? await pauseWarmupPlan(em, scope, id)
+            : await resumeWarmupPlan(em, scope, id, parsed.data.action === 'step_down' ? 'step_down' : 'same');
     if (!plan)
         return NextResponse.json({ error: 'Not found' }, { status: 404 });
     return NextResponse.json({ id: plan.id, status: plan.status, dayIndex: plan.dayIndex });

@@ -51,6 +51,16 @@ export async function activateWarmupPlan(em: EntityManager, scope: Scope, planId
     await em.flush();
     return plan;
 }
+export async function pauseWarmupPlan(em: EntityManager, scope: Scope, planId: string) {
+    const plan = await em.findOne(MarketingDomainWarmupPlan, { ...scope, id: planId });
+    if (!plan)
+        return null;
+    plan.status = 'paused';
+    plan.pausedAt = new Date();
+    plan.brakeReason = plan.brakeReason ?? 'manual';
+    await em.flush();
+    return plan;
+}
 export async function resumeWarmupPlan(em: EntityManager, scope: Scope, planId: string, mode: 'same' | 'step_down') {
     const plan = await em.findOne(MarketingDomainWarmupPlan, { ...scope, id: planId });
     if (!plan)

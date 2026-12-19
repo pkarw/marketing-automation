@@ -173,8 +173,8 @@ export default function CrmEngagementWidget({
           </AlertDescription>
         </Alert>
       ) : null}
-      {(b2b?.quotes ?? []).length > 0 ? <StatusBadge variant="warning">{t('marketing_automation.v09.b2b.openQuote', 'Open quote')}: {b2b?.quotes?.[0]?.quoteNumber}</StatusBadge> : null}
-      {(b2b?.recurrences ?? []).length > 0 ? <StatusBadge variant="neutral">{t('marketing_automation.v09.b2b.recurring', 'Recurring renewal')}: {b2b?.recurrences?.[0]?.nextInvoiceOn}</StatusBadge> : null}
+      {(b2b?.quotes ?? []).length > 0 ? <StatusBadge variant="warning">{t('marketing_automation.v09.b2b.openQuote', 'Open quote')}: {b2b?.quotes?.[0]?.quoteNumber}{b2b?.quotes?.[0]?.validUntil ? ` · ${new Date(b2b.quotes[0].validUntil as string).toLocaleDateString()}` : ''}</StatusBadge> : null}
+      {(b2b?.recurrences ?? []).length > 0 ? <StatusBadge variant="neutral">{t('marketing_automation.v09.b2b.recurring', 'Recurring renewal')}: {b2b?.recurrences?.[0]?.nextInvoiceOn ? new Date(b2b.recurrences[0].nextInvoiceOn as string).toLocaleDateString() : ''}</StatusBadge> : null}
       {target.entityType === 'person' ? (
         <Button size="sm" variant="outline" onClick={() => void apiCall('/api/marketing_automation/privacy-compliance/export', {
           method: 'POST',
