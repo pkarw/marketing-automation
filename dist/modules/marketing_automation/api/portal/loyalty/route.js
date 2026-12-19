@@ -2,7 +2,9 @@ import { NextResponse } from "next/server";
 import { createRequestContainer } from "@open-mercato/shared/lib/di/container";
 import { getCustomerAuthFromRequest } from "@open-mercato/core/modules/customer_accounts/lib/customerAuth";
 import { customerLoyaltySummary } from "../../../lib/loyalty.js";
-export const metadata = { GET: { requireAuth: false } };
+export const metadata = {
+    GET: { requireCustomerAuth: true, requireCustomerFeatures: ['portal.marketing.loyalty.view'] },
+};
 export async function GET(req) {
     const auth = await getCustomerAuthFromRequest(req);
     if (!auth)

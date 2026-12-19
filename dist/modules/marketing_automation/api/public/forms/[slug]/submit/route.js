@@ -11,6 +11,7 @@ import { enforceMarketingRateLimit, optOutRateLimitConfig } from "../../../../..
 import { emitMarketingAutomationEvent } from "../../../../../events.js";
 import { buildCampaignCommandContext } from "../../../../../lib/command-context.js";
 import { sendDoiConfirmation } from "../../../../../lib/doi-mail.js";
+import { readBoundedJson } from "../../../../../lib/bounded-json.js";
 export const metadata = {
     GET: { requireAuth: false },
     POST: { requireAuth: false },
@@ -75,7 +76,10 @@ export async function POST(req) {
     if (limited)
         return limited;
     const orgSlug = new URL(req.url).searchParams.get('org') ?? '';
-    const parsed = submitSchema.safeParse(await req.json().catch(() => null));
+    const bounded = await readBoundedJson(req);
+    if (!bounded.ok)
+        return bounded.response;
+    const parsed = submitSchema.safeParse(bounded.value);
     if (parsed.success && parsed.data.website)
         return NextResponse.json({ ok: true });
     if (!parsed.success) {

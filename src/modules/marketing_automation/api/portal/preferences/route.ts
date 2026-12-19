@@ -10,6 +10,9 @@ import { loadPreferenceSummary, normalizeLocale, saveContactPreference, MAX_PER_
 import { MarketingContactPreference } from '../../../data/entities.js'
 import { recordSnoozeAudit } from '../../../lib/snooze.js'
 import { MAX_PAUSE_DAYS } from '../../../lib/engine/gates.js'
+import { enforceMarketingRateLimit, portalRateLimitConfig } from '../../../lib/rate-limit.js'
+import { readBoundedJson } from '../../../lib/bounded-json.js'
+import { markPrimarySticky } from '../../../lib/concurrency.js'
 
 /**
  * The preference centre, for the recipient themselves.
@@ -22,9 +25,9 @@ import { MAX_PAUSE_DAYS } from '../../../lib/engine/gates.js'
  * it reduces unsubscribes — somebody who only wanted fewer emails has otherwise had to choose "none".
  */
 const routeMetadata = {
-  GET: { requireAuth: false },
-  PUT: { requireAuth: false },
-  PATCH: { requireAuth: false },
+  GET: { requireCustomerAuth: true, requireCustomerFeatures: ['portal.marketing.preferences.view'] },
+  PUT: { requireCustomerAuth: true, requireCustomerFeatures: ['portal.marketing.preferences.manage'] },
+  PATCH: { requireCustomerAuth: true, requireCustomerFeatures: ['portal.marketing.preferences.manage'] },
 }
 
 export const metadata = routeMetadata
@@ -136,11 +139,23 @@ export async function PATCH(req: Request) {
   const resolved = await resolveSubject(req)
   if ('error' in resolved) return resolved.error
   const { subjectEntityId, scope } = resolved
-  const parsed = patchSchema.safeParse(await req.json().catch(() => null))
+  const container = await createRequestContainer()
+  const limited = await enforceMarketingRateLimit({
+    req,
+    container,
+    config: portalRateLimitConfig,
+    namespace: 'portal-preferences',
+    credential: subjectEntityId,
+    errorMessage: 'Too many preference updates',
+    posture: 'fail-closed',
+  })
+  if (limited) return limited
+  const bounded = await readBoundedJson(req)
+  if (!bounded.ok) return bounded.response
+  const parsed = patchSchema.safeParse(bounded.value)
   if (!parsed.success) {
     return NextResponse.json({ ok: false, error: 'Invalid payload', code: 'marketing_automation.validation.invalidPayload' }, { status: 400 })
   }
-  const container = await createRequestContainer()
   const em = container.resolve<EntityManager>('em')
   const now = new Date()
   if (parsed.data.unsubscribeAllBrands) {
@@ -211,6 +226,7 @@ export async function PATCH(req: Request) {
   row.source = 'portal'
   row.updatedAt = now
   await em.flush()
+  markPrimarySticky()
   return NextResponse.json({
     ok: true,
     portal: {
@@ -227,7 +243,20 @@ export async function PUT(req: Request) {
   if ('error' in resolved) return resolved.error
   const { subjectEntityId, scope } = resolved
 
-  const parsed = bodySchema.safeParse(await req.json().catch(() => null))
+  const container = await createRequestContainer()
+  const limited = await enforceMarketingRateLimit({
+    req,
+    container,
+    config: portalRateLimitConfig,
+    namespace: 'portal-preferences',
+    credential: subjectEntityId,
+    errorMessage: 'Too many preference updates',
+    posture: 'fail-closed',
+  })
+  if (limited) return limited
+  const bounded = await readBoundedJson(req)
+  if (!bounded.ok) return bounded.response
+  const parsed = bodySchema.safeParse(bounded.value)
   if (!parsed.success) {
     const issue = parsed.error.issues[0]
     return NextResponse.json(
@@ -240,7 +269,6 @@ export async function PUT(req: Request) {
     )
   }
 
-  const container = await createRequestContainer()
   const em = container.resolve<EntityManager>('em')
   const now = new Date()
 
@@ -281,6 +309,7 @@ export async function PUT(req: Request) {
       )
     }
 
+    markPrimarySticky()
     return NextResponse.json({
       ok: true,
       consent: await loadConsentState(em, subjectEntityId, scope, 'email'),

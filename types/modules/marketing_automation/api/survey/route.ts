@@ -78,7 +78,11 @@ async function readComment(req: Request): Promise<string | null> {
     const type = req.headers.get('content-type') ?? '';
     try {
         if (type.includes('application/json')) {
-            const body = await req.json() as {
+            const { readBoundedJson } = await import("../../lib/bounded-json.js");
+            const bounded = await readBoundedJson(req);
+            if (!bounded.ok)
+                return null;
+            const body = (bounded.value ?? {}) as {
                 comment?: unknown;
             };
             return typeof body?.comment === 'string' ? body.comment.slice(0, MAX_COMMENT_LENGTH) : null;

@@ -54,14 +54,23 @@ function isBlockedIpv6(ip: string): boolean {
   return false
 }
 
-export async function assertPublicHttpUrl(raw: string, resolve: DnsLookup = resolvePublic): Promise<URL> {
+export async function assertPublicHttpUrl(
+  raw: string,
+  resolve: DnsLookup = resolvePublic,
+  options: { httpsOnly?: boolean } = {},
+): Promise<URL> {
+  const lookupHost = resolve ?? resolvePublic
   let url: URL
   try {
     url = new URL(raw)
   } catch {
     throw new SsrfError('webhook url is not a url')
   }
-  if (url.protocol !== 'http:' && url.protocol !== 'https:') throw new SsrfError('webhook url scheme is not http(s)')
+  if (options.httpsOnly) {
+    if (url.protocol !== 'https:') throw new SsrfError('webhook url scheme is not https')
+  } else if (url.protocol !== 'http:' && url.protocol !== 'https:') {
+    throw new SsrfError('webhook url scheme is not http(s)')
+  }
   if (url.username || url.password) throw new SsrfError('webhook url must not carry credentials')
   const host = url.hostname.replace(/\.$/, '').toLowerCase()
   if (!host || BLOCKED_HOSTS.has(host)) throw new SsrfError('webhook url host is blocked')
@@ -69,7 +78,7 @@ export async function assertPublicHttpUrl(raw: string, resolve: DnsLookup = reso
     if (isBlockedIp(host)) throw new SsrfError('webhook url address is blocked')
     return url
   }
-  const answers = await resolve(host)
+  const answers = await lookupHost(host)
   if (answers.length === 0) throw new SsrfError('webhook url did not resolve')
   for (const answer of answers) {
     if (isBlockedIp(answer)) throw new SsrfError('webhook url resolved to a blocked address')

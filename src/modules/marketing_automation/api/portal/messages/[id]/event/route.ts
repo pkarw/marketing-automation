@@ -5,9 +5,11 @@ import { getCustomerAuthFromRequest } from '@open-mercato/core/modules/customer_
 import { createRequestContainer } from '@open-mercato/shared/lib/di/container'
 import { findOneWithDecryption } from '@open-mercato/shared/lib/encryption/find'
 import { MarketingPortalMessage } from '../../../../../data/entities.js'
+import { enforceMarketingRateLimit, portalRateLimitConfig } from '../../../../../lib/rate-limit.js'
+import { readBoundedJson } from '../../../../../lib/bounded-json.js'
 
 const routeMetadata = {
-  POST: { requireAuth: false },
+  POST: { requireCustomerAuth: true, requireCustomerFeatures: ['portal.marketing.messages.manage'] },
 }
 
 export const metadata = routeMetadata
@@ -22,10 +24,22 @@ export async function POST(req: Request, context: { params: Promise<{ id: string
   if (!auth.personEntityId || !auth.tenantId || !auth.orgId) {
     return NextResponse.json({ ok: false, error: 'This account is not linked to a person record' }, { status: 403 })
   }
-  const parsed = bodySchema.safeParse(await req.json().catch(() => null))
+  const container = await createRequestContainer()
+  const limited = await enforceMarketingRateLimit({
+    req,
+    container,
+    config: portalRateLimitConfig,
+    namespace: 'portal-message-event',
+    credential: auth.personEntityId,
+    errorMessage: 'Too many message events',
+    posture: 'fail-closed',
+  })
+  if (limited) return limited
+  const bounded = await readBoundedJson(req)
+  if (!bounded.ok) return bounded.response
+  const parsed = bodySchema.safeParse(bounded.value)
   if (!parsed.success) return NextResponse.json({ ok: false, error: 'Invalid payload' }, { status: 400 })
   const { id } = await context.params
-  const container = await createRequestContainer()
   const em = container.resolve<EntityManager>('em')
   const scope = { tenantId: auth.tenantId, organizationId: auth.orgId }
   const row = await findOneWithDecryption(em, MarketingPortalMessage, {

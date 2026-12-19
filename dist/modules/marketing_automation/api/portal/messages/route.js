@@ -5,7 +5,7 @@ import { findWithDecryption } from "@open-mercato/shared/lib/encryption/find";
 import { MarketingPortalMessage } from "../../../data/entities.js";
 import { pickPortalMessage } from "../../../lib/engine/portal-message.js";
 const routeMetadata = {
-    GET: { requireAuth: false },
+    GET: { requireCustomerAuth: true, requireCustomerFeatures: ['portal.marketing.messages.view'] },
 };
 export const metadata = routeMetadata;
 export async function GET(req) {

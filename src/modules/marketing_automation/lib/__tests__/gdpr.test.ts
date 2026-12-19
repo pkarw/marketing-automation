@@ -31,6 +31,8 @@ function fakeEm(rowsByEntity: Record<string, unknown[]> = {}) {
       deletes.push({ entity: nameOf(entity), where })
       return (rowsByEntity[nameOf(entity)] ?? []).length
     },
+    persist: () => undefined,
+    flush: async () => undefined,
     /**
      * The transaction-aware raw executor, and the ONLY one this fake offers.
      *
@@ -170,28 +172,28 @@ describe('eraseSubjectData', () => {
   })
   test('unlinks the person from every row rather than deleting the rows', async () => {
 
+    const runs = [{ subjectEntityId: 'c1', triggerContext: { email: 'ada@example.com' }, context: { subjectEntityId: 'c1' } }, { subjectEntityId: 'c1', triggerContext: {}, context: { subjectEntityId: 'c1' } }]
+    const members = [{ id: 'm1', contactId: 'c1', email: 'ada@example.com', normalizedEmailHash: 'old-hash' }]
     const { em, updates } = fakeEm({
-      MarketingCampaignRun: [{}, {}],
+      MarketingCampaignRun: runs,
       MarketingMessageSend: [{}],
       MarketingCustomerScoreEntry: [{}, {}, {}],
+      MarketingStaticListMember: members,
     })
     const report = await eraseSubjectData(em, 'c1', scope, now)
 
     expect(updates.map((entry) => entry.entity).sort()).toEqual([
-      'MarketingCampaignRun', 'MarketingCustomerScoreEntry', 'MarketingEmailIndex', 'MarketingMessageSend',
+      'MarketingCustomerScoreEntry', 'MarketingEmailIndex', 'MarketingMessageSend',
       'MarketingReferralCode', 'MarketingReferralRedemption', 'MarketingReferralRedemption',
-      'MarketingRunWait', 'MarketingStaticListMember',
-      'MarketingSurveyPrompt',
+      'MarketingRunWait',
     ])
     for (const entry of updates) {
       if (entry.entity.startsWith('MarketingReferral')) continue
-      if (entry.entity === 'MarketingStaticListMember') {
-        expect(entry.data).toMatchObject({ contactId: null })
-        continue
-      }
       expect(entry.data).toMatchObject({ subjectEntityId: null })
       expect(entry.where).toMatchObject({ tenantId: 't1', organizationId: 'o1', subjectEntityId: 'c1' })
     }
+    expect(runs.every((row) => row.subjectEntityId === null && row.triggerContext === null)).toBe(true)
+    expect(members[0]).toMatchObject({ contactId: null, email: '', normalizedEmailHash: 'erased:m1' })
     expect(report).toMatchObject({ runs: 2, messages: 1, scoreEntries: 3, erasedAt: now.toISOString() })
   })
 
@@ -228,10 +230,14 @@ describe('eraseSubjectData', () => {
    * the one field in this module that could contain anything, including their own name.
    */
   test('keeps a survey score and destroys the words', async () => {
-    const { em, updates } = fakeEm({ MarketingSurveyPrompt: [{}, {}] })
+    const prompts = [{ subjectEntityId: 'c1', comment: 'too slow', score: 3 }, { subjectEntityId: 'c1', comment: 'fine', score: 9 }]
+    const { em, updates } = fakeEm({ MarketingSurveyPrompt: prompts })
     const report = await eraseSubjectData(em, 'c1', scope, now)
-    const survey = updates.find((entry) => entry.entity === 'MarketingSurveyPrompt')
-    expect(survey?.data).toEqual({ subjectEntityId: null, comment: null })
+    expect(updates.some((entry) => entry.entity === 'MarketingSurveyPrompt')).toBe(false)
+    expect(prompts).toEqual([
+      { subjectEntityId: null, comment: null, score: 3 },
+      { subjectEntityId: null, comment: null, score: 9 },
+    ])
     expect(report.surveyAnswers).toBe(2)
   })
 

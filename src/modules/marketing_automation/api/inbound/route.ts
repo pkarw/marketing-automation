@@ -42,7 +42,11 @@ const logger = createLogger('marketing_automation')
 const ACCEPTED = { accepted: true } as const
 
 export async function POST(req: Request) {
-  const token = new URL(req.url).searchParams.get(INBOUND_TOKEN_PARAM)
+  const headerToken = req.headers.get('x-inbound-token')
+    ?? req.headers.get('authorization')?.replace(/^Bearer\s+/i, '')
+    ?? null
+  const queryToken = new URL(req.url).searchParams.get(INBOUND_TOKEN_PARAM)
+  const token = headerToken || queryToken
 
   /**
    * The tightest limit in the module, and fail-closed.

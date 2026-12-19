@@ -4,6 +4,7 @@ import { createRequestContainer } from "@open-mercato/shared/lib/di/container";
 import { completeQuizSession, loadPublicQuiz } from "../../../../../lib/quizzes.js";
 import { findSubjectByEmailWithIndex } from "../../../../../lib/email-index.js";
 import { enforceMarketingRateLimit, optOutRateLimitConfig } from "../../../../../lib/rate-limit.js";
+import { readBoundedJson } from "../../../../../lib/bounded-json.js";
 export const metadata = { POST: { requireAuth: false } };
 const bodySchema = z.object({
     answers: z.record(z.string(), z.unknown()).default({}),
@@ -28,7 +29,10 @@ export async function POST(req) {
     });
     if (limited)
         return limited;
-    const parsed = bodySchema.safeParse(await req.json().catch(() => null));
+    const bounded = await readBoundedJson(req);
+    if (!bounded.ok)
+        return bounded.response;
+    const parsed = bodySchema.safeParse(bounded.value);
     if (!parsed.success)
         return NextResponse.json({ error: 'Invalid payload', code: 'marketing_automation.validation.invalidPayload' }, { status: 400 });
     const em = container.resolve('em');

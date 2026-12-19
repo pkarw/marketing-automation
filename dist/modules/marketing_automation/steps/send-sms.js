@@ -41,13 +41,15 @@ export const sendSmsStep = {
         if (!sid || !token || !from) {
             return { status: 'done', detail: `sms dry-run ${shape.encoding} ${shape.segments}` };
         }
-        const response = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${encodeURIComponent(sid)}/Messages.json`, {
+        const { fetchPublicHttp } = await import("../lib/safe-fetch.js");
+        const response = await fetchPublicHttp(`https://api.twilio.com/2010-04-01/Accounts/${encodeURIComponent(sid)}/Messages.json`, {
             method: 'POST',
             headers: {
                 authorization: `Basic ${Buffer.from(`${sid}:${token}`).toString('base64')}`,
                 'content-type': 'application/x-www-form-urlencoded',
             },
-            body: new URLSearchParams({ To: phone, From: from, Body: body }),
+            body: new URLSearchParams({ To: phone, From: from, Body: body }).toString(),
+            httpsOnly: true,
         });
         if (!response.ok)
             return { status: 'skipped', detail: 'sms provider rejected the send' };

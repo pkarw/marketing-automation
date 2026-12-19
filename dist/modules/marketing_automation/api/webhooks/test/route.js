@@ -4,6 +4,9 @@ import { getAuthFromRequest } from "@open-mercato/shared/lib/auth/server";
 import { organizationScopeRequiredResponse, resolveActiveOrganizationId } from "@open-mercato/shared/lib/auth/organizationScope";
 import { assertPublicHttpUrl, SsrfError } from "../../../lib/ssrf-guard.js";
 import { interpolate } from "../../../lib/interpolate.js";
+import { resolveWebhookSecret } from "../../../lib/webhook-secrets.js";
+import { fetchPublicHttp } from "../../../lib/safe-fetch.js";
+import { readBoundedJson } from "../../../lib/bounded-json.js";
 export const metadata = {
     POST: { requireAuth: true, requireFeatures: ['marketing_automation.test_dispatch'] },
 };
@@ -21,7 +24,7 @@ const bodySchema = z.object({
 function applyAuth(headers, auth) {
     if (!auth || auth.type === 'none' || !auth.secretName)
         return headers;
-    const secret = process.env[`OM_MARKETING_WEBHOOK_SECRET_${auth.secretName}`] ?? process.env[auth.secretName] ?? '';
+    const secret = resolveWebhookSecret(auth.secretName);
     if (!secret)
         return headers;
     if (auth.type === 'bearer')
@@ -39,7 +42,10 @@ export async function POST(req) {
     const organizationId = resolveActiveOrganizationId(auth);
     if (!organizationId)
         return organizationScopeRequiredResponse();
-    const parsed = bodySchema.safeParse(await req.json().catch(() => null));
+    const bounded = await readBoundedJson(req);
+    if (!bounded.ok)
+        return bounded.response;
+    const parsed = bodySchema.safeParse(bounded.value);
     if (!parsed.success)
         return NextResponse.json({ error: 'Invalid request body' }, { status: 400 });
     const url = interpolate(parsed.data.url, { customer: { firstName: 'Ada' } }, 'text');
@@ -52,22 +58,18 @@ export async function POST(req) {
         throw error;
     }
     const headers = applyAuth({ 'content-type': 'application/json', ...parsed.data.headers }, parsed.data.auth);
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 10000);
     try {
-        const response = await fetch(url, {
+        const response = await fetchPublicHttp(url, {
             method: parsed.data.method,
             headers,
             body: parsed.data.method === 'GET' ? undefined : JSON.stringify(parsed.data.body ?? {}),
-            redirect: 'manual',
-            signal: controller.signal,
         });
-        clearTimeout(timer);
         const text = await response.text();
         return NextResponse.json({ status: response.status, body: text.slice(0, 4000) });
     }
-    catch {
-        clearTimeout(timer);
+    catch (error) {
+        if (error instanceof SsrfError)
+            return NextResponse.json({ error: 'Webhook URL is blocked' }, { status: 400 });
         return NextResponse.json({ error: 'Webhook request failed' }, { status: 502 });
     }
 }
