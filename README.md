@@ -11,7 +11,7 @@
 [![Open Mercato](https://img.shields.io/badge/Open%20Mercato-%3E%3D0.12.0%20(v0.12%2B%20only)-0f172a.svg)](#requirements-and-scope)
 [![Locales](https://img.shields.io/badge/locales-en%20%7C%20pl%20%7C%20de%20%7C%20es%20%7C%20ko-6366f1.svg)](#for-developers)
 
-[Product Demo](#product-demo) · [Why Open Mercato Marketing Automation?](#why-open-mercato-marketing-automation-vs-klaviyo-hubspot-customerio-brevo--mautic) · [What's new in v0.6.0](#whats-new-in-v060) · [Screenshots](#screenshots) · [Requirements](#requirements-and-scope) · [Install](#installation) · [First campaign in 10 minutes](#your-first-campaign-in-10-minutes) · [Templates](#built-in-templates) · [Consent, GDPR & Deliverability](#consent-gdpr-and-deliverability) · [Troubleshooting](#troubleshooting) · [For developers](#for-developers)
+[Live landing page](https://pkarw.github.io/marketing-automation/) · [Product Demo](#product-demo) · [Why Open Mercato Marketing Automation?](#why-open-mercato-marketing-automation-vs-klaviyo-hubspot-customerio-brevo--mautic) · [What's new in v0.6.0](#whats-new-in-v060) · [Screenshots](#screenshots) · [Requirements](#requirements-and-scope) · [Install](#installation) · [First campaign in 10 minutes](#your-first-campaign-in-10-minutes) · [Templates](#built-in-templates) · [Consent, GDPR & Deliverability](#consent-gdpr-and-deliverability) · [Troubleshooting](#troubleshooting) · [For developers](#for-developers)
 
 </div>
 
@@ -23,7 +23,7 @@
 
 **[▶ Watch the v0.6.0 product demo](./docs/videos/marketing-automation-v0.6.0-demo.mp4)** (MP4, 51 seconds, 4.1 MB)
 
-Prefer a quick look? [Watch the 13s silent overview loop](./docs/videos/marketing-automation-v0.6.0-hero-loop.mp4) (MP4, 1.3 MB) · [Open the product landing page](./docs/landing/index.html)
+Prefer a quick look? [Watch the 13s silent overview loop](./docs/videos/marketing-automation-v0.6.0-hero-loop.mp4) (MP4, 1.3 MB) · [Open the live product landing page](https://pkarw.github.io/marketing-automation/) · [Open the local landing page](./docs/landing/index.html)
 
 </div>
 
