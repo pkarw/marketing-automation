@@ -17,6 +17,8 @@ import { StatusBadge } from "@open-mercato/ui/primitives/status-badge";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@open-mercato/ui/primitives/tooltip";
 import { Progress } from "@open-mercato/ui/primitives/progress";
 import { DateRangePicker } from "@open-mercato/ui/primitives/date-range-picker";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@open-mercato/ui/primitives/select";
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, } from "@open-mercato/ui/primitives/dialog";
 import type { LegacyColumnDef as ColumnDef } from "@tanstack/react-table/legacy";
 import { apiCall } from "@open-mercato/ui/backend/utils/apiCall";
 import { useT } from "@open-mercato/shared/lib/i18n/context";
@@ -60,6 +62,7 @@ type Lift = {
         unassignedChannelShare: number;
     };
     collecting: boolean;
+    currency?: string;
 };
 export default function ExperimentsPage() {
     const t = useT();
@@ -74,6 +77,15 @@ export default function ExperimentsPage() {
     const [name, setName] = React.useState('');
     const [percent, setPercent] = React.useState(10);
     const [scope, setScope] = React.useState<'global' | 'campaign'>('global');
+    const [campaignId, setCampaignId] = React.useState('');
+    const [campaigns, setCampaigns] = React.useState<Array<{
+        id: string;
+        name: string;
+    }>>([]);
+    const [range, setRange] = React.useState<{
+        start: Date;
+        end: Date;
+    } | null>(null);
     const load = React.useCallback(async () => {
         setLoading(true);
         setError(false);
@@ -87,6 +99,13 @@ export default function ExperimentsPage() {
         }
         const rows = list.result?.holdouts ?? [];
         setHoldouts(rows);
+        const campaignList = await apiCall<{
+            items?: Array<{
+                id: string;
+                name: string;
+            }>;
+        }>('/api/marketing_automation/campaigns?pageSize=100');
+        setCampaigns((campaignList.result?.items ?? []).map((row) => ({ id: String(row.id), name: String(row.name) })));
         const active = rows.find((row) => row.status === 'active') ?? rows[0];
         if (active) {
             const channel = readBrandContext();
@@ -113,6 +132,9 @@ export default function ExperimentsPage() {
                 name: name || t('marketing_automation.experiments.defaultName', 'Global incremental test'),
                 scope,
                 holdoutPercent: percent,
+                campaignId: scope === 'campaign' ? campaignId || null : null,
+                startsAt: range?.start.toISOString() ?? null,
+                endsAt: range?.end.toISOString() ?? null,
                 activate,
             }),
         }));
@@ -160,7 +182,11 @@ export default function ExperimentsPage() {
                   <SegmentedControlItem value="deals">{t('marketing_automation.experiments.stream.deals', 'B2B won deals')}</SegmentedControlItem>
                 </SegmentedControl>
               </div>
-              <LineChart data={shown.series} index="day" categories={['treated', 'holdout']} categoryLabels={{
+              <p className="mb-2 text-sm text-muted-foreground">
+                {t('marketing_automation.experiments.axisPerThousand', 'Revenue per 1,000 contacts')}
+                {shown.currency ? ` (${shown.currency})` : ''}
+              </p>
+              <LineChart data={shown.series} index="day" categories={['treated', 'holdout']} valueFormatter={(value) => `${value.toFixed(2)} ${shown.currency ?? ''}`.trim()} categoryLabels={{
                 treated: t('marketing_automation.experiments.treated', 'Treated'),
                 holdout: t('marketing_automation.experiments.holdout', 'Holdout'),
             }}/>
@@ -175,33 +201,49 @@ export default function ExperimentsPage() {
               </Alert>
             </>) : null}
           {holdouts.length > 0 ? <DataTable columns={columns} data={holdouts}/> : null}
-          {creating ? (<div className="mt-4 space-y-3 rounded-lg border border-border p-4">
-              <Label htmlFor="holdout-name">{t('marketing_automation.experiments.holdout.name', 'Experiment name')}</Label>
-              <Input id="holdout-name" value={name} onChange={(event) => setName(event.target.value)}/>
-              <SegmentedControl value={scope} onValueChange={(value) => setScope(value as 'global' | 'campaign')}>
-                <SegmentedControlItem value="global">{t('marketing_automation.experiments.scope.global', 'Global')}</SegmentedControlItem>
-                <SegmentedControlItem value="campaign">{t('marketing_automation.experiments.scope.campaign', 'Campaign')}</SegmentedControlItem>
-              </SegmentedControl>
-              <Label>{t('marketing_automation.experiments.holdout.percent', 'Control group size')}</Label>
-              <Slider min={5} max={20} step={1} value={[percent]} onValueChange={(value) => setPercent(value[0] ?? 10)}/>
-              <div className="flex gap-2">
-                {[5, 10, 15, 20].map((preset) => (<Button key={preset} size="sm" variant={percent === preset ? 'default' : 'outline'} onClick={() => setPercent(preset)}>{preset}%</Button>))}
+          <Dialog open={creating} onOpenChange={setCreating}>
+            <DialogContent>
+              <DialogHeader>
+                <DialogTitle>{t('marketing_automation.experiments.holdout.create', 'New holdout experiment')}</DialogTitle>
+              </DialogHeader>
+              <div className="space-y-3">
+                <Label htmlFor="holdout-name">{t('marketing_automation.experiments.holdout.name', 'Experiment name')}</Label>
+                <Input id="holdout-name" value={name} onChange={(event) => setName(event.target.value)}/>
+                <SegmentedControl value={scope} onValueChange={(value) => setScope(value as 'global' | 'campaign')}>
+                  <SegmentedControlItem value="global">{t('marketing_automation.experiments.scope.global', 'Global')}</SegmentedControlItem>
+                  <SegmentedControlItem value="campaign">{t('marketing_automation.experiments.scope.campaign', 'Campaign')}</SegmentedControlItem>
+                </SegmentedControl>
+                {scope === 'campaign' ? (<div>
+                    <Label>{t('marketing_automation.experiments.campaignPicker', 'Campaign')}</Label>
+                    <Select value={campaignId} onValueChange={setCampaignId}>
+                      <SelectTrigger><SelectValue placeholder={t('marketing_automation.experiments.campaignPicker', 'Campaign')}/></SelectTrigger>
+                      <SelectContent>
+                        {campaigns.map((campaign) => <SelectItem key={campaign.id} value={campaign.id}>{campaign.name}</SelectItem>)}
+                      </SelectContent>
+                    </Select>
+                  </div>) : null}
+                <Label>{t('marketing_automation.experiments.holdout.percent', 'Control group size')}</Label>
+                <Slider min={5} max={20} step={1} value={[percent]} onValueChange={(value) => setPercent(value[0] ?? 10)}/>
+                <div className="flex gap-2">
+                  {[5, 10, 15, 20].map((preset) => (<Button key={preset} size="sm" variant={percent === preset ? 'default' : 'outline'} onClick={() => setPercent(preset)}>{preset}%</Button>))}
+                </div>
+                <DateRangePicker value={range} onChange={(next) => setRange(next)}/>
+                <Alert>
+                  <AlertDescription>{t('marketing_automation.experiments.transactional_never_held_out', 'Transactional, DOI, order confirmation and service messages are never held out.')}</AlertDescription>
+                </Alert>
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <p className="text-sm text-muted-foreground">{t('marketing_automation.experiments.deterministic', 'Assignment stays fixed for the life of the test.')}</p>
+                  </TooltipTrigger>
+                  <TooltipContent>{t('marketing_automation.experiments.deterministic', 'Assignment stays fixed for the life of the test.')}</TooltipContent>
+                </Tooltip>
               </div>
-              <DateRangePicker value={null} onChange={() => undefined}/>
-              <Alert>
-                <AlertDescription>{t('marketing_automation.experiments.transactional_never_held_out', 'Transactional, DOI, order confirmation and service messages are never held out.')}</AlertDescription>
-              </Alert>
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <p className="text-sm text-muted-foreground">{t('marketing_automation.experiments.deterministic', 'Assignment stays fixed for the life of the test.')}</p>
-                </TooltipTrigger>
-                <TooltipContent>{t('marketing_automation.experiments.deterministic', 'Assignment stays fixed for the life of the test.')}</TooltipContent>
-              </Tooltip>
-              <div className="flex gap-2">
-                <Button onClick={() => { void create(true); }}>{t('marketing_automation.experiments.activate', 'Activate')}</Button>
+              <DialogFooter>
                 <Button variant="outline" onClick={() => setCreating(false)}>{t('marketing_automation.common.cancel', 'Cancel')}</Button>
-              </div>
-            </div>) : null}
+                <Button onClick={() => { void create(true); }}>{t('marketing_automation.experiments.activate', 'Activate')}</Button>
+              </DialogFooter>
+            </DialogContent>
+          </Dialog>
         </TooltipProvider>
       </PageBody>
     </Page>);

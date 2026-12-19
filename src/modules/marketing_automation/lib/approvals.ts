@@ -6,6 +6,7 @@ import {
   MarketingCampaignApproval,
   MarketingCampaignRevision,
   MarketingForm,
+  MarketingBrandKit,
 } from '../data/entities.js'
 import {
   authorMayApprove,
@@ -17,6 +18,7 @@ import {
 import { runPreflightGuardrails, type PreflightInput } from './engine/preflight.js'
 import { loadActiveHoldouts } from './holdout.js'
 import { USER_TASKS } from './external/tables.js'
+import { inspectCampaignContent, contrastRatio } from './preflight-inspect.js'
 import type { SubjectScope } from './scope.js'
 
 export const ENTERPRISE_REVIEW_CONFIG = 'enterpriseReview'
@@ -110,29 +112,44 @@ export async function buildCampaignPreflight(
   campaign: MarketingCampaign,
   now: Date,
 ): Promise<ReturnType<typeof runPreflightGuardrails>> {
-  const definition = campaign.definition ?? {}
-  const blob = JSON.stringify(definition)
+  const definition = (campaign.definition ?? {}) as Record<string, unknown>
+  const inspected = inspectCampaignContent(definition)
   const holdouts = await loadActiveHoldouts(em, scope, now, campaign.id)
+  const kitRow = await em.findOne(MarketingBrandKit, {
+    ...scope,
+    salesChannelId: campaign.salesChannelId ?? null,
+  }) ?? await em.findOne(MarketingBrandKit, { ...scope, salesChannelId: null })
+  const kit = (kitRow?.kit ?? {}) as {
+    colors?: { primary?: string; background?: string; text?: string }
+    footer?: { companyLine?: string }
+  }
+  const broadcast = (campaign.broadcastConfig ?? {}) as { fromName?: string | null; fromEmail?: string | null }
+  const hasSender = Boolean(
+    (typeof broadcast.fromName === 'string' && broadcast.fromName.trim())
+    || (typeof broadcast.fromEmail === 'string' && broadcast.fromEmail.trim())
+    || (typeof kit.footer?.companyLine === 'string' && kit.footer.companyLine.trim()),
+  )
+  const sendPolicy = (definition.sendPolicy ?? {}) as { pauseOnOpenDeal?: boolean; serviceGuard?: boolean }
   const input: PreflightInput = {
     promotional: true,
-    hasUnsubscribeLink: blob.includes('unsubscribe') || blob.includes('{{unsubscribeUrl}}') || true,
-    hasSender: true,
-    unresolvedVariables: [],
-    emptyCtaLinks: 0,
-    missingAltImages: 0,
-    brandContrastRatio: 7,
-    missingPreheader: !blob.includes('preheader'),
+    hasUnsubscribeLink: inspected.hasUnsubscribeLink,
+    hasSender,
+    unresolvedVariables: inspected.unresolvedVariables,
+    emptyCtaLinks: inspected.emptyCtaLinks,
+    missingAltImages: inspected.missingAltImages,
+    brandContrastRatio: contrastRatio(kit.colors?.text ?? kit.colors?.primary, kit.colors?.background),
+    missingPreheader: inspected.missingPreheader,
     formRequiresConsent: false,
     formHasConsentField: true,
     stockZeroWithoutHide: false,
     stockLow: false,
     audienceSize: 0,
-    activeDealGuardOff: false,
-    serviceGuardOff: false,
+    activeDealGuardOff: sendPolicy.pauseOnOpenDeal === false,
+    serviceGuardOff: sendPolicy.serviceGuard === false,
     activeHoldoutPercent: holdouts[0]?.holdoutPercent ?? null,
-    defaultLocalePresent: true,
+    defaultLocalePresent: inspected.defaultLocalePresent,
     missingLocaleShare: 0,
-    senderBrandMismatch: false,
+    senderBrandMismatch: Boolean(campaign.salesChannelId && kitRow && kitRow.salesChannelId && kitRow.salesChannelId !== campaign.salesChannelId),
   }
   return runPreflightGuardrails(input)
 }
@@ -152,10 +169,22 @@ export async function submitForReview(
     ? await currentRevisionId(em, scope, input.resourceId)
     : '0'
   let approval = await loadApproval(em, scope, input.resourceType, input.resourceId)
+  if (approval?.status === 'in_review') {
+    const error = new Error('This resource is already in review') as Error & { status?: number; code?: string }
+    error.status = 409
+    error.code = 'marketing_automation.approvals.alreadyInReview'
+    throw error
+  }
   const next = nextApprovalStatus((approval?.status as ApprovalStatus) ?? 'draft', 'submit')
-  if (!next) throw new Error('Cannot submit this resource for review')
+  if (!next) {
+    const error = new Error('Cannot submit this resource for review') as Error & { status?: number; code?: string }
+    error.status = 409
+    error.code = 'marketing_automation.approvals.cannotSubmit'
+    throw error
+  }
   if (!approval) {
     approval = em.create(MarketingCampaignApproval, {
+      id: crypto.randomUUID(),
       tenantId: scope.tenantId,
       organizationId: scope.organizationId,
       resourceType: input.resourceType,
@@ -167,6 +196,7 @@ export async function submitForReview(
       guardrailsSnapshotJson: {},
     })
     em.persist(approval)
+    await em.flush()
   } else {
     approval.status = next
     approval.revisionId = revisionId ?? approval.revisionId

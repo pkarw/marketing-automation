@@ -15,6 +15,12 @@ export function readBrandContext(): string {
   return window.localStorage.getItem(STORAGE_KEY) ?? ''
 }
 
+export function brandApiSuffix(prefix: '?' | '&' = '?'): string {
+  const channel = readBrandContext()
+  if (!channel) return ''
+  return `${prefix}salesChannelId=${encodeURIComponent(channel)}`
+}
+
 export function BrandSwitcher({ onChange }: { onChange?: (value: string) => void }) {
   const t = useT()
   const [visible, setVisible] = React.useState(false)

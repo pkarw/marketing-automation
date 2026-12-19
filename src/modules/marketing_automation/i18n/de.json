@@ -2192,5 +2192,14 @@
   "marketing_automation.aiCards.approvalReview": "Freigabeprüfung",
   "marketing_automation.aiCards.openReviewer": "Im Prüferpanel öffnen",
   "marketing_automation.aiCards.humanApproves": "Eine Person muss diese Revision freigeben. Der Assistent kann weder freigeben noch veröffentlichen.",
-  "marketing_automation.common.cancel": "Abbrechen"
+  "marketing_automation.common.cancel": "Abbrechen",
+  "marketing_automation.approvals.fullScreenDiff": "Unterschiede im Vollbild",
+  "marketing_automation.brands.unassignedKit": "Standard-Markenkit",
+  "marketing_automation.experiments.axisPerThousand": "Umsatz je 1.000 Kontakte",
+  "marketing_automation.experiments.campaignPicker": "Kampagne",
+  "marketing_automation.predictive.atRisk": "Gefährdete Kontakte",
+  "marketing_automation.predictive.why": "Warum?",
+  "marketing_automation.predictive.winBackDraft": "Rückgewinnungsentwurf",
+  "marketing_automation.sto.legendLow": "Weniger Interaktionen",
+  "marketing_automation.sto.legendHigh": "Mehr Interaktionen"
 }

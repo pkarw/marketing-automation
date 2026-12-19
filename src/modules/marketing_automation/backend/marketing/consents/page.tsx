@@ -15,6 +15,7 @@ import { useT } from '@open-mercato/shared/lib/i18n/context'
 import { useMarketingMutation } from '../../../components/useMarketingMutation'
 import { CustomerPicker } from '../../../components/CustomerPicker'
 import { AUDIENCE_TABS, MarketingSubNav } from '../../../components/MarketingSubNav'
+import { BrandSwitcher, readBrandContext } from '../../../components/BrandSwitcher'
 import type { LegacyColumnDef as ColumnDef } from '@tanstack/react-table/legacy'
 
 type ConsentRow = {
@@ -55,6 +56,8 @@ export default function ConsentsPage() {
     const params = new URLSearchParams({ channel, page: '1', pageSize: '50' })
     if (state) params.set('state', state)
     if (query.trim()) params.set('q', query.trim())
+    const salesChannelId = readBrandContext()
+    if (salesChannelId) params.set('salesChannelId', salesChannelId)
     const response = await apiCall<ConsentResponse>(`/api/marketing_automation/consents?${params.toString()}`)
     if (response.ok && response.result) setData(response.result)
     setLoading(false)
@@ -121,6 +124,7 @@ export default function ConsentsPage() {
   return (
     <Page>
       <PageBody>
+        <BrandSwitcher onChange={() => { void load() }} />
         <MarketingSubNav items={AUDIENCE_TABS} />
         {data?.legacyUpgrade ? (
           <div className="mb-4 rounded-md border border-amber-400 bg-amber-500/10 p-3 text-sm">

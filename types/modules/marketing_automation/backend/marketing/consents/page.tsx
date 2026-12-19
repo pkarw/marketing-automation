@@ -14,6 +14,7 @@ import { useT } from "@open-mercato/shared/lib/i18n/context";
 import { useMarketingMutation } from "../../../components/useMarketingMutation.js";
 import { CustomerPicker } from "../../../components/CustomerPicker.js";
 import { AUDIENCE_TABS, MarketingSubNav } from "../../../components/MarketingSubNav.js";
+import { BrandSwitcher, readBrandContext } from "../../../components/BrandSwitcher.js";
 import type { LegacyColumnDef as ColumnDef } from "@tanstack/react-table/legacy";
 type ConsentRow = {
     subjectEntityId: string;
@@ -57,6 +58,9 @@ export default function ConsentsPage() {
             params.set('state', state);
         if (query.trim())
             params.set('q', query.trim());
+        const salesChannelId = readBrandContext();
+        if (salesChannelId)
+            params.set('salesChannelId', salesChannelId);
         const response = await apiCall<ConsentResponse>(`/api/marketing_automation/consents?${params.toString()}`);
         if (response.ok && response.result)
             setData(response.result);
@@ -118,6 +122,7 @@ export default function ConsentsPage() {
     ], [t]);
     return (<Page>
       <PageBody>
+        <BrandSwitcher onChange={() => { void load(); }}/>
         <MarketingSubNav items={AUDIENCE_TABS}/>
         {data?.legacyUpgrade ? (<div className="mb-4 rounded-md border border-amber-400 bg-amber-500/10 p-3 text-sm">
             {t('marketing_automation.consents.legacy', 'No recorded decision currently still allows sending. Change this under Settings.')}

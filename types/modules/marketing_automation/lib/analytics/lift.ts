@@ -58,6 +58,7 @@ export async function loadIncrementalLift(em: EntityManager, scope: SubjectScope
     salesChannelId?: string | null;
     from?: Date;
     to?: Date;
+    currency?: string;
 } = {}): Promise<IncrementalLiftReport | null> {
     const holdout = await em.findOne(MarketingHoldoutGroup, { id: holdoutId, ...scope });
     if (!holdout)
@@ -175,7 +176,7 @@ export async function loadIncrementalLift(em: EntityManager, scope: SubjectScope
     return {
         holdoutId,
         stream,
-        currency: 'PLN',
+        currency: options.currency ?? 'PLN',
         treatedN: treatedIds.length,
         holdoutN: holdoutIds.length,
         treatedRevenue: Math.round(treatedTotal * 100) / 100,

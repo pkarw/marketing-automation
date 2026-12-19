@@ -183,7 +183,9 @@ export async function GET(req: Request) {
         ? { active: result.held || result.bucket === 'holdout', name: result.holdout.name, endsAt: result.holdout.endsAt?.toISOString() ?? null, bucket: result.bucket }
         : null
     )),
-    predictive: people[0] ? await loadContactPredictive(em, scope, people[0]) : null,
+    predictive: people[0]
+      ? { ...(await loadContactPredictive(em, scope, people[0])), currency: await (await import('../../../lib/analytics/revenue.js')).resolveBaseCurrencyCode(container, scope) }
+      : null,
     brands: await listBrandMappings(em, scope),
     salesReplyPauses: pauses.map((row) => ({
       runId: row.runId,

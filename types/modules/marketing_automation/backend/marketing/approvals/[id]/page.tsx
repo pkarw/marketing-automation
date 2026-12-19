@@ -13,7 +13,7 @@ import { ErrorMessage } from "@open-mercato/ui/backend/detail";
 import { apiCall } from "@open-mercato/ui/backend/utils/apiCall";
 import { useT } from "@open-mercato/shared/lib/i18n/context";
 import { MarketingSubNav } from "../../../../components/MarketingSubNav.js";
-import { AiRevisionDiffModal } from "../../../../components/ai/AiRevisionDiffModal.js";
+import { AiRevisionDiffModal, RevisionDiffPanel } from "../../../../components/ai/AiRevisionDiffModal.js";
 import { useMarketingMutation } from "../../../../components/useMarketingMutation.js";
 const CAMPAIGNS_TABS = [
     { href: '/backend/marketing/campaigns', labelKey: 'marketing_automation.nav.tab.campaigns', fallback: 'All campaigns' },
@@ -55,7 +55,7 @@ export default function ApprovalDetailPage({ params }: {
     } | null>(null);
     const [comment, setComment] = React.useState('');
     const [ack, setAck] = React.useState(false);
-    const [diffOpen, setDiffOpen] = React.useState(true);
+    const [diffOpen, setDiffOpen] = React.useState(false);
     const [error, setError] = React.useState(false);
     const load = React.useCallback(async () => {
         if (!id)
@@ -100,13 +100,14 @@ export default function ApprovalDetailPage({ params }: {
               <SectionHeader title={data.approval.name}/>
               <StatusBadge variant="warning">{t(`marketing_automation.approvals.status.${data.approval.status}`, data.approval.status)}</StatusBadge>
               <div className="mt-4 grid gap-4 lg:grid-cols-3">
-                <div className="lg:col-span-2">
-                  <Button variant="outline" onClick={() => setDiffOpen(true)}>{t('marketing_automation.approvals.diff', 'Revision diff')}</Button>
+                <div className="space-y-3 lg:col-span-2">
+                  <Button variant="outline" onClick={() => setDiffOpen(true)}>{t('marketing_automation.approvals.fullScreenDiff', 'Full-screen diff')}</Button>
+                  <RevisionDiffPanel before={data.diff.before} after={data.diff.after}/>
                   <AiRevisionDiffModal open={diffOpen} before={data.diff.before} after={data.diff.after} onClose={() => setDiffOpen(false)}/>
                 </div>
                 <div className="space-y-3">
                   <h3 className="font-medium">{t('marketing_automation.approvals.guardrails.title', 'Pre-flight guardrails')}</h3>
-                  {data.guardrails.blockers.map((row) => (<Alert status="error"><AlertDescription>{t(row.messageKey, row.id)}</AlertDescription></Alert>))}
+                  {data.guardrails.blockers.map((row) => (<Alert key={row.id} status="error"><AlertDescription>{t(row.messageKey, row.id)}</AlertDescription></Alert>))}
                   {data.guardrails.warnings.map((row) => (<Alert key={row.id} status="warning"><AlertDescription>{t(row.messageKey, row.id)}</AlertDescription></Alert>))}
                   {data.guardrails.warnings.length > 0 ? (<CheckboxField checked={ack} onCheckedChange={(value) => setAck(value === true)} label={t('marketing_automation.approvals.ackWarnings', 'I acknowledge the warnings')}/>) : null}
                   <Label htmlFor="review-comment">{t('marketing_automation.approvals.comment', 'Comment')}</Label>

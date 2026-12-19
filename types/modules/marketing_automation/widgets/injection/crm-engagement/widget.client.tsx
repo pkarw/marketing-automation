@@ -75,6 +75,7 @@ type Engagement = {
     } | null;
     predictive?: {
         collecting?: boolean;
+        currency?: string;
         contact?: {
             projectedLtv?: number | null;
             churnRisk?: string;
@@ -165,7 +166,19 @@ export default function CrmEngagementWidget({ context, }: InjectionWidgetCompone
       {data.holdout?.active ? (<StatusBadge variant="warning">{t('marketing_automation.crmWidget.holdout', 'Holdout')}: {data.holdout.name}{data.holdout.endsAt ? ` (${data.holdout.endsAt.slice(0, 10)})` : ''}</StatusBadge>) : null}
       {data.predictive ? (<div className="rounded-lg border p-4 text-sm">
           <div className="font-medium">{t('marketing_automation.predictive.crmTitle', 'Prediction and send time')}</div>
-          {data.predictive.collecting ? (<p>{t('marketing_automation.predictive.insufficient_history', 'Not enough history yet')}</p>) : (<p>{t('marketing_automation.predictive.ltv', 'Projected 12-month LTV')}: {data.predictive.contact?.projectedLtv ?? '—'} · {data.predictive.contact?.churnRisk}</p>)}
+          {data.predictive.collecting ? (<p>{t('marketing_automation.predictive.insufficient_history', 'Not enough history yet')}</p>) : (<>
+              <p>
+                {t('marketing_automation.predictive.ltv', 'Projected 12-month LTV')}:{' '}
+                {data.predictive.contact?.projectedLtv == null
+                    ? '—'
+                    : new Intl.NumberFormat(undefined, { style: 'currency', currency: data.predictive.currency ?? 'PLN' }).format(data.predictive.contact.projectedLtv)}
+                {' · '}
+                {data.predictive.contact?.churnRisk}
+              </p>
+              {(data.predictive.contact?.why ?? []).length > 0 ? (<ul className="mt-1 list-disc pl-4 text-muted-foreground">
+                  {(data.predictive.contact?.why ?? []).map((reason) => <li key={reason}>{reason}</li>)}
+                </ul>) : null}
+            </>)}
           {data.predictive.sto ? <p className="mt-2 text-muted-foreground">{data.predictive.sto.explanation}</p> : null}
         </div>) : null}
       {data.serviceGuard?.active ? (<Alert status="warning">

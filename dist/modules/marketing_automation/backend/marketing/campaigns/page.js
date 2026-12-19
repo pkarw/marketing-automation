@@ -23,7 +23,7 @@ import { useMarketingMutation, useLockedMarketingMutation } from "../../../compo
 import { useOrganizationScopeVersion } from "@open-mercato/shared/lib/frontend/useOrganizationScope";
 import { formatDateTime } from "@open-mercato/shared/lib/time";
 import { CAMPAIGNS_TABS, MarketingSubNav } from "../../../components/MarketingSubNav.js";
-import { BrandSwitcher } from "../../../components/BrandSwitcher.js";
+import { BrandSwitcher, readBrandContext } from "../../../components/BrandSwitcher.js";
 export default function CampaignsListPage() {
     const t = useT();
     const runMutation = useMarketingMutation('campaigns');
@@ -65,6 +65,9 @@ export default function CampaignsListPage() {
         setLoadFailed(false);
         try {
             const query = new URLSearchParams({ page: String(page), pageSize: String(pageSize) });
+            const channel = readBrandContext();
+            if (channel)
+                query.set('salesChannelId', channel);
             const result = await apiCall(`/api/marketing_automation/campaigns?${query.toString()}`);
             /**
              * A non-ok response is not an empty list.
@@ -321,7 +324,7 @@ export default function CampaignsListPage() {
      * guessing it was in the nav.
      */
     const emptyState = (_jsx(ListEmptyState, { title: t('marketing_automation.list.empty.title', 'No campaigns yet'), description: t('marketing_automation.list.empty.description', 'A campaign reacts to something that happens, decides who it applies to, and then runs a series of steps.'), createHref: "/backend/marketing/setup", createLabel: t('marketing_automation.list.empty.action', 'Check what this installation needs') }));
-    return (_jsxs(Page, { children: [_jsxs(PageBody, { children: [_jsx(BrandSwitcher, {}), _jsx(MarketingSubNav, { items: CAMPAIGNS_TABS }), _jsxs("div", { className: "mb-3 flex flex-wrap items-center justify-end gap-2", children: [selectedIds.length > 0 ? (_jsxs(_Fragment, { children: [_jsx(Button, { type: "button", variant: "outline", onClick: () => void runBulk('enable'), children: t('marketing_automation.bulk.enable', 'Enable selected') }), _jsx(Button, { type: "button", variant: "outline", onClick: () => void runBulk('disable'), children: t('marketing_automation.bulk.disable', 'Disable selected') }), _jsx(Button, { type: "button", variant: "outline", onClick: () => void runBulk('delete'), children: t('marketing_automation.bulk.delete', 'Delete selected') })] })) : null, _jsx(Button, { type: "button", variant: "outline", disabled: importing, onClick: () => setGalleryOpen(true), children: t('marketing_automation.action.fromTemplate', 'Start from a template…') }), _jsx("input", { ref: fileInput, type: "file", accept: "application/json,.json", className: "hidden", onChange: (event) => {
+    return (_jsxs(Page, { children: [_jsxs(PageBody, { children: [_jsx(BrandSwitcher, { onChange: () => { void load(); } }), _jsx(MarketingSubNav, { items: CAMPAIGNS_TABS }), _jsxs("div", { className: "mb-3 flex flex-wrap items-center justify-end gap-2", children: [selectedIds.length > 0 ? (_jsxs(_Fragment, { children: [_jsx(Button, { type: "button", variant: "outline", onClick: () => void runBulk('enable'), children: t('marketing_automation.bulk.enable', 'Enable selected') }), _jsx(Button, { type: "button", variant: "outline", onClick: () => void runBulk('disable'), children: t('marketing_automation.bulk.disable', 'Disable selected') }), _jsx(Button, { type: "button", variant: "outline", onClick: () => void runBulk('delete'), children: t('marketing_automation.bulk.delete', 'Delete selected') })] })) : null, _jsx(Button, { type: "button", variant: "outline", disabled: importing, onClick: () => setGalleryOpen(true), children: t('marketing_automation.action.fromTemplate', 'Start from a template…') }), _jsx("input", { ref: fileInput, type: "file", accept: "application/json,.json", className: "hidden", onChange: (event) => {
                                     const file = event.target.files?.[0];
                                     // Cleared so choosing the same file twice still fires a change.
                                     event.target.value = '';

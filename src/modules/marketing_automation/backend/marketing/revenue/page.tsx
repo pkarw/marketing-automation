@@ -18,6 +18,7 @@ import { apiCall } from '@open-mercato/ui/backend/utils/apiCall'
 import { useT } from '@open-mercato/shared/lib/i18n/context'
 import { useOrganizationScopeVersion } from '@open-mercato/shared/lib/frontend/useOrganizationScope'
 import { MarketingSubNav, OVERVIEW_TABS } from '../../../components/MarketingSubNav'
+import { BrandSwitcher, readBrandContext } from '../../../components/BrandSwitcher'
 
 type SourceRow = {
   sourceId: string
@@ -153,6 +154,8 @@ export default function MarketingRevenuePage() {
       from: range.from.toISOString(),
       to: range.to.toISOString(),
     })
+    const channel = readBrandContext()
+    if (channel) params.set('salesChannelId', channel)
     const result = await apiCall<RevenueResponse>(`/api/marketing_automation/analytics/revenue?${params.toString()}`)
     if (result.ok && result.result) setData(result.result)
     else setFailed(true)
@@ -192,6 +195,7 @@ export default function MarketingRevenuePage() {
   return (
     <Page>
       <PageBody>
+        <BrandSwitcher onChange={() => { void load() }} />
         <MarketingSubNav items={OVERVIEW_TABS} />
         <SectionHeader title={t('marketing_automation.revenue.title', 'Revenue and ROI')} />
         <TooltipProvider>

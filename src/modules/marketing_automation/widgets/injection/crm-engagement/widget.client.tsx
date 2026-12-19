@@ -32,7 +32,7 @@ type Engagement = {
   salesReplyPauses?: Array<{ runId: string; campaignName?: string | null; messageUrl: string | null; explain: string | null; pausedAt: string; resumeAt?: string | null; resumedAt?: string | null }>
   serviceGuard?: { active: boolean; label?: string; href?: string | null; kind?: string } | null
   holdout?: { active: boolean; name: string; endsAt: string | null; bucket: string | null } | null
-  predictive?: { collecting?: boolean; contact?: { projectedLtv?: number | null; churnRisk?: string; why?: string[]; nextOrderDays?: number | null }; sto?: { hour: number | null; confidence: string; explanation: string; filteredMppOpens: number } } | null
+  predictive?: { collecting?: boolean; currency?: string; contact?: { projectedLtv?: number | null; churnRisk?: string; why?: string[]; nextOrderDays?: number | null }; sto?: { hour: number | null; confidence: string; explanation: string; filteredMppOpens: number } } | null
   brands?: { switcherVisible?: boolean; channels?: Array<{ salesChannelId: string; name: string }> }
 }
 
@@ -117,7 +117,21 @@ export default function CrmEngagementWidget({
           {data.predictive.collecting ? (
             <p>{t('marketing_automation.predictive.insufficient_history', 'Not enough history yet')}</p>
           ) : (
-            <p>{t('marketing_automation.predictive.ltv', 'Projected 12-month LTV')}: {data.predictive.contact?.projectedLtv ?? '—'} · {data.predictive.contact?.churnRisk}</p>
+            <>
+              <p>
+                {t('marketing_automation.predictive.ltv', 'Projected 12-month LTV')}:{' '}
+                {data.predictive.contact?.projectedLtv == null
+                  ? '—'
+                  : new Intl.NumberFormat(undefined, { style: 'currency', currency: data.predictive.currency ?? 'PLN' }).format(data.predictive.contact.projectedLtv)}
+                {' · '}
+                {data.predictive.contact?.churnRisk}
+              </p>
+              {(data.predictive.contact?.why ?? []).length > 0 ? (
+                <ul className="mt-1 list-disc pl-4 text-muted-foreground">
+                  {(data.predictive.contact?.why ?? []).map((reason) => <li key={reason}>{reason}</li>)}
+                </ul>
+              ) : null}
+            </>
           )}
           {data.predictive.sto ? <p className="mt-2 text-muted-foreground">{data.predictive.sto.explanation}</p> : null}
         </div>

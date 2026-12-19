@@ -38,13 +38,31 @@ export async function POST(req: Request) {
             return NextResponse.json({ error: 'Pre-flight blockers', code: 'marketing_automation.approvals.blocked', guardrails }, { status: 409 });
         }
     }
-    const approval = await submitForReview(em, scope, {
-        resourceType: parsed.data.resourceType,
-        resourceId: parsed.data.resourceId,
-        submittedBy: auth.sub,
-        comment: parsed.data.comment,
-        now: new Date(),
-    });
+    let approval;
+    try {
+        approval = await submitForReview(em, scope, {
+            resourceType: parsed.data.resourceType,
+            resourceId: parsed.data.resourceId,
+            submittedBy: auth.sub,
+            comment: parsed.data.comment,
+            now: new Date(),
+        });
+    }
+    catch (error) {
+        const status = typeof error === 'object' && error && 'status' in error ? Number((error as {
+            status?: number;
+        }).status) : 500;
+        const code = typeof error === 'object' && error && 'code' in error ? String((error as {
+            code?: string;
+        }).code) : undefined;
+        if (status === 409) {
+            return NextResponse.json({
+                error: error instanceof Error ? error.message : 'Conflict',
+                code: code ?? 'marketing_automation.approvals.alreadyInReview',
+            }, { status: 409 });
+        }
+        throw error;
+    }
     const settings = await readReviewSettings(container, scope);
     approval.workflowTaskId = await maybeCreateWorkflowTask(em, settings.workflowsBridge);
     await em.flush();

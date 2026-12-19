@@ -1,9 +1,10 @@
 import type { EntityManager } from '@mikro-orm/postgresql'
 import { buildCohortMatrix, type CohortMember } from '../engine/cohorts.js'
 import { orderRevenue } from '../engine/net-revenue.js'
-import { CUSTOMER_ENTITIES, SALES_ORDERS } from '../external/tables.js'
+import { SALES_ORDERS } from '../external/tables.js'
 import { hasSales } from '../capabilities.js'
 import { UNASSIGNED_CHANNEL_ID } from '../engine/channel-bucket.js'
+import { firstPlacedAtByCustomer } from './cohort-acquire.js'
 import type { SubjectScope } from '../scope.js'
 
 export async function loadCohortRetention(
@@ -23,33 +24,36 @@ export async function loadCohortRetention(
   const from = options.from ?? new Date(Date.now() - 365 * 86_400_000)
   const to = options.to ?? new Date()
   const now = options.now ?? new Date()
-  const customers = await em.getConnection().execute<Array<{ id: string; created_at: Date | string }>>(
-    `select id, created_at from ${CUSTOMER_ENTITIES}
-      where tenant_id = ? and organization_id = ? and deleted_at is null and kind = 'person'
-        and created_at >= ? and created_at <= ?`,
-    [scope.tenantId, scope.organizationId, from, to],
-  )
   const orders = await em.getConnection().execute<Array<{
     customer_entity_id: string | null
     channel_id: string | null
     placed_at: Date | string | null
+    deleted_at: Date | string | null
     status: string | null
     grand_total_gross_amount: string
     grand_total_net_amount: string
     paid_total_amount: string
     refunded_total_amount: string
   }>>(
-    `select customer_entity_id, channel_id, placed_at, status,
+    `select customer_entity_id, channel_id, placed_at, deleted_at, status,
             grand_total_gross_amount, grand_total_net_amount, paid_total_amount, refunded_total_amount
        from ${SALES_ORDERS}
-      where tenant_id = ? and organization_id = ?`,
+      where tenant_id = ? and organization_id = ?
+        and deleted_at is null
+        and placed_at is not null`,
     [scope.tenantId, scope.organizationId],
   )
+  const firstOrder = firstPlacedAtByCustomer((orders ?? []).map((order) => ({
+    customerEntityId: order.customer_entity_id,
+    placedAt: order.placed_at,
+    deletedAt: order.deleted_at,
+  })))
   const byCustomer = new Map<string, CohortMember>()
-  for (const customer of customers ?? []) {
-    byCustomer.set(customer.id, {
-      subjectId: customer.id,
-      acquiredAt: new Date(customer.created_at),
+  for (const [subjectId, acquiredAt] of firstOrder) {
+    if (acquiredAt.getTime() < from.getTime() || acquiredAt.getTime() > to.getTime()) continue
+    byCustomer.set(subjectId, {
+      subjectId,
+      acquiredAt,
       orderAts: [],
       revenue: 0,
       channelId: null,

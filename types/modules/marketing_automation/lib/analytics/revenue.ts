@@ -7,6 +7,7 @@ import { convertAmount, orderRevenue, type RevenueMode } from "../engine/net-rev
 import { DEFAULT_ATTRIBUTION_CONFIG, type AttributionConfig } from "../attribution-config.js";
 import { MarketingCampaign } from "../../data/entities.js";
 import { accumulateFxOnce, bucketRevenueSeries, type ConversionMoney } from "./revenue-aggregate.js";
+import { matchesSalesChannel, parseSalesChannelFilter } from "../channel-filter.js";
 export type RevenueStream = 'split' | 'orders' | 'deals';
 export type RevenueQuery = {
     model: AttributionModel;
@@ -16,6 +17,7 @@ export type RevenueQuery = {
     stream: RevenueStream;
     revenueMode: RevenueMode;
     config?: AttributionConfig;
+    salesChannelId?: string | null;
 };
 type TouchSqlRow = {
     conversion_id: string;
@@ -31,6 +33,7 @@ type TouchSqlRow = {
     refunded_total_amount: string | null;
     placed_at: Date | string | null;
     customer_entity_id: string | null;
+    channel_id?: string | null;
 };
 const ORDER_TOUCHES_SQL = (eventType: 'clicked' | 'opened') => `
   with touches as (
@@ -59,7 +62,8 @@ const ORDER_TOUCHES_SQL = (eventType: 'clicked' | 'opened') => `
          o.paid_total_amount::text as paid_total_amount,
          o.refunded_total_amount::text as refunded_total_amount,
          o.placed_at,
-         o.customer_entity_id
+         o.customer_entity_id,
+         o.channel_id
     from touches t
     join ${SALES_ORDERS} o
       on o.customer_entity_id = t.subject_entity_id
@@ -221,6 +225,13 @@ export async function loadRevenueAttribution(em: EntityManager, scope: SubjectSc
                 scope.tenantId, scope.organizationId, query.from, query.to,
             ]);
             orderRows.push(...(opens ?? []));
+        }
+        const channelFilter = parseSalesChannelFilter(query.salesChannelId);
+        if (channelFilter.mode !== 'all') {
+            for (let index = orderRows.length - 1; index >= 0; index -= 1) {
+                if (!matchesSalesChannel(orderRows[index]?.channel_id, channelFilter))
+                    orderRows.splice(index, 1);
+            }
         }
     }
     const dealRows: TouchSqlRow[] = [];

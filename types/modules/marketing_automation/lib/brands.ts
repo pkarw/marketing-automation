@@ -10,6 +10,7 @@ export type BrandMapping = {
     websiteUrl: string | null;
     isActive: boolean;
     brandKitId: string | null;
+    brandKitName: string | null;
     communicationChannelId: string | null;
     communicationChannelName: string | null;
 };
@@ -21,10 +22,15 @@ export async function listBrandMappings(em: EntityManager, scope: SubjectScope):
         providerKey: string;
     }>;
     switcherVisible: boolean;
+    brandKits: Array<{
+        id: string;
+        name: string;
+        salesChannelId: string | null;
+    }>;
 }> {
     const capabilities = await readCapabilities(em);
     if (!capabilities.sales_channels) {
-        return { channels: [], communicationChannels: [], switcherVisible: false };
+        return { channels: [], communicationChannels: [], switcherVisible: false, brandKits: [] };
     }
     const channels = await em.getConnection().execute<Array<{
         id: string;
@@ -55,20 +61,37 @@ export async function listBrandMappings(em: EntityManager, scope: SubjectScope):
         }));
     }
     const kits = await em.find(MarketingBrandKit, scope);
-    const kitByChannel = new Map(kits.map((kit) => [kit.salesChannelId ?? '', kit.id]));
-    const mapped = (channels ?? []).map((channel) => ({
-        salesChannelId: channel.id,
-        name: channel.name,
-        code: channel.code,
-        websiteUrl: channel.website_url,
-        isActive: channel.is_active !== false,
-        brandKitId: kitByChannel.get(channel.id) ?? kitByChannel.get('') ?? null,
-        communicationChannelId: communicationChannels[0]?.id ?? null,
-        communicationChannelName: communicationChannels[0]?.displayName ?? null,
-    }));
+    const kitByChannel = new Map(kits.map((kit) => [kit.salesChannelId ?? '', kit]));
+    const kitName = (kit: MarketingBrandKit | undefined, fallback: string) => {
+        const footer = (kit?.kit as {
+            footer?: {
+                companyLine?: string;
+            };
+        } | undefined)?.footer?.companyLine;
+        return (footer && footer.trim()) || fallback;
+    };
+    const mapped = (channels ?? []).map((channel) => {
+        const kit = kitByChannel.get(channel.id) ?? kitByChannel.get('');
+        return {
+            salesChannelId: channel.id,
+            name: channel.name,
+            code: channel.code,
+            websiteUrl: channel.website_url,
+            isActive: channel.is_active !== false,
+            brandKitId: kit?.id ?? null,
+            brandKitName: kit ? kitName(kit, channel.name) : null,
+            communicationChannelId: communicationChannels[0]?.id ?? null,
+            communicationChannelName: communicationChannels[0]?.displayName ?? null,
+        };
+    });
     return {
         channels: mapped,
         communicationChannels,
         switcherVisible: mapped.filter((row) => row.isActive).length > 1,
+        brandKits: kits.map((kit) => ({
+            id: kit.id,
+            name: kitName(kit, kit.salesChannelId ? 'Brand kit' : 'Default brand kit'),
+            salesChannelId: kit.salesChannelId ?? null,
+        })),
     };
 }

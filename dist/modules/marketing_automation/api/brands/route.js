@@ -30,13 +30,17 @@ export async function PUT(req) {
     const parsed = z.object({
         salesChannelId: z.string().uuid(),
         kit: z.record(z.string(), z.unknown()).optional(),
+        brandKitId: z.string().uuid().optional(),
+        communicationChannelId: z.string().uuid().nullable().optional(),
     }).safeParse(await req.json().catch(() => null));
     if (!parsed.success) {
         return NextResponse.json({ error: 'Invalid payload', code: 'marketing_automation.validation.invalidPayload' }, { status: 400 });
     }
     const em = (await createRequestContainer()).resolve('em');
     const scope = { tenantId: auth.tenantId, organizationId };
-    let kit = await em.findOne(MarketingBrandKit, { ...scope, salesChannelId: parsed.data.salesChannelId });
+    let kit = parsed.data.brandKitId
+        ? await em.findOne(MarketingBrandKit, { id: parsed.data.brandKitId, ...scope })
+        : await em.findOne(MarketingBrandKit, { ...scope, salesChannelId: parsed.data.salesChannelId });
     if (!kit) {
         const fallback = await em.findOne(MarketingBrandKit, { ...scope, salesChannelId: null });
         kit = em.create(MarketingBrandKit, {
@@ -46,8 +50,10 @@ export async function PUT(req) {
         });
         em.persist(kit);
     }
-    else if (parsed.data.kit) {
-        kit.kit = parsed.data.kit;
+    else {
+        kit.salesChannelId = parsed.data.salesChannelId;
+        if (parsed.data.kit)
+            kit.kit = parsed.data.kit;
     }
     await em.flush();
     return NextResponse.json({ id: kit.id, salesChannelId: kit.salesChannelId });

@@ -24,7 +24,7 @@ import { useMarketingMutation, useLockedMarketingMutation } from '../../../compo
 import { useOrganizationScopeVersion } from '@open-mercato/shared/lib/frontend/useOrganizationScope'
 import { formatDateTime } from '@open-mercato/shared/lib/time'
 import { CAMPAIGNS_TABS, MarketingSubNav } from '../../../components/MarketingSubNav'
-import { BrandSwitcher } from '../../../components/BrandSwitcher'
+import { BrandSwitcher, readBrandContext } from '../../../components/BrandSwitcher'
 
 
 type CampaignRow = {
@@ -102,6 +102,8 @@ export default function CampaignsListPage() {
     setLoadFailed(false)
     try {
     const query = new URLSearchParams({ page: String(page), pageSize: String(pageSize) })
+    const channel = readBrandContext()
+    if (channel) query.set('salesChannelId', channel)
     const result = await apiCall<CampaignsResponse>(`/api/marketing_automation/campaigns?${query.toString()}`)
     /**
      * A non-ok response is not an empty list.
@@ -393,7 +395,7 @@ export default function CampaignsListPage() {
   return (
     <Page>
       <PageBody>
-        <BrandSwitcher />
+        <BrandSwitcher onChange={() => { void load() }} />
         <MarketingSubNav items={CAMPAIGNS_TABS} />
         <div className="mb-3 flex flex-wrap items-center justify-end gap-2">
           {selectedIds.length > 0 ? (

@@ -17,6 +17,7 @@ import { apiCall } from "@open-mercato/ui/backend/utils/apiCall";
 import { useT } from "@open-mercato/shared/lib/i18n/context";
 import { useOrganizationScopeVersion } from "@open-mercato/shared/lib/frontend/useOrganizationScope";
 import { MarketingSubNav, OVERVIEW_TABS } from "../../../components/MarketingSubNav.js";
+import { BrandSwitcher, readBrandContext } from "../../../components/BrandSwitcher.js";
 function rangeFromPreset(preset) {
     const to = new Date();
     const days = preset === '7d' ? 7 : preset === '90d' ? 90 : 30;
@@ -68,6 +69,9 @@ export default function MarketingRevenuePage() {
             from: range.from.toISOString(),
             to: range.to.toISOString(),
         });
+        const channel = readBrandContext();
+        if (channel)
+            params.set('salesChannelId', channel);
         const result = await apiCall(`/api/marketing_automation/analytics/revenue?${params.toString()}`);
         if (result.ok && result.result)
             setData(result.result);
@@ -100,7 +104,7 @@ export default function MarketingRevenuePage() {
         { id: 'rev', header: revenueLabel, cell: ({ row }) => `${row.original.revenue.toFixed(2)} ${data?.baseCurrency ?? ''}` },
         { id: 'rpr', header: t('marketing_automation.revenue.column.rpr', 'RPR'), cell: ({ row }) => row.original.rpr.toFixed(2) },
     ];
-    return (_jsx(Page, { children: _jsxs(PageBody, { children: [_jsx(MarketingSubNav, { items: OVERVIEW_TABS }), _jsx(SectionHeader, { title: t('marketing_automation.revenue.title', 'Revenue and ROI') }), _jsx(TooltipProvider, { children: _jsxs("div", { className: "mb-4 flex flex-wrap items-center gap-3", children: [_jsxs(SegmentedControl, { value: model, onValueChange: (value) => setModel(value), children: [_jsx(SegmentedControlItem, { value: "first_touch", children: t('marketing_automation.revenue.model.first', 'First-touch') }), _jsx(SegmentedControlItem, { value: "last_touch", children: t('marketing_automation.revenue.model.last', 'Last-touch') }), _jsx(SegmentedControlItem, { value: "linear", children: t('marketing_automation.revenue.model.linear', 'Linear') })] }), _jsxs(SegmentedControl, { value: stream, onValueChange: (value) => setStream(value), children: [_jsx(SegmentedControlItem, { value: "split", children: t('marketing_automation.revenue.stream.split', 'Separated') }), _jsx(SegmentedControlItem, { value: "orders", children: t('marketing_automation.revenue.stream.orders', 'B2C Orders') }), _jsx(SegmentedControlItem, { value: "deals", children: t('marketing_automation.revenue.stream.deals', 'B2B Won Deals') })] }), _jsxs(SegmentedControl, { value: revenueMode, onValueChange: (value) => setRevenueMode(value), children: [_jsx(SegmentedControlItem, { value: "net_paid", children: t('marketing_automation.revenue.mode.net', 'True Net Paid') }), _jsx(SegmentedControlItem, { value: "gross_placed", children: t('marketing_automation.revenue.mode.gross', 'Gross Placed') })] }), _jsxs(SegmentedControl, { value: preset, onValueChange: (value) => {
+    return (_jsx(Page, { children: _jsxs(PageBody, { children: [_jsx(BrandSwitcher, { onChange: () => { void load(); } }), _jsx(MarketingSubNav, { items: OVERVIEW_TABS }), _jsx(SectionHeader, { title: t('marketing_automation.revenue.title', 'Revenue and ROI') }), _jsx(TooltipProvider, { children: _jsxs("div", { className: "mb-4 flex flex-wrap items-center gap-3", children: [_jsxs(SegmentedControl, { value: model, onValueChange: (value) => setModel(value), children: [_jsx(SegmentedControlItem, { value: "first_touch", children: t('marketing_automation.revenue.model.first', 'First-touch') }), _jsx(SegmentedControlItem, { value: "last_touch", children: t('marketing_automation.revenue.model.last', 'Last-touch') }), _jsx(SegmentedControlItem, { value: "linear", children: t('marketing_automation.revenue.model.linear', 'Linear') })] }), _jsxs(SegmentedControl, { value: stream, onValueChange: (value) => setStream(value), children: [_jsx(SegmentedControlItem, { value: "split", children: t('marketing_automation.revenue.stream.split', 'Separated') }), _jsx(SegmentedControlItem, { value: "orders", children: t('marketing_automation.revenue.stream.orders', 'B2C Orders') }), _jsx(SegmentedControlItem, { value: "deals", children: t('marketing_automation.revenue.stream.deals', 'B2B Won Deals') })] }), _jsxs(SegmentedControl, { value: revenueMode, onValueChange: (value) => setRevenueMode(value), children: [_jsx(SegmentedControlItem, { value: "net_paid", children: t('marketing_automation.revenue.mode.net', 'True Net Paid') }), _jsx(SegmentedControlItem, { value: "gross_placed", children: t('marketing_automation.revenue.mode.gross', 'Gross Placed') })] }), _jsxs(SegmentedControl, { value: preset, onValueChange: (value) => {
                                     const next = value;
                                     setPreset(next);
                                     if (next !== 'custom')

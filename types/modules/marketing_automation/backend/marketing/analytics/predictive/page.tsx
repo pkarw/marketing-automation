@@ -58,6 +58,7 @@ export default function PredictivePage() {
         contacts?: Array<{
             subjectEntityId: string;
             churnRisk: string;
+            why?: string[];
             projectedLtv: number | null;
             daysSinceLast: number | null;
             cycleDays: number | null;
@@ -103,6 +104,23 @@ export default function PredictivePage() {
             headers: { 'content-type': 'application/json' },
             body: JSON.stringify({ name, definition: { operator: 'AND', rules: [] } }),
         }));
+    };
+    const createWinBackDraft = async (subjectEntityId: string) => {
+        await runMutation(() => apiCall('/api/marketing_automation/campaigns', {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({
+                name: t('marketing_automation.predictive.winBackDraft', 'Win-back draft'),
+                description: `Win-back draft for ${subjectEntityId}`,
+            }),
+        }));
+    };
+    const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+    const heatmap = sto?.heatmap ?? [];
+    const heatMax = Math.max(1, ...heatmap.map((cell) => cell.count));
+    const cellCount = (mondayIndex: number, hour: number) => {
+        const jsDow = (mondayIndex + 1) % 7;
+        return heatmap.find((cell) => cell.dow === jsDow && cell.hour === hour)?.count ?? 0;
     };
     return (<Page>
       <PageBody>
@@ -183,15 +201,62 @@ export default function PredictivePage() {
                     <Button onClick={() => { void createSegment(t('marketing_automation.predictive.highChurnSegment', 'High churn risk')); }}>{t('marketing_automation.predictive.createHighChurn', 'Create high-churn segment')}</Button>
                     <Button variant="outline" onClick={() => { void createSegment(t('marketing_automation.predictive.replenishment', 'Replenishment')); }}>{t('marketing_automation.predictive.createReplenishment', 'Create replenishment segment')}</Button>
                   </div>
+                  <div className="overflow-x-auto rounded-lg border border-border">
+                    <table className="w-full text-sm">
+                      <thead>
+                        <tr>
+                          <th className="p-2 text-left">{t('marketing_automation.predictive.atRisk', 'At-risk contacts')}</th>
+                          <th className="p-2 text-left">{t('marketing_automation.predictive.why', 'Why?')}</th>
+                          <th className="p-2 text-left">{t('marketing_automation.predictive.ltv', 'Projected 12-month LTV')}</th>
+                          <th className="p-2"/>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {(predictive?.contacts ?? []).map((row) => (<tr key={row.subjectEntityId} className="border-t border-border">
+                            <td className="p-2">{row.churnRisk}</td>
+                            <td className="p-2">
+                              <ul className="list-disc pl-4">
+                                {(row.why ?? []).map((reason) => <li key={reason}>{reason}</li>)}
+                              </ul>
+                            </td>
+                            <td className="p-2">{row.projectedLtv ?? '—'}</td>
+                            <td className="p-2">
+                              <Button size="sm" variant="outline" onClick={() => { void createWinBackDraft(row.subjectEntityId); }}>
+                                {t('marketing_automation.predictive.winBackDraft', 'Win-back draft')}
+                              </Button>
+                            </td>
+                          </tr>))}
+                      </tbody>
+                    </table>
+                  </div>
                 </>)}
             </div>) : null}
           {tab === 'sto' && !loading ? (<div className="mt-4 space-y-3">
               <p className="text-sm">{sto?.explanation?.explanation}</p>
               <p className="text-sm">{t('marketing_automation.sto.mpp_filtered_count', 'Apple MPP opens filtered')}: {sto?.filteredMppOpens ?? sto?.explanation?.filteredMppOpens ?? 0}</p>
-              <div className="grid grid-cols-8 gap-1 text-xs">
-                {(sto?.heatmap ?? []).map((cell) => (<div key={`${cell.dow}-${cell.hour}`} className="rounded bg-indigo-100 p-1 text-center text-foreground">
-                    {cell.dow}:{cell.hour} · {cell.count}
-                  </div>))}
+              <div className="overflow-x-auto">
+                <div className="inline-grid min-w-[720px] gap-0.5" style={{ gridTemplateColumns: '3rem repeat(24, minmax(1.4rem, 1fr))' }}>
+                  <div />
+                  {Array.from({ length: 24 }, (_, hour) => (<div key={`h-${hour}`} className="text-center text-[10px] text-muted-foreground">{String(hour).padStart(2, '0')}</div>))}
+                  {days.map((label, index) => (<React.Fragment key={label}>
+                      <div className="pr-1 text-right text-xs text-muted-foreground">{label}</div>
+                      {Array.from({ length: 24 }, (_, hour) => {
+                    const count = cellCount(index, hour);
+                    const intensity = count / heatMax;
+                    return (<Tooltip key={`${label}-${hour}`}>
+                            <TooltipTrigger asChild>
+                              <button type="button" className="h-5 rounded-sm" style={{ backgroundColor: `rgba(67, 56, 202, ${0.12 + intensity * 0.88})` }} aria-label={`${label} ${String(hour).padStart(2, '0')}:00 · ${count}`}/>
+                            </TooltipTrigger>
+                            <TooltipContent>{label} {String(hour).padStart(2, '0')}:00 · {count}</TooltipContent>
+                          </Tooltip>);
+                })}
+                    </React.Fragment>))}
+                </div>
+              </div>
+              <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                <span>{t('marketing_automation.sto.legendLow', 'Fewer engagements')}</span>
+                <span className="h-3 w-16 rounded-sm" style={{ background: 'linear-gradient(90deg, rgba(67,56,202,0.12), rgba(67,56,202,1))' }}/>
+                <span>{t('marketing_automation.sto.legendHigh', 'More engagements')}</span>
               </div>
             </div>) : null}
         </TooltipProvider>

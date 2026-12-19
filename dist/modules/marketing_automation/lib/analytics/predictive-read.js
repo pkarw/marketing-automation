@@ -1,12 +1,87 @@
-import { MarketingRfmSnapshot, MarketingValueBoundaries } from "../../data/entities.js";
+import { MarketingMessageSend, MarketingMessageSendEvent, MarketingRfmSnapshot } from "../../data/entities.js";
 import { collectingPredictiveData, churnRiskFor, ltvTierFor, nextOrderDays, PREDICTIVE_COLLECTING_THRESHOLD } from "../engine/predictive.js";
-import { projectCustomerValue } from "../engine/rfm.js";
+import { grossPercentile, projectCustomerValue } from "../engine/rfm.js";
 import { SALES_ORDERS } from "../external/tables.js";
 import { hasSales } from "../capabilities.js";
+import { loadValueBoundaries } from "../value-boundaries.js";
 import { loadExplainableSto } from "./sto.js";
+async function recentEngagementCount(em, scope, subjectEntityId, now) {
+    const since = new Date(now.getTime() - 90 * 86400000);
+    const sends = await em.find(MarketingMessageSend, {
+        ...scope,
+        subjectEntityId,
+        sentAt: { $gte: since },
+    }, { fields: ['id', 'runId'] });
+    if (sends.length === 0)
+        return 0;
+    const sendIds = sends.map((send) => send.id);
+    const runIds = sends.map((send) => send.runId).filter((id) => Boolean(id));
+    return em.count(MarketingMessageSendEvent, {
+        ...scope,
+        type: { $in: ['opened', 'clicked'] },
+        occurredAt: { $gte: since },
+        $or: [
+            ...(sendIds.length ? [{ sendId: { $in: sendIds } }] : []),
+            ...(runIds.length ? [{ runId: { $in: runIds } }] : []),
+        ],
+    });
+}
+export async function computeContactPredictive(em, scope, subjectEntityId, now, buyerCount) {
+    const boundaries = await loadValueBoundaries(em, scope);
+    const orders = await em.getConnection().execute(`select placed_at, grand_total_gross_amount from ${SALES_ORDERS}
+      where tenant_id = ? and organization_id = ? and customer_entity_id = ?
+        and deleted_at is null
+      order by placed_at asc`, [scope.tenantId, scope.organizationId, subjectEntityId]);
+    const placed = (orders ?? []).map((row) => new Date(row.placed_at)).filter((date) => !Number.isNaN(date.getTime()));
+    const totalGross = (orders ?? []).reduce((sum, row) => sum + (Number.parseFloat(row.grand_total_gross_amount) || 0), 0);
+    const last = placed[placed.length - 1];
+    const first = placed[0];
+    const daysSinceLast = last ? Math.floor((now.getTime() - last.getTime()) / 86400000) : null;
+    const gaps = [];
+    for (let i = 1; i < placed.length; i += 1) {
+        gaps.push(Math.round((placed[i].getTime() - placed[i - 1].getTime()) / 86400000));
+    }
+    gaps.sort((a, b) => a - b);
+    const cycleDays = gaps.length ? gaps[Math.floor(gaps.length / 2)] : null;
+    const projection = projectCustomerValue({
+        count: placed.length,
+        totalGross,
+        firstPlacedAt: first?.toISOString(),
+        daysSinceLast: daysSinceLast ?? undefined,
+    }, now);
+    const snapshot = await em.findOne(MarketingRfmSnapshot, { ...scope, subjectEntityId });
+    const recentEngagements = await recentEngagementCount(em, scope, subjectEntityId, now);
+    const contact = {
+        orderCount: placed.length,
+        daysSinceLast,
+        cycleDays,
+        projectedAnnualGross: projection?.projectedAnnualGross ?? null,
+        rfm: snapshot && (snapshot.currentGroup === 'at_risk' || snapshot.currentGroup === 'hibernating')
+            ? { recency: 1, frequency: 2, monetary: 2, cell: '122', total: 5 }
+            : snapshot
+                ? { recency: 4, frequency: 4, monetary: 4, cell: '444', total: 12 }
+                : null,
+        buyerCount,
+        recentEngagements,
+    };
+    const churn = churnRiskFor(contact);
+    const percentile = grossPercentile(totalGross, boundaries);
+    const tier = ltvTierFor(contact.projectedAnnualGross, percentile);
+    return {
+        subjectEntityId,
+        churnRisk: churn.risk,
+        why: churn.why,
+        ltvTier: tier,
+        projectedLtv: contact.projectedAnnualGross,
+        nextOrderDays: nextOrderDays(contact),
+        cycleDays,
+        daysSinceLast,
+        recentEngagements,
+    };
+}
 export async function loadPredictiveSummary(em, scope, now = new Date()) {
-    const boundaries = await em.findOne(MarketingValueBoundaries, scope);
-    const buyerCount = boundaries?.buyerCount ?? 0;
+    const boundaries = await loadValueBoundaries(em, scope);
+    const buyerCount = boundaries.buyerCount ?? 0;
     if (collectingPredictiveData(buyerCount) || !await hasSales(em)) {
         return {
             collecting: true,
@@ -26,58 +101,17 @@ export async function loadPredictiveSummary(em, scope, now = new Date()) {
     let nextOrder14d = 0;
     const ltvTiers = { vip: 0, high: 0, medium: 0, low: 0 };
     for (const snapshot of snapshots.slice(0, 500)) {
-        const orders = await em.getConnection().execute(`select placed_at, grand_total_gross_amount from ${SALES_ORDERS}
-        where tenant_id = ? and organization_id = ? and customer_entity_id = ?
-        order by placed_at asc`, [scope.tenantId, scope.organizationId, snapshot.subjectEntityId]);
-        const placed = (orders ?? []).map((row) => new Date(row.placed_at)).filter((date) => !Number.isNaN(date.getTime()));
-        const totalGross = (orders ?? []).reduce((sum, row) => sum + (Number.parseFloat(row.grand_total_gross_amount) || 0), 0);
-        const last = placed[placed.length - 1];
-        const first = placed[0];
-        const daysSinceLast = last ? Math.floor((now.getTime() - last.getTime()) / 86400000) : null;
-        const gaps = [];
-        for (let i = 1; i < placed.length; i += 1) {
-            gaps.push(Math.round((placed[i].getTime() - placed[i - 1].getTime()) / 86400000));
-        }
-        gaps.sort((a, b) => a - b);
-        const cycleDays = gaps.length ? gaps[Math.floor(gaps.length / 2)] : null;
-        const projection = projectCustomerValue({
-            count: placed.length,
-            totalGross,
-            firstPlacedAt: first?.toISOString(),
-            daysSinceLast: daysSinceLast ?? undefined,
-        }, now);
-        const contact = {
-            orderCount: placed.length,
-            daysSinceLast,
-            cycleDays,
-            projectedAnnualGross: projection?.projectedAnnualGross ?? null,
-            rfm: snapshot.currentGroup === 'at_risk' || snapshot.currentGroup === 'hibernating'
-                ? { recency: 1, frequency: 2, monetary: 2, cell: '122', total: 5 }
-                : { recency: 4, frequency: 4, monetary: 4, cell: '444', total: 12 },
-            buyerCount,
-            recentEngagements: 0,
-        };
-        const churn = churnRiskFor(contact);
-        const tier = ltvTierFor(contact.projectedAnnualGross, null);
-        const nextDays = nextOrderDays(contact);
-        if (churn.risk === 'high') {
+        const row = await computeContactPredictive(em, scope, snapshot.subjectEntityId, now, buyerCount);
+        if (row.churnRisk === 'high') {
             highChurn += 1;
-            atRiskLtv += contact.projectedAnnualGross ?? 0;
+            atRiskLtv += row.projectedLtv ?? 0;
         }
-        if (tier !== 'insufficient_history')
-            ltvTiers[tier] += 1;
-        if (nextDays != null && nextDays <= 14)
+        if (row.ltvTier !== 'insufficient_history' && row.ltvTier in ltvTiers) {
+            ltvTiers[row.ltvTier] += 1;
+        }
+        if (row.nextOrderDays != null && row.nextOrderDays <= 14)
             nextOrder14d += 1;
-        contacts.push({
-            subjectEntityId: snapshot.subjectEntityId,
-            churnRisk: churn.risk,
-            why: churn.why,
-            ltvTier: tier,
-            projectedLtv: contact.projectedAnnualGross,
-            nextOrderDays: nextDays,
-            cycleDays,
-            daysSinceLast,
-        });
+        contacts.push(row);
     }
     contacts.sort((left, right) => Number(right.projectedLtv ?? 0) - Number(left.projectedLtv ?? 0));
     return {
@@ -92,11 +126,11 @@ export async function loadPredictiveSummary(em, scope, now = new Date()) {
     };
 }
 export async function loadContactPredictive(em, scope, subjectEntityId, now = new Date()) {
-    const summary = await loadPredictiveSummary(em, scope, now);
+    const boundaries = await loadValueBoundaries(em, scope);
     const sto = await loadExplainableSto(em, scope, { subjectEntityId });
-    if (summary.collecting) {
-        return { collecting: true, buyerCount: summary.buyerCount, threshold: summary.threshold, sto };
+    if (collectingPredictiveData(boundaries.buyerCount) || !await hasSales(em)) {
+        return { collecting: true, buyerCount: boundaries.buyerCount, threshold: PREDICTIVE_COLLECTING_THRESHOLD, sto };
     }
-    const match = summary.contacts.find((row) => row.subjectEntityId === subjectEntityId);
-    return { collecting: false, contact: match ?? { subjectEntityId, churnRisk: 'insufficient_history' }, sto };
+    const contact = await computeContactPredictive(em, scope, subjectEntityId, now, boundaries.buyerCount);
+    return { collecting: false, contact, sto };
 }

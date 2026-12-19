@@ -10,6 +10,7 @@ import { campaignDefinitionSchema } from '../../data/validators.js'
 import { findTrigger } from '../../lib/trigger-catalog.js'
 import { sweepSourceCatalog } from '../../lib/sweep-sources.js'
 import { buildRequestCommandContext, commandErrorResponse } from '../shared.js'
+import { parseSalesChannelFilter, salesChannelWhere } from '../../lib/channel-filter.js'
 
 const routeMetadata = {
   GET: { requireAuth: true, requireFeatures: ['marketing_automation.campaigns.view'] },
@@ -47,9 +48,10 @@ export async function GET(req: Request) {
   const em = container.resolve<EntityManager>('em')
   const scope = { tenantId: auth.tenantId, organizationId }
 
+  const channelFilter = parseSalesChannelFilter(url.searchParams.get('salesChannelId'))
   const [campaigns, total] = await em.findAndCount(
     MarketingCampaign,
-    { ...scope, deletedAt: null },
+    { ...scope, deletedAt: null, ...salesChannelWhere(channelFilter) },
     { orderBy: { updatedAt: 'DESC' }, limit: pageSize, offset: (page - 1) * pageSize },
   )
 

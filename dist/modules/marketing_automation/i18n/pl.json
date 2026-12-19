@@ -2192,5 +2192,14 @@
   "marketing_automation.aiCards.approvalReview": "Recenzja akceptacji",
   "marketing_automation.aiCards.openReviewer": "Otwórz panel recenzenta",
   "marketing_automation.aiCards.humanApproves": "Człowiek musi zatwierdzić tę rewizję. Asystent nie może akceptować ani publikować.",
-  "marketing_automation.common.cancel": "Anuluj"
+  "marketing_automation.common.cancel": "Anuluj",
+  "marketing_automation.approvals.fullScreenDiff": "Różnice na pełnym ekranie",
+  "marketing_automation.brands.unassignedKit": "Domyślny zestaw marki",
+  "marketing_automation.experiments.axisPerThousand": "Przychód na 1 000 kontaktów",
+  "marketing_automation.experiments.campaignPicker": "Kampania",
+  "marketing_automation.predictive.atRisk": "Kontakty zagrożone odejściem",
+  "marketing_automation.predictive.why": "Dlaczego?",
+  "marketing_automation.predictive.winBackDraft": "Szkic kampanii odzyskania",
+  "marketing_automation.sto.legendLow": "Mniej interakcji",
+  "marketing_automation.sto.legendHigh": "Więcej interakcji"
 }

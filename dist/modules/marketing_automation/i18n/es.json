@@ -2192,5 +2192,14 @@
   "marketing_automation.aiCards.approvalReview": "Revisión de aprobación",
   "marketing_automation.aiCards.openReviewer": "Abrir en el panel del revisor",
   "marketing_automation.aiCards.humanApproves": "Una persona debe aprobar esta revisión. El asistente no puede aprobar ni publicar.",
-  "marketing_automation.common.cancel": "Cancelar"
+  "marketing_automation.common.cancel": "Cancelar",
+  "marketing_automation.approvals.fullScreenDiff": "Diferencias a pantalla completa",
+  "marketing_automation.brands.unassignedKit": "Kit de marca predeterminado",
+  "marketing_automation.experiments.axisPerThousand": "Ingresos por cada 1.000 contactos",
+  "marketing_automation.experiments.campaignPicker": "Campaña",
+  "marketing_automation.predictive.atRisk": "Contactos en riesgo",
+  "marketing_automation.predictive.why": "¿Por qué?",
+  "marketing_automation.predictive.winBackDraft": "Borrador de recuperación",
+  "marketing_automation.sto.legendLow": "Menos interacciones",
+  "marketing_automation.sto.legendHigh": "Más interacciones"
 }

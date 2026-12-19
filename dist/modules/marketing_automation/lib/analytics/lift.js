@@ -118,7 +118,7 @@ export async function loadIncrementalLift(em, scope, holdoutId, options = {}) {
     return {
         holdoutId,
         stream,
-        currency: 'PLN',
+        currency: options.currency ?? 'PLN',
         treatedN: treatedIds.length,
         holdoutN: holdoutIds.length,
         treatedRevenue: Math.round(treatedTotal * 100) / 100,

@@ -2192,5 +2192,14 @@
   "marketing_automation.aiCards.approvalReview": "승인 검토",
   "marketing_automation.aiCards.openReviewer": "검토자 패널에서 열기",
   "marketing_automation.aiCards.humanApproves": "사람이 이 개정을 승인해야 합니다. 어시스턴트는 승인하거나 게시할 수 없습니다.",
-  "marketing_automation.common.cancel": "취소"
+  "marketing_automation.common.cancel": "취소",
+  "marketing_automation.approvals.fullScreenDiff": "전체 화면 차이",
+  "marketing_automation.brands.unassignedKit": "기본 브랜드 키트",
+  "marketing_automation.experiments.axisPerThousand": "연락처 1,000명당 매출",
+  "marketing_automation.experiments.campaignPicker": "캠페인",
+  "marketing_automation.predictive.atRisk": "이탈 위험 연락처",
+  "marketing_automation.predictive.why": "이유",
+  "marketing_automation.predictive.winBackDraft": "윈백 초안",
+  "marketing_automation.sto.legendLow": "참여가 적음",
+  "marketing_automation.sto.legendHigh": "참여가 많음"
 }

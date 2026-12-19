@@ -2192,5 +2192,14 @@
   "marketing_automation.aiCards.approvalReview": "Approval review",
   "marketing_automation.aiCards.openReviewer": "Open in reviewer panel",
   "marketing_automation.aiCards.humanApproves": "A person must approve this revision. The assistant cannot approve or publish.",
-  "marketing_automation.common.cancel": "Cancel"
+  "marketing_automation.common.cancel": "Cancel",
+  "marketing_automation.approvals.fullScreenDiff": "Full-screen diff",
+  "marketing_automation.brands.unassignedKit": "Default brand kit",
+  "marketing_automation.experiments.axisPerThousand": "Revenue per 1,000 contacts",
+  "marketing_automation.experiments.campaignPicker": "Campaign",
+  "marketing_automation.predictive.atRisk": "At-risk contacts",
+  "marketing_automation.predictive.why": "Why?",
+  "marketing_automation.predictive.winBackDraft": "Win-back draft",
+  "marketing_automation.sto.legendLow": "Fewer engagements",
+  "marketing_automation.sto.legendHigh": "More engagements"
 }
