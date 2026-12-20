@@ -1,0 +1,41 @@
+import { marketingErrorSchema, marketingJsonBodySchema, marketingJsonResponseSchema } from "../../../openapi.js";
+import { NextResponse } from "next/server";
+import { getAuthFromRequest } from "@open-mercato/shared/lib/auth/server";
+import { createRequestContainer } from "@open-mercato/shared/lib/di/container";
+import { commandJsonResponse, executeMarketingCommand } from "../../../command-route.js";
+import { v100OpenApi } from "../../../v100-route.js";
+export const metadata = {
+    POST: { requireAuth: true, requireFeatures: ['marketing_automation.webhooks.test'] },
+};
+export async function POST(req) {
+    const auth = await getAuthFromRequest(req);
+    if (!auth?.tenantId)
+        return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    const container = await createRequestContainer();
+    const body = await req.json().catch(() => ({}));
+    const executed = await executeMarketingCommand({
+        req, container, auth,
+        commandId: 'marketing_automation.webhooks.test',
+        input: body,
+        resourceKind: 'marketing_automation.webhook',
+        operation: 'create',
+    });
+    if ('response' in executed)
+        return executed.response;
+    return commandJsonResponse(executed.result, 200, executed.logEntry);
+}
+export const openApi = v100OpenApi({
+    summary: 'Send a signed test webhook',
+    methods: { POST: {
+            summary: 'Send a signed test webhook',
+            tags: ['Marketing Automation'],
+            requestBody: { contentType: 'application/json', schema: marketingJsonBodySchema },
+            responses: [{ status: 200, description: 'Success', schema: marketingJsonResponseSchema }],
+            errors: [
+                { status: 400, description: 'Error', schema: marketingErrorSchema },
+                { status: 401, description: 'Error', schema: marketingErrorSchema },
+                { status: 403, description: 'Error', schema: marketingErrorSchema },
+                { status: 404, description: 'Error', schema: marketingErrorSchema },
+            ],
+        } },
+});

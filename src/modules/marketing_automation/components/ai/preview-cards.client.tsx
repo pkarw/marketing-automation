@@ -258,6 +258,46 @@ export function ComplianceReadinessCard({ payload }: AiUiPartProps) {
   )
 }
 
+export function PlaybookInstallCard({ payload }: AiUiPartProps) {
+  const t = useT()
+  const data = (payload ?? {}) as { playbookId?: string; reviewUrl?: string }
+  return (
+    <CardShell title={t('marketing_automation.playbooks.title', 'Playbook and blueprint gallery')} badge={t('marketing_automation.v09.hitl', 'Needs a person')} href={data.reviewUrl ?? '/backend/marketing/playbooks'} cta={t('marketing_automation.playbooks.preview', 'Preview before install')}>
+      <p>{data.playbookId ?? t('marketing_automation.playbooks.nav', 'Playbook gallery')}</p>
+    </CardShell>
+  )
+}
+
+export function PlaybookRollbackCard({ payload }: AiUiPartProps) {
+  const t = useT()
+  const data = (payload ?? {}) as { reviewUrl?: string }
+  return (
+    <CardShell title={t('marketing_automation.playbooks.uninstallTitle', 'Confirm uninstall')} badge={t('marketing_automation.v09.hitl', 'Needs a person')} href={data.reviewUrl ?? '/backend/marketing/playbooks'} cta={t('marketing_automation.playbooks.confirmUninstall', 'Confirm uninstall')}>
+      <p>{t('marketing_automation.playbooks.willKeep', 'Protected because they were edited or activated')}</p>
+    </CardShell>
+  )
+}
+
+export function WhatsappHsmGuardCard({ payload }: AiUiPartProps) {
+  const t = useT()
+  const data = (payload ?? {}) as { reason?: string; reviewUrl?: string }
+  return (
+    <CardShell title={t('marketing_automation.channels.whatsapp.nav', 'WhatsApp Business Cloud')} badge={t('marketing_automation.v09.hitl', 'Needs a person')} href={data.reviewUrl ?? '/backend/marketing/campaigns'} cta={t('marketing_automation.channels.whatsapp.openJourney', 'Open in journey editor')}>
+      <p>{data.reason ?? t('marketing_automation.channels.whatsapp.guard', 'Outside the 24h window Meta requires an approved HSM template.')}</p>
+    </CardShell>
+  )
+}
+
+export function SlaAimdStatusCard({ payload }: AiUiPartProps) {
+  const t = useT()
+  const data = (payload ?? {}) as { regulator?: { state?: string }; reviewUrl?: string }
+  return (
+    <CardShell title={t('marketing_automation.sla.title', 'Throughput and latency SLA')} badge={t('marketing_automation.v09.hitl', 'Needs a person')} href={data.reviewUrl ?? '/backend/marketing/sla'} cta={t('marketing_automation.sla.nav', 'SLA console')}>
+      <p>{data.regulator?.state ?? t('marketing_automation.aimd.nominal', 'Nominal')}</p>
+    </CardShell>
+  )
+}
+
 export function ApprovalReviewCard({ payload }: AiUiPartProps) {
   const t = useT()
   const data = (payload ?? {}) as { id?: string; reviewUrl?: string; status?: string }

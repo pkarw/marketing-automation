@@ -47,6 +47,10 @@ export const dataExit: DataExitModuleDeclaration = {
         'marketing_automation:marketing_migration_item': ['raw_source_payload', 'email_hash', 'phone_hash'],
         'marketing_automation:marketing_shadow_run_entry': ['email_hash', 'rendered_preview_json'],
         'marketing_automation:marketing_sender_pool': ['postmaster_credential_ref', 'snds_credential_ref'],
+        'marketing_automation:marketing_playbook_install': ['internal_manifest_checksum'],
+        'marketing_automation:marketing_push_subscription': ['endpoint', 'p256dh', 'auth', 'subscription_raw_json'],
+        'marketing_automation:marketing_whatsapp_template': ['meta_waba_internal_ref'],
+        'marketing_automation:marketing_sla_snapshot': ['worker_host_internal'],
     },
     exclude: {
         'marketing_automation:marketing_email_index': { reason: 'Derived HMAC blind index; not part of a tenant offboarding package.' },
@@ -385,6 +389,24 @@ export const dataExit: DataExitModuleDeclaration = {
             'marketing_automation:marketing_circuit_breaker_event': {
                 allowFields: ['id', 'tenant_id', 'organization_id', 'sender_pool_id', 'event_kind', 'hard_bounce_rate', 'complaint_rate', 'attempts', 'sample_error_summary', 'operator_note', 'created_by', 'created_at'],
                 dynamicNestedColumns: ['top_triggers_json', 'paused_campaign_ids_json'],
+                resolveDynamicNestedPaths: resolveRowNestedPaths,
+            },
+            'marketing_automation:marketing_playbook_install': {
+                allowFields: ['id', 'tenant_id', 'organization_id', 'playbook_id', 'playbook_version', 'source_kind', 'status', 'sales_channel_id', 'installed_by_user_id', 'uninstalled_at', 'created_at', 'updated_at'],
+                dynamicNestedColumns: ['artifact_manifest_json'],
+                resolveDynamicNestedPaths: resolveRowNestedPaths,
+            },
+            'marketing_automation:marketing_push_subscription': {
+                allowFields: ['id', 'tenant_id', 'organization_id', 'customer_id', 'sales_channel_id', 'channel_status', 'user_agent_family', 'browser_family', 'device_class', 'opted_in_at', 'last_seen_at', 'pruned_at', 'created_at', 'updated_at'],
+            },
+            'marketing_automation:marketing_whatsapp_template': {
+                allowFields: ['id', 'tenant_id', 'organization_id', 'sales_channel_id', 'name', 'language', 'category', 'status', 'rejection_reason', 'body_preview', 'created_at', 'updated_at'],
+                dynamicNestedColumns: ['parameter_labels_json'],
+                resolveDynamicNestedPaths: resolveRowNestedPaths,
+            },
+            'marketing_automation:marketing_sla_snapshot': {
+                allowFields: ['id', 'tenant_id', 'organization_id', 'channel', 'p50_ms', 'p95_ms', 'p99_ms', 'waiting', 'active', 'delayed', 'headroom_percent', 'aimd_state', 'aimd_rate_percent', 'lost_messages', 'queue_mode', 'captured_at', 'created_at'],
+                dynamicNestedColumns: ['metrics_json'],
                 resolveDynamicNestedPaths: resolveRowNestedPaths,
             },
         },

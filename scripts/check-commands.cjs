@@ -40,6 +40,8 @@ const READ_ONLY_POST_ALLOWLIST = new Set([
   'settings/quiet-hours/simulate/route.ts',
   'migrations/test-connection/route.ts',
   'journeys/[id]/versions/simulate-personas/route.ts',
+  'playbooks/validate/route.ts',
+  'developers/webhooks/dry-run/route.ts',
 ])
 
 /** Public ingest / tracking / unsubscribe / ESP / public quiz / customer portal. */
@@ -55,6 +57,8 @@ const PUBLIC_INGEST_ALLOWLIST = new Set([
   'connectors/inbound/route.ts',
   'survey/route.ts',
   'webhooks/esp/[provider]/route.ts',
+  'webhooks/whatsapp/route.ts',
+  'portal/web-push/subscribe/route.ts',
 ])
 
 function walk(dir, files = []) {

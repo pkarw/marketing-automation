@@ -9,6 +9,7 @@ const PORTAL_ROUTES = [
   'api/portal/messages/route.ts',
   'api/portal/messages/[id]/event/route.ts',
   'api/portal/preferences/route.ts',
+  'api/portal/web-push/subscribe/route.ts',
 ]
 
 describe('SEC-05 portal customer auth', () => {

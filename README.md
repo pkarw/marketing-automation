@@ -2,9 +2,9 @@
 
 # Marketing Automation for Open Mercato
 
-**v0.12.0 — v1.0 RC: Migration Studio, Zero-Risk Journeys & Enterprise Compliance**
+**v1.0.0 GA — Industry Playbooks, Rich Omnichannel, Frozen SDK & High-Volume SLA**
 
-**Onboard teams with 5 native `@open-mercato/guided-tours` (23 steps), run safely with Quiet Hours and timezone cascade, Operations & DLQ replay, rejected ESP webhook log, Production Readiness score and an instant local-FX Revenue Waterfall — plus everything from v0.10.0: connect Resend, SES, SMTP, Postmark, SendGrid, Mailgun, Twilio, Vonage and SMSAPI with live SPF/DKIM/DMARC checks; wire Slack, Microsoft Teams, n8n, Make and Zapier; ship a public SDK for custom steps, blocks, channels and segments; and bridge GA4, PostHog and Global UTM auto-tagging — on top of the full v0.1–v0.9 platform: Email Studio, Journey Canvas 2.0, Broadcasts, Segmentation and Scoring, Forms, Consent/GDPR/PKE, Multi-Brand, Holdouts, Approvals, Loyalty, Quizzes, Referrals, AI Strategist, B2B Quote-to-Cash, Bandit, Deliverability, Paid Ad Sync, CommandBus undo/redo, AES-GCM encryption and atomic transactions. Native inside Open Mercato `v0.12+` with full `83/83` table privacy, data-exit, and AES-GCM tenant encryption compliance.**
+**Install an industry playbook as safe drafts in under 60 seconds, send WhatsApp / Customer Web Push / Rich In-App through the frozen SDK `1.0.0`, explore OpenAPI 3.1 and signed webhooks, and watch p50/p95/p99 with AIMD auto-backpressure — on top of v0.12.0 Migration Studio, journey versioning, sender pools and compliance; v0.11.0 Guided Tours, Operations & DLQ; v0.10.0 one-click channels and the public SDK; and the full v0.1–v0.9 platform. Native inside Open Mercato `v0.12+` with full `87/87` table privacy, data-exit, and AES-GCM tenant encryption compliance.**
 
 [![CI](https://github.com/pkarw/marketing-automation/actions/workflows/ci.yml/badge.svg)](https://github.com/pkarw/marketing-automation/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](./LICENSE)
@@ -19,9 +19,9 @@
 
 <div align="center">
 
-<a href="./docs/videos/marketing-automation-v0.11.0-demo.mp4"><img src="./docs/videos/v0.11.0-thumbnail.png" alt="Marketing Automation v0.11.0 — native Guided Tours, Quiet Hours and timezone cascade, Operations and DLQ, ESP webhook log, Production Readiness and Revenue Waterfall. Click to watch the demo." width="100%" /></a>
+<a href="./docs/videos/marketing-automation-v0.12.0-demo.mp4"><img src="./docs/videos/v0.12.0-thumbnail.png" alt="Marketing Automation v0.12.0 RC — Migration Studio, journey shadow-run and canary, sender pools and compliance center. Click to watch the demo." width="100%" /></a>
 
-**[▶ Watch the v0.11.0 product demo](./docs/videos/marketing-automation-v0.11.0-demo.mp4)** · [v0.10.0 demo](./docs/videos/marketing-automation-v0.10.0-demo.mp4)
+**[▶ Watch the v0.12.0 product demo](./docs/videos/marketing-automation-v0.12.0-demo.mp4)** · [v0.11.0 demo](./docs/videos/marketing-automation-v0.11.0-demo.mp4) · [v0.10.0 demo](./docs/videos/marketing-automation-v0.10.0-demo.mp4)
 
 Prefer a quick look? [Watch the silent overview loop](./docs/videos/marketing-automation-v0.10.0-hero-loop.mp4) · [Live landing page](https://pkarw.github.io/marketing-automation/) ([source](./docs/landing/index.html))
 
@@ -47,6 +47,24 @@ External marketing clouds sit outside your ERP, accounting ledger, warehouse, CR
 | **Enterprise Security, CommandBus Undo/Redo & Atomic Writes** | Staff mutations go through CommandBus with ActionLog undo/redo, advisory locks, SSRF-safe outbound HTTP, timing-safe token compares, OpenAPI docs, and AES-GCM encryption maps | Audit trails and undo are typically add-on or export-only | Self-hosted logs without a first-class undo bus |
 
 ---
+
+## What's new in v1.0.0 GA
+
+### 1. Industry Playbook & Blueprint Gallery
+- 12 curated packs across E-commerce, B2B, SaaS and Retail, with Preview-Before-Install, draft-first install, HITL uninstall, and PII-free blueprint export/import.
+
+### 2. Rich Omnichannel Adapter Pack
+- WhatsApp Business Cloud with HSM sync and a 24h window guard, Customer Web Push on `marketing_push_subscriptions` with 410 Gone pruning, and Rich In-App banners / slide-ins / modals.
+
+### 3. Frozen Public API & SDK 1.0.0
+- OpenAPI 3.1, webhook catalog and HMAC playground, SemVer freeze, and `/api/marketing-automation/v1/*` read contracts.
+
+### 4. High-Volume SLA & AIMD Auto-Backpressure
+- p50/p95/p99 console, local-queue degradation, emergency AIMD override, GA benchmark targets and a `v0.x → v1.0.0` upgrade checklist.
+
+### 5. Verified quality
+- **2,069** unit tests, **20** contract tests, **51** security tests, **22** atomicity tests, **228** OpenAPI routes, **9** automated CI gates.
+- **87/87** tables in privacy, data-exit and encryption maps; **109** MCP tools; **5** locales × **3,480** i18n keys.
 
 ## What's new in v0.12.0
 
@@ -102,7 +120,7 @@ External marketing clouds sit outside your ERP, accounting ledger, warehouse, CR
 - Staff writes go through **CommandBus** with undo/redo, decryption helpers, advisory locks, OpenAPI docs and UI mutation guards.
 - **74/74** tables covered in privacy, data-exit and encryption maps.
 
-## Full platform catalog (v0.1.0 → v0.11.0)
+## Full platform catalog (v0.1.0 → v1.0.0 GA)
 
 - **v0.1–v0.3:** Visual Journey Canvas, Broadcasts, Dynamic Segments, Lead Scoring, Brand Kit, Email Studio, Strict Opt-In and RFC 8058 one-click unsubscribe.
 - **v0.4:** Deep CRM tabs, Forms Studio, Double Opt-In, Static Lists, ESP webhooks, HTTP/Webhook and SMS steps.
@@ -113,6 +131,8 @@ External marketing clouds sit outside your ERP, accounting ledger, warehouse, CR
 - **v0.9:** B2B Quote-to-Cash, Overdue Invoice Guard, Multi-Armed Bandit, Live ERP blocks, Domain Warmup, Smart Sunset, GDPR/PKE audit packs, Paid Ad Audience Sync.
 - **v0.10:** One-click Email/SMS wizards, live DNS, Slack/Teams/n8n/Make/Zapier, public SDK, GA4/PostHog and Global UTM.
 - **v0.11:** Native Guided Tours (5 tours, 23 steps), Quiet Hours + timezone cascade, Operations & DLQ replay, ESP webhook rejection log, Production Readiness, instant local-FX Revenue Waterfall.
+- **v0.12 RC:** 1-Click Migration Studio, Journey Versioning + Shadow-Run + Canary, Sender Pools + BIMI/VMC, Enterprise Compliance Center.
+- **v1.0.0 GA:** Industry Playbooks and PII-free blueprints, WhatsApp + Customer Web Push + Rich In-App, frozen SDK/OpenAPI 3.1, SLA console with AIMD auto-backpressure.
 - **Always on:** CommandBus undo/redo, AES-GCM tenant encryption, atomic transactions, 5 locales, and Open Mercato `v0.12+` only.
 
 ## What's new in v0.9.0
@@ -160,6 +180,12 @@ External marketing clouds sit outside your ERP, accounting ledger, warehouse, CR
 ---
 
 ## Screenshots
+
+### v0.12.0 — Migration Studio, Journey Versioning, Sender Pools & Compliance
+![Migration Studio](./docs/screenshots/v0.12.0/01-migration-studio.png)
+![Journey shadow-run and canary](./docs/screenshots/v0.12.0/03-journey-shadow-run-canary.png)
+![Sender pools and BIMI](./docs/screenshots/v0.12.0/04-sender-pools-bimi.png)
+![Compliance center](./docs/screenshots/v0.12.0/05-compliance-center.png)
 
 ### v0.11.0 — Native Guided Tours & Production Depth
 ![Guided tours launcher](./docs/screenshots/v0.11.0/01-guided-tours-launcher.png)
@@ -314,20 +340,20 @@ Marketing Automation ships with **21 ready-to-use journey templates**:
 <details>
 <summary><strong>Module inventory (v0.10.0), local development &amp; marketplace metadata</strong></summary>
 
-### Module inventory (`v0.10.0`)
+### Module inventory (`v1.0.0` GA)
 
-| Area | Verified count / details (`v0.10.0`) |
+| Area | Verified count / details (`v1.0.0`) |
 | :--- | :--- |
-| **MikroORM entities** | **74** entities (+5 in `v0.10.0`: channel provider configs, ecosystem connector configs, analytics/UTM configs, ecosystem deliveries, SDK extension overrides) |
-| **PostgreSQL migrations** | **22** migrations (including `Migration20261223120000_marketing_v010` and `Migration20261223130000_marketing_v010_encryption_backfill`) |
-| **API surface** | **159** route files |
-| **UI screens & widgets** | **44** backoffice pages, **4** public/portal frontend pages, **1** dashboard widget, **5** injection widgets |
-| **Journey & Email Studio** | **21** built-in campaign templates, Email Studio 2.0 including Live ERP blocks, plus `notify_slack` / `notify_teams` journey steps |
+| **MikroORM entities** | **87** entities (+4 in `v1.0.0`: playbook installs, customer Web Push subscriptions, WhatsApp HSM templates, SLA snapshots) |
+| **PostgreSQL migrations** | **28** migrations (including `Migration20261226120000_marketing_v100` and `Migration20261226130000_marketing_v100_encryption_backfill`) |
+| **API surface** | **228** OpenAPI routes |
+| **UI screens & widgets** | **53** backoffice pages, **4** public/portal frontend pages, **1** dashboard widget, **5** injection widgets |
+| **Journey & Email Studio** | **21** built-in campaign templates, Email Studio 2.0 including Live ERP blocks, plus WhatsApp and Web Push journey steps |
 | **Background processing** | **5** BullMQ workers (`dispatch`, `resume`, `score-rules`, `segment-action`, `sweep`), **61** event subscribers |
-| **AI / MCP & Copilot** | **82** MCP tools across **9** packs (+11 in `v100-pack.ts`), plus DNS, connector-health and SDK extension Copilot cards |
-| **RBAC ACL flags** | **23** `marketing_automation.*` permissions plus **6** portal permissions (+3 new: `integrations.view`, `integrations.manage`, `extensions.view`) |
-| **Privacy & Encryption** | **74/74** tables in `privacy.ts` + `data-exit.ts`; **18** AES-GCM encrypted PII/secret entities + documented non-PII tables in `encryption.ts` |
-| **Internationalization** | **5** locale bundles: `en`, `pl`, `de`, `es`, `ko` (**2,896** keys each) |
+| **AI / MCP & Copilot** | **109** MCP tools across **12** packs (+12 in `v1ga-pack.ts`), plus Playbook, WhatsApp HSM and SLA AIMD Copilot cards |
+| **RBAC ACL flags** | **45** `marketing_automation.*` permissions plus **6** portal permissions |
+| **Privacy & Encryption** | **87/87** tables in `privacy.ts` + `data-exit.ts`; **22** AES-GCM encrypted PII/secret entities + documented non-PII tables in `encryption.ts` |
+| **Internationalization** | **5** locale bundles: `en`, `pl`, `de`, `es`, `ko` (**3,480** keys each) |
 | **Package contents** | npm `files` contains `src`, `dist`, `types`, `build.cjs`, `README.md`, and `LICENSE`; `docs/` is excluded from the npm tarball |
 
 ### Local development

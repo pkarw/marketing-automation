@@ -22,6 +22,8 @@ import { sendPortalMessageStep } from "./send-portal-message.js";
 import { notifyStaffPushStep } from "./notify-staff-push.js";
 import { notifySlackStep } from "./notify-slack.js";
 import { notifyTeamsStep } from "./notify-teams.js";
+import { sendWhatsappStep } from "./send-whatsapp.js";
+import { sendWebPushStep } from "./send-web-push.js";
 /** Step types this module ships. Other modules add their own through the registry. */
 export const builtInSteps: StepHandler<StepDeps>[] = [
     waitStep,
@@ -46,5 +48,7 @@ export const builtInSteps: StepHandler<StepDeps>[] = [
     notifyStaffPushStep,
     notifySlackStep,
     notifyTeamsStep,
+    sendWhatsappStep,
+    sendWebPushStep,
 ];
 export { addPointsStep, addTagStep, assignOwnerStep, issueReferralCodeStep, notifyStep, npsSurveyStep, sendEmailStep, sendSignalStep, ifElseStep, splitStep, waitForEventStep, waitStep, };

@@ -109,6 +109,16 @@ export const defaultEncryptionMaps = [
             { field: 'rendered_preview_json' },
         ],
     },
+    {
+        entityId: 'marketing_automation:marketing_push_subscription',
+        fields: [
+            { field: 'endpoint', hashField: 'endpoint_hash', requireKeyedHash: true },
+            { field: 'p256dh' },
+            { field: 'auth' },
+            { field: 'contact_email', hashField: 'email_hash', requireKeyedHash: true },
+            { field: 'subscription_raw_json' },
+        ],
+    },
 ];
 export const ENCRYPTION_NON_PII_TABLES = {
     marketing_campaigns: 'Authored campaign definitions; no customer free text.',
@@ -173,5 +183,8 @@ export const ENCRYPTION_NON_PII_TABLES = {
     marketing_journey_versions: 'Immutable journey graph revisions and canary weights; no recipient PII.',
     marketing_sender_pools: 'Sender-pool routing, BIMI/VMC status and aggregated reputation; credential refs are opaque ids.',
     marketing_circuit_breaker_events: 'Aggregated bounce and complaint statistics; no recipient addresses.',
+    marketing_playbook_installs: 'Playbook install metadata; manifests hold artifact ids only.',
+    marketing_whatsapp_templates: 'Meta HSM template configuration; no recipient personal data.',
+    marketing_sla_snapshots: 'Aggregated latency, queue depth and AIMD state; no personal data.',
 };
 export default defaultEncryptionMaps;

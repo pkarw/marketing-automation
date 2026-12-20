@@ -148,6 +148,12 @@ export const features = [
     dependsOn: ['marketing_automation.campaigns.view'],
   },
   {
+    id: 'marketing_automation.operations.manage',
+    title: 'Override AIMD throughput limits and record SLA snapshots',
+    module: 'marketing_automation',
+    dependsOn: ['marketing_automation.operations.view'],
+  },
+  {
     id: 'marketing_automation.operations.replay',
     title: 'Replay or dismiss dead-letter jobs and re-verify ESP webhooks',
     module: 'marketing_automation',
@@ -244,6 +250,48 @@ export const features = [
     title: 'Redeem loyalty rewards in the portal',
     module: 'marketing_automation',
     dependsOn: ['portal.marketing.loyalty.view'],
+  },
+  {
+    id: 'marketing_automation.playbooks.view',
+    title: 'View the industry playbook and blueprint gallery',
+    module: 'marketing_automation',
+    dependsOn: ['marketing_automation.campaigns.view'],
+  },
+  {
+    id: 'marketing_automation.playbooks.install',
+    title: 'Install playbooks and import PII-free blueprints as drafts',
+    module: 'marketing_automation',
+    dependsOn: ['marketing_automation.playbooks.view'],
+  },
+  {
+    id: 'marketing_automation.playbooks.uninstall',
+    title: 'Uninstall a playbook pack without touching protected resources',
+    module: 'marketing_automation',
+    dependsOn: ['marketing_automation.playbooks.install'],
+  },
+  {
+    id: 'marketing_automation.blueprints.export',
+    title: 'Export a PII-free blueprint JSON',
+    module: 'marketing_automation',
+    dependsOn: ['marketing_automation.playbooks.view'],
+  },
+  {
+    id: 'marketing_automation.developers.view',
+    title: 'View OpenAPI 3.1 contracts and the webhook catalog',
+    module: 'marketing_automation',
+    dependsOn: ['marketing_automation.campaigns.view'],
+  },
+  {
+    id: 'marketing_automation.webhooks.test',
+    title: 'Send a signed test webhook from the playground',
+    module: 'marketing_automation',
+    dependsOn: ['marketing_automation.developers.view'],
+  },
+  {
+    id: 'marketing_automation.webhooks.manage',
+    title: 'Configure outbound webhook endpoints and rotate HMAC secrets',
+    module: 'marketing_automation',
+    dependsOn: ['marketing_automation.webhooks.test'],
   },
   { id: 'portal.marketing.messages.view', title: 'View portal marketing messages', module: 'marketing_automation' },
   {

@@ -37,6 +37,7 @@ const MODULE_ENCRYPTED = new Set([
   'MarketingEspWebhookLog',
   'MarketingMigrationItem',
   'MarketingShadowRunEntry',
+  'MarketingPushSubscription',
 ])
 
 const HOST_ENCRYPTED = new Set([

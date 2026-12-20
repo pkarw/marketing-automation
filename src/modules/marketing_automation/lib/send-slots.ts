@@ -49,7 +49,7 @@ export async function reserveSendSlot(
     campaignId: string
     runId: string
     stepId: string
-    channel: 'email' | 'sms' | 'push'
+    channel: 'email' | 'sms' | 'push' | 'whatsapp' | 'web_push' | 'portal'
     caps: FrequencyCapWindow[]
     now: Date
   },

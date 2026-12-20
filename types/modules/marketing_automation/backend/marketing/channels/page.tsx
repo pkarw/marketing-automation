@@ -229,6 +229,8 @@ export default function ChannelsPage() {
             <TabsTrigger value="sms">{t('marketing_automation.v10.tab.sms', 'SMS')}</TabsTrigger>
             <TabsTrigger value="comms">{t('marketing_automation.v10.tab.comms', 'Slack and Teams')}</TabsTrigger>
             <TabsTrigger value="auto">{t('marketing_automation.v10.tab.auto', 'n8n, Make and Zapier')}</TabsTrigger>
+            <TabsTrigger value="whatsapp">{t('marketing_automation.channels.whatsapp.nav', 'WhatsApp Business Cloud')}</TabsTrigger>
+            <TabsTrigger value="webpush">{t('marketing_automation.channels.webPush.nav', 'Customer Web Push')}</TabsTrigger>
           </TabsList>
           <TabsContent value="email">
             <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3" {...tourAnchorProps('marketing_automation.channels.provider-grid')}>
@@ -383,6 +385,12 @@ export default function ChannelsPage() {
             </div>
             {deliveries.length === 0 ? (<EmptyState title={t('marketing_automation.v10.noDeliveries', 'No deliveries in the last day. Send a test webhook to see the history.')}/>) : (<DataTable columns={deliveryColumns} data={deliveries}/>)}
           </TabsContent>
+          <TabsContent value="whatsapp">
+            <WhatsappPanel t={t} runMutation={runMutation}/>
+          </TabsContent>
+          <TabsContent value="webpush">
+            <WebPushPanel t={t} runMutation={runMutation}/>
+          </TabsContent>
         </Tabs>
 
         <Drawer open={Boolean(wizard)} onOpenChange={(open) => { if (!open)
@@ -514,6 +522,68 @@ export default function ChannelsPage() {
         {ConfirmDialogElement}
       </PageBody>
     </Page>);
+}
+function WhatsappPanel({ t, runMutation }: {
+    t: (key: string, fallback: string) => string;
+    runMutation: ReturnType<typeof useMarketingMutation>;
+}) {
+    const [data, setData] = React.useState<{
+        configured?: boolean;
+        tokenMask?: string | null;
+        templates?: Array<{
+            id: string;
+            name: string;
+            status: string;
+            rejectionReason?: string | null;
+        }>;
+    } | null>(null);
+    const [wabaId, setWabaId] = React.useState('');
+    const [phoneNumberId, setPhoneNumberId] = React.useState('');
+    const [accessToken, setAccessToken] = React.useState('');
+    const [appSecret, setAppSecret] = React.useState('');
+    React.useEffect(() => {
+        void apiCall<NonNullable<typeof data>>('/api/marketing_automation/channels/whatsapp').then((result) => { if (result.ok)
+            setData(result.result ?? null); });
+    }, []);
+    return (<div className="space-y-3 rounded-lg border p-4">
+      <p className="text-sm text-muted-foreground">{t('marketing_automation.channels.whatsapp.help', 'Meta tokens stay in the integrations vault. After save only a masked suffix is shown.')}</p>
+      <Input value={wabaId} onChange={(event) => setWabaId(event.target.value)} placeholder={t('marketing_automation.channels.whatsapp.waba', 'WhatsApp Business Account ID')}/>
+      <Input value={phoneNumberId} onChange={(event) => setPhoneNumberId(event.target.value)} placeholder={t('marketing_automation.channels.whatsapp.phone', 'Phone number ID')}/>
+      <Input value={accessToken} onChange={(event) => setAccessToken(event.target.value)} placeholder={t('marketing_automation.channels.whatsapp.token', 'System user access token')}/>
+      <Input value={appSecret} onChange={(event) => setAppSecret(event.target.value)} placeholder={t('marketing_automation.channels.whatsapp.secret', 'App secret')}/>
+      {data?.tokenMask ? <p className="text-sm">{t('marketing_automation.channels.whatsapp.saved', 'Saved token')}: {data.tokenMask}</p> : null}
+      <div className="flex flex-wrap gap-2">
+        <Button onClick={() => void runMutation(() => apiCallOrThrow('/api/marketing_automation/channels/whatsapp/save', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ wabaId, phoneNumberId, accessToken, appSecret }) }))}>{t('marketing_automation.channels.whatsapp.save', 'Save WhatsApp connection')}</Button>
+        <Button variant="outline" onClick={() => void runMutation(() => apiCallOrThrow('/api/marketing_automation/channels/whatsapp/verify', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({}) }))}>{t('marketing_automation.channels.whatsapp.verify', 'Verify Meta connection')}</Button>
+        <Button variant="outline" onClick={() => void runMutation(() => apiCallOrThrow('/api/marketing_automation/channels/whatsapp/sync', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({}) })).then(() => apiCall<NonNullable<typeof data>>('/api/marketing_automation/channels/whatsapp').then((result) => { if (result.ok)
+        setData(result.result ?? null); }))}>{t('marketing_automation.channels.whatsapp.sync', 'Sync HSM templates')}</Button>
+      </div>
+      {(data?.templates ?? []).length === 0 ? <EmptyState title={t('marketing_automation.channels.whatsapp.empty', 'No HSM templates synced yet')}/> : (data?.templates ?? []).map((row) => (<div key={row.id} className="flex flex-wrap items-center justify-between gap-2 text-sm">
+          <span>{row.name}</span>
+          <Badge className="max-w-full whitespace-normal">{t(`marketing_automation.channels.whatsapp.status.${row.status}`, row.status === 'approved' ? 'Approved' : row.status === 'rejected' ? 'Rejected' : 'Pending')}</Badge>
+        </div>))}
+    </div>);
+}
+function WebPushPanel({ t, runMutation }: {
+    t: (key: string, fallback: string) => string;
+    runMutation: ReturnType<typeof useMarketingMutation>;
+}) {
+    const [mailto, setMailto] = React.useState('mailto:push@example.com');
+    const [data, setData] = React.useState<{
+        configured?: boolean;
+        publicKey?: string | null;
+        privateKeyMask?: string | null;
+    } | null>(null);
+    React.useEffect(() => {
+        void apiCall<NonNullable<typeof data>>('/api/marketing_automation/channels/web-push').then((result) => { if (result.ok)
+            setData(result.result ?? null); });
+    }, []);
+    return (<div className="space-y-3 rounded-lg border p-4">
+      <Input value={mailto} onChange={(event) => setMailto(event.target.value)}/>
+      {data?.publicKey ? <p className="break-all text-sm">{t('marketing_automation.channels.webPush.public', 'VAPID public key')}: {data.publicKey}</p> : null}
+      {data?.privateKeyMask ? <p className="text-sm">{t('marketing_automation.channels.webPush.private', 'VAPID private key')}: {data.privateKeyMask}</p> : null}
+      <Button onClick={() => void runMutation(() => apiCallOrThrow('/api/marketing_automation/channels/web-push/save', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ mailto, serviceWorker: true }) }))}>{t('marketing_automation.channels.webPush.generate', 'Generate VAPID key pair')}</Button>
+    </div>);
 }
 function ProviderCard({ provider, t, onConfigure, onDisconnect, }: {
     provider: Provider;
