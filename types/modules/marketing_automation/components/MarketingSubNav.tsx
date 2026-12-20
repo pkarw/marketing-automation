@@ -4,6 +4,9 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useT } from "@open-mercato/shared/lib/i18n/context";
 import { ensureMarketingAiUiPartsRegistered } from "../lib/ai/register-ui-parts.client.js";
+import { apiCall } from "@open-mercato/ui/backend/utils/apiCall";
+import { Alert, AlertDescription } from "@open-mercato/ui/primitives/alert";
+import { Button } from "@open-mercato/ui/primitives/button";
 export type SubNavItem = {
     href: string;
     labelKey: string;
@@ -22,8 +25,32 @@ export function MarketingSubNav({ items }: {
 }) {
     const t = useT();
     const pathname = usePathname() ?? '';
+    const [tripped, setTripped] = React.useState<Array<{
+        id: string;
+        name: string;
+    }>>([]);
     React.useEffect(() => { ensureMarketingAiUiPartsRegistered(); }, []);
-    return (<nav className="mb-4 flex flex-wrap gap-1 border-b border-border">
+    React.useEffect(() => {
+        void apiCall<{
+            tripped?: Array<{
+                id: string;
+                name: string;
+            }>;
+        }>('/api/marketing_automation/deliverability/sender-pools').then((result) => {
+            if (result.ok && result.result?.tripped)
+                setTripped(result.result.tripped);
+        });
+    }, []);
+    return (<>
+    {tripped.length > 0 ? (<Alert status="error" className="mb-3">
+        <AlertDescription className="flex flex-wrap items-center justify-between gap-2">
+          <span>{t('marketing_automation.deliverability.circuitBreaker.banner', 'A marketing sender pool was paused after a bounce spike. Transactional mail is unaffected.')} {tripped[0]?.name}</span>
+          <Button size="sm" variant="outline" asChild>
+            <Link href="/backend/marketing/deliverability">{t('marketing_automation.deliverability.circuitBreaker.diagnose', 'Diagnose and resume')}</Link>
+          </Button>
+        </AlertDescription>
+      </Alert>) : null}
+    <nav className="mb-4 flex flex-wrap gap-1 border-b border-border">
       {items.map((item) => {
             const active = pathname === item.href || pathname.startsWith(`${item.href}/`)
                 || (item.match ?? []).some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`));
@@ -34,11 +61,13 @@ export function MarketingSubNav({ items }: {
             {t(item.labelKey, item.fallback)}
           </Link>);
         })}
-    </nav>);
+    </nav>
+    </>);
 }
 export const OVERVIEW_TABS: SubNavItem[] = [
     { href: '/backend/marketing/setup', labelKey: 'marketing_automation.nav.tab.setup', fallback: 'Getting started' },
     { href: '/backend/marketing/readiness', labelKey: 'marketing_automation.readiness.nav', fallback: 'Production readiness' },
+    { href: '/backend/marketing/compliance', labelKey: 'marketing_automation.compliance.nav', fallback: 'Enterprise compliance and audit' },
     { href: '/backend/marketing/revenue', labelKey: 'marketing_automation.nav.tab.revenue', fallback: 'Revenue and ROI' },
     { href: '/backend/marketing/experiments', labelKey: 'marketing_automation.nav.tab.experiments', fallback: 'Experiments and holdout' },
     { href: '/backend/marketing/analytics/predictive', labelKey: 'marketing_automation.nav.tab.predictive', fallback: 'Cohorts and prediction' },
@@ -54,6 +83,7 @@ export const AUDIENCE_TABS: SubNavItem[] = [
     { href: '/backend/marketing/score-rules', labelKey: 'marketing_automation.nav.tab.scoring', fallback: 'Scoring and tiers' },
     { href: '/backend/marketing/consents', labelKey: 'marketing_automation.nav.tab.consents', fallback: 'Consent and suppression' },
     { href: '/backend/marketing/ad-sync', labelKey: 'marketing_automation.v09.adSync.nav', fallback: 'Ad audience sync' },
+    { href: '/backend/marketing/migrations', labelKey: 'marketing_automation.migrations.nav', fallback: 'Data migration' },
 ];
 export const ACQUISITION_TABS: SubNavItem[] = [
     { href: '/backend/marketing/forms', labelKey: 'marketing_automation.nav.tab.forms', fallback: 'Forms and quizzes', match: ['/backend/marketing/forms', '/backend/marketing/quizzes'] },

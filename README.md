@@ -2,9 +2,9 @@
 
 # Marketing Automation for Open Mercato
 
-**v0.11.0 — Native Guided Tours Onboarding & Production Depth**
+**v0.12.0 — v1.0 RC: Migration Studio, Zero-Risk Journeys & Enterprise Compliance**
 
-**Onboard teams with 5 native `@open-mercato/guided-tours` (23 steps), run safely with Quiet Hours and timezone cascade, Operations & DLQ replay, rejected ESP webhook log, Production Readiness score and an instant local-FX Revenue Waterfall — plus everything from v0.10.0: connect Resend, SES, SMTP, Postmark, SendGrid, Mailgun, Twilio, Vonage and SMSAPI with live SPF/DKIM/DMARC checks; wire Slack, Microsoft Teams, n8n, Make and Zapier; ship a public SDK for custom steps, blocks, channels and segments; and bridge GA4, PostHog and Global UTM auto-tagging — on top of the full v0.1–v0.9 platform: Email Studio, Journey Canvas 2.0, Broadcasts, Segmentation and Scoring, Forms, Consent/GDPR/PKE, Multi-Brand, Holdouts, Approvals, Loyalty, Quizzes, Referrals, AI Strategist, B2B Quote-to-Cash, Bandit, Deliverability, Paid Ad Sync, CommandBus undo/redo, AES-GCM encryption and atomic transactions. Native inside Open Mercato `v0.12+` with full `74/74` table privacy, data-exit, and AES-GCM tenant encryption compliance.**
+**Onboard teams with 5 native `@open-mercato/guided-tours` (23 steps), run safely with Quiet Hours and timezone cascade, Operations & DLQ replay, rejected ESP webhook log, Production Readiness score and an instant local-FX Revenue Waterfall — plus everything from v0.10.0: connect Resend, SES, SMTP, Postmark, SendGrid, Mailgun, Twilio, Vonage and SMSAPI with live SPF/DKIM/DMARC checks; wire Slack, Microsoft Teams, n8n, Make and Zapier; ship a public SDK for custom steps, blocks, channels and segments; and bridge GA4, PostHog and Global UTM auto-tagging — on top of the full v0.1–v0.9 platform: Email Studio, Journey Canvas 2.0, Broadcasts, Segmentation and Scoring, Forms, Consent/GDPR/PKE, Multi-Brand, Holdouts, Approvals, Loyalty, Quizzes, Referrals, AI Strategist, B2B Quote-to-Cash, Bandit, Deliverability, Paid Ad Sync, CommandBus undo/redo, AES-GCM encryption and atomic transactions. Native inside Open Mercato `v0.12+` with full `83/83` table privacy, data-exit, and AES-GCM tenant encryption compliance.**
 
 [![CI](https://github.com/pkarw/marketing-automation/actions/workflows/ci.yml/badge.svg)](https://github.com/pkarw/marketing-automation/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](./LICENSE)
@@ -47,6 +47,21 @@ External marketing clouds sit outside your ERP, accounting ledger, warehouse, CR
 | **Enterprise Security, CommandBus Undo/Redo & Atomic Writes** | Staff mutations go through CommandBus with ActionLog undo/redo, advisory locks, SSRF-safe outbound HTTP, timing-safe token compares, OpenAPI docs, and AES-GCM encryption maps | Audit trails and undo are typically add-on or export-only | Self-hosted logs without a first-class undo bus |
 
 ---
+
+## What's new in v0.12.0
+
+### 1. 1-Click Migration Studio
+- Klaviyo, Mailchimp, Brevo and HubSpot via API keys in the integrations vault or ZIP/CSV/JSON upload.
+- Suppression-first import, dry-run conflict preview, variable transpiler, chunked progress and rollback that keeps imported suppressions.
+
+### 2. Journey versioning, shadow-run and canary
+- Immutable journey versions, visual diffs, Shadow-Run on a no-op transport, six synthetic personas and deterministic canary weights with 1-click rollback.
+
+### 3. Sender pools, BIMI/VMC and bounce-spike circuit breaker
+- Transactional vs marketing pools, BIMI/VMC status, cached Postmaster/SNDS reputation, and auto-pause that never stops transactional mail.
+
+### 4. Enterprise compliance and encryption readiness
+- Read-only `/backend/marketing/compliance` with privacy, encryption, data-exit, RBAC/SSO and PII-retention gates plus a 0-PII PDF/JSON export.
 
 ## What's new in v0.11.0
 

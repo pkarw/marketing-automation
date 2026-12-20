@@ -1351,6 +1351,14 @@
       "foreignKeys": []
     },
     {
+      "name": "marketing_circuit_breaker_events",
+      "schema": "public",
+      "columns": {},
+      "indexes": [],
+      "checks": [],
+      "foreignKeys": []
+    },
+    {
       "name": "marketing_consent_events",
       "schema": "public",
       "columns": {
@@ -3478,6 +3486,14 @@
       "comment": null
     },
     {
+      "name": "marketing_journey_versions",
+      "schema": "public",
+      "columns": {},
+      "indexes": [],
+      "checks": [],
+      "foreignKeys": []
+    },
+    {
       "name": "marketing_loyalty_accounts",
       "schema": "public",
       "columns": {},
@@ -4048,6 +4064,22 @@
       "triggers": [],
       "foreignKeys": {},
       "comment": null
+    },
+    {
+      "name": "marketing_migration_items",
+      "schema": "public",
+      "columns": {},
+      "indexes": [],
+      "checks": [],
+      "foreignKeys": []
+    },
+    {
+      "name": "marketing_migration_runs",
+      "schema": "public",
+      "columns": {},
+      "indexes": [],
+      "checks": [],
+      "foreignKeys": []
     },
     {
       "name": "marketing_portal_messages",
@@ -5424,6 +5456,22 @@
       "triggers": [],
       "foreignKeys": {},
       "comment": null
+    },
+    {
+      "name": "marketing_sender_pools",
+      "schema": "public",
+      "columns": {},
+      "indexes": [],
+      "checks": [],
+      "foreignKeys": []
+    },
+    {
+      "name": "marketing_shadow_run_entries",
+      "schema": "public",
+      "columns": {},
+      "indexes": [],
+      "checks": [],
+      "foreignKeys": []
     },
     {
       "name": "marketing_staff_push_throttles",

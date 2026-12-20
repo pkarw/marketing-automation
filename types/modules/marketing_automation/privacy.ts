@@ -42,6 +42,30 @@ export const privacy: PrivacyModuleDeclaration = {
             description: 'Deletes expired staff push throttle counters.',
             tables: ['marketing_staff_push_throttles'],
         },
+        {
+            key: 'marketing_automation:prune_migration_items',
+            name: 'Migration item TTL',
+            description: 'Deletes encrypted migration ledger rows 30 days after a run closes.',
+            tables: ['marketing_migration_items'],
+        },
+        {
+            key: 'marketing_automation:prune_shadow_runs',
+            name: 'Shadow-run log TTL',
+            description: 'Deletes encrypted shadow-run decision logs after 14 days.',
+            tables: ['marketing_shadow_run_entries'],
+        },
+        {
+            key: 'marketing_automation:migration-run-ttl',
+            name: 'Migration run manifest TTL',
+            description: 'Deletes operational migration manifests after 90 days.',
+            tables: ['marketing_migration_runs'],
+        },
+        {
+            key: 'marketing_automation:circuit-breaker-ttl',
+            name: 'Circuit breaker event TTL',
+            description: 'Deletes aggregated circuit-breaker incident history after 180 days.',
+            tables: ['marketing_circuit_breaker_events'],
+        },
     ],
     tenantPurge: {
         marketing_consents: {
@@ -254,6 +278,40 @@ export const privacy: PrivacyModuleDeclaration = {
             },
         },
         {
+            id: 'marketing_automation.migration_items',
+            subjectKinds: ['customers:person'],
+            identifierKinds: ['person_id', 'email', 'phone'],
+            tables: ['marketing_migration_items'],
+            handler: 'marketingAutomationPrivacyHandler',
+            eraseMode: 'delete',
+            erasePhase: 'dependant',
+            eraseOrder: 55,
+            supportedEraseModes: ['anonymize', 'hard_delete'],
+            capabilities: ['export', 'erase', 'retention'],
+            retentionPolicy: {
+                mode: 'operational',
+                scheduleKeys: ['marketing_automation:prune_migration_items'],
+            },
+            alwaysEvaluateOnErasure: true,
+        },
+        {
+            id: 'marketing_automation.shadow_runs',
+            subjectKinds: ['customers:person'],
+            identifierKinds: ['person_id', 'email'],
+            tables: ['marketing_shadow_run_entries'],
+            handler: 'marketingAutomationPrivacyHandler',
+            eraseMode: 'delete',
+            erasePhase: 'dependant',
+            eraseOrder: 55,
+            supportedEraseModes: ['anonymize', 'hard_delete'],
+            capabilities: ['export', 'erase', 'retention'],
+            retentionPolicy: {
+                mode: 'operational',
+                scheduleKeys: ['marketing_automation:prune_shadow_runs'],
+            },
+            alwaysEvaluateOnErasure: true,
+        },
+        {
             id: 'marketing_automation.erasure_cleanup',
             subjectKinds: ['customers:person'],
             identifierKinds: ['person_id', 'email', 'phone'],
@@ -309,6 +367,10 @@ export const privacy: PrivacyModuleDeclaration = {
         marketing_ecosystem_deliveries: { reason: 'Outbound connector delivery counters and truncated responses; no customer identifiers.' },
         marketing_sdk_extension_overrides: { reason: 'Administrator enablement flags for registered SDK extensions; no personal data.' },
         marketing_esp_webhook_logs: { reason: 'ESP webhook diagnostics with redacted payloads; no subject identifiers.' },
+        marketing_migration_runs: { reason: 'Operational migration manifests; created_by_user_id is a staff actor reference.' },
+        marketing_journey_versions: { reason: 'Immutable journey graph revisions and canary weights; no recipient personal data.' },
+        marketing_sender_pools: { reason: 'Sender-pool routing, BIMI/VMC status and aggregated reputation; no personal data.' },
+        marketing_circuit_breaker_events: { reason: 'Aggregated bounce and complaint statistics per ISP and SMTP code; no recipient addresses.' },
     },
 };
 export default privacy;

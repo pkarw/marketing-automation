@@ -20,6 +20,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Label } from '@open-mercato/ui/primitives/label'
 import { Radio, RadioGroup } from '@open-mercato/ui/primitives/radio'
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@open-mercato/ui/primitives/sheet'
+import { SenderPoolsPanel } from '../../../components/SenderPoolsPanel'
 
 type Dashboard = {
   bounceRate: number
@@ -81,7 +82,11 @@ export default function DeliverabilityPage() {
             <TabsTrigger value="overview">{t('marketing_automation.v09.deliverability.overview', 'Reputation overview')}</TabsTrigger>
             <TabsTrigger value="warmup">{t('marketing_automation.v09.warmup.tab', 'Domain warmup')}</TabsTrigger>
             <TabsTrigger value="sunset">{t('marketing_automation.v09.sunset.tab', 'Smart Sunset')}</TabsTrigger>
+            <TabsTrigger value="pools">{t('marketing_automation.deliverability.pools.tab', 'Sender pools and BIMI/VMC')}</TabsTrigger>
           </TabsList>
+          <TabsContent value="pools">
+            <SenderPoolsPanel />
+          </TabsContent>
           <TabsContent value="warmup">
             {warmup?.active?.status === 'paused' ? (
               <Alert status="warning">

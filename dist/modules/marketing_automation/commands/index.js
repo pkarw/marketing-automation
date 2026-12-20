@@ -34,3 +34,4 @@ import "./growth.js";
 import "./operations.js";
 import "./integrations.js";
 import "./v011.js";
+import "./v012.js";
