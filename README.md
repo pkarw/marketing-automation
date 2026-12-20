@@ -11,7 +11,7 @@
 [![Open Mercato](https://img.shields.io/badge/Open%20Mercato-%3E%3D0.12.0%20(v0.12%2B%20only)-0f172a.svg)](#requirements-and-scope)
 [![Locales](https://img.shields.io/badge/locales-en%20%7C%20pl%20%7C%20de%20%7C%20es%20%7C%20ko-6366f1.svg)](#for-developers)
 
-[Live Landing Page](https://pkarw.github.io/marketing-automation/) · [Product Demo](#product-demo) · [Why Open Mercato Marketing Automation?](#why-open-mercato-marketing-automation-vs-klaviyo-hubspot-customerio-brevo--mautic) · [What's new in v0.11.0](#whats-new-in-v0110) · [What's new in v0.10.0](#whats-new-in-v0100) · [Full platform catalog](#full-platform-catalog-v010--v0110) · [Screenshots](#screenshots) · [Requirements](#requirements-and-scope) · [Install](#installation) · [First campaign in 10 minutes](#your-first-campaign-in-10-minutes) · [Templates](#built-in-templates) · [Consent, GDPR & Deliverability](#consent-gdpr-and-deliverability) · [Troubleshooting](#troubleshooting) · [For developers](#for-developers)
+[Live Landing Page](https://pkarw.github.io/marketing-automation/) · [Product Demo](#product-demo) · [Why Open Mercato Marketing Automation?](#why-open-mercato-marketing-automation-vs-klaviyo-hubspot-customerio-brevo--mautic) · [What's new in v1.0.0 GA](#whats-new-in-v100-ga) · [What's new in v0.12.0](#whats-new-in-v0120) · [What's new in v0.11.0](#whats-new-in-v0110) · [What's new in v0.10.0](#whats-new-in-v0100) · [Full platform catalog](#full-platform-catalog-v010--v100-ga) · [Screenshots](#screenshots) · [Requirements](#requirements-and-scope) · [Install](#installation) · [First campaign in 10 minutes](#your-first-campaign-in-10-minutes) · [Templates](#built-in-templates) · [Consent, GDPR & Deliverability](#consent-gdpr-and-deliverability) · [Troubleshooting](#troubleshooting) · [For developers](#for-developers)
 
 </div>
 
@@ -19,9 +19,9 @@
 
 <div align="center">
 
-<a href="./docs/videos/marketing-automation-v0.12.0-demo.mp4"><img src="./docs/videos/v0.12.0-thumbnail.png" alt="Marketing Automation v0.12.0 RC — Migration Studio, journey shadow-run and canary, sender pools and compliance center. Click to watch the demo." width="100%" /></a>
+<a href="./docs/videos/marketing-automation-v1.0.0-demo.mp4"><img src="./docs/videos/v1.0.0-thumbnail.png" alt="Marketing Automation v1.0.0 GA — industry playbooks, WhatsApp / Customer Web Push / Rich In-App, frozen SDK and OpenAPI 3.1, and the SLA console. Click to watch the demo." width="100%" /></a>
 
-**[▶ Watch the v0.12.0 product demo](./docs/videos/marketing-automation-v0.12.0-demo.mp4)** · [v0.11.0 demo](./docs/videos/marketing-automation-v0.11.0-demo.mp4) · [v0.10.0 demo](./docs/videos/marketing-automation-v0.10.0-demo.mp4)
+**[▶ Watch the v1.0.0 GA product demo](./docs/videos/marketing-automation-v1.0.0-demo.mp4)** · [v0.12.0 demo](./docs/videos/marketing-automation-v0.12.0-demo.mp4) · [v0.11.0 demo](./docs/videos/marketing-automation-v0.11.0-demo.mp4) · [v0.10.0 demo](./docs/videos/marketing-automation-v0.10.0-demo.mp4)
 
 Prefer a quick look? [Watch the silent overview loop](./docs/videos/marketing-automation-v0.10.0-hero-loop.mp4) · [Live landing page](https://pkarw.github.io/marketing-automation/) ([source](./docs/landing/index.html))
 
@@ -63,8 +63,10 @@ External marketing clouds sit outside your ERP, accounting ledger, warehouse, CR
 - p50/p95/p99 console, local-queue degradation, emergency AIMD override, GA benchmark targets and a `v0.x → v1.0.0` upgrade checklist.
 
 ### 5. Verified quality
-- **2,069** unit tests, **20** contract tests, **51** security tests, **22** atomicity tests, **228** OpenAPI routes, **9** automated CI gates.
-- **87/87** tables in privacy, data-exit and encryption maps; **109** MCP tools; **5** locales × **3,480** i18n keys.
+- **2,070** unit tests, **20** contract tests, **2,070** encryption tests (`TENANT_DATA_ENCRYPTION=true`), **51** security tests, **22** atomicity tests.
+- **29/29** live Playwright E2E specs (`TC-MA-050`–`TC-MA-058`) on Open Mercato `v0.12` with `TENANT_DATA_ENCRYPTION=true`.
+- **87** tables with 100% privacy, data-exit and encryption coverage; **704** encryption maps; **228** OpenAPI routes.
+- **5** locales × **3,502** i18n keys (`en`, `pl`, `de`, `es`, `ko`); **9** permanent CI gates; **109** MCP tools.
 
 ## What's new in v0.12.0
 
@@ -180,6 +182,12 @@ External marketing clouds sit outside your ERP, accounting ledger, warehouse, CR
 ---
 
 ## Screenshots
+
+### v1.0.0 GA — Playbooks, Omnichannel, Developers API & SLA
+![Playbook and blueprint gallery](./docs/screenshots/v1.0.0/01-playbook-gallery.png)
+![WhatsApp, Customer Web Push and Rich In-App](./docs/screenshots/v1.0.0/03-omnichannel-whatsapp-push-inapp.png)
+![Developers API and webhook playground](./docs/screenshots/v1.0.0/04-developers-api-webhooks.png)
+![SLA console, AIMD and GA benchmark](./docs/screenshots/v1.0.0/05-sla-aimd-benchmark.png)
 
 ### v0.12.0 — Migration Studio, Journey Versioning, Sender Pools & Compliance
 ![Migration Studio](./docs/screenshots/v0.12.0/01-migration-studio.png)
@@ -352,8 +360,9 @@ Marketing Automation ships with **21 ready-to-use journey templates**:
 | **Background processing** | **5** BullMQ workers (`dispatch`, `resume`, `score-rules`, `segment-action`, `sweep`), **61** event subscribers |
 | **AI / MCP & Copilot** | **109** MCP tools across **12** packs (+12 in `v1ga-pack.ts`), plus Playbook, WhatsApp HSM and SLA AIMD Copilot cards |
 | **RBAC ACL flags** | **45** `marketing_automation.*` permissions plus **6** portal permissions |
-| **Privacy & Encryption** | **87/87** tables in `privacy.ts` + `data-exit.ts`; **22** AES-GCM encrypted PII/secret entities + documented non-PII tables in `encryption.ts` |
-| **Internationalization** | **5** locale bundles: `en`, `pl`, `de`, `es`, `ko` (**3,480** keys each) |
+| **Privacy & Encryption** | **87/87** tables in `privacy.ts` + `data-exit.ts`; **704** encryption maps; **22** AES-GCM encrypted PII/secret entities + documented non-PII tables in `encryption.ts` |
+| **Internationalization** | **5** locale bundles: `en`, `pl`, `de`, `es`, `ko` (**3,502** keys each) |
+| **Verified tests** | **2,070** unit + **20** contract + **2,070** encryption + **51** security + **22** atomicity; **29/29** Playwright E2E (`TC-MA-050`–`TC-MA-058`); **9** CI gates |
 | **Package contents** | npm `files` contains `src`, `dist`, `types`, `build.cjs`, `README.md`, and `LICENSE`; `docs/` is excluded from the npm tarball |
 
 ### Local development

@@ -17,7 +17,7 @@
       'hero.badgeMid': 'Native Zero-ETL Module',
       'hero.badgeRight': 'v1.0.0 GA',
       'hero.title': 'Zero-ETL Native <span class="accent-word">Marketing Automation</span> for Open Mercato',
-      'hero.sub': 'Stop paying the Klaviyo & HubSpot contact tax. Run B2B Quote-to-Cash, Multi-Armed Bandit optimization, Live ERP Connected Content, Domain Warmup, Smart Sunset, GDPR/PKE audit packs, Paid Ad Audience Sync, and 82 agent-native MCP tools directly inside your self-hosted Open Mercato app — with 74/74 privacy, data-exit, and AES-GCM encryption.',
+      'hero.sub': 'Stop paying the Klaviyo & HubSpot contact tax. Install industry playbooks, send WhatsApp / Customer Web Push / Rich In-App, freeze the public SDK at 1.0.0, and watch SLA p50/p95/p99 with AIMD auto-backpressure — on top of the full v0.1–v0.12 platform, 109 MCP tools, and 87/87 privacy, data-exit, and AES-GCM encryption.',
       'hero.watchDemo': 'Watch Demo',
       'hero.viewGithub': 'View on GitHub',
       'hero.pause': 'Pause',
@@ -27,7 +27,13 @@
       'metrics.mcp': 'Agent-native MCP & AI tools',
       'metrics.blocks': 'Email Studio blocks',
       'metrics.templates': 'Journey templates',
-      'bento.eyebrow': 'Real Product Screens · v0.10.0',
+      'metrics.unit': 'Unit tests',
+      'metrics.e2e': 'Playwright E2E',
+      'metrics.tables': 'Tables, 100% coverage',
+      'metrics.openapi': 'OpenAPI routes',
+      'metrics.i18n': 'i18n keys × locales',
+      'metrics.verified': 'Verified: 2,070 unit + 20 contract + 2,070 encryption tests (TENANT_DATA_ENCRYPTION=true), 51 security + 22 atomicity tests, 29/29 Playwright E2E (TC-MA-050–TC-MA-058), 87 tables with 100% privacy, data-exit and encryption coverage, 704 encryption maps, 228 OpenAPI routes, 3,502 × 5 i18n keys, and 9 permanent CI gates.',
+      'bento.eyebrow': 'Real Product Screens · v1.0.0 GA',
       'bento.title': 'Everything your growth team needs, wired directly to ERP & CRM',
       'bento.desc': 'Every screenshot below is captured straight from Open Mercato v0.12+. Click any screen to inspect it at full resolution.',
       'bento.tabAll': 'All',
@@ -51,9 +57,9 @@
       'bento.c7Desc': 'Sync consent-gated hashed audiences to Meta, Google, LinkedIn, or a signed webhook, with Activate and Run now under human control.',
       'bento.c7Guard': 'AI cannot publish · Human approval required',
       'bento.c7Cta': 'Open in Studio →',
-      'bento.nextBadge': 'Now in v0.10.0',
-      'bento.nextTitle': 'B2B Quote-to-Cash, Bandit Optimization, Deliverability Ops & Paid Ad Sync',
-      'bento.nextDesc': 'Four v0.10.0 pillars: B2B Quote-to-Cash & Overdue Invoice Guard, Multi-Armed Bandit & Live ERP Connected Content, Enterprise Deliverability Ops & 1-Click GDPR/PKE Audit Packs, and Native Paid Ad Audience Sync. Full 74/74 privacy, data-exit, and AES-GCM encryption.',
+      'bento.nextBadge': 'Now in v1.0.0 GA',
+      'bento.nextTitle': 'Industry Playbooks, Omnichannel, Frozen SDK & SLA',
+      'bento.nextDesc': 'v1.0.0 GA adds industry playbooks, WhatsApp / Customer Web Push / Rich In-App, a frozen SDK and OpenAPI 3.1 playground, and an SLA console with AIMD auto-backpressure. v0.12.0 RC added Migration Studio, journey shadow-run and canary, sender pools and the compliance center. v0.11.0 added Guided Tours, Quiet Hours, Operations & DLQ and Revenue Waterfall. The full v0.1–v0.10 catalog remains, with CommandBus undo/redo and 87/87 encryption compliance.',
       'bento.n1Title': 'B2B Quote-to-Cash',
       'bento.n1Desc': 'Overdue Invoice Guard, quote follow-up, soft dunning, and recurring-order renewals.',
       'bento.n2Title': 'Bandit & Live ERP',
@@ -114,8 +120,8 @@
       'dx.scRoi': 'Audit Revenue ROI',
       'dx.scStock': 'Draft Stock-Aware Broadcast',
       'demo.eyebrow': 'Full Product Walkthrough',
-      'demo.title': 'See v0.10.0 running end-to-end in Open Mercato',
-      'demo.desc': 'B2B Quote-to-Cash, Multi-Armed Bandit, Live ERP blocks, Domain Warmup, Smart Sunset, GDPR/PKE packs, and Paid Ad Audience Sync — captured directly from the live module.',
+      'demo.title': 'See v1.0.0 GA running end-to-end in Open Mercato',
+      'demo.desc': 'Industry playbooks, WhatsApp / Customer Web Push / Rich In-App, the frozen SDK and OpenAPI 3.1 playground, and the SLA console — captured directly from the live module. Earlier v0.5–v0.12 demos remain in the repository showcase.',
       'cta.title': 'Own your marketing stack. Keep your PII.',
       'cta.desc': 'MIT-licensed, built for Open Mercato v0.12+, and engineered for teams that refuse to pay a SaaS tax on their own customers.',
       'footer.note': 'Native Zero-ETL Module for Open Mercato v0.12+'
@@ -132,7 +138,7 @@
       'hero.badgeMid': 'Natywny moduł Zero-ETL',
       'hero.badgeRight': 'v1.0.0 GA',
       'hero.title': 'Natywny <span class="accent-word">Marketing Automation</span> Zero-ETL dla Open Mercato',
-      'hero.sub': 'Koniec z podatkiem od liczby kontaktów jak w Klaviyo i HubSpot. B2B Quote-to-Cash, optymalizacja Multi-Armed Bandit, Live ERP Connected Content, Domain Warmup, Smart Sunset, paczki audytowe RODO/PKE, synchronizacja odbiorców reklamowych oraz 82 narzędzi MCP bezpośrednio w Twoim self-hosted Open Mercato — z pokryciem prywatności 74/74, data-exit i szyfrowaniem AES-GCM.',
+      'hero.sub': 'Koniec z podatkiem od liczby kontaktów jak w Klaviyo i HubSpot. Instaluj playbooki branżowe, wysyłaj WhatsApp / Customer Web Push / Rich In-App, zamroź publiczne SDK na 1.0.0 i obserwuj SLA p50/p95/p99 z automatycznym AIMD — na pełnej platformie v0.1–v0.12, 109 narzędziach MCP oraz pokryciu prywatności 87/87, data-exit i szyfrowaniu AES-GCM.',
       'hero.watchDemo': 'Zobacz Demo',
       'hero.viewGithub': 'Kod na GitHub',
       'hero.pause': 'Pauza',
@@ -142,7 +148,13 @@
       'metrics.mcp': 'Agentowych narzędzi MCP i AI',
       'metrics.blocks': 'Bloków Email Studio',
       'metrics.templates': 'Szablonów Journey',
-      'bento.eyebrow': 'Realne ekrany produktu · v0.10.0',
+      'metrics.unit': 'Testów jednostkowych',
+      'metrics.e2e': 'Playwright E2E',
+      'metrics.tables': 'Tabel, 100% pokrycia',
+      'metrics.openapi': 'Tras OpenAPI',
+      'metrics.i18n': 'Kluczy i18n × locale',
+      'metrics.verified': 'Zweryfikowano: 2 070 testów jednostkowych + 20 kontraktowych + 2 070 szyfrowania (TENANT_DATA_ENCRYPTION=true), 51 testów bezpieczeństwa + 22 atomowości, 29/29 Playwright E2E (TC-MA-050–TC-MA-058), 87 tabel ze 100% pokryciem prywatności, data-exit i szyfrowania, 704 mapy szyfrowania, 228 tras OpenAPI, 3 502 × 5 kluczy i18n oraz 9 stałych bramek CI.',
+      'bento.eyebrow': 'Realne ekrany produktu · v1.0.0 GA',
       'bento.title': 'Wszystko, czego potrzebuje growth, wpięte wprost w ERP i CRM',
       'bento.desc': 'Każdy zrzut ekranu pochodzi bezpośrednio z działającej instancji Open Mercato v0.12+. Kliknij dowolny ekran, aby obejrzeć go w pełnej rozdzielczości.',
       'bento.tabAll': 'Wszystkie',
@@ -166,9 +178,9 @@
       'bento.c7Desc': 'Synchronizuj zahashowane odbiorców ze zgodą ads do Meta, Google, LinkedIn lub podpisanego webhooka; Activate i Run now zawsze zatwierdza człowiek.',
       'bento.c7Guard': 'AI nie publikuje samo · Wymagana zgoda człowieka',
       'bento.c7Cta': 'Otwórz w Studio →',
-      'bento.nextBadge': 'Już w v0.10.0',
-      'bento.nextTitle': 'B2B Quote-to-Cash, Bandit, Deliverability i Paid Ad Sync',
-      'bento.nextDesc': 'Cztery filary v0.10.0: B2B Quote-to-Cash i Overdue Invoice Guard, Multi-Armed Bandit i Live ERP Connected Content, Enterprise Deliverability Ops i paczki audytowe RODO/PKE oraz natywna synchronizacja odbiorców reklamowych. Pełne pokrycie prywatności 74/74, data-exit i szyfrowanie AES-GCM.',
+      'bento.nextBadge': 'Już w v1.0.0 GA',
+      'bento.nextTitle': 'Playbooki branżowe, omnichannel, zamrożone SDK i SLA',
+      'bento.nextDesc': 'v1.0.0 GA dodaje playbooki branżowe, WhatsApp / Customer Web Push / Rich In-App, zamrożone SDK i playground OpenAPI 3.1 oraz konsolę SLA z automatycznym AIMD. v0.12.0 RC dodało Migration Studio, shadow-run i canary, pule nadawców i centrum zgodności. v0.11.0 dodało Guided Tours, Quiet Hours, Operations & DLQ i Revenue Waterfall. Pełny katalog v0.1–v0.10 zostaje, z undo/redo CommandBus i zgodnością szyfrowania 87/87.',
       'bento.n1Title': 'B2B Quote-to-Cash',
       'bento.n1Desc': 'Overdue Invoice Guard, follow-up wycen, miękki dunning i odnowienia zamówień cyklicznych.',
       'bento.n2Title': 'Bandit i Live ERP',
@@ -229,8 +241,8 @@
       'dx.scRoi': 'Audytuj przychód ROI',
       'dx.scStock': 'Szkicuj broadcast z WMS',
       'demo.eyebrow': 'Pełne demo produktu',
-      'demo.title': 'Zobacz v0.10.0 działające end-to-end w Open Mercato',
-      'demo.desc': 'B2B Quote-to-Cash, Multi-Armed Bandit, bloki Live ERP, Domain Warmup, Smart Sunset, paczki RODO/PKE i synchronizacja odbiorców reklamowych — nagrane prosto z żywego modułu.',
+      'demo.title': 'Zobacz v1.0.0 GA działające end-to-end w Open Mercato',
+      'demo.desc': 'Playbooki branżowe, WhatsApp / Customer Web Push / Rich In-App, zamrożone SDK i playground OpenAPI 3.1 oraz konsola SLA — nagrane prosto z żywego modułu. Wcześniejsze dema v0.5–v0.12 zostają w showcase repozytorium.',
       'cta.title': 'Posiadaj swój stack marketingowy. Zachowaj pełne PII.',
       'cta.desc': 'Licencja MIT, natywnie pod Open Mercato v0.12+, zbudowane dla zespołów, które nie chcą płacić podatku SaaS od własnych klientów.',
       'footer.note': 'Natywny moduł Zero-ETL dla Open Mercato v0.12+'
@@ -295,6 +307,46 @@
       src: '../screenshots/v0.10.0/06b-analytics-ga4-posthog-configured.png',
       title: { en: 'GA4, PostHog and Global UTM', pl: 'GA4, PostHog i globalne UTM' },
       caption: { en: 'Consent-aware analytics bridges and a live UTM preview.', pl: 'Mostki analityczne respektujące zgody i żywy podgląd UTM.' }
+    },
+    {
+      src: '../screenshots/v1.0.0/01-playbook-gallery.png',
+      title: { en: 'Playbook and blueprint gallery', pl: 'Galeria playbooków i blueprintów' },
+      caption: { en: 'Twelve industry packs install as safe drafts in under 60 seconds.', pl: 'Dwanaście paczek branżowych instaluje się jako bezpieczne szkice w mniej niż 60 sekund.' }
+    },
+    {
+      src: '../screenshots/v1.0.0/03-omnichannel-whatsapp-push-inapp.png',
+      title: { en: 'WhatsApp, Web Push and In-App', pl: 'WhatsApp, Web Push i In-App' },
+      caption: { en: 'HSM sync, Customer Web Push, and Rich In-App portal messages.', pl: 'Synchronizacja HSM, Customer Web Push i komunikaty Rich In-App w portalu.' }
+    },
+    {
+      src: '../screenshots/v1.0.0/04-developers-api-webhooks.png',
+      title: { en: 'Developers API and webhooks', pl: 'API dla deweloperów i webhooki' },
+      caption: { en: 'Frozen OpenAPI 3.1, webhook catalog, and HMAC playground.', pl: 'Zamrożone OpenAPI 3.1, katalog webhooków i playground HMAC.' }
+    },
+    {
+      src: '../screenshots/v1.0.0/05-sla-aimd-benchmark.png',
+      title: { en: 'SLA, AIMD and GA benchmark', pl: 'SLA, AIMD i benchmark GA' },
+      caption: { en: 'p50/p95/p99, channel headroom, and the 100k–1M GA benchmark.', pl: 'p50/p95/p99, zapas kanałów i benchmark GA 100k–1M.' }
+    },
+    {
+      src: '../screenshots/v0.12.0/01-migration-studio.png',
+      title: { en: 'Migration Studio', pl: 'Migration Studio' },
+      caption: { en: 'Import from Klaviyo, Mailchimp, Brevo, or HubSpot with a dry-run preview.', pl: 'Import z Klaviyo, Mailchimp, Brevo lub HubSpot z podglądem na sucho.' }
+    },
+    {
+      src: '../screenshots/v0.12.0/03-journey-shadow-run-canary.png',
+      title: { en: 'Journey shadow-run and canary', pl: 'Shadow-run i canary ścieżki' },
+      caption: { en: 'Immutable versions, synthetic personas, and deterministic canary weights.', pl: 'Niezmienne wersje, syntetyczne persony i deterministyczne wagi canary.' }
+    },
+    {
+      src: '../screenshots/v0.12.0/04-sender-pools-bimi.png',
+      title: { en: 'Sender pools and BIMI', pl: 'Pule nadawców i BIMI' },
+      caption: { en: 'Transactional vs marketing pools with BIMI/VMC status.', pl: 'Pule transakcyjne i marketingowe ze statusem BIMI/VMC.' }
+    },
+    {
+      src: '../screenshots/v0.12.0/05-compliance-center.png',
+      title: { en: 'Enterprise compliance center', pl: 'Centrum zgodności enterprise' },
+      caption: { en: 'Privacy, encryption, data-exit, RBAC/SSO, and retention gates.', pl: 'Bramki prywatności, szyfrowania, data-exit, RBAC/SSO i retencji.' }
     }
   ];
 

@@ -110,7 +110,7 @@
         </h1>
 
         <p class="hero-sub" data-i18n="hero.sub">
-          Stop paying the Klaviyo &amp; HubSpot contact tax. Run B2B Quote-to-Cash, Multi-Armed Bandit optimization, Live ERP Connected Content, Domain Warmup, Smart Sunset, GDPR/PKE audit packs, Paid Ad Audience Sync, One-Click Email and SMS wizards, Slack/Teams/n8n/Make/Zapier, Public SDK, GA4/PostHog, Global UTM, CommandBus undo/redo, and 82 agent-native MCP tools directly inside your self-hosted Open Mercato app — with 74/74 privacy, data-exit, and AES-GCM encryption.
+          Stop paying the Klaviyo &amp; HubSpot contact tax. Install industry playbooks, send WhatsApp / Customer Web Push / Rich In-App, freeze the public SDK at 1.0.0, and watch SLA p50/p95/p99 with AIMD auto-backpressure — on top of the full v0.1–v0.12 platform, 109 MCP tools, and 87/87 privacy, data-exit, and AES-GCM encryption.
         </p>
 
         <div class="hero-actions">
@@ -131,12 +131,12 @@
               <span></span><span></span><span></span>
             </div>
             <div class="frame-url">app.openmercato.local/backend/marketing/campaigns</div>
-            <div class="frame-status">v0.10.0 · Zero-ETL</div>
+            <div class="frame-status">v1.0.0 GA · Zero-ETL</div>
           </div>
           <div class="hero-video-wrap">
-            <!-- SWAP_HERO_VIDEO: v0.10.0 hero loop -->
-            <video id="heroVideo" autoplay muted loop playsinline poster="../videos/v0.10.0-thumbnail.png">
-              <source src="../videos/marketing-automation-v0.10.0-hero-loop.mp4" type="video/mp4" />
+            <!-- SWAP_HERO_VIDEO: v1.0.0 GA demo -->
+            <video id="heroVideo" autoplay muted loop playsinline poster="../videos/v1.0.0-thumbnail.png">
+              <source src="../videos/marketing-automation-v1.0.0-demo.mp4" type="video/mp4" />
             </video>
             <button type="button" class="video-control-pill" id="heroVideoToggle" aria-label="Pause or play preview video">
               <span id="heroVideoLabel" data-i18n="hero.pause">Pause</span>
@@ -167,6 +167,32 @@
             <div class="metric-label" data-i18n="metrics.mcp">Agent-native MCP &amp; AI tools</div>
           </div>
         </div>
+
+        <div class="metrics-strip">
+          <div class="metric-item">
+            <div class="metric-value">2,070</div>
+            <div class="metric-label" data-i18n="metrics.unit">Unit tests</div>
+          </div>
+          <div class="metric-item">
+            <div class="metric-value">29/29</div>
+            <div class="metric-label" data-i18n="metrics.e2e">Playwright E2E</div>
+          </div>
+          <div class="metric-item">
+            <div class="metric-value">87</div>
+            <div class="metric-label" data-i18n="metrics.tables">Tables, 100% coverage</div>
+          </div>
+          <div class="metric-item">
+            <div class="metric-value">228</div>
+            <div class="metric-label" data-i18n="metrics.openapi">OpenAPI routes</div>
+          </div>
+          <div class="metric-item">
+            <div class="metric-value">3,502 × 5</div>
+            <div class="metric-label" data-i18n="metrics.i18n">i18n keys × locales</div>
+          </div>
+        </div>
+        <p class="section-desc" data-i18n="metrics.verified">
+          Verified: 2,070 unit + 20 contract + 2,070 encryption tests (TENANT_DATA_ENCRYPTION=true), 51 security + 22 atomicity tests, 29/29 Playwright E2E (TC-MA-050–TC-MA-058), 87 tables with 100% privacy, data-exit and encryption coverage, 704 encryption maps, 228 OpenAPI routes, 3,502 × 5 i18n keys, and 9 permanent CI gates.
+        </p>
       </div>
     </section>
 
@@ -194,6 +220,50 @@
         </div>
 
         <div class="bento-grid">
+          <article class="bento-card span-6" data-cat="studio">
+            <div class="bento-body">
+              <div class="bento-meta"><span class="tag tag-accent">v1.0.0 GA</span><span class="tag">Playbooks</span></div>
+              <h3 class="bento-title">Playbook and blueprint gallery</h3>
+              <p class="bento-desc">Install an industry pack as safe drafts, preview the journey first, and export a PII-free blueprint.</p>
+            </div>
+            <div class="bento-media" data-lightbox-index="13" role="button" tabindex="0" aria-label="Open playbook gallery screenshot">
+              <img src="../screenshots/v1.0.0/01-playbook-gallery.png" alt="Playbook and blueprint gallery" loading="lazy" />
+              <span class="zoom-chip" data-i18n="common.inspect">Inspect ↗</span>
+            </div>
+          </article>
+          <article class="bento-card span-6" data-cat="studio">
+            <div class="bento-body">
+              <div class="bento-meta"><span class="tag tag-accent">v1.0.0 GA</span><span class="tag">Omnichannel</span></div>
+              <h3 class="bento-title">WhatsApp, Web Push and In-App</h3>
+              <p class="bento-desc">WhatsApp Business Cloud with HSM sync, Customer Web Push, and Rich In-App portal messages.</p>
+            </div>
+            <div class="bento-media" data-lightbox-index="14" role="button" tabindex="0" aria-label="Open omnichannel screenshot">
+              <img src="../screenshots/v1.0.0/03-omnichannel-whatsapp-push-inapp.png" alt="WhatsApp, Customer Web Push and Rich In-App" loading="lazy" />
+              <span class="zoom-chip" data-i18n="common.inspect">Inspect ↗</span>
+            </div>
+          </article>
+          <article class="bento-card span-6" data-cat="ai">
+            <div class="bento-body">
+              <div class="bento-meta"><span class="tag tag-accent">v1.0.0 GA</span><span class="tag">SDK 1.0.0</span></div>
+              <h3 class="bento-title">Developers API and webhooks</h3>
+              <p class="bento-desc">Frozen OpenAPI 3.1, a versioned webhook catalog, and an HMAC playground.</p>
+            </div>
+            <div class="bento-media" data-lightbox-index="15" role="button" tabindex="0" aria-label="Open developers API screenshot">
+              <img src="../screenshots/v1.0.0/04-developers-api-webhooks.png" alt="Developers API and webhook playground" loading="lazy" />
+              <span class="zoom-chip" data-i18n="common.inspect">Inspect ↗</span>
+            </div>
+          </article>
+          <article class="bento-card span-6" data-cat="revenue">
+            <div class="bento-body">
+              <div class="bento-meta"><span class="tag tag-accent">v1.0.0 GA</span><span class="tag">SLA</span></div>
+              <h3 class="bento-title">SLA, AIMD and GA benchmark</h3>
+              <p class="bento-desc">p50/p95/p99, channel headroom, AIMD auto-backpressure, and the 100k–1M GA benchmark.</p>
+            </div>
+            <div class="bento-media" data-lightbox-index="16" role="button" tabindex="0" aria-label="Open SLA console screenshot">
+              <img src="../screenshots/v1.0.0/05-sla-aimd-benchmark.png" alt="SLA console, AIMD and GA benchmark" loading="lazy" />
+              <span class="zoom-chip" data-i18n="common.inspect">Inspect ↗</span>
+            </div>
+          </article>
           <!-- Card 1: Overdue Invoice Guard -->
           <article class="bento-card span-7" data-cat="studio revenue">
             <div class="bento-body">
@@ -723,9 +793,9 @@ OM_MARKETING_TRACKING_SECRET=replace-with-a-long-random-secret</pre>
       <div class="container">
         <div class="section-header">
           <div class="section-eyebrow" data-i18n="demo.eyebrow">Full Product Walkthrough</div>
-          <h2 class="section-title" data-i18n="demo.title">See v0.12.0 running end-to-end in Open Mercato</h2>
+          <h2 class="section-title" data-i18n="demo.title">See v1.0.0 GA running end-to-end in Open Mercato</h2>
           <p class="section-desc" data-i18n="demo.desc">
-            B2B Quote-to-Cash, Multi-Armed Bandit, Live ERP blocks, Domain Warmup, Smart Sunset, GDPR/PKE packs, and Paid Ad Audience Sync — captured directly from the live module.
+            Industry playbooks, WhatsApp / Customer Web Push / Rich In-App, the frozen SDK and OpenAPI 3.1 playground, and the SLA console — captured directly from the live module. Earlier v0.5–v0.12 demos remain in the repository showcase.
           </p>
         </div>
         <div class="demo-wrap">
@@ -733,14 +803,21 @@ OM_MARKETING_TRACKING_SECRET=replace-with-a-long-random-secret</pre>
             <div class="frame-chrome">
               <div class="frame-dots" aria-hidden="true"><span></span><span></span><span></span></div>
               <div class="frame-url">app.openmercato.local/backend/marketing</div>
-              <div class="frame-status">v0.12.0 · Demo</div>
+              <div class="frame-status">v1.0.0 GA · Demo</div>
             </div>
             <div class="demo-video-box">
-              <!-- SWAP_DEMO_VIDEO: v0.10.0 full demo -->
-              <video controls playsinline poster="../videos/v0.12.0-thumbnail.png">
-                <source src="../videos/marketing-automation-v0.12.0-demo.mp4" type="video/mp4" />
+              <!-- SWAP_DEMO_VIDEO: v1.0.0 GA full demo -->
+              <video controls playsinline poster="../videos/v1.0.0-thumbnail.png">
+                <source src="../videos/marketing-automation-v1.0.0-demo.mp4" type="video/mp4" />
               </video>
             </div>
+            <p class="section-desc">
+              Earlier demos:
+              <a href="../videos/marketing-automation-v0.12.0-demo.mp4">v0.12.0</a> ·
+              <a href="../videos/marketing-automation-v0.11.0-demo.mp4">v0.11.0</a> ·
+              <a href="../videos/marketing-automation-v0.10.0-demo.mp4">v0.10.0</a> ·
+              <a href="../videos/marketing-automation-v0.9.0-demo.mp4">v0.9.0</a>
+            </p>
           </div>
         </div>
         <div class="cta-card">
