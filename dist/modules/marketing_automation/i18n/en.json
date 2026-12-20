@@ -2961,6 +2961,8 @@
   "marketing_automation.timezone.title": "Time and quiet hours",
   "marketing_automation.timezone.cascade": "Contact timezone, then brand, then organization. UTC is only the last fallback.",
   "marketing_automation.timezone.pick": "Choose a timezone",
+  "marketing_automation.timezone.organization": "Organization timezone",
+  "marketing_automation.timezone.brand": "Brand timezone",
   "marketing_automation.timezone.quietEnabled": "Quiet hours enabled",
   "marketing_automation.timezone.defer": "Move to the next allowed window",
   "marketing_automation.timezone.skip": "Skip the send",

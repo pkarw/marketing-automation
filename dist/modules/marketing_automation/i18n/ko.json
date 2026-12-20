@@ -2961,6 +2961,8 @@
   "marketing_automation.timezone.title": "시간 및 조용한 시간",
   "marketing_automation.timezone.cascade": "연락처 시간대, 브랜드, 조직 순입니다. UTC는 마지막 대체값입니다.",
   "marketing_automation.timezone.pick": "시간대 선택",
+  "marketing_automation.timezone.organization": "조직 시간대",
+  "marketing_automation.timezone.brand": "브랜드 시간대",
   "marketing_automation.timezone.quietEnabled": "조용한 시간 사용",
   "marketing_automation.timezone.defer": "다음 허용 구간으로 이동",
   "marketing_automation.timezone.skip": "발송 건너뛰기",

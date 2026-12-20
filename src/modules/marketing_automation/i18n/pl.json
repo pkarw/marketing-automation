@@ -2961,6 +2961,8 @@
   "marketing_automation.timezone.title": "Czas i godziny ciszy",
   "marketing_automation.timezone.cascade": "Strefa kontaktu, potem marki, potem organizacji. UTC to tylko ostatni fallback.",
   "marketing_automation.timezone.pick": "Wybierz strefę czasową",
+  "marketing_automation.timezone.organization": "Strefa czasowa organizacji",
+  "marketing_automation.timezone.brand": "Strefa czasowa marki",
   "marketing_automation.timezone.quietEnabled": "Godziny ciszy włączone",
   "marketing_automation.timezone.defer": "Przesuń na następne dozwolone okno",
   "marketing_automation.timezone.skip": "Pomiń wysyłkę",

@@ -21,6 +21,7 @@ test.describe('TC-MA-056 v0.11.0 Guided Tours and production depth', () => {
       '/api/marketing_automation/operations/webhooks',
       '/api/marketing_automation/health',
       '/api/marketing_automation/revenue/waterfall',
+      '/api/marketing_automation/settings/quiet-hours',
     ]
     for (const path of paths) {
       const response = await apiRequest(request, 'GET', path, { token })

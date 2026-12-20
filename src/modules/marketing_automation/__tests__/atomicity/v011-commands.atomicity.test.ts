@@ -13,5 +13,6 @@ describe('atomicity: v0.11 commands', () => {
     expect(source).toContain("id: 'marketing_automation.operations.dlq_replay'")
     expect(source).toContain("id: 'marketing_automation.health.fix'")
     expect(source).toContain("id: 'marketing_automation.templates.rollback'")
+    expect(source).toContain("id: 'marketing_automation.settings.update_quiet_hours'")
   })
 })

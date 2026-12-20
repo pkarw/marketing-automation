@@ -7,6 +7,7 @@ import { readReplayEnvelope } from "../lib/dead-letter.js";
 import { claimIdempotencyKey, replayIdempotencyKey } from "../lib/idempotency.js";
 import { recordTemplateRevision, snapshotCurrentTemplate } from "../lib/template-revisions.js";
 import { clearHealthCache } from "../lib/health.js";
+import { DEFAULT_TIMEZONE_SETTINGS, loadTimezoneSettings, saveTimezoneSettings, } from "../lib/timezone-settings.js";
 import { ensureSchedules } from "../setup.js";
 import { CONSENT_POLICY_VERSION, CONSENT_POLICY_VERSION_CONFIG, UNRECORDED_CONSENT_CONFIG, } from "../lib/consent-policy.js";
 import { actorUserId, buildMarketingLog, commandEm, invalidMarketingPayload, readUndoPayload, requireMarketingScope, withMarketingCommandWrite, } from "./shared.js";
@@ -28,6 +29,13 @@ const healthFixSchema = z.object({
 });
 const reverifySchema = z.object({
     id: z.string().uuid(),
+});
+const quietHoursSchema = z.object({
+    defaultTimeZone: z.string().min(1).max(80),
+    brandTimeZone: z.string().min(1).max(80).nullable().optional(),
+    quietHoursStart: z.number().int().min(0).max(23),
+    quietHoursEnd: z.number().int().min(0).max(23),
+    quietHoursAction: z.enum(['defer', 'skip']),
 });
 function deadLetterSnapshot(row) {
     return {
@@ -395,8 +403,60 @@ const healthFix = {
         return healthFix.execute(input, ctx);
     },
 };
+const updateQuietHours = {
+    id: 'marketing_automation.settings.update_quiet_hours',
+    atomicReplay: true,
+    async prepare(raw, ctx) {
+        const scope = requireMarketingScope(ctx, raw);
+        const before = await loadTimezoneSettings(ctx.container, scope);
+        return { before: { id: scope.organizationId, ...scope, settings: before } };
+    },
+    async execute(raw, ctx) {
+        const scope = requireMarketingScope(ctx, raw);
+        const parsed = quietHoursSchema.safeParse(raw);
+        if (!parsed.success)
+            invalidMarketingPayload();
+        return withMarketingCommandWrite(ctx, async () => saveTimezoneSettings(ctx.container, scope, {
+            defaultTimeZone: parsed.data.defaultTimeZone,
+            brandTimeZone: parsed.data.brandTimeZone ?? null,
+            quietHoursStart: parsed.data.quietHoursStart,
+            quietHoursEnd: parsed.data.quietHoursEnd,
+            quietHoursAction: parsed.data.quietHoursAction,
+        }));
+    },
+    async captureAfter(raw, result, ctx) {
+        const scope = requireMarketingScope(ctx, raw);
+        return { id: scope.organizationId, ...scope, settings: result };
+    },
+    async buildLog({ snapshots, input, ctx }) {
+        const scope = requireMarketingScope(ctx, input);
+        return buildMarketingLog({
+            actionKey: 'marketing_automation.audit.settings.quiet_hours',
+            actionFallback: 'Update quiet hours and timezone',
+            resourceKind: 'marketing_automation.quiet_hours',
+            resourceId: scope.organizationId,
+            tenantId: scope.tenantId,
+            organizationId: scope.organizationId,
+            snapshotBefore: snapshots.before,
+            snapshotAfter: snapshots.after,
+            undo: { before: snapshots.before, after: snapshots.after },
+        });
+    },
+    async undo({ logEntry, ctx }) {
+        const before = readUndoPayload(logEntry)?.before;
+        if (!before?.settings)
+            return;
+        await withMarketingCommandWrite(ctx, async () => {
+            await saveTimezoneSettings(ctx.container, before, before.settings ?? DEFAULT_TIMEZONE_SETTINGS);
+        });
+    },
+    async redo({ input, ctx }) {
+        return updateQuietHours.execute(input, ctx);
+    },
+};
 registerCommand(replayDeadLetters);
 registerCommand(dismissDeadLetters);
 registerCommand(reverifyWebhook);
 registerCommand(rollbackTemplate);
 registerCommand(healthFix);
+registerCommand(updateQuietHours);

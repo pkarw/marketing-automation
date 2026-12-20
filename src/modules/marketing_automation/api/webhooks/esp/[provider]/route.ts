@@ -69,26 +69,39 @@ export async function POST(req: Request) {
   let body: Record<string, unknown> = {}
   try { body = JSON.parse(raw) as Record<string, unknown> } catch { return NextResponse.json({ error: 'Invalid body' }, { status: 400 }) }
 
+  const logRejectedWebhook = async (hmacStatus: 'invalid' | 'missing') => {
+    try {
+      const parsed = parseEspPayload(provider, body, req.headers)
+      const rootEm = container.resolve<EntityManager>('em')
+      const em = typeof rootEm.fork === 'function' ? rootEm.fork() : rootEm
+      const scope = await resolveScope(em, parsed.email)
+      const { recordEspWebhookLog } = await import('../../../../lib/esp-webhook-log.js')
+      await recordEspWebhookLog(em, scope, {
+        provider,
+        hmacStatus,
+        eventType: parsed.kind ?? null,
+        httpStatus: 401,
+        rawErrorCode: 'HMAC_FAIL',
+        payload: body,
+      })
+    } catch {
+      // Diagnostics must never change the webhook auth outcome.
+    }
+  }
+
   if (provider === 'ses') {
     try {
       await verifySnsMessage(body)
     } catch (error) {
       const status = error instanceof SnsVerifyError ? 401 : 401
+      await logRejectedWebhook('invalid')
       return NextResponse.json({ error: 'Invalid signature' }, { status })
     }
   } else {
     const secret = providerSecret(provider)
     const signature = req.headers.get('x-signature') ?? req.headers.get('svix-signature') ?? req.headers.get('x-postmark-signature')
     if (!verifyHmacSha256(secret ?? '', raw, signature)) {
-      const { recordEspWebhookLog } = await import('../../../../lib/esp-webhook-log.js')
-      const rootEm = container.resolve<EntityManager>('em')
-      await recordEspWebhookLog(rootEm, null, {
-        provider,
-        hmacStatus: signature ? 'invalid' : 'missing',
-        httpStatus: 401,
-        rawErrorCode: 'HMAC_FAIL',
-        payload: body,
-      })
+      await logRejectedWebhook(signature ? 'invalid' : 'missing')
       return NextResponse.json({ error: 'Invalid signature' }, { status: 401 })
     }
   }

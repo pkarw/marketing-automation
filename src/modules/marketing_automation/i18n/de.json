@@ -2960,6 +2960,8 @@
   "marketing_automation.readiness.hitl": "Jede automatische Korrektur muss ein Mensch bestätigen.",
   "marketing_automation.timezone.title": "Zeit und Ruhezeiten",
   "marketing_automation.timezone.cascade": "Kontaktzeitzone, dann Marke, dann Organisation. UTC ist nur der letzte Fallback.",
+  "marketing_automation.timezone.organization": "Zeitzone der Organisation",
+  "marketing_automation.timezone.brand": "Zeitzone der Marke",
   "marketing_automation.timezone.pick": "Zeitzone wählen",
   "marketing_automation.timezone.quietEnabled": "Ruhezeiten aktiv",
   "marketing_automation.timezone.defer": "Auf das nächste erlaubte Fenster verschieben",

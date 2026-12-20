@@ -222,9 +222,7 @@ export function buildEffects(
         unrecordedAllowsSending: policy.unrecordedConsentAllowsSending,
       })
     },
-    resolveTimeZone: (subjectEntityId) => subjectEntityId
-      ? loadSubjectTimeZone(deps.em, subjectEntityId, deps.scope)
-      : Promise.resolve('UTC'),
+    resolveTimeZone: (subjectEntityId) => loadSubjectTimeZone(deps.em, subjectEntityId ?? '', deps.scope, deps.container),
     // Only ever called when the policy asked for it — see the executor's gate chain. One query per
     // send is affordable; one query per send nobody wanted is not.
     hasOpenActiveDeal: async (subjectEntityId) => {
@@ -244,7 +242,7 @@ export function buildEffects(
     },
     resolvePreferredSendHour: async (subjectEntityId) => {
       if (!subjectEntityId) return null
-      const timeZone = await loadSubjectTimeZone(deps.em, subjectEntityId, deps.scope)
+      const timeZone = await loadSubjectTimeZone(deps.em, subjectEntityId, deps.scope, deps.container)
       return loadPreferredSendHour(deps.em, subjectEntityId, deps.scope, timeZone)
     },
     evaluateBranch: async (step, ctx) => {
@@ -664,7 +662,7 @@ async function planBroadcastEnrolment(
   if (!parsed.success) return { delayMs: 0, variantId: null, holdout: false }
   const config = parsed.data
   const zone = subjectEntityId
-    ? await loadSubjectTimeZone(deps.em, subjectEntityId, deps.scope)
+    ? await loadSubjectTimeZone(deps.em, subjectEntityId, deps.scope, deps.container)
     : config.fallbackTimezone
   const sendAt = broadcastSendAt({
     scheduledAt: config.scheduledAt ?? null,

@@ -13,7 +13,7 @@ import { buildCampaignCommandContext } from '../lib/command-context.js'
 import { isErasedSubject } from '../lib/gdpr.js'
 import { recordJobRun } from '../lib/job-runs.js'
 import type { SegmentActionJob } from '../lib/queue.js'
-import { logger, readScope } from './shared.js'
+import { logger, readScope, recordAbandonedMarketingJob } from './shared.js'
 import type { HandlerContext } from './shared.js'
 import { findOneWithDecryption } from '@open-mercato/shared/lib/encryption/find'
 
@@ -22,6 +22,7 @@ export const metadata: WorkerMeta = {
   queue: 'marketing-automation-segment-action',
   id: 'marketing_automation:segment-action',
   concurrency: 1,
+  onJobAbandoned: (payload, info) => recordAbandonedMarketingJob(payload, info, 'segment-action'),
 }
 
 /** How often progress is written: often enough to watch, rarely enough not to be the work. */

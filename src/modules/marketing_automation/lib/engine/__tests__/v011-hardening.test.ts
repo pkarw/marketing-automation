@@ -3,6 +3,7 @@ import { orderRevenue, resolveHistoricalFx, trueNetPaidWaterfall } from '../net-
 import { evaluateProductionReadiness } from '../production-readiness'
 import { simulateQuietHours } from '../quiet-hours-simulate'
 import { diffTemplateSnapshots } from '../template-diff'
+import { readTimezoneSettings } from '../../timezone-settings'
 
 describe('v0.11 timezone cascade and DST', () => {
   test('prefers contact, then brand, then organization, then UTC', () => {
@@ -10,6 +11,7 @@ describe('v0.11 timezone cascade and DST', () => {
     expect(resolveTimeZoneCascade({ brandTimeZone: 'Europe/Berlin', organizationTimeZone: 'Europe/Warsaw' }).timeZone).toBe('Europe/Berlin')
     expect(resolveTimeZoneCascade({ organizationTimeZone: 'Europe/Warsaw' }).source).toBe('organization')
     expect(resolveTimeZoneCascade({}).timeZone).toBe('UTC')
+    expect(readTimezoneSettings({}).defaultTimeZone).toBe('Europe/Warsaw')
   })
 
   test('does not send during Warsaw quiet hours after a spring-forward gap', () => {

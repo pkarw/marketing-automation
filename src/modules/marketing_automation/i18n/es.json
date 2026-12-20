@@ -2961,6 +2961,8 @@
   "marketing_automation.timezone.title": "Hora y horas de silencio",
   "marketing_automation.timezone.cascade": "Zona del contacto, luego marca, luego organización. UTC es solo el último recurso.",
   "marketing_automation.timezone.pick": "Elegir zona horaria",
+  "marketing_automation.timezone.organization": "Zona horaria de la organización",
+  "marketing_automation.timezone.brand": "Zona horaria de la marca",
   "marketing_automation.timezone.quietEnabled": "Horas de silencio activas",
   "marketing_automation.timezone.defer": "Mover a la siguiente ventana permitida",
   "marketing_automation.timezone.skip": "Omitir el envío",

@@ -3,7 +3,7 @@ import { recordDeadLetter } from "../lib/dead-letter.js";
 import { dispatchEvent } from "../lib/dispatcher.js";
 import { findTrigger } from "../lib/trigger-catalog.js";
 import type { DispatchJob } from "../lib/queue.js";
-import { buildDispatchDeps, logger, readScope } from "./shared.js";
+import { buildDispatchDeps, logger, readScope, recordAbandonedMarketingJob } from "./shared.js";
 import type { HandlerContext } from "./shared.js";
 // The queue name MUST be a literal here: the generator extracts it from the AST and cannot
 // resolve an imported constant, so a worker referencing `lib/queues.ts` from `metadata` would
@@ -12,6 +12,7 @@ export const metadata: WorkerMeta = {
     queue: 'marketing-automation-dispatch',
     id: 'marketing_automation:dispatch',
     concurrency: 8,
+    onJobAbandoned: (payload, info) => recordAbandonedMarketingJob(payload, info, 'dispatch'),
 };
 export default async function handle(job: QueuedJob<DispatchJob>, ctx: HandlerContext): Promise<void> {
     const scope = readScope(job.payload);

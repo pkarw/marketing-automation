@@ -23,6 +23,41 @@ export function readTimezoneSettings(raw) {
         quietHoursAction: raw?.quietHoursAction === 'skip' ? 'skip' : 'defer',
     };
 }
+export async function loadTimezoneSettings(container, scope) {
+    try {
+        const service = container.resolve('moduleConfigService');
+        const options = { scope, defaultValue: null };
+        const [defaultTimeZone, brandTimeZone, quietHoursStart, quietHoursEnd, quietHoursAction] = await Promise.all([
+            service.getValue('marketing_automation', DEFAULT_TIME_ZONE_CONFIG, { ...options, defaultValue: DEFAULT_TIMEZONE_SETTINGS.defaultTimeZone }),
+            service.getValue('marketing_automation', BRAND_TIME_ZONE_CONFIG, options),
+            service.getValue('marketing_automation', QUIET_HOURS_START_CONFIG, { ...options, defaultValue: DEFAULT_TIMEZONE_SETTINGS.quietHoursStart }),
+            service.getValue('marketing_automation', QUIET_HOURS_END_CONFIG, { ...options, defaultValue: DEFAULT_TIMEZONE_SETTINGS.quietHoursEnd }),
+            service.getValue('marketing_automation', QUIET_HOURS_ACTION_CONFIG, { ...options, defaultValue: DEFAULT_TIMEZONE_SETTINGS.quietHoursAction }),
+        ]);
+        return readTimezoneSettings({
+            defaultTimeZone: typeof defaultTimeZone === 'string' ? defaultTimeZone : undefined,
+            brandTimeZone: typeof brandTimeZone === 'string' ? brandTimeZone : null,
+            quietHoursStart: typeof quietHoursStart === 'number' ? quietHoursStart : undefined,
+            quietHoursEnd: typeof quietHoursEnd === 'number' ? quietHoursEnd : undefined,
+            quietHoursAction: quietHoursAction === 'skip' ? 'skip' : 'defer',
+        });
+    }
+    catch {
+        return DEFAULT_TIMEZONE_SETTINGS;
+    }
+}
+export async function saveTimezoneSettings(container, scope, settings) {
+    const next = readTimezoneSettings(settings);
+    const service = container.resolve('moduleConfigService');
+    if (!service.setValue)
+        return next;
+    await service.setValue('marketing_automation', DEFAULT_TIME_ZONE_CONFIG, next.defaultTimeZone, scope);
+    await service.setValue('marketing_automation', BRAND_TIME_ZONE_CONFIG, next.brandTimeZone, scope);
+    await service.setValue('marketing_automation', QUIET_HOURS_START_CONFIG, next.quietHoursStart, scope);
+    await service.setValue('marketing_automation', QUIET_HOURS_END_CONFIG, next.quietHoursEnd, scope);
+    await service.setValue('marketing_automation', QUIET_HOURS_ACTION_CONFIG, next.quietHoursAction, scope);
+    return next;
+}
 export const IANA_TIME_ZONES = [
     'Europe/Warsaw',
     'Europe/Berlin',

@@ -1,9 +1,11 @@
 import type { SubjectScope } from './scope.js'
 import type { EntityManager } from '@mikro-orm/postgresql'
+import type { AwilixContainer } from 'awilix'
 import { findOneWithDecryption, findWithDecryption } from '@open-mercato/shared/lib/encryption/find'
 import { CustomerAddress, CustomerEntity, CustomerPersonProfile } from '@open-mercato/core/modules/customers/data/entities'
 import type { SubjectDocument } from './engine/types.js'
 import { resolveTimeZoneCascade } from './engine/gates.js'
+import { DEFAULT_TIMEZONE_SETTINGS, loadTimezoneSettings } from './timezone-settings.js'
 import { loadScorePoints } from './scores.js'
 import { loadLatestNps } from './survey.js'
 import { resolveTier } from './engine/tiers.js'
@@ -437,27 +439,34 @@ export async function loadSubjectAddress(
 }
 
 /**
- * The customer's own timezone, for quiet hours.
+ * The timezone quiet hours and send-time optimisation evaluate against.
  *
- * Stored encrypted on the person profile, so it has to be read through the decrypting finder.
- * There is no organization-level timezone anywhere in the platform, so UTC is the only
- * fallback available.
+ * Contact profile wins, then brand, then organization, then UTC. The person timezone is
+ * encrypted at rest, so it is read through the decrypting finder. Organization and brand
+ * defaults come from the saved quiet-hours settings when a container is available.
  */
 export async function loadSubjectTimeZone(
   em: EntityManager,
   subjectEntityId: string,
   scope: SubjectScope,
+  container?: AwilixContainer | null,
 ): Promise<string> {
-  const profile = await findOneWithDecryption(
-    em,
-    CustomerPersonProfile,
-    { entity: subjectEntityId, tenantId: scope.tenantId, organizationId: scope.organizationId },
-    undefined,
-    scope,
-  )
+  const profile = subjectEntityId
+    ? await findOneWithDecryption(
+      em,
+      CustomerPersonProfile,
+      { entity: subjectEntityId, tenantId: scope.tenantId, organizationId: scope.organizationId },
+      undefined,
+      scope,
+    )
+    : null
+  const settings = container
+    ? await loadTimezoneSettings(container, scope)
+    : DEFAULT_TIMEZONE_SETTINGS
   return resolveTimeZoneCascade({
     contactTimeZone: profile?.timezone ?? null,
-    organizationTimeZone: scope.organizationTimeZone ?? null,
+    brandTimeZone: settings.brandTimeZone,
+    organizationTimeZone: scope.organizationTimeZone ?? settings.defaultTimeZone,
   }).timeZone
 }
 

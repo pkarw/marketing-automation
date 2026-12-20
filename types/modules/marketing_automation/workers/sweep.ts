@@ -36,7 +36,7 @@ import type { MarketingCampaign, MarketingCampaignTrigger } from "../data/entiti
 import type { SweepJob } from "../lib/queue.js";
 import { enqueueScoreRulesRecompute } from "../lib/queue.js";
 import { SCORE_RULES_JOB_KIND, scoreRulesInPlay } from "../lib/score-rules.js";
-import { buildDispatchDeps, logger, readScope } from "./shared.js";
+import { buildDispatchDeps, logger, readScope, recordAbandonedMarketingJob } from "./shared.js";
 import type { HandlerContext, JobScope } from "./shared.js";
 import { reportError } from "@open-mercato/telemetry";
 import { readCapabilities } from "../lib/capabilities.js";
@@ -50,6 +50,7 @@ export const metadata: WorkerMeta = {
     concurrency: 1,
     schedulerSafe: true,
     schedulerRequiredFeatures: ['marketing_automation.campaigns.manage'],
+    onJobAbandoned: (payload, info) => recordAbandonedMarketingJob(payload, info, 'sweep'),
 };
 /**
  * Keyset rather than offset: the candidate set is mutated while the sweep runs, so an offset
