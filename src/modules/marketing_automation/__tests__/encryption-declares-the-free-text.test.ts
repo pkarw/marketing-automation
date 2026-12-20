@@ -23,6 +23,8 @@ const ENCRYPTED_ENTITY_IDS = [
   'marketing_automation:marketing_analytics_utm_config',
   'marketing_automation:marketing_ecosystem_delivery',
   'marketing_automation:marketing_esp_webhook_log',
+  'marketing_automation:marketing_migration_item',
+  'marketing_automation:marketing_shadow_run_entry',
 ]
 
 const ENCRYPTED_CLASSES = [
@@ -45,6 +47,8 @@ const ENCRYPTED_CLASSES = [
   'MarketingAnalyticsUtmConfig',
   'MarketingEcosystemDelivery',
   'MarketingEspWebhookLog',
+  'MarketingMigrationItem',
+  'MarketingShadowRunEntry',
 ]
 
 describe('the module encryption declaration', () => {
@@ -93,7 +97,7 @@ describe('the module encryption declaration', () => {
   it('accounts for every module table as encrypted or explicitly non-PII', () => {
     const entities = fs.readFileSync(path.join(__dirname, '../data/entities.ts'), 'utf8')
     const tables = [...entities.matchAll(/tableName: '([^']+)'/g)].map((match) => match[1])
-    expect(tables).toHaveLength(77)
+    expect(tables).toHaveLength(83)
     const encryptedTables = new Set([
       'marketing_survey_prompts',
       'marketing_campaign_runs',
@@ -114,6 +118,8 @@ describe('the module encryption declaration', () => {
       'marketing_analytics_utm_configs',
       'marketing_ecosystem_deliveries',
       'marketing_esp_webhook_logs',
+      'marketing_migration_items',
+      'marketing_shadow_run_entries',
     ])
     for (const table of tables) {
       expect(encryptedTables.has(table) || Boolean(ENCRYPTION_NON_PII_TABLES[table])).toBe(true)

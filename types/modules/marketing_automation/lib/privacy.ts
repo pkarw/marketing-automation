@@ -1,7 +1,7 @@
 import type { EntityManager } from "@mikro-orm/postgresql";
 import { findOneWithDecryption, findWithDecryption } from "@open-mercato/shared/lib/encryption/find";
 import { getLookupValuesByKind, normalizePrivacyIdentifierValue, type PrivacyCountResult, type PrivacyEraseOptions, type PrivacyEraseResult, type PrivacyEraseTableBreakdown, type PrivacyExportResult, type PrivacyHandler, type PrivacyLookup, type PrivacyPostEraseContext, type PrivacyRecordRef, type PrivacyRequest, type PrivacyRetainedEntry, type PrivacyScope, type PrivacySubject, } from "@open-mercato/shared/modules/privacy";
-import { MarketingCampaignRun, MarketingConsent, MarketingConsentEvent, MarketingContactPreference, MarketingCustomerScoreEntry, MarketingDispatchDeadLetter, MarketingDoiToken, MarketingEmailIndex, MarketingEmailSuppression, MarketingFormSubmission, MarketingHoldoutAssignment, MarketingInboundRequest, MarketingIssuedCoupon, MarketingMessageSend, MarketingMessageSendEvent, MarketingPortalMessage, MarketingProductWatch, MarketingReferralCode, MarketingReferralRedemption, MarketingRfmSnapshot, MarketingRunWait, MarketingSalesReplyPause, MarketingStaticList, MarketingStaticListMember, MarketingSubjectErasure, MarketingSurveyPrompt, MarketingInvoiceGuardState, MarketingSunsetState, MarketingAdSyncMembership, MarketingGdprAuditExport, } from "../data/entities.js";
+import { MarketingCampaignRun, MarketingConsent, MarketingConsentEvent, MarketingContactPreference, MarketingCustomerScoreEntry, MarketingDispatchDeadLetter, MarketingDoiToken, MarketingEmailIndex, MarketingEmailSuppression, MarketingFormSubmission, MarketingHoldoutAssignment, MarketingInboundRequest, MarketingIssuedCoupon, MarketingMessageSend, MarketingMessageSendEvent, MarketingPortalMessage, MarketingProductWatch, MarketingReferralCode, MarketingReferralRedemption, MarketingRfmSnapshot, MarketingRunWait, MarketingSalesReplyPause, MarketingStaticList, MarketingStaticListMember, MarketingSubjectErasure, MarketingSurveyPrompt, MarketingInvoiceGuardState, MarketingSunsetState, MarketingAdSyncMembership, MarketingGdprAuditExport, MarketingMigrationItem, MarketingShadowRunEntry, } from "../data/entities.js";
 import { marketingEmailHash, marketingEmailHashCandidates, normalizeMarketingEmail } from "./email-lookup.js";
 import { findSubjectByEmailWithIndex } from "./email-index.js";
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -61,6 +61,8 @@ type ResolvedMarketingRecords = {
     portalMessages: MarketingPortalMessage[];
     holdoutAssignments: MarketingHoldoutAssignment[];
     deadLetters: MarketingDispatchDeadLetter[];
+    migrationItems: MarketingMigrationItem[];
+    shadowRuns: MarketingShadowRunEntry[];
     personIds: string[];
     emails: string[];
 };
@@ -91,6 +93,8 @@ function emptyRecords(): ResolvedMarketingRecords {
         portalMessages: [],
         holdoutAssignments: [],
         deadLetters: [],
+        migrationItems: [],
+        shadowRuns: [],
         personIds: [],
         emails: [],
     };
@@ -216,6 +220,24 @@ export function createMarketingAutomationPrivacyHandler(em: EntityManager): Priv
         const messageSendEvents = sendIds.length > 0
             ? await findWithDecryption(targetEm, MarketingMessageSendEvent, { ...base, sendId: { $in: sendIds } }, undefined, decryptScope(request.scope))
             : [];
+        const migrationItems = hashCandidates.length > 0 || ids.length > 0
+            ? await findWithDecryption(targetEm, MarketingMigrationItem, {
+                ...base,
+                $or: [
+                    ...(hashCandidates.length > 0 ? [{ emailHash: { $in: hashCandidates } }] : []),
+                    ...(ids.length > 0 ? [{ personId: { $in: ids } }] : []),
+                ],
+            }, undefined, scope)
+            : [];
+        const shadowRuns = hashCandidates.length > 0 || ids.length > 0
+            ? await findWithDecryption(targetEm, MarketingShadowRunEntry, {
+                ...base,
+                $or: [
+                    ...(hashCandidates.length > 0 ? [{ emailHash: { $in: hashCandidates } }] : []),
+                    ...(ids.length > 0 ? [{ personId: { $in: ids } }] : []),
+                ],
+            }, undefined, scope)
+            : [];
         const deadLetters = ids.length > 0
             ? await findWithDecryption(targetEm, MarketingDispatchDeadLetter, {
                 $and: [
@@ -252,6 +274,8 @@ export function createMarketingAutomationPrivacyHandler(em: EntityManager): Priv
             portalMessages,
             holdoutAssignments,
             deadLetters,
+            migrationItems,
+            shadowRuns,
             personIds: ids,
             emails,
         };
@@ -286,6 +310,8 @@ export function createMarketingAutomationPrivacyHandler(em: EntityManager): Priv
             ['marketing_portal_messages', records.portalMessages.length],
             ['marketing_holdout_assignments', records.holdoutAssignments.length],
             ['marketing_dispatch_dead_letters', records.deadLetters.length],
+            ['marketing_migration_items', records.migrationItems.length],
+            ['marketing_shadow_run_entries', records.shadowRuns.length],
         ];
         return {
             sections: pairs.filter(([, count]) => count > 0).map(([key, recordsCount]) => ({ key, records: recordsCount })),
@@ -393,6 +419,12 @@ export function createMarketingAutomationPrivacyHandler(em: EntityManager): Priv
             })));
             push('marketing_subject_erasures', records.subjectErasures.map((e) => ({
                 id: e.id, erasedAt: toIso(e.erasedAt),
+            })));
+            push('marketing_migration_items', records.migrationItems.map((item) => ({
+                id: item.id, phase: item.phase, status: item.status, createdAt: toIso(item.createdAt),
+            })));
+            push('marketing_shadow_run_entries', records.shadowRuns.map((entry) => ({
+                id: entry.id, decision: entry.decision, reasonCode: entry.reasonCode ?? null, createdAt: toIso(entry.createdAt),
             })));
             return { sections };
         },
@@ -603,6 +635,8 @@ export function createMarketingAutomationPrivacyHandler(em: EntityManager): Priv
                 await deleteIds(MarketingPortalMessage, records.portalMessages);
                 await deleteIds(MarketingHoldoutAssignment, records.holdoutAssignments);
                 await deleteIds(MarketingDispatchDeadLetter, records.deadLetters);
+                await deleteIds(MarketingMigrationItem, records.migrationItems);
+                await deleteIds(MarketingShadowRunEntry, records.shadowRuns);
                 if (records.personIds.length > 0) {
                     const eraseScope = scopeWhere(request.scope);
                     // om-decryption-exempt: non-PII atomic write on a non-encrypted table

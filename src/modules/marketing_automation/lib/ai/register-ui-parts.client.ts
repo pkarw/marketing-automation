@@ -18,6 +18,10 @@ import {
   ReadinessReportCard,
   DlqDiagnosisCard,
   TemplateDiffProposalCard,
+  MigrationDryRunCard,
+  PersonaSimulationCard,
+  CircuitBreakerIncidentCard,
+  ComplianceReadinessCard,
 } from '../../components/ai/preview-cards.client'
 
 let registered = false
@@ -42,4 +46,8 @@ export function ensureMarketingAiUiPartsRegistered(): void {
   registerAiUiPart('marketing_automation:readiness_report', ReadinessReportCard)
   registerAiUiPart('marketing_automation:dlq_diagnosis', DlqDiagnosisCard)
   registerAiUiPart('marketing_automation:template_diff_proposal', TemplateDiffProposalCard)
+  registerAiUiPart('marketing_automation:migration_dry_run', MigrationDryRunCard)
+  registerAiUiPart('marketing_automation:persona_simulation', PersonaSimulationCard)
+  registerAiUiPart('marketing_automation:circuit_breaker_incident', CircuitBreakerIncidentCard)
+  registerAiUiPart('marketing_automation:compliance_readiness', ComplianceReadinessCard)
 }

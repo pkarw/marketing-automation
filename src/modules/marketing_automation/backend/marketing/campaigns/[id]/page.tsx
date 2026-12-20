@@ -67,6 +67,7 @@ import { ExitAndReentryDrawer } from '../../../../components/canvas/ExitAndReent
 import { EmailStudioModal } from '../../../../components/email/EmailStudioModal'
 import { PreviewFrame } from '../../../../components/email/PreviewFrame'
 import { AiReviewBanner } from '../../../../components/ai/AiReviewBanner'
+import { JourneyVersioningBar } from '../../../../components/JourneyVersioningBar'
 import type { EmailDocumentV1 } from '../../../../lib/email/schema'
 import { EmailComposer } from '../../../../components/EmailComposer'
 import { stepSummary } from '../../../../components/nodes'
@@ -1073,6 +1074,7 @@ export default function CampaignEditorPage({ params }: { params?: { id?: string 
       <PageBody>
         <BrandSwitcher />
         <MarketingSubNav items={campaignTabs(campaignId)} />
+        <JourneyVersioningBar campaignId={campaignId} />
         <ApprovalStatusBar resourceType="campaign" resourceId={campaignId} />
         <AiReviewBanner
           kind="campaign"

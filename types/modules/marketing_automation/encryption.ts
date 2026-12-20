@@ -95,6 +95,21 @@ export const defaultEncryptionMaps: ModuleEncryptionMap[] = [
         entityId: 'marketing_automation:marketing_esp_webhook_log',
         fields: [{ field: 'redacted_payload' }],
     },
+    {
+        entityId: 'marketing_automation:marketing_migration_item',
+        fields: [
+            { field: 'source_email', hashField: 'email_hash', requireKeyedHash: true },
+            { field: 'source_phone', hashField: 'phone_hash', requireKeyedHash: true },
+            { field: 'raw_source_payload' },
+        ],
+    },
+    {
+        entityId: 'marketing_automation:marketing_shadow_run_entry',
+        fields: [
+            { field: 'recipient_email', hashField: 'email_hash', requireKeyedHash: true },
+            { field: 'rendered_preview_json' },
+        ],
+    },
 ];
 export const ENCRYPTION_NON_PII_TABLES: Record<string, string> = {
     marketing_campaigns: 'Authored campaign definitions; no customer free text.',
@@ -155,5 +170,9 @@ export const ENCRYPTION_NON_PII_TABLES: Record<string, string> = {
     marketing_sdk_extension_overrides: 'Administrator enablement flags for SDK extensions.',
     marketing_idempotency_keys: 'Exactly-once send and event keys; UUIDs and counters only.',
     marketing_template_revisions: 'Staff audit snapshots of authored templates.',
+    marketing_migration_runs: 'Operational migration metadata; API keys stay in the integrations credential store.',
+    marketing_journey_versions: 'Immutable journey graph revisions and canary weights; no recipient PII.',
+    marketing_sender_pools: 'Sender-pool routing, BIMI/VMC status and aggregated reputation; credential refs are opaque ids.',
+    marketing_circuit_breaker_events: 'Aggregated bounce and complaint statistics; no recipient addresses.',
 };
 export default defaultEncryptionMaps;

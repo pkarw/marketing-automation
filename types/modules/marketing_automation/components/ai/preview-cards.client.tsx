@@ -266,6 +266,53 @@ export function TemplateDiffProposalCard({ payload }: AiUiPartProps) {
       <p>{t('marketing_automation.templates.versioning.hitl', 'Restore creates a new version only after a person confirms.')}</p>
     </CardShell>);
 }
+export function MigrationDryRunCard({ payload }: AiUiPartProps) {
+    const t = useT();
+    const data = (payload ?? {}) as {
+        total?: number;
+        reviewUrl?: string;
+    };
+    return (<CardShell title={t('marketing_automation.migrations.title', 'Migration Studio')} badge={t('marketing_automation.v09.hitl', 'Needs a person')} href={data.reviewUrl ?? '/backend/marketing/migrations'} cta={t('marketing_automation.migrations.open', 'Open Migration Studio')}>
+      <p>{t('marketing_automation.migrations.subtitle', 'Safe migration from Klaviyo, Mailchimp, Brevo and HubSpot — always suppression-first.')} {data.total ?? 0}</p>
+    </CardShell>);
+}
+export function PersonaSimulationCard({ payload }: AiUiPartProps) {
+    const t = useT();
+    const data = (payload ?? {}) as {
+        items?: Array<{
+            fallback?: string;
+            reasonCode?: string;
+        }>;
+        reviewUrl?: string;
+    };
+    return (<CardShell title={t('marketing_automation.journeys.personas.title', 'Persona simulator')} badge={t('marketing_automation.journeys.shadow.toggle', 'Shadow-run')} href={data.reviewUrl ?? '/backend/marketing/campaigns'} cta={t('marketing_automation.journeys.personas.open', 'Persona simulator')}>
+      <p>{(data.items ?? []).map((item) => item.fallback).filter(Boolean).join(' · ') || t('marketing_automation.journeys.personas.runAll', 'Run all 6 personas')}</p>
+    </CardShell>);
+}
+export function CircuitBreakerIncidentCard({ payload }: AiUiPartProps) {
+    const t = useT();
+    const data = (payload ?? {}) as {
+        tripped?: Array<{
+            name?: string;
+        }>;
+        reviewUrl?: string;
+    };
+    return (<CardShell title={t('marketing_automation.deliverability.circuitBreaker.col', 'Circuit breaker')} badge={t('marketing_automation.v09.hitl', 'Needs a person')} href={data.reviewUrl ?? '/backend/marketing/deliverability'} cta={t('marketing_automation.deliverability.circuitBreaker.diagnose', 'Diagnose and resume')}>
+      <p>{(data.tripped ?? []).map((row) => row.name).filter(Boolean).join(', ') || t('marketing_automation.deliverability.circuitBreaker.ok', 'Active (OK)')}</p>
+    </CardShell>);
+}
+export function ComplianceReadinessCard({ payload }: AiUiPartProps) {
+    const t = useT();
+    const data = (payload ?? {}) as {
+        score?: {
+            badge?: string;
+        };
+        reviewUrl?: string;
+    };
+    return (<CardShell title={t('marketing_automation.compliance.title', 'Enterprise compliance and audit (v1.0 RC)')} badge={data.score?.badge === 'audit_ready' ? t('marketing_automation.compliance.ready', 'v1.0 Audit Ready') : t('marketing_automation.compliance.attention', 'Compliance attention needed')} href={data.reviewUrl ?? '/backend/marketing/compliance'} cta={t('marketing_automation.compliance.export', 'Export PDF / JSON report')}>
+      <p>{t('marketing_automation.compliance.zeroPii', '0 PII — the evidence pack contains metadata, gate results and a SHA-256 checksum.')}</p>
+    </CardShell>);
+}
 export function ApprovalReviewCard({ payload }: AiUiPartProps) {
     const t = useT();
     const data = (payload ?? {}) as {

@@ -38,6 +38,8 @@ const READ_ONLY_POST_ALLOWLIST = new Set([
   'quizzes/[id]/preview-recommendations/route.ts',
   'demand/check-availability/route.ts',
   'settings/quiet-hours/simulate/route.ts',
+  'migrations/test-connection/route.ts',
+  'journeys/[id]/versions/simulate-personas/route.ts',
 ])
 
 /** Public ingest / tracking / unsubscribe / ESP / public quiz / customer portal. */

@@ -96,6 +96,26 @@ export function TemplateDiffProposalCard({ payload }) {
     const data = (payload ?? {});
     return (_jsx(CardShell, { title: t('marketing_automation.templates.versioning.title', 'Template version history'), badge: t('marketing_automation.v09.hitl', 'Needs a person'), href: data.reviewUrl ?? '/backend/marketing/email-templates', cta: t('marketing_automation.templates.versioning.open', 'Version history'), children: _jsx("p", { children: t('marketing_automation.templates.versioning.hitl', 'Restore creates a new version only after a person confirms.') }) }));
 }
+export function MigrationDryRunCard({ payload }) {
+    const t = useT();
+    const data = (payload ?? {});
+    return (_jsx(CardShell, { title: t('marketing_automation.migrations.title', 'Migration Studio'), badge: t('marketing_automation.v09.hitl', 'Needs a person'), href: data.reviewUrl ?? '/backend/marketing/migrations', cta: t('marketing_automation.migrations.open', 'Open Migration Studio'), children: _jsxs("p", { children: [t('marketing_automation.migrations.subtitle', 'Safe migration from Klaviyo, Mailchimp, Brevo and HubSpot — always suppression-first.'), " ", data.total ?? 0] }) }));
+}
+export function PersonaSimulationCard({ payload }) {
+    const t = useT();
+    const data = (payload ?? {});
+    return (_jsx(CardShell, { title: t('marketing_automation.journeys.personas.title', 'Persona simulator'), badge: t('marketing_automation.journeys.shadow.toggle', 'Shadow-run'), href: data.reviewUrl ?? '/backend/marketing/campaigns', cta: t('marketing_automation.journeys.personas.open', 'Persona simulator'), children: _jsx("p", { children: (data.items ?? []).map((item) => item.fallback).filter(Boolean).join(' · ') || t('marketing_automation.journeys.personas.runAll', 'Run all 6 personas') }) }));
+}
+export function CircuitBreakerIncidentCard({ payload }) {
+    const t = useT();
+    const data = (payload ?? {});
+    return (_jsx(CardShell, { title: t('marketing_automation.deliverability.circuitBreaker.col', 'Circuit breaker'), badge: t('marketing_automation.v09.hitl', 'Needs a person'), href: data.reviewUrl ?? '/backend/marketing/deliverability', cta: t('marketing_automation.deliverability.circuitBreaker.diagnose', 'Diagnose and resume'), children: _jsx("p", { children: (data.tripped ?? []).map((row) => row.name).filter(Boolean).join(', ') || t('marketing_automation.deliverability.circuitBreaker.ok', 'Active (OK)') }) }));
+}
+export function ComplianceReadinessCard({ payload }) {
+    const t = useT();
+    const data = (payload ?? {});
+    return (_jsx(CardShell, { title: t('marketing_automation.compliance.title', 'Enterprise compliance and audit (v1.0 RC)'), badge: data.score?.badge === 'audit_ready' ? t('marketing_automation.compliance.ready', 'v1.0 Audit Ready') : t('marketing_automation.compliance.attention', 'Compliance attention needed'), href: data.reviewUrl ?? '/backend/marketing/compliance', cta: t('marketing_automation.compliance.export', 'Export PDF / JSON report'), children: _jsx("p", { children: t('marketing_automation.compliance.zeroPii', '0 PII — the evidence pack contains metadata, gate results and a SHA-256 checksum.') }) }));
+}
 export function ApprovalReviewCard({ payload }) {
     const t = useT();
     const data = (payload ?? {});

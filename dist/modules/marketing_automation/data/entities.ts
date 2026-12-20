@@ -211,7 +211,7 @@ export class MarketingCampaignTrigger {
  */
 @Index({ name: 'mkt_runs_subject_window_idx', properties: ['tenantId', 'organizationId', 'subjectEntityId', 'startedAt'] })
 export class MarketingCampaignRun {
-    [OptionalProps]?: 'currentStepIndex' | 'currentStepId' | 'triggerContext' | 'stepLog' | 'status' | 'attempts' | 'startedAt' | 'createdAt' | 'updatedAt' | 'pinnedTemplateVersionId';
+    [OptionalProps]?: 'currentStepIndex' | 'currentStepId' | 'triggerContext' | 'stepLog' | 'status' | 'attempts' | 'startedAt' | 'createdAt' | 'updatedAt' | 'pinnedTemplateVersionId' | 'pinnedJourneyVersionId';
     @PrimaryKey({ type: 'uuid', defaultRaw: 'gen_random_uuid()' })
     id!: string;
     @Property({ name: 'campaign_id', type: 'uuid' })
@@ -307,6 +307,9 @@ export class MarketingCampaignRun {
     /** Immutable Email Studio / form revision pinned when the run started. */
     @Property({ name: 'pinned_template_version_id', type: 'uuid', nullable: true })
     pinnedTemplateVersionId?: string | null;
+    /** Immutable journey graph revision pinned when the run started. */
+    @Property({ name: 'pinned_journey_version_id', type: 'uuid', nullable: true })
+    pinnedJourneyVersionId?: string | null;
 }
 /**
  * Append-only record of a dispatch that could not be processed at all.
@@ -2984,6 +2987,272 @@ export class MarketingTemplateRevision {
     createdBy?: string | null;
     @Property({ name: 'restored_from_version', type: 'integer', nullable: true })
     restoredFromVersion?: number | null;
+    @Property({ name: 'created_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() })
+    createdAt!: Date;
+}
+@Entity({ tableName: 'marketing_migration_runs' })
+@Index({ name: 'marketing_migration_runs_scope_idx', properties: ['tenantId', 'organizationId', 'createdAt'] })
+export class MarketingMigrationRun {
+    [OptionalProps]?: 'createdAt' | 'updatedAt' | 'status' | 'connectionMode' | 'sourceConnectionRef' | 'rawArchiveStorageKey' | 'salesChannelId' | 'createdByUserId' | 'progressJson' | 'summaryJson' | 'conflictPolicy' | 'missingConsentPolicy' | 'includeContacts' | 'includeLists' | 'includeTemplates' | 'stopRequested' | 'completedAt' | 'rolledBackAt' | 'credentialsErasedAt' | 'archiveDeletedAt';
+    @PrimaryKey({ type: 'uuid', defaultRaw: 'gen_random_uuid()' })
+    id!: string;
+    @Property({ name: 'tenant_id', type: 'uuid' })
+    tenantId!: string;
+    @Property({ name: 'organization_id', type: 'uuid' })
+    organizationId!: string;
+    @Property({ type: 'text' })
+    provider!: 'klaviyo' | 'mailchimp' | 'brevo' | 'hubspot';
+    @Property({ name: 'connection_mode', type: 'text' })
+    connectionMode: 'api' | 'upload' = 'upload';
+    @Property({ type: 'text' })
+    status: string = 'draft';
+    @Property({ name: 'source_connection_ref', type: 'text', nullable: true })
+    sourceConnectionRef?: string | null;
+    @Property({ name: 'raw_archive_storage_key', type: 'text', nullable: true })
+    rawArchiveStorageKey?: string | null;
+    @Property({ name: 'sales_channel_id', type: 'uuid', nullable: true })
+    salesChannelId?: string | null;
+    @Property({ name: 'created_by_user_id', type: 'uuid', nullable: true })
+    createdByUserId?: string | null;
+    @Property({ name: 'include_contacts', type: 'boolean', default: true })
+    includeContacts: boolean = true;
+    @Property({ name: 'include_lists', type: 'boolean', default: true })
+    includeLists: boolean = true;
+    @Property({ name: 'include_templates', type: 'boolean', default: true })
+    includeTemplates: boolean = true;
+    @Property({ name: 'conflict_policy', type: 'text' })
+    conflictPolicy: string = 'merge_empty';
+    @Property({ name: 'missing_consent_policy', type: 'text' })
+    missingConsentPolicy: string = 'unrecorded';
+    @Property({ name: 'stop_requested', type: 'boolean', default: false })
+    stopRequested: boolean = false;
+    @Property({ name: 'progress_json', type: 'jsonb', nullable: true })
+    progressJson?: Record<string, unknown> | null;
+    @Property({ name: 'summary_json', type: 'jsonb', nullable: true })
+    summaryJson?: Record<string, unknown> | null;
+    @Property({ name: 'completed_at', type: Date, nullable: true })
+    completedAt?: Date | null;
+    @Property({ name: 'rolled_back_at', type: Date, nullable: true })
+    rolledBackAt?: Date | null;
+    @Property({ name: 'credentials_erased_at', type: Date, nullable: true })
+    credentialsErasedAt?: Date | null;
+    @Property({ name: 'archive_deleted_at', type: Date, nullable: true })
+    archiveDeletedAt?: Date | null;
+    @Property({ name: 'created_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() })
+    createdAt!: Date;
+    @Property({ name: 'updated_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date(), onUpdate: () => new Date() })
+    updatedAt!: Date;
+}
+@Entity({ tableName: 'marketing_migration_items' })
+@Index({ name: 'marketing_migration_items_run_idx', properties: ['tenantId', 'organizationId', 'migrationRunId'] })
+@Index({ name: 'marketing_migration_items_email_hash_idx', properties: ['tenantId', 'organizationId', 'emailHash'] })
+export class MarketingMigrationItem {
+    [OptionalProps]?: 'createdAt' | 'updatedAt' | 'sourceEmail' | 'sourcePhone' | 'emailHash' | 'phoneHash' | 'rawSourcePayload' | 'personId' | 'createdRecordId' | 'conflictKind' | 'decision' | 'status' | 'errorCode';
+    @PrimaryKey({ type: 'uuid', defaultRaw: 'gen_random_uuid()' })
+    id!: string;
+    @Property({ name: 'tenant_id', type: 'uuid' })
+    tenantId!: string;
+    @Property({ name: 'organization_id', type: 'uuid' })
+    organizationId!: string;
+    @Property({ name: 'migration_run_id', type: 'uuid' })
+    migrationRunId!: string;
+    @Property({ type: 'text' })
+    phase!: 'suppression' | 'contact' | 'list' | 'template';
+    @Property({ name: 'source_email', type: 'text', nullable: true })
+    sourceEmail?: string | null;
+    @Property({ name: 'source_phone', type: 'text', nullable: true })
+    sourcePhone?: string | null;
+    @Property({ name: 'email_hash', type: 'text', nullable: true })
+    emailHash?: string | null;
+    @Property({ name: 'phone_hash', type: 'text', nullable: true })
+    phoneHash?: string | null;
+    @Property({ name: 'raw_source_payload', type: 'jsonb', nullable: true })
+    rawSourcePayload?: Record<string, unknown> | null;
+    @Property({ name: 'person_id', type: 'uuid', nullable: true })
+    personId?: string | null;
+    @Property({ name: 'created_record_id', type: 'uuid', nullable: true })
+    createdRecordId?: string | null;
+    @Property({ name: 'conflict_kind', type: 'text', nullable: true })
+    conflictKind?: string | null;
+    @Property({ type: 'text', nullable: true })
+    decision?: string | null;
+    @Property({ type: 'text' })
+    status: string = 'pending';
+    @Property({ name: 'error_code', type: 'text', nullable: true })
+    errorCode?: string | null;
+    @Property({ name: 'created_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() })
+    createdAt!: Date;
+    @Property({ name: 'updated_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date(), onUpdate: () => new Date() })
+    updatedAt!: Date;
+}
+@Entity({ tableName: 'marketing_journey_versions' })
+@Unique({ name: 'marketing_journey_versions_number_uq', properties: ['tenantId', 'organizationId', 'campaignId', 'versionNumber'] })
+@Index({ name: 'marketing_journey_versions_campaign_idx', properties: ['tenantId', 'organizationId', 'campaignId'] })
+export class MarketingJourneyVersion {
+    [OptionalProps]?: 'createdAt' | 'status' | 'canaryPercent' | 'shadowEnabled' | 'changeSummary' | 'createdBy' | 'publishedAt' | 'archivedAt';
+    @PrimaryKey({ type: 'uuid', defaultRaw: 'gen_random_uuid()' })
+    id!: string;
+    @Property({ name: 'tenant_id', type: 'uuid' })
+    tenantId!: string;
+    @Property({ name: 'organization_id', type: 'uuid' })
+    organizationId!: string;
+    @Property({ name: 'campaign_id', type: 'uuid' })
+    campaignId!: string;
+    @Property({ name: 'version_number', type: 'integer' })
+    versionNumber!: number;
+    @Property({ type: 'text' })
+    status: string = 'draft';
+    @Property({ name: 'canary_percent', type: 'integer', default: 0 })
+    canaryPercent: number = 0;
+    @Property({ name: 'shadow_enabled', type: 'boolean', default: false })
+    shadowEnabled: boolean = false;
+    @Property({ name: 'definition_json', type: 'jsonb' })
+    definitionJson!: Record<string, unknown>;
+    @Property({ name: 'change_summary', type: 'text', nullable: true })
+    changeSummary?: string | null;
+    @Property({ name: 'created_by', type: 'uuid', nullable: true })
+    createdBy?: string | null;
+    @Property({ name: 'published_at', type: Date, nullable: true })
+    publishedAt?: Date | null;
+    @Property({ name: 'archived_at', type: Date, nullable: true })
+    archivedAt?: Date | null;
+    @Property({ name: 'created_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() })
+    createdAt!: Date;
+}
+@Entity({ tableName: 'marketing_shadow_run_entries' })
+@Index({ name: 'marketing_shadow_run_entries_campaign_idx', properties: ['tenantId', 'organizationId', 'campaignId', 'createdAt'] })
+@Index({ name: 'marketing_shadow_run_entries_email_hash_idx', properties: ['tenantId', 'organizationId', 'emailHash'] })
+export class MarketingShadowRunEntry {
+    [OptionalProps]?: 'createdAt' | 'recipientEmail' | 'emailHash' | 'renderedPreviewJson' | 'personId' | 'stepId' | 'channel' | 'plannedSendAt' | 'decision' | 'reasonCode' | 'journeyVersionId';
+    @PrimaryKey({ type: 'uuid', defaultRaw: 'gen_random_uuid()' })
+    id!: string;
+    @Property({ name: 'tenant_id', type: 'uuid' })
+    tenantId!: string;
+    @Property({ name: 'organization_id', type: 'uuid' })
+    organizationId!: string;
+    @Property({ name: 'campaign_id', type: 'uuid' })
+    campaignId!: string;
+    @Property({ name: 'journey_version_id', type: 'uuid', nullable: true })
+    journeyVersionId?: string | null;
+    @Property({ name: 'person_id', type: 'uuid', nullable: true })
+    personId?: string | null;
+    @Property({ name: 'recipient_email', type: 'text', nullable: true })
+    recipientEmail?: string | null;
+    @Property({ name: 'email_hash', type: 'text', nullable: true })
+    emailHash?: string | null;
+    @Property({ name: 'step_id', type: 'text', nullable: true })
+    stepId?: string | null;
+    @Property({ type: 'text', nullable: true })
+    channel?: string | null;
+    @Property({ name: 'planned_send_at', type: Date, nullable: true })
+    plannedSendAt?: Date | null;
+    @Property({ type: 'text' })
+    decision: string = 'would_send';
+    @Property({ name: 'reason_code', type: 'text', nullable: true })
+    reasonCode?: string | null;
+    @Property({ name: 'rendered_preview_json', type: 'jsonb', nullable: true })
+    renderedPreviewJson?: Record<string, unknown> | null;
+    @Property({ name: 'created_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() })
+    createdAt!: Date;
+}
+@Entity({ tableName: 'marketing_sender_pools' })
+@Index({ name: 'marketing_sender_pools_scope_idx', properties: ['tenantId', 'organizationId'] })
+export class MarketingSenderPool {
+    [OptionalProps]?: 'createdAt' | 'updatedAt' | 'poolType' | 'communicationChannelId' | 'fallbackChannelId' | 'salesChannelIdsJson' | 'campaignCategoriesJson' | 'sendingDomain' | 'bimiStatus' | 'vmcStatus' | 'vmcExpiresAt' | 'bimiLogoSvg' | 'postmasterCredentialRef' | 'sndsCredentialRef' | 'postmasterReputation' | 'sndsStatus' | 'spamRateJson' | 'reputationSyncedAt' | 'circuitStatus' | 'circuitMode' | 'hardBounceThreshold' | 'complaintThreshold' | 'windowMinutes' | 'minAttempts' | 'softResumeUntil' | 'trippedAt';
+    @PrimaryKey({ type: 'uuid', defaultRaw: 'gen_random_uuid()' })
+    id!: string;
+    @Property({ name: 'tenant_id', type: 'uuid' })
+    tenantId!: string;
+    @Property({ name: 'organization_id', type: 'uuid' })
+    organizationId!: string;
+    @Property({ type: 'text' })
+    name!: string;
+    @Property({ name: 'pool_type', type: 'text' })
+    poolType: 'transactional' | 'marketing' = 'marketing';
+    @Property({ name: 'communication_channel_id', type: 'uuid', nullable: true })
+    communicationChannelId?: string | null;
+    @Property({ name: 'fallback_channel_id', type: 'uuid', nullable: true })
+    fallbackChannelId?: string | null;
+    @Property({ name: 'sales_channel_ids_json', type: 'jsonb', nullable: true })
+    salesChannelIdsJson?: string[] | null;
+    @Property({ name: 'campaign_categories_json', type: 'jsonb', nullable: true })
+    campaignCategoriesJson?: string[] | null;
+    @Property({ name: 'sending_domain', type: 'text', nullable: true })
+    sendingDomain?: string | null;
+    @Property({ name: 'bimi_status', type: 'text', nullable: true })
+    bimiStatus?: string | null;
+    @Property({ name: 'vmc_status', type: 'text', nullable: true })
+    vmcStatus?: string | null;
+    @Property({ name: 'vmc_expires_at', type: Date, nullable: true })
+    vmcExpiresAt?: Date | null;
+    @Property({ name: 'bimi_logo_svg', type: 'text', nullable: true })
+    bimiLogoSvg?: string | null;
+    @Property({ name: 'postmaster_credential_ref', type: 'text', nullable: true })
+    postmasterCredentialRef?: string | null;
+    @Property({ name: 'snds_credential_ref', type: 'text', nullable: true })
+    sndsCredentialRef?: string | null;
+    @Property({ name: 'postmaster_reputation', type: 'text', nullable: true })
+    postmasterReputation?: string | null;
+    @Property({ name: 'snds_status', type: 'text', nullable: true })
+    sndsStatus?: string | null;
+    @Property({ name: 'spam_rate_json', type: 'jsonb', nullable: true })
+    spamRateJson?: Array<{
+        day: string;
+        rate: number;
+    }> | null;
+    @Property({ name: 'reputation_synced_at', type: Date, nullable: true })
+    reputationSyncedAt?: Date | null;
+    @Property({ name: 'circuit_status', type: 'text' })
+    circuitStatus: string = 'ok';
+    @Property({ name: 'circuit_mode', type: 'text' })
+    circuitMode: string = 'auto_pause';
+    @Property({ name: 'hard_bounce_threshold', type: 'float', default: 0.05 })
+    hardBounceThreshold: number = 0.05;
+    @Property({ name: 'complaint_threshold', type: 'float', default: 0.003 })
+    complaintThreshold: number = 0.003;
+    @Property({ name: 'window_minutes', type: 'integer', default: 15 })
+    windowMinutes: number = 15;
+    @Property({ name: 'min_attempts', type: 'integer', default: 100 })
+    minAttempts: number = 100;
+    @Property({ name: 'soft_resume_until', type: Date, nullable: true })
+    softResumeUntil?: Date | null;
+    @Property({ name: 'tripped_at', type: Date, nullable: true })
+    trippedAt?: Date | null;
+    @Property({ name: 'created_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() })
+    createdAt!: Date;
+    @Property({ name: 'updated_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date(), onUpdate: () => new Date() })
+    updatedAt!: Date;
+}
+@Entity({ tableName: 'marketing_circuit_breaker_events' })
+@Index({ name: 'marketing_circuit_breaker_events_pool_idx', properties: ['tenantId', 'organizationId', 'senderPoolId', 'createdAt'] })
+export class MarketingCircuitBreakerEvent {
+    [OptionalProps]?: 'createdAt' | 'eventKind' | 'hardBounceRate' | 'complaintRate' | 'attempts' | 'sampleErrorSummary' | 'topTriggersJson' | 'pausedCampaignIdsJson' | 'operatorNote' | 'createdBy';
+    @PrimaryKey({ type: 'uuid', defaultRaw: 'gen_random_uuid()' })
+    id!: string;
+    @Property({ name: 'tenant_id', type: 'uuid' })
+    tenantId!: string;
+    @Property({ name: 'organization_id', type: 'uuid' })
+    organizationId!: string;
+    @Property({ name: 'sender_pool_id', type: 'uuid' })
+    senderPoolId!: string;
+    @Property({ name: 'event_kind', type: 'text' })
+    eventKind: string = 'tripped';
+    @Property({ name: 'hard_bounce_rate', type: 'float', default: 0 })
+    hardBounceRate: number = 0;
+    @Property({ name: 'complaint_rate', type: 'float', default: 0 })
+    complaintRate: number = 0;
+    @Property({ type: 'integer', default: 0 })
+    attempts: number = 0;
+    @Property({ name: 'sample_error_summary', type: 'text', nullable: true })
+    sampleErrorSummary?: string | null;
+    @Property({ name: 'top_triggers_json', type: 'jsonb', nullable: true })
+    topTriggersJson?: Array<Record<string, unknown>> | null;
+    @Property({ name: 'paused_campaign_ids_json', type: 'jsonb', nullable: true })
+    pausedCampaignIdsJson?: string[] | null;
+    @Property({ name: 'operator_note', type: 'text', nullable: true })
+    operatorNote?: string | null;
+    @Property({ name: 'created_by', type: 'uuid', nullable: true })
+    createdBy?: string | null;
     @Property({ name: 'created_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() })
     createdAt!: Date;
 }

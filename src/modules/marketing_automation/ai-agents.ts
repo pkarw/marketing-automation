@@ -118,6 +118,18 @@ const ALLOWED_TOOLS: readonly string[] = [
   'marketing_automation.get_progress_jobs',
   'marketing_automation.list_template_revisions',
   'marketing_automation.propose_template_rollback',
+  'marketing_automation.migrations.preview_dry_run',
+  'marketing_automation.migrations.explain_conflicts',
+  'marketing_automation.migrations.prepare_rollback_plan',
+  'marketing_automation.journeys.diff_versions',
+  'marketing_automation.journeys.run_persona_simulator',
+  'marketing_automation.journeys.summarize_shadow_run',
+  'marketing_automation.journeys.propose_canary_step',
+  'marketing_automation.deliverability.inspect_pools',
+  'marketing_automation.deliverability.diagnose_circuit_breaker',
+  'marketing_automation.deliverability.prepare_pool_resume',
+  'marketing_automation.compliance.get_readiness_summary',
+  'marketing_automation.compliance.prepare_audit_export',
 ]
 
 const SYSTEM_PROMPT = [

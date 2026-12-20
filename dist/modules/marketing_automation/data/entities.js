@@ -7,7 +7,7 @@ var __decorate = (this && this.__decorate) || function (decorators, target, key,
 var __metadata = (this && this.__metadata) || function (k, v) {
     if (typeof Reflect === "object" && typeof Reflect.metadata === "function") return Reflect.metadata(k, v);
 };
-var _a, _b, _c, _d, _e, _f, _g, _h, _j, _k, _l, _m, _o, _p, _q, _r, _s, _t, _u, _v, _w, _x, _y, _z, _0, _1, _2, _3, _4, _5, _6, _7, _8, _9, _10, _11, _12, _13, _14, _15, _16, _17, _18, _19, _20, _21, _22, _23, _24, _25, _26, _27, _28, _29, _30, _31, _32, _33, _34, _35, _36, _37, _38, _39, _40, _41, _42, _43, _44, _45, _46, _47, _48, _49, _50, _51, _52, _53, _54, _55, _56, _57, _58, _59, _60, _61, _62, _63, _64, _65, _66, _67, _68, _69, _70, _71, _72, _73, _74, _75, _76, _77, _78, _79, _80, _81, _82, _83, _84, _85, _86, _87, _88, _89, _90, _91, _92, _93, _94, _95, _96, _97, _98, _99, _100, _101, _102, _103, _104, _105, _106, _107, _108, _109, _110, _111, _112, _113, _114, _115, _116, _117, _118, _119, _120, _121, _122, _123, _124, _125, _126, _127, _128, _129, _130, _131, _132, _133, _134, _135, _136, _137, _138, _139, _140, _141, _142, _143, _144, _145, _146, _147, _148, _149, _150, _151, _152, _153, _154, _155, _156, _157, _158, _159, _160, _161, _162, _163, _164, _165, _166, _167, _168, _169, _170, _171, _172, _173, _174, _175, _176, _177, _178, _179, _180, _181, _182, _183, _184, _185, _186, _187, _188, _189, _190, _191, _192, _193, _194, _195, _196, _197, _198, _199, _200, _201, _202, _203, _204, _205, _206, _207, _208, _209, _210, _211, _212, _213, _214, _215, _216, _217, _218, _219;
+var _a, _b, _c, _d, _e, _f, _g, _h, _j, _k, _l, _m, _o, _p, _q, _r, _s, _t, _u, _v, _w, _x, _y, _z, _0, _1, _2, _3, _4, _5, _6, _7, _8, _9, _10, _11, _12, _13, _14, _15, _16, _17, _18, _19, _20, _21, _22, _23, _24, _25, _26, _27, _28, _29, _30, _31, _32, _33, _34, _35, _36, _37, _38, _39, _40, _41, _42, _43, _44, _45, _46, _47, _48, _49, _50, _51, _52, _53, _54, _55, _56, _57, _58, _59, _60, _61, _62, _63, _64, _65, _66, _67, _68, _69, _70, _71, _72, _73, _74, _75, _76, _77, _78, _79, _80, _81, _82, _83, _84, _85, _86, _87, _88, _89, _90, _91, _92, _93, _94, _95, _96, _97, _98, _99, _100, _101, _102, _103, _104, _105, _106, _107, _108, _109, _110, _111, _112, _113, _114, _115, _116, _117, _118, _119, _120, _121, _122, _123, _124, _125, _126, _127, _128, _129, _130, _131, _132, _133, _134, _135, _136, _137, _138, _139, _140, _141, _142, _143, _144, _145, _146, _147, _148, _149, _150, _151, _152, _153, _154, _155, _156, _157, _158, _159, _160, _161, _162, _163, _164, _165, _166, _167, _168, _169, _170, _171, _172, _173, _174, _175, _176, _177, _178, _179, _180, _181, _182, _183, _184, _185, _186, _187, _188, _189, _190, _191, _192, _193, _194, _195, _196, _197, _198, _199, _200, _201, _202, _203, _204, _205, _206, _207, _208, _209, _210, _211, _212, _213, _214, _215, _216, _217, _218, _219, _220, _221, _222, _223, _224, _225, _226, _227, _228, _229, _230, _231, _232, _233, _234, _235, _236, _237, _238, _239, _240, _241, _242, _243, _244, _245, _246;
 import { OptionalProps } from "@mikro-orm/core";
 import { Entity, Index, PrimaryKey, Property, Unique } from "@mikro-orm/decorators/legacy";
 /**
@@ -286,6 +286,10 @@ __decorate([
     Property({ name: 'pinned_template_version_id', type: 'uuid', nullable: true }),
     __metadata("design:type", Object)
 ], MarketingCampaignRun.prototype, "pinnedTemplateVersionId", void 0);
+__decorate([
+    Property({ name: 'pinned_journey_version_id', type: 'uuid', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingCampaignRun.prototype, "pinnedJourneyVersionId", void 0);
 MarketingCampaignRun = __decorate([
     Entity({ tableName: 'marketing_campaign_runs' })
     /**
@@ -5106,3 +5110,544 @@ MarketingTemplateRevision = __decorate([
     Index({ name: 'marketing_template_revisions_template_idx', properties: ['tenantId', 'organizationId', 'templateId'] })
 ], MarketingTemplateRevision);
 export { MarketingTemplateRevision };
+let MarketingMigrationRun = class MarketingMigrationRun {
+    constructor() {
+        this.connectionMode = 'upload';
+        this.status = 'draft';
+        this.includeContacts = true;
+        this.includeLists = true;
+        this.includeTemplates = true;
+        this.conflictPolicy = 'merge_empty';
+        this.missingConsentPolicy = 'unrecorded';
+        this.stopRequested = false;
+    }
+};
+__decorate([
+    PrimaryKey({ type: 'uuid', defaultRaw: 'gen_random_uuid()' }),
+    __metadata("design:type", String)
+], MarketingMigrationRun.prototype, "id", void 0);
+__decorate([
+    Property({ name: 'tenant_id', type: 'uuid' }),
+    __metadata("design:type", String)
+], MarketingMigrationRun.prototype, "tenantId", void 0);
+__decorate([
+    Property({ name: 'organization_id', type: 'uuid' }),
+    __metadata("design:type", String)
+], MarketingMigrationRun.prototype, "organizationId", void 0);
+__decorate([
+    Property({ type: 'text' }),
+    __metadata("design:type", String)
+], MarketingMigrationRun.prototype, "provider", void 0);
+__decorate([
+    Property({ name: 'connection_mode', type: 'text' }),
+    __metadata("design:type", String)
+], MarketingMigrationRun.prototype, "connectionMode", void 0);
+__decorate([
+    Property({ type: 'text' }),
+    __metadata("design:type", String)
+], MarketingMigrationRun.prototype, "status", void 0);
+__decorate([
+    Property({ name: 'source_connection_ref', type: 'text', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingMigrationRun.prototype, "sourceConnectionRef", void 0);
+__decorate([
+    Property({ name: 'raw_archive_storage_key', type: 'text', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingMigrationRun.prototype, "rawArchiveStorageKey", void 0);
+__decorate([
+    Property({ name: 'sales_channel_id', type: 'uuid', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingMigrationRun.prototype, "salesChannelId", void 0);
+__decorate([
+    Property({ name: 'created_by_user_id', type: 'uuid', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingMigrationRun.prototype, "createdByUserId", void 0);
+__decorate([
+    Property({ name: 'include_contacts', type: 'boolean', default: true }),
+    __metadata("design:type", Boolean)
+], MarketingMigrationRun.prototype, "includeContacts", void 0);
+__decorate([
+    Property({ name: 'include_lists', type: 'boolean', default: true }),
+    __metadata("design:type", Boolean)
+], MarketingMigrationRun.prototype, "includeLists", void 0);
+__decorate([
+    Property({ name: 'include_templates', type: 'boolean', default: true }),
+    __metadata("design:type", Boolean)
+], MarketingMigrationRun.prototype, "includeTemplates", void 0);
+__decorate([
+    Property({ name: 'conflict_policy', type: 'text' }),
+    __metadata("design:type", String)
+], MarketingMigrationRun.prototype, "conflictPolicy", void 0);
+__decorate([
+    Property({ name: 'missing_consent_policy', type: 'text' }),
+    __metadata("design:type", String)
+], MarketingMigrationRun.prototype, "missingConsentPolicy", void 0);
+__decorate([
+    Property({ name: 'stop_requested', type: 'boolean', default: false }),
+    __metadata("design:type", Boolean)
+], MarketingMigrationRun.prototype, "stopRequested", void 0);
+__decorate([
+    Property({ name: 'progress_json', type: 'jsonb', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingMigrationRun.prototype, "progressJson", void 0);
+__decorate([
+    Property({ name: 'summary_json', type: 'jsonb', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingMigrationRun.prototype, "summaryJson", void 0);
+__decorate([
+    Property({ name: 'completed_at', type: Date, nullable: true }),
+    __metadata("design:type", Object)
+], MarketingMigrationRun.prototype, "completedAt", void 0);
+__decorate([
+    Property({ name: 'rolled_back_at', type: Date, nullable: true }),
+    __metadata("design:type", Object)
+], MarketingMigrationRun.prototype, "rolledBackAt", void 0);
+__decorate([
+    Property({ name: 'credentials_erased_at', type: Date, nullable: true }),
+    __metadata("design:type", Object)
+], MarketingMigrationRun.prototype, "credentialsErasedAt", void 0);
+__decorate([
+    Property({ name: 'archive_deleted_at', type: Date, nullable: true }),
+    __metadata("design:type", Object)
+], MarketingMigrationRun.prototype, "archiveDeletedAt", void 0);
+__decorate([
+    Property({ name: 'created_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() }),
+    __metadata("design:type", typeof (_226 = typeof Date !== "undefined" && Date) === "function" ? _226 : Object)
+], MarketingMigrationRun.prototype, "createdAt", void 0);
+__decorate([
+    Property({ name: 'updated_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date(), onUpdate: () => new Date() }),
+    __metadata("design:type", typeof (_227 = typeof Date !== "undefined" && Date) === "function" ? _227 : Object)
+], MarketingMigrationRun.prototype, "updatedAt", void 0);
+MarketingMigrationRun = __decorate([
+    Entity({ tableName: 'marketing_migration_runs' }),
+    Index({ name: 'marketing_migration_runs_scope_idx', properties: ['tenantId', 'organizationId', 'createdAt'] })
+], MarketingMigrationRun);
+export { MarketingMigrationRun };
+let MarketingMigrationItem = class MarketingMigrationItem {
+    constructor() {
+        this.status = 'pending';
+    }
+};
+__decorate([
+    PrimaryKey({ type: 'uuid', defaultRaw: 'gen_random_uuid()' }),
+    __metadata("design:type", String)
+], MarketingMigrationItem.prototype, "id", void 0);
+__decorate([
+    Property({ name: 'tenant_id', type: 'uuid' }),
+    __metadata("design:type", String)
+], MarketingMigrationItem.prototype, "tenantId", void 0);
+__decorate([
+    Property({ name: 'organization_id', type: 'uuid' }),
+    __metadata("design:type", String)
+], MarketingMigrationItem.prototype, "organizationId", void 0);
+__decorate([
+    Property({ name: 'migration_run_id', type: 'uuid' }),
+    __metadata("design:type", String)
+], MarketingMigrationItem.prototype, "migrationRunId", void 0);
+__decorate([
+    Property({ type: 'text' }),
+    __metadata("design:type", String)
+], MarketingMigrationItem.prototype, "phase", void 0);
+__decorate([
+    Property({ name: 'source_email', type: 'text', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingMigrationItem.prototype, "sourceEmail", void 0);
+__decorate([
+    Property({ name: 'source_phone', type: 'text', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingMigrationItem.prototype, "sourcePhone", void 0);
+__decorate([
+    Property({ name: 'email_hash', type: 'text', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingMigrationItem.prototype, "emailHash", void 0);
+__decorate([
+    Property({ name: 'phone_hash', type: 'text', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingMigrationItem.prototype, "phoneHash", void 0);
+__decorate([
+    Property({ name: 'raw_source_payload', type: 'jsonb', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingMigrationItem.prototype, "rawSourcePayload", void 0);
+__decorate([
+    Property({ name: 'person_id', type: 'uuid', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingMigrationItem.prototype, "personId", void 0);
+__decorate([
+    Property({ name: 'created_record_id', type: 'uuid', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingMigrationItem.prototype, "createdRecordId", void 0);
+__decorate([
+    Property({ name: 'conflict_kind', type: 'text', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingMigrationItem.prototype, "conflictKind", void 0);
+__decorate([
+    Property({ type: 'text', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingMigrationItem.prototype, "decision", void 0);
+__decorate([
+    Property({ type: 'text' }),
+    __metadata("design:type", String)
+], MarketingMigrationItem.prototype, "status", void 0);
+__decorate([
+    Property({ name: 'error_code', type: 'text', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingMigrationItem.prototype, "errorCode", void 0);
+__decorate([
+    Property({ name: 'created_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() }),
+    __metadata("design:type", typeof (_229 = typeof Date !== "undefined" && Date) === "function" ? _229 : Object)
+], MarketingMigrationItem.prototype, "createdAt", void 0);
+__decorate([
+    Property({ name: 'updated_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date(), onUpdate: () => new Date() }),
+    __metadata("design:type", typeof (_230 = typeof Date !== "undefined" && Date) === "function" ? _230 : Object)
+], MarketingMigrationItem.prototype, "updatedAt", void 0);
+MarketingMigrationItem = __decorate([
+    Entity({ tableName: 'marketing_migration_items' }),
+    Index({ name: 'marketing_migration_items_run_idx', properties: ['tenantId', 'organizationId', 'migrationRunId'] }),
+    Index({ name: 'marketing_migration_items_email_hash_idx', properties: ['tenantId', 'organizationId', 'emailHash'] })
+], MarketingMigrationItem);
+export { MarketingMigrationItem };
+let MarketingJourneyVersion = class MarketingJourneyVersion {
+    constructor() {
+        this.status = 'draft';
+        this.canaryPercent = 0;
+        this.shadowEnabled = false;
+    }
+};
+__decorate([
+    PrimaryKey({ type: 'uuid', defaultRaw: 'gen_random_uuid()' }),
+    __metadata("design:type", String)
+], MarketingJourneyVersion.prototype, "id", void 0);
+__decorate([
+    Property({ name: 'tenant_id', type: 'uuid' }),
+    __metadata("design:type", String)
+], MarketingJourneyVersion.prototype, "tenantId", void 0);
+__decorate([
+    Property({ name: 'organization_id', type: 'uuid' }),
+    __metadata("design:type", String)
+], MarketingJourneyVersion.prototype, "organizationId", void 0);
+__decorate([
+    Property({ name: 'campaign_id', type: 'uuid' }),
+    __metadata("design:type", String)
+], MarketingJourneyVersion.prototype, "campaignId", void 0);
+__decorate([
+    Property({ name: 'version_number', type: 'integer' }),
+    __metadata("design:type", Number)
+], MarketingJourneyVersion.prototype, "versionNumber", void 0);
+__decorate([
+    Property({ type: 'text' }),
+    __metadata("design:type", String)
+], MarketingJourneyVersion.prototype, "status", void 0);
+__decorate([
+    Property({ name: 'canary_percent', type: 'integer', default: 0 }),
+    __metadata("design:type", Number)
+], MarketingJourneyVersion.prototype, "canaryPercent", void 0);
+__decorate([
+    Property({ name: 'shadow_enabled', type: 'boolean', default: false }),
+    __metadata("design:type", Boolean)
+], MarketingJourneyVersion.prototype, "shadowEnabled", void 0);
+__decorate([
+    Property({ name: 'definition_json', type: 'jsonb' }),
+    __metadata("design:type", typeof (_231 = typeof Record !== "undefined" && Record) === "function" ? _231 : Object)
+], MarketingJourneyVersion.prototype, "definitionJson", void 0);
+__decorate([
+    Property({ name: 'change_summary', type: 'text', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingJourneyVersion.prototype, "changeSummary", void 0);
+__decorate([
+    Property({ name: 'created_by', type: 'uuid', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingJourneyVersion.prototype, "createdBy", void 0);
+__decorate([
+    Property({ name: 'published_at', type: Date, nullable: true }),
+    __metadata("design:type", Object)
+], MarketingJourneyVersion.prototype, "publishedAt", void 0);
+__decorate([
+    Property({ name: 'archived_at', type: Date, nullable: true }),
+    __metadata("design:type", Object)
+], MarketingJourneyVersion.prototype, "archivedAt", void 0);
+__decorate([
+    Property({ name: 'created_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() }),
+    __metadata("design:type", typeof (_234 = typeof Date !== "undefined" && Date) === "function" ? _234 : Object)
+], MarketingJourneyVersion.prototype, "createdAt", void 0);
+MarketingJourneyVersion = __decorate([
+    Entity({ tableName: 'marketing_journey_versions' }),
+    Unique({ name: 'marketing_journey_versions_number_uq', properties: ['tenantId', 'organizationId', 'campaignId', 'versionNumber'] }),
+    Index({ name: 'marketing_journey_versions_campaign_idx', properties: ['tenantId', 'organizationId', 'campaignId'] })
+], MarketingJourneyVersion);
+export { MarketingJourneyVersion };
+let MarketingShadowRunEntry = class MarketingShadowRunEntry {
+    constructor() {
+        this.decision = 'would_send';
+    }
+};
+__decorate([
+    PrimaryKey({ type: 'uuid', defaultRaw: 'gen_random_uuid()' }),
+    __metadata("design:type", String)
+], MarketingShadowRunEntry.prototype, "id", void 0);
+__decorate([
+    Property({ name: 'tenant_id', type: 'uuid' }),
+    __metadata("design:type", String)
+], MarketingShadowRunEntry.prototype, "tenantId", void 0);
+__decorate([
+    Property({ name: 'organization_id', type: 'uuid' }),
+    __metadata("design:type", String)
+], MarketingShadowRunEntry.prototype, "organizationId", void 0);
+__decorate([
+    Property({ name: 'campaign_id', type: 'uuid' }),
+    __metadata("design:type", String)
+], MarketingShadowRunEntry.prototype, "campaignId", void 0);
+__decorate([
+    Property({ name: 'journey_version_id', type: 'uuid', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingShadowRunEntry.prototype, "journeyVersionId", void 0);
+__decorate([
+    Property({ name: 'person_id', type: 'uuid', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingShadowRunEntry.prototype, "personId", void 0);
+__decorate([
+    Property({ name: 'recipient_email', type: 'text', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingShadowRunEntry.prototype, "recipientEmail", void 0);
+__decorate([
+    Property({ name: 'email_hash', type: 'text', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingShadowRunEntry.prototype, "emailHash", void 0);
+__decorate([
+    Property({ name: 'step_id', type: 'text', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingShadowRunEntry.prototype, "stepId", void 0);
+__decorate([
+    Property({ type: 'text', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingShadowRunEntry.prototype, "channel", void 0);
+__decorate([
+    Property({ name: 'planned_send_at', type: Date, nullable: true }),
+    __metadata("design:type", Object)
+], MarketingShadowRunEntry.prototype, "plannedSendAt", void 0);
+__decorate([
+    Property({ type: 'text' }),
+    __metadata("design:type", String)
+], MarketingShadowRunEntry.prototype, "decision", void 0);
+__decorate([
+    Property({ name: 'reason_code', type: 'text', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingShadowRunEntry.prototype, "reasonCode", void 0);
+__decorate([
+    Property({ name: 'rendered_preview_json', type: 'jsonb', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingShadowRunEntry.prototype, "renderedPreviewJson", void 0);
+__decorate([
+    Property({ name: 'created_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() }),
+    __metadata("design:type", typeof (_237 = typeof Date !== "undefined" && Date) === "function" ? _237 : Object)
+], MarketingShadowRunEntry.prototype, "createdAt", void 0);
+MarketingShadowRunEntry = __decorate([
+    Entity({ tableName: 'marketing_shadow_run_entries' }),
+    Index({ name: 'marketing_shadow_run_entries_campaign_idx', properties: ['tenantId', 'organizationId', 'campaignId', 'createdAt'] }),
+    Index({ name: 'marketing_shadow_run_entries_email_hash_idx', properties: ['tenantId', 'organizationId', 'emailHash'] })
+], MarketingShadowRunEntry);
+export { MarketingShadowRunEntry };
+let MarketingSenderPool = class MarketingSenderPool {
+    constructor() {
+        this.poolType = 'marketing';
+        this.circuitStatus = 'ok';
+        this.circuitMode = 'auto_pause';
+        this.hardBounceThreshold = 0.05;
+        this.complaintThreshold = 0.003;
+        this.windowMinutes = 15;
+        this.minAttempts = 100;
+    }
+};
+__decorate([
+    PrimaryKey({ type: 'uuid', defaultRaw: 'gen_random_uuid()' }),
+    __metadata("design:type", String)
+], MarketingSenderPool.prototype, "id", void 0);
+__decorate([
+    Property({ name: 'tenant_id', type: 'uuid' }),
+    __metadata("design:type", String)
+], MarketingSenderPool.prototype, "tenantId", void 0);
+__decorate([
+    Property({ name: 'organization_id', type: 'uuid' }),
+    __metadata("design:type", String)
+], MarketingSenderPool.prototype, "organizationId", void 0);
+__decorate([
+    Property({ type: 'text' }),
+    __metadata("design:type", String)
+], MarketingSenderPool.prototype, "name", void 0);
+__decorate([
+    Property({ name: 'pool_type', type: 'text' }),
+    __metadata("design:type", String)
+], MarketingSenderPool.prototype, "poolType", void 0);
+__decorate([
+    Property({ name: 'communication_channel_id', type: 'uuid', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingSenderPool.prototype, "communicationChannelId", void 0);
+__decorate([
+    Property({ name: 'fallback_channel_id', type: 'uuid', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingSenderPool.prototype, "fallbackChannelId", void 0);
+__decorate([
+    Property({ name: 'sales_channel_ids_json', type: 'jsonb', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingSenderPool.prototype, "salesChannelIdsJson", void 0);
+__decorate([
+    Property({ name: 'campaign_categories_json', type: 'jsonb', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingSenderPool.prototype, "campaignCategoriesJson", void 0);
+__decorate([
+    Property({ name: 'sending_domain', type: 'text', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingSenderPool.prototype, "sendingDomain", void 0);
+__decorate([
+    Property({ name: 'bimi_status', type: 'text', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingSenderPool.prototype, "bimiStatus", void 0);
+__decorate([
+    Property({ name: 'vmc_status', type: 'text', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingSenderPool.prototype, "vmcStatus", void 0);
+__decorate([
+    Property({ name: 'vmc_expires_at', type: Date, nullable: true }),
+    __metadata("design:type", Object)
+], MarketingSenderPool.prototype, "vmcExpiresAt", void 0);
+__decorate([
+    Property({ name: 'bimi_logo_svg', type: 'text', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingSenderPool.prototype, "bimiLogoSvg", void 0);
+__decorate([
+    Property({ name: 'postmaster_credential_ref', type: 'text', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingSenderPool.prototype, "postmasterCredentialRef", void 0);
+__decorate([
+    Property({ name: 'snds_credential_ref', type: 'text', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingSenderPool.prototype, "sndsCredentialRef", void 0);
+__decorate([
+    Property({ name: 'postmaster_reputation', type: 'text', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingSenderPool.prototype, "postmasterReputation", void 0);
+__decorate([
+    Property({ name: 'snds_status', type: 'text', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingSenderPool.prototype, "sndsStatus", void 0);
+__decorate([
+    Property({ name: 'spam_rate_json', type: 'jsonb', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingSenderPool.prototype, "spamRateJson", void 0);
+__decorate([
+    Property({ name: 'reputation_synced_at', type: Date, nullable: true }),
+    __metadata("design:type", Object)
+], MarketingSenderPool.prototype, "reputationSyncedAt", void 0);
+__decorate([
+    Property({ name: 'circuit_status', type: 'text' }),
+    __metadata("design:type", String)
+], MarketingSenderPool.prototype, "circuitStatus", void 0);
+__decorate([
+    Property({ name: 'circuit_mode', type: 'text' }),
+    __metadata("design:type", String)
+], MarketingSenderPool.prototype, "circuitMode", void 0);
+__decorate([
+    Property({ name: 'hard_bounce_threshold', type: 'float', default: 0.05 }),
+    __metadata("design:type", Number)
+], MarketingSenderPool.prototype, "hardBounceThreshold", void 0);
+__decorate([
+    Property({ name: 'complaint_threshold', type: 'float', default: 0.003 }),
+    __metadata("design:type", Number)
+], MarketingSenderPool.prototype, "complaintThreshold", void 0);
+__decorate([
+    Property({ name: 'window_minutes', type: 'integer', default: 15 }),
+    __metadata("design:type", Number)
+], MarketingSenderPool.prototype, "windowMinutes", void 0);
+__decorate([
+    Property({ name: 'min_attempts', type: 'integer', default: 100 }),
+    __metadata("design:type", Number)
+], MarketingSenderPool.prototype, "minAttempts", void 0);
+__decorate([
+    Property({ name: 'soft_resume_until', type: Date, nullable: true }),
+    __metadata("design:type", Object)
+], MarketingSenderPool.prototype, "softResumeUntil", void 0);
+__decorate([
+    Property({ name: 'tripped_at', type: Date, nullable: true }),
+    __metadata("design:type", Object)
+], MarketingSenderPool.prototype, "trippedAt", void 0);
+__decorate([
+    Property({ name: 'created_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() }),
+    __metadata("design:type", typeof (_243 = typeof Date !== "undefined" && Date) === "function" ? _243 : Object)
+], MarketingSenderPool.prototype, "createdAt", void 0);
+__decorate([
+    Property({ name: 'updated_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date(), onUpdate: () => new Date() }),
+    __metadata("design:type", typeof (_244 = typeof Date !== "undefined" && Date) === "function" ? _244 : Object)
+], MarketingSenderPool.prototype, "updatedAt", void 0);
+MarketingSenderPool = __decorate([
+    Entity({ tableName: 'marketing_sender_pools' }),
+    Index({ name: 'marketing_sender_pools_scope_idx', properties: ['tenantId', 'organizationId'] })
+], MarketingSenderPool);
+export { MarketingSenderPool };
+let MarketingCircuitBreakerEvent = class MarketingCircuitBreakerEvent {
+    constructor() {
+        this.eventKind = 'tripped';
+        this.hardBounceRate = 0;
+        this.complaintRate = 0;
+        this.attempts = 0;
+    }
+};
+__decorate([
+    PrimaryKey({ type: 'uuid', defaultRaw: 'gen_random_uuid()' }),
+    __metadata("design:type", String)
+], MarketingCircuitBreakerEvent.prototype, "id", void 0);
+__decorate([
+    Property({ name: 'tenant_id', type: 'uuid' }),
+    __metadata("design:type", String)
+], MarketingCircuitBreakerEvent.prototype, "tenantId", void 0);
+__decorate([
+    Property({ name: 'organization_id', type: 'uuid' }),
+    __metadata("design:type", String)
+], MarketingCircuitBreakerEvent.prototype, "organizationId", void 0);
+__decorate([
+    Property({ name: 'sender_pool_id', type: 'uuid' }),
+    __metadata("design:type", String)
+], MarketingCircuitBreakerEvent.prototype, "senderPoolId", void 0);
+__decorate([
+    Property({ name: 'event_kind', type: 'text' }),
+    __metadata("design:type", String)
+], MarketingCircuitBreakerEvent.prototype, "eventKind", void 0);
+__decorate([
+    Property({ name: 'hard_bounce_rate', type: 'float', default: 0 }),
+    __metadata("design:type", Number)
+], MarketingCircuitBreakerEvent.prototype, "hardBounceRate", void 0);
+__decorate([
+    Property({ name: 'complaint_rate', type: 'float', default: 0 }),
+    __metadata("design:type", Number)
+], MarketingCircuitBreakerEvent.prototype, "complaintRate", void 0);
+__decorate([
+    Property({ type: 'integer', default: 0 }),
+    __metadata("design:type", Number)
+], MarketingCircuitBreakerEvent.prototype, "attempts", void 0);
+__decorate([
+    Property({ name: 'sample_error_summary', type: 'text', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingCircuitBreakerEvent.prototype, "sampleErrorSummary", void 0);
+__decorate([
+    Property({ name: 'top_triggers_json', type: 'jsonb', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingCircuitBreakerEvent.prototype, "topTriggersJson", void 0);
+__decorate([
+    Property({ name: 'paused_campaign_ids_json', type: 'jsonb', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingCircuitBreakerEvent.prototype, "pausedCampaignIdsJson", void 0);
+__decorate([
+    Property({ name: 'operator_note', type: 'text', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingCircuitBreakerEvent.prototype, "operatorNote", void 0);
+__decorate([
+    Property({ name: 'created_by', type: 'uuid', nullable: true }),
+    __metadata("design:type", Object)
+], MarketingCircuitBreakerEvent.prototype, "createdBy", void 0);
+__decorate([
+    Property({ name: 'created_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() }),
+    __metadata("design:type", typeof (_246 = typeof Date !== "undefined" && Date) === "function" ? _246 : Object)
+], MarketingCircuitBreakerEvent.prototype, "createdAt", void 0);
+MarketingCircuitBreakerEvent = __decorate([
+    Entity({ tableName: 'marketing_circuit_breaker_events' }),
+    Index({ name: 'marketing_circuit_breaker_events_pool_idx', properties: ['tenantId', 'organizationId', 'senderPoolId', 'createdAt'] })
+], MarketingCircuitBreakerEvent);
+export { MarketingCircuitBreakerEvent };

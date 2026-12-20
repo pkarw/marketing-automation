@@ -1,10 +1,13 @@
 'use client';
-import { jsx as _jsx } from "react/jsx-runtime";
+import { jsxs as _jsxs, jsx as _jsx, Fragment as _Fragment } from "react/jsx-runtime";
 import * as React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useT } from "@open-mercato/shared/lib/i18n/context";
 import { ensureMarketingAiUiPartsRegistered } from "../lib/ai/register-ui-parts.client.js";
+import { apiCall } from "@open-mercato/ui/backend/utils/apiCall";
+import { Alert, AlertDescription } from "@open-mercato/ui/primitives/alert";
+import { Button } from "@open-mercato/ui/primitives/button";
 /**
  * The tabs that replaced twelve sidebar entries.
  *
@@ -14,19 +17,27 @@ import { ensureMarketingAiUiPartsRegistered } from "../lib/ai/register-ui-parts.
 export function MarketingSubNav({ items }) {
     const t = useT();
     const pathname = usePathname() ?? '';
+    const [tripped, setTripped] = React.useState([]);
     React.useEffect(() => { ensureMarketingAiUiPartsRegistered(); }, []);
-    return (_jsx("nav", { className: "mb-4 flex flex-wrap gap-1 border-b border-border", children: items.map((item) => {
-            const active = pathname === item.href || pathname.startsWith(`${item.href}/`)
-                || (item.match ?? []).some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`));
-            return (_jsx(Link, { href: item.href, className: [
-                    'border-b-2 px-3 py-2 text-sm',
-                    active ? 'border-primary text-foreground' : 'border-transparent text-muted-foreground hover:text-foreground',
-                ].join(' '), children: t(item.labelKey, item.fallback) }, item.href));
-        }) }));
+    React.useEffect(() => {
+        void apiCall('/api/marketing_automation/deliverability/sender-pools').then((result) => {
+            if (result.ok && result.result?.tripped)
+                setTripped(result.result.tripped);
+        });
+    }, []);
+    return (_jsxs(_Fragment, { children: [tripped.length > 0 ? (_jsx(Alert, { status: "error", className: "mb-3", children: _jsxs(AlertDescription, { className: "flex flex-wrap items-center justify-between gap-2", children: [_jsxs("span", { children: [t('marketing_automation.deliverability.circuitBreaker.banner', 'A marketing sender pool was paused after a bounce spike. Transactional mail is unaffected.'), " ", tripped[0]?.name] }), _jsx(Button, { size: "sm", variant: "outline", asChild: true, children: _jsx(Link, { href: "/backend/marketing/deliverability", children: t('marketing_automation.deliverability.circuitBreaker.diagnose', 'Diagnose and resume') }) })] }) })) : null, _jsx("nav", { className: "mb-4 flex flex-wrap gap-1 border-b border-border", children: items.map((item) => {
+                    const active = pathname === item.href || pathname.startsWith(`${item.href}/`)
+                        || (item.match ?? []).some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`));
+                    return (_jsx(Link, { href: item.href, className: [
+                            'border-b-2 px-3 py-2 text-sm',
+                            active ? 'border-primary text-foreground' : 'border-transparent text-muted-foreground hover:text-foreground',
+                        ].join(' '), children: t(item.labelKey, item.fallback) }, item.href));
+                }) })] }));
 }
 export const OVERVIEW_TABS = [
     { href: '/backend/marketing/setup', labelKey: 'marketing_automation.nav.tab.setup', fallback: 'Getting started' },
     { href: '/backend/marketing/readiness', labelKey: 'marketing_automation.readiness.nav', fallback: 'Production readiness' },
+    { href: '/backend/marketing/compliance', labelKey: 'marketing_automation.compliance.nav', fallback: 'Enterprise compliance and audit' },
     { href: '/backend/marketing/revenue', labelKey: 'marketing_automation.nav.tab.revenue', fallback: 'Revenue and ROI' },
     { href: '/backend/marketing/experiments', labelKey: 'marketing_automation.nav.tab.experiments', fallback: 'Experiments and holdout' },
     { href: '/backend/marketing/analytics/predictive', labelKey: 'marketing_automation.nav.tab.predictive', fallback: 'Cohorts and prediction' },
@@ -42,6 +53,7 @@ export const AUDIENCE_TABS = [
     { href: '/backend/marketing/score-rules', labelKey: 'marketing_automation.nav.tab.scoring', fallback: 'Scoring and tiers' },
     { href: '/backend/marketing/consents', labelKey: 'marketing_automation.nav.tab.consents', fallback: 'Consent and suppression' },
     { href: '/backend/marketing/ad-sync', labelKey: 'marketing_automation.v09.adSync.nav', fallback: 'Ad audience sync' },
+    { href: '/backend/marketing/migrations', labelKey: 'marketing_automation.migrations.nav', fallback: 'Data migration' },
 ];
 export const ACQUISITION_TABS = [
     { href: '/backend/marketing/forms', labelKey: 'marketing_automation.nav.tab.forms', fallback: 'Forms and quizzes', match: ['/backend/marketing/forms', '/backend/marketing/quizzes'] },

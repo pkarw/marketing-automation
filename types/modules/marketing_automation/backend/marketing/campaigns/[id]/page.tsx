@@ -53,6 +53,7 @@ import { ExitAndReentryDrawer } from "../../../../components/canvas/ExitAndReent
 import { EmailStudioModal } from "../../../../components/email/EmailStudioModal.js";
 import { PreviewFrame } from "../../../../components/email/PreviewFrame.js";
 import { AiReviewBanner } from "../../../../components/ai/AiReviewBanner.js";
+import { JourneyVersioningBar } from "../../../../components/JourneyVersioningBar.js";
 import type { EmailDocumentV1 } from "../../../../lib/email/schema.js";
 import { EmailComposer } from "../../../../components/EmailComposer.js";
 import { stepSummary } from "../../../../components/nodes.js";
@@ -1069,6 +1070,7 @@ export default function CampaignEditorPage({ params }: {
       <PageBody>
         <BrandSwitcher />
         <MarketingSubNav items={campaignTabs(campaignId)}/>
+        <JourneyVersioningBar campaignId={campaignId}/>
         <ApprovalStatusBar resourceType="campaign" resourceId={campaignId}/>
         <AiReviewBanner kind="campaign" id={campaignId} origin={origin} reviewedAt={reviewedAt} updatedAt={updatedAt} current={definition} onApproved={() => setReviewedAt(new Date().toISOString())} onDiscarded={() => window.location.reload()}/>
         <div className="mb-4 flex flex-wrap items-end gap-3">

@@ -43,6 +43,10 @@ export const dataExit: DataExitModuleDeclaration = {
         'marketing_automation:marketing_ecosystem_connector_config': ['webhook_url', 'bot_token', 'hmac_secret', 'inbound_token', 'inbound_token_hash'],
         'marketing_automation:marketing_analytics_utm_config': ['ga4_api_secret', 'posthog_api_key'],
         'marketing_automation:marketing_ecosystem_delivery': ['response_body'],
+        'marketing_automation:marketing_migration_run': ['source_connection_ref', 'raw_archive_storage_key'],
+        'marketing_automation:marketing_migration_item': ['raw_source_payload', 'email_hash', 'phone_hash'],
+        'marketing_automation:marketing_shadow_run_entry': ['email_hash', 'rendered_preview_json'],
+        'marketing_automation:marketing_sender_pool': ['postmaster_credential_ref', 'snds_credential_ref'],
     },
     exclude: {
         'marketing_automation:marketing_email_index': { reason: 'Derived HMAC blind index; not part of a tenant offboarding package.' },
@@ -54,6 +58,8 @@ export const dataExit: DataExitModuleDeclaration = {
         'marketing_automation:marketing_dispatch_dead_letter': { reason: 'Operational failed-dispatch queue with encrypted payloads.' },
         'marketing_automation:marketing_esp_webhook_log': { reason: 'ESP webhook diagnostic ring buffer with redacted payloads.' },
         'marketing_automation:marketing_idempotency_key': { reason: 'Exactly-once operational keys; not part of a tenant offboarding package.' },
+        'marketing_automation:marketing_migration_item': { reason: 'Temporary encrypted migration ledger; excluded from standard offboarding.' },
+        'marketing_automation:marketing_shadow_run_entry': { reason: 'Ephemeral shadow-run decision logs; excluded from standard offboarding.' },
     },
     gdprReturn: {
         entities: {
@@ -353,6 +359,32 @@ export const dataExit: DataExitModuleDeclaration = {
             'marketing_automation:marketing_template_revision': {
                 allowFields: ['id', 'tenant_id', 'organization_id', 'template_id', 'template_kind', 'version_number', 'change_summary', 'created_by', 'restored_from_version', 'created_at'],
                 dynamicNestedColumns: ['snapshot_json'],
+                resolveDynamicNestedPaths: resolveRowNestedPaths,
+            },
+            'marketing_automation:marketing_migration_run': {
+                allowFields: ['id', 'tenant_id', 'organization_id', 'provider', 'connection_mode', 'status', 'sales_channel_id', 'created_by_user_id', 'include_contacts', 'include_lists', 'include_templates', 'conflict_policy', 'missing_consent_policy', 'stop_requested', 'completed_at', 'rolled_back_at', 'credentials_erased_at', 'archive_deleted_at', 'created_at', 'updated_at'],
+                dynamicNestedColumns: ['progress_json', 'summary_json'],
+                resolveDynamicNestedPaths: resolveRowNestedPaths,
+            },
+            'marketing_automation:marketing_migration_item': {
+                allowFields: ['id', 'tenant_id', 'organization_id', 'migration_run_id', 'phase', 'person_id', 'created_record_id', 'conflict_kind', 'decision', 'status', 'error_code', 'created_at', 'updated_at'],
+            },
+            'marketing_automation:marketing_journey_version': {
+                allowFields: ['id', 'tenant_id', 'organization_id', 'campaign_id', 'version_number', 'status', 'canary_percent', 'shadow_enabled', 'change_summary', 'created_by', 'published_at', 'archived_at', 'created_at'],
+                dynamicNestedColumns: ['definition_json'],
+                resolveDynamicNestedPaths: resolveRowNestedPaths,
+            },
+            'marketing_automation:marketing_shadow_run_entry': {
+                allowFields: ['id', 'tenant_id', 'organization_id', 'campaign_id', 'journey_version_id', 'person_id', 'step_id', 'channel', 'planned_send_at', 'decision', 'reason_code', 'created_at'],
+            },
+            'marketing_automation:marketing_sender_pool': {
+                allowFields: ['id', 'tenant_id', 'organization_id', 'name', 'pool_type', 'communication_channel_id', 'fallback_channel_id', 'sending_domain', 'bimi_status', 'vmc_status', 'vmc_expires_at', 'postmaster_reputation', 'snds_status', 'reputation_synced_at', 'circuit_status', 'circuit_mode', 'hard_bounce_threshold', 'complaint_threshold', 'window_minutes', 'min_attempts', 'soft_resume_until', 'tripped_at', 'created_at', 'updated_at'],
+                dynamicNestedColumns: ['sales_channel_ids_json', 'campaign_categories_json', 'spam_rate_json'],
+                resolveDynamicNestedPaths: resolveRowNestedPaths,
+            },
+            'marketing_automation:marketing_circuit_breaker_event': {
+                allowFields: ['id', 'tenant_id', 'organization_id', 'sender_pool_id', 'event_kind', 'hard_bounce_rate', 'complaint_rate', 'attempts', 'sample_error_summary', 'operator_note', 'created_by', 'created_at'],
+                dynamicNestedColumns: ['top_triggers_json', 'paused_campaign_ids_json'],
                 resolveDynamicNestedPaths: resolveRowNestedPaths,
             },
         },

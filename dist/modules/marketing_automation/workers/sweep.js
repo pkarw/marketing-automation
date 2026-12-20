@@ -716,6 +716,12 @@ export default async function handle(job, ctx) {
         const { pruneIdempotencyKeys } = await import("../lib/idempotency.js");
         await expireReplayEnvelopes(deps.em, scope, deps.now);
         await pruneIdempotencyKeys(deps.em, scope, deps.now);
+        const { pruneMigrationArtifacts } = await import("../lib/migration-studio.js");
+        const { pruneShadowRuns } = await import("../lib/journey-versions.js");
+        const { pruneCircuitBreakerEvents } = await import("../lib/sender-pools.js");
+        await pruneMigrationArtifacts(deps.em, scope, deps.now);
+        await pruneShadowRuns(deps.em, scope, deps.now);
+        await pruneCircuitBreakerEvents(deps.em, scope, deps.now);
     }
     catch (error) {
         logger.warn('[internal] marketing dead-letter pruning failed', {

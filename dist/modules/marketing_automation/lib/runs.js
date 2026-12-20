@@ -36,6 +36,7 @@ export async function createRun(em, input) {
         occurrenceKey: input.occurrenceKey ?? null,
         variantChoices: input.variantChoices ?? null,
         pinnedTemplateVersionId: input.pinnedTemplateVersionId ?? null,
+        pinnedJourneyVersionId: input.pinnedJourneyVersionId ?? null,
         ...splitRunContext(input.context),
         currentStepIndex: 0,
         stepLog: [],

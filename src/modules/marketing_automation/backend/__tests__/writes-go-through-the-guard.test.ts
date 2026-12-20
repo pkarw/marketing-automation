@@ -31,7 +31,7 @@ const BACKEND_ROOT = join(__dirname, '..')
  * entries. It was exempted because it reads like a recalculation, which is exactly the kind of mistake a
  * named exemption list invites — every entry here has to be a POST that changes nothing at all.
  */
-const READ_ONLY_POST = ['audience-estimate', '/preview', '/render', '/draft-copy', '/explain', 'check-availability']
+const READ_ONLY_POST = ['audience-estimate', '/preview', '/render', '/draft-copy', '/explain', 'check-availability', 'test-connection', 'simulate-personas']
 
 function pageFiles(dir: string): string[] {
   return readdirSync(dir).flatMap((entry) => {
