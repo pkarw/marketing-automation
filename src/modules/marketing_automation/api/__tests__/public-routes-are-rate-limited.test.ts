@@ -26,6 +26,7 @@ const PUBLIC_ROUTES: Array<{ path: string; posture: 'fail-open' | 'fail-closed' 
   { path: join('public', 'forms', '[slug]', 'submit', 'route.ts'), posture: 'fail-closed' },
   { path: join('public', 'doi', 'confirm', 'route.ts'), posture: 'fail-closed' },
   { path: join('webhooks', 'esp', '[provider]', 'route.ts'), posture: 'fail-closed' },
+  { path: join('webhooks', 'whatsapp', 'route.ts'), posture: 'fail-closed' },
   { path: join('watches', 'back-in-stock', 'route.ts'), posture: 'fail-closed' },
   { path: join('public', 'quizzes', '[slug]', 'complete', 'route.ts'), posture: 'fail-closed' },
   { path: join('public', 'quizzes', '[slug]', 'embed', 'route.ts'), posture: 'fail-open' },

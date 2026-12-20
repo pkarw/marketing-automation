@@ -18,14 +18,19 @@ export function MarketingSubNav({ items }) {
     const t = useT();
     const pathname = usePathname() ?? '';
     const [tripped, setTripped] = React.useState([]);
+    const [aimd, setAimd] = React.useState(null);
     React.useEffect(() => { ensureMarketingAiUiPartsRegistered(); }, []);
     React.useEffect(() => {
         void apiCall('/api/marketing_automation/deliverability/sender-pools').then((result) => {
             if (result.ok && result.result?.tripped)
                 setTripped(result.result.tripped);
         });
+        void apiCall('/api/marketing_automation/sla').then((result) => {
+            if (result.ok && result.result?.regulator)
+                setAimd(result.result.regulator);
+        });
     }, []);
-    return (_jsxs(_Fragment, { children: [tripped.length > 0 ? (_jsx(Alert, { status: "error", className: "mb-3", children: _jsxs(AlertDescription, { className: "flex flex-wrap items-center justify-between gap-2", children: [_jsxs("span", { children: [t('marketing_automation.deliverability.circuitBreaker.banner', 'A marketing sender pool was paused after a bounce spike. Transactional mail is unaffected.'), " ", tripped[0]?.name] }), _jsx(Button, { size: "sm", variant: "outline", asChild: true, children: _jsx(Link, { href: "/backend/marketing/deliverability", children: t('marketing_automation.deliverability.circuitBreaker.diagnose', 'Diagnose and resume') }) })] }) })) : null, _jsx("nav", { className: "mb-4 flex flex-wrap gap-1 border-b border-border", children: items.map((item) => {
+    return (_jsxs(_Fragment, { children: [tripped.length > 0 ? (_jsx(Alert, { status: "error", className: "mb-3", children: _jsxs(AlertDescription, { className: "flex flex-wrap items-center justify-between gap-2", children: [_jsxs("span", { children: [t('marketing_automation.deliverability.circuitBreaker.banner', 'A marketing sender pool was paused after a bounce spike. Transactional mail is unaffected.'), " ", tripped[0]?.name] }), _jsx(Button, { size: "sm", variant: "outline", asChild: true, children: _jsx(Link, { href: "/backend/marketing/deliverability", children: t('marketing_automation.deliverability.circuitBreaker.diagnose', 'Diagnose and resume') }) })] }) })) : null, aimd?.state === 'throttled' || aimd?.state === 'recovering' ? (_jsx(Alert, { status: "warning", className: "mb-3", children: _jsxs(AlertDescription, { className: "flex flex-wrap items-center justify-between gap-2", children: [_jsxs("span", { children: [t('marketing_automation.aimd.banner', 'AIMD slowed a channel after provider 429/5xx errors. Zero messages were lost.'), " ", aimd.ratePercent ?? 0, "%"] }), _jsx(Button, { size: "sm", variant: "outline", asChild: true, children: _jsx(Link, { href: "/backend/marketing/sla", children: t('marketing_automation.sla.nav', 'SLA console') }) })] }) })) : null, _jsx("nav", { className: "mb-4 flex flex-wrap gap-1 border-b border-border", children: items.map((item) => {
                     const active = pathname === item.href || pathname.startsWith(`${item.href}/`)
                         || (item.match ?? []).some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`));
                     return (_jsx(Link, { href: item.href, className: [
@@ -46,6 +51,7 @@ export const OVERVIEW_TABS = [
 export const CAMPAIGNS_TABS = [
     { href: '/backend/marketing/campaigns', labelKey: 'marketing_automation.nav.tab.campaigns', fallback: 'All campaigns' },
     { href: '/backend/marketing/approvals', labelKey: 'marketing_automation.nav.tab.approvals', fallback: 'Approvals', match: ['/backend/marketing/approvals'] },
+    { href: '/backend/marketing/playbooks', labelKey: 'marketing_automation.playbooks.nav', fallback: 'Playbook gallery', match: ['/backend/marketing/playbooks'] },
 ];
 export const AUDIENCE_TABS = [
     { href: '/backend/marketing/segments', labelKey: 'marketing_automation.nav.tab.segments', fallback: 'Segments' },
@@ -67,6 +73,7 @@ export const ACQUISITION_TABS = [
 export const CONTENT_TABS = [
     { href: '/backend/marketing/content-blocks', labelKey: 'marketing_automation.nav.tab.contentBlocks', fallback: 'Content blocks' },
     { href: '/backend/marketing/email-templates', labelKey: 'marketing_automation.nav.tab.emailTemplates', fallback: 'Email templates', match: ['/backend/marketing/email-templates'] },
+    { href: '/backend/marketing/portal-messages', labelKey: 'marketing_automation.portalMessages.nav', fallback: 'In-app and push', match: ['/backend/marketing/portal-messages'] },
     { href: '/backend/marketing/brand-kit', labelKey: 'marketing_automation.nav.tab.brandKit', fallback: 'Brand kit' },
 ];
 export const SETTINGS_TABS = [
@@ -74,11 +81,11 @@ export const SETTINGS_TABS = [
     { href: '/backend/marketing/deliverability', labelKey: 'marketing_automation.nav.tab.deliverability', fallback: 'Deliverability' },
     { href: '/backend/marketing/channels', labelKey: 'marketing_automation.v10.channels.nav', fallback: 'Channels and integrations' },
     { href: '/backend/marketing/analytics-integrations', labelKey: 'marketing_automation.v10.analytics.nav', fallback: 'Analytics and UTM' },
-    { href: '/backend/marketing/extensions', labelKey: 'marketing_automation.v10.extensions.nav', fallback: 'SDK extensions' },
+    { href: '/backend/marketing/extensions', labelKey: 'marketing_automation.developers.nav', fallback: 'Extensions and API (SDK v1.0)', match: ['/backend/marketing/developers', '/backend/marketing/extensions'] },
     { href: '/backend/marketing/brands', labelKey: 'marketing_automation.nav.tab.brands', fallback: 'Brands and stores' },
     { href: '/backend/marketing/privacy-compliance', labelKey: 'marketing_automation.v09.privacy.nav', fallback: 'Privacy and compliance' },
     { href: '/backend/marketing/jobs', labelKey: 'marketing_automation.nav.tab.diagnostics', fallback: 'Diagnostics' },
-    { href: '/backend/marketing/operations', labelKey: 'marketing_automation.operations.nav', fallback: 'Operations and DLQ' },
+    { href: '/backend/marketing/operations', labelKey: 'marketing_automation.sla.operationsNav', fallback: 'Operations, DLQ and SLA', match: ['/backend/marketing/operations', '/backend/marketing/sla'] },
 ];
 export function campaignTabs(campaignId) {
     const base = `/backend/marketing/campaigns/${campaignId}`;

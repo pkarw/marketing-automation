@@ -5,6 +5,7 @@ import { DataTable } from "@open-mercato/ui/backend/DataTable";
 import { ErrorMessage, LoadingMessage } from "@open-mercato/ui/backend/detail";
 import { Button } from "@open-mercato/ui/primitives/button";
 import { Input } from "@open-mercato/ui/primitives/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@open-mercato/ui/primitives/select";
 import { Label } from "@open-mercato/ui/primitives/label";
 import { Textarea } from "@open-mercato/ui/primitives/textarea";
 import { StatusBadge } from "@open-mercato/ui/primitives/status-badge";
@@ -119,7 +120,7 @@ export default function ConsentsPage() {
           {row.original.displayName || row.original.email || row.original.subjectEntityId}
         </a>),
         },
-        { accessorKey: 'channel', header: t('marketing_automation.consents.column.channel', 'Channel') },
+        { accessorKey: 'channel', header: t('marketing_automation.consents.column.channel', 'Channel'), cell: ({ row }) => t(`marketing_automation.playbooks.channel.${row.original.channel}`, row.original.channel === 'web_push' ? 'Web Push' : row.original.channel) },
         {
             id: 'state',
             header: t('marketing_automation.consents.column.state', 'Status'),
@@ -164,16 +165,24 @@ export default function ConsentsPage() {
         </div>
         <div className="mb-3 flex flex-wrap gap-2">
           <Input value={query} onChange={(event) => setQuery(event.target.value)} placeholder={t('marketing_automation.consents.search', 'Search name or email')}/>
-          <select className="rounded-md border border-border bg-background px-2 text-sm" value={state} onChange={(event) => setState(event.target.value)}>
-            <option value="">{t('marketing_automation.consents.anyState', 'Any status')}</option>
-            <option value="subscribed">{t('marketing_automation.audience.consentState.subscribed', 'Subscribed')}</option>
-            <option value="unsubscribed">{t('marketing_automation.audience.consentState.unsubscribed', 'Unsubscribed')}</option>
-          </select>
-          <select className="rounded-md border border-border bg-background px-2 text-sm" value={channel} onChange={(event) => setChannel(event.target.value)}>
-            <option value="email">email</option>
-            <option value="sms">sms</option>
-            <option value="push">push</option>
-          </select>
+          <Select value={state || 'any'} onValueChange={(value) => setState(value === 'any' ? '' : value)}>
+            <SelectTrigger className="w-48"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="any">{t('marketing_automation.consents.anyState', 'Any status')}</SelectItem>
+              <SelectItem value="subscribed">{t('marketing_automation.audience.consentState.subscribed', 'Subscribed')}</SelectItem>
+              <SelectItem value="unsubscribed">{t('marketing_automation.audience.consentState.unsubscribed', 'Unsubscribed')}</SelectItem>
+            </SelectContent>
+          </Select>
+          <Select value={channel} onValueChange={setChannel}>
+            <SelectTrigger className="w-48"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="email">{t('marketing_automation.playbooks.channel.email', 'Email')}</SelectItem>
+              <SelectItem value="sms">{t('marketing_automation.playbooks.channel.sms', 'SMS')}</SelectItem>
+              <SelectItem value="push">{t('marketing_automation.consents.channel.push', 'Staff push')}</SelectItem>
+              <SelectItem value="whatsapp">{t('marketing_automation.playbooks.channel.whatsapp', 'WhatsApp')}</SelectItem>
+              <SelectItem value="web_push">{t('marketing_automation.playbooks.channel.web_push', 'Web Push')}</SelectItem>
+            </SelectContent>
+          </Select>
         </div>
         {loading && !data ? <LoadingMessage label={t('marketing_automation.consents.loading', 'Loading consent…')}/> : null}
         <div className="mb-2 text-sm font-medium" data-tour="marketing_automation.consents.status-table">

@@ -8,6 +8,7 @@ import { marketingV090AiTools } from '../v090-pack'
 import { marketingV100AiTools } from '../v100-pack'
 import { marketingV110AiTools } from '../v110-pack'
 import { marketingV120AiTools } from '../v120-pack'
+import { marketingV1GaAiTools } from '../v1ga-pack'
 import { requireToolScope } from '../types'
 import aiTools from '../../ai-tools'
 
@@ -35,6 +36,7 @@ describe('the marketing AI tool pack', () => {
       ...marketingV100AiTools.map((tool) => tool.name),
       ...marketingV110AiTools.map((tool) => tool.name),
       ...marketingV120AiTools.map((tool) => tool.name),
+      ...marketingV1GaAiTools.map((tool) => tool.name),
     ])
     expect(tools.length).toBeGreaterThan(0)
   })

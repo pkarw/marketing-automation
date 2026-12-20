@@ -18,6 +18,7 @@ import { marketingV090AiTools } from "./ai-tools/v090-pack.js";
 import { marketingV100AiTools } from "./ai-tools/v100-pack.js";
 import { marketingV110AiTools } from "./ai-tools/v110-pack.js";
 import { marketingV120AiTools } from "./ai-tools/v120-pack.js";
+import { marketingV1GaAiTools } from "./ai-tools/v1ga-pack.js";
 export const aiTools = [
     ...marketingAuthoringAiTools,
     ...marketingGrowthAiTools,
@@ -29,5 +30,6 @@ export const aiTools = [
     ...marketingV100AiTools,
     ...marketingV110AiTools,
     ...marketingV120AiTools,
+    ...marketingV1GaAiTools,
 ];
 export default aiTools;

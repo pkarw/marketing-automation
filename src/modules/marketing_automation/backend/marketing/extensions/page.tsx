@@ -65,7 +65,8 @@ export default function ExtensionsPage() {
       <PageBody>
         <MarketingSubNav items={SETTINGS_TABS} />
         <div className="mb-4 flex items-center justify-between gap-2">
-          <h1 className="text-lg font-semibold">{t('marketing_automation.v10.extensions.title', 'SDK extensions')}</h1>
+          <h1 className="text-lg font-semibold">{t('marketing_automation.developers.title', 'Extensions and API (SDK v1.0)')}</h1>
+          <Button variant="outline" asChild><a href="/backend/marketing/developers">{t('marketing_automation.developers.tab.playground', 'Webhook catalog and playground')}</a></Button>
           <Button variant="outline" asChild><a href="https://github.com/pkarw/marketing-automation">{t('marketing_automation.v10.extensions.docs', 'SDK documentation')}</a></Button>
         </div>
         <div className="mb-4 grid gap-3 md:grid-cols-4">

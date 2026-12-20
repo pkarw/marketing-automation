@@ -40,7 +40,7 @@ export type StepHandler<TDeps = unknown> = {
      * never rate-limited, which is correct for `add_tag` and wrong for anything that messages
      * somebody.
      */
-    channel?: 'email' | 'sms' | 'push';
+    channel?: 'email' | 'sms' | 'push' | 'whatsapp' | 'web_push' | 'portal';
     execute(ctx: AutomationContext, params: Record<string, unknown>, deps: TDeps): Promise<StepResult>;
 };
 const stepHandlers = new Map<string, StepHandler<never>>();

@@ -1,6 +1,6 @@
 "use client";
 import { registerAiUiPart } from "@open-mercato/ui/ai";
-import { BroadcastPreviewCard, CampaignPreviewCard, FormPreviewCard, SegmentPreviewCard, HoldoutLiftCard, ApprovalReviewCard, GrowthPlanCard, BanditReportCard, DeliverabilityPlanCard, AdSyncProposalCard, DnsDiagnosticsCard, ConnectorHealthCard, SdkExtensionsSummaryCard, ReadinessReportCard, DlqDiagnosisCard, TemplateDiffProposalCard, MigrationDryRunCard, PersonaSimulationCard, CircuitBreakerIncidentCard, ComplianceReadinessCard, } from "../../components/ai/preview-cards.client.js";
+import { BroadcastPreviewCard, CampaignPreviewCard, FormPreviewCard, SegmentPreviewCard, HoldoutLiftCard, ApprovalReviewCard, GrowthPlanCard, BanditReportCard, DeliverabilityPlanCard, AdSyncProposalCard, DnsDiagnosticsCard, ConnectorHealthCard, SdkExtensionsSummaryCard, ReadinessReportCard, DlqDiagnosisCard, TemplateDiffProposalCard, MigrationDryRunCard, PersonaSimulationCard, CircuitBreakerIncidentCard, ComplianceReadinessCard, PlaybookInstallCard, PlaybookRollbackCard, WhatsappHsmGuardCard, SlaAimdStatusCard, } from "../../components/ai/preview-cards.client.js";
 let registered = false;
 /** Idempotent: bundlers cannot drop this because callers invoke the function, not a side-effect import. */
 export function ensureMarketingAiUiPartsRegistered() {
@@ -27,4 +27,8 @@ export function ensureMarketingAiUiPartsRegistered() {
     registerAiUiPart('marketing_automation:persona_simulation', PersonaSimulationCard);
     registerAiUiPart('marketing_automation:circuit_breaker_incident', CircuitBreakerIncidentCard);
     registerAiUiPart('marketing_automation:compliance_readiness', ComplianceReadinessCard);
+    registerAiUiPart('marketing_automation:playbook_install', PlaybookInstallCard);
+    registerAiUiPart('marketing_automation:playbook_rollback', PlaybookRollbackCard);
+    registerAiUiPart('marketing_automation:whatsapp_hsm_guard', WhatsappHsmGuardCard);
+    registerAiUiPart('marketing_automation:sla_aimd_status', SlaAimdStatusCard);
 }

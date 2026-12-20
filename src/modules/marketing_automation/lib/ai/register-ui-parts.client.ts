@@ -22,6 +22,10 @@ import {
   PersonaSimulationCard,
   CircuitBreakerIncidentCard,
   ComplianceReadinessCard,
+  PlaybookInstallCard,
+  PlaybookRollbackCard,
+  WhatsappHsmGuardCard,
+  SlaAimdStatusCard,
 } from '../../components/ai/preview-cards.client'
 
 let registered = false
@@ -50,4 +54,8 @@ export function ensureMarketingAiUiPartsRegistered(): void {
   registerAiUiPart('marketing_automation:persona_simulation', PersonaSimulationCard)
   registerAiUiPart('marketing_automation:circuit_breaker_incident', CircuitBreakerIncidentCard)
   registerAiUiPart('marketing_automation:compliance_readiness', ComplianceReadinessCard)
+  registerAiUiPart('marketing_automation:playbook_install', PlaybookInstallCard)
+  registerAiUiPart('marketing_automation:playbook_rollback', PlaybookRollbackCard)
+  registerAiUiPart('marketing_automation:whatsapp_hsm_guard', WhatsappHsmGuardCard)
+  registerAiUiPart('marketing_automation:sla_aimd_status', SlaAimdStatusCard)
 }

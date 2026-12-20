@@ -27,10 +27,14 @@ export function MarketingSubNav({ items }: { items: SubNavItem[] }) {
   const t = useT()
   const pathname = usePathname() ?? ''
   const [tripped, setTripped] = React.useState<Array<{ id: string; name: string }>>([])
+  const [aimd, setAimd] = React.useState<{ state?: string; ratePercent?: number } | null>(null)
   React.useEffect(() => { ensureMarketingAiUiPartsRegistered() }, [])
   React.useEffect(() => {
     void apiCall<{ tripped?: Array<{ id: string; name: string }> }>('/api/marketing_automation/deliverability/sender-pools').then((result) => {
       if (result.ok && result.result?.tripped) setTripped(result.result.tripped)
+    })
+    void apiCall<{ regulator?: { state?: string; ratePercent?: number } }>('/api/marketing_automation/sla').then((result) => {
+      if (result.ok && result.result?.regulator) setAimd(result.result.regulator)
     })
   }, [])
   return (
@@ -41,6 +45,16 @@ export function MarketingSubNav({ items }: { items: SubNavItem[] }) {
           <span>{t('marketing_automation.deliverability.circuitBreaker.banner', 'A marketing sender pool was paused after a bounce spike. Transactional mail is unaffected.')} {tripped[0]?.name}</span>
           <Button size="sm" variant="outline" asChild>
             <Link href="/backend/marketing/deliverability">{t('marketing_automation.deliverability.circuitBreaker.diagnose', 'Diagnose and resume')}</Link>
+          </Button>
+        </AlertDescription>
+      </Alert>
+    ) : null}
+    {aimd?.state === 'throttled' || aimd?.state === 'recovering' ? (
+      <Alert status="warning" className="mb-3">
+        <AlertDescription className="flex flex-wrap items-center justify-between gap-2">
+          <span>{t('marketing_automation.aimd.banner', 'AIMD slowed a channel after provider 429/5xx errors. Zero messages were lost.')} {aimd.ratePercent ?? 0}%</span>
+          <Button size="sm" variant="outline" asChild>
+            <Link href="/backend/marketing/sla">{t('marketing_automation.sla.nav', 'SLA console')}</Link>
           </Button>
         </AlertDescription>
       </Alert>
@@ -80,6 +94,7 @@ export const OVERVIEW_TABS: SubNavItem[] = [
 export const CAMPAIGNS_TABS: SubNavItem[] = [
   { href: '/backend/marketing/campaigns', labelKey: 'marketing_automation.nav.tab.campaigns', fallback: 'All campaigns' },
   { href: '/backend/marketing/approvals', labelKey: 'marketing_automation.nav.tab.approvals', fallback: 'Approvals', match: ['/backend/marketing/approvals'] },
+  { href: '/backend/marketing/playbooks', labelKey: 'marketing_automation.playbooks.nav', fallback: 'Playbook gallery', match: ['/backend/marketing/playbooks'] },
 ]
 
 export const AUDIENCE_TABS: SubNavItem[] = [
@@ -104,6 +119,7 @@ export const ACQUISITION_TABS: SubNavItem[] = [
 export const CONTENT_TABS: SubNavItem[] = [
   { href: '/backend/marketing/content-blocks', labelKey: 'marketing_automation.nav.tab.contentBlocks', fallback: 'Content blocks' },
   { href: '/backend/marketing/email-templates', labelKey: 'marketing_automation.nav.tab.emailTemplates', fallback: 'Email templates', match: ['/backend/marketing/email-templates'] },
+  { href: '/backend/marketing/portal-messages', labelKey: 'marketing_automation.portalMessages.nav', fallback: 'In-app and push', match: ['/backend/marketing/portal-messages'] },
   { href: '/backend/marketing/brand-kit', labelKey: 'marketing_automation.nav.tab.brandKit', fallback: 'Brand kit' },
 ]
 
@@ -112,11 +128,11 @@ export const SETTINGS_TABS: SubNavItem[] = [
   { href: '/backend/marketing/deliverability', labelKey: 'marketing_automation.nav.tab.deliverability', fallback: 'Deliverability' },
   { href: '/backend/marketing/channels', labelKey: 'marketing_automation.v10.channels.nav', fallback: 'Channels and integrations' },
   { href: '/backend/marketing/analytics-integrations', labelKey: 'marketing_automation.v10.analytics.nav', fallback: 'Analytics and UTM' },
-  { href: '/backend/marketing/extensions', labelKey: 'marketing_automation.v10.extensions.nav', fallback: 'SDK extensions' },
+  { href: '/backend/marketing/extensions', labelKey: 'marketing_automation.developers.nav', fallback: 'Extensions and API (SDK v1.0)', match: ['/backend/marketing/developers', '/backend/marketing/extensions'] },
   { href: '/backend/marketing/brands', labelKey: 'marketing_automation.nav.tab.brands', fallback: 'Brands and stores' },
   { href: '/backend/marketing/privacy-compliance', labelKey: 'marketing_automation.v09.privacy.nav', fallback: 'Privacy and compliance' },
   { href: '/backend/marketing/jobs', labelKey: 'marketing_automation.nav.tab.diagnostics', fallback: 'Diagnostics' },
-  { href: '/backend/marketing/operations', labelKey: 'marketing_automation.operations.nav', fallback: 'Operations and DLQ' },
+  { href: '/backend/marketing/operations', labelKey: 'marketing_automation.sla.operationsNav', fallback: 'Operations, DLQ and SLA', match: ['/backend/marketing/operations', '/backend/marketing/sla'] },
 ]
 
 export function campaignTabs(campaignId: string): SubNavItem[] {

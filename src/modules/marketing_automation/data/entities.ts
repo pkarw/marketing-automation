@@ -489,7 +489,7 @@ export class MarketingMessageSend {
   subjectEntityId?: string | null
 
   @Property({ type: 'text' })
-  channel!: 'email' | 'sms' | 'push' | 'portal' | 'ads'
+  channel!: 'email' | 'sms' | 'push' | 'portal' | 'ads' | 'whatsapp' | 'web_push'
 
   /** `suppressed` records a send the frequency cap or quiet hours refused, with a reason. */
   /**
@@ -710,7 +710,7 @@ export class MarketingConsent {
   subjectEntityId!: string
 
   @Property({ type: 'text' })
-  channel!: 'email' | 'sms' | 'push' | 'portal' | 'ads'
+  channel!: 'email' | 'sms' | 'push' | 'portal' | 'ads' | 'whatsapp' | 'web_push'
 
   @Property({ type: 'text' })
   state!: 'subscribed' | 'unsubscribed'
@@ -759,7 +759,7 @@ export class MarketingConsentEvent {
   subjectEntityId!: string
 
   @Property({ type: 'text' })
-  channel!: 'email' | 'sms' | 'push' | 'portal' | 'ads'
+  channel!: 'email' | 'sms' | 'push' | 'portal' | 'ads' | 'whatsapp' | 'web_push'
 
   @Property({ type: 'text' })
   state!: 'subscribed' | 'unsubscribed'
@@ -2235,7 +2235,7 @@ export class MarketingIssuedCoupon {
 @Entity({ tableName: 'marketing_portal_messages' })
 @Index({ name: 'marketing_portal_messages_customer_idx', properties: ['tenantId', 'organizationId', 'customerId', 'placement'] })
 export class MarketingPortalMessage {
-  [OptionalProps]?: 'createdAt' | 'impressions' | 'clickedAt' | 'dismissedAt' | 'isServiceNotice'
+  [OptionalProps]?: 'createdAt' | 'impressions' | 'clickedAt' | 'dismissedAt' | 'isServiceNotice' | 'format' | 'portalSlot' | 'segmentId' | 'frequencySession' | 'frequencyDay' | 'frequencyWeek' | 'hideAfterCta' | 'startsAt' | 'styleVariant'
 
   @PrimaryKey({ type: 'uuid', defaultRaw: 'gen_random_uuid()' })
   id!: string
@@ -2260,6 +2260,33 @@ export class MarketingPortalMessage {
 
   @Property({ type: 'text' })
   variant!: 'banner' | 'card' | 'info'
+
+  @Property({ name: 'format', type: 'text', nullable: true })
+  format?: 'banner' | 'slide_in' | 'modal' | 'classic' | null
+
+  @Property({ name: 'portal_slot', type: 'text', nullable: true })
+  portalSlot?: string | null
+
+  @Property({ name: 'segment_id', type: 'uuid', nullable: true })
+  segmentId?: string | null
+
+  @Property({ name: 'frequency_session', type: 'int', nullable: true })
+  frequencySession?: number | null
+
+  @Property({ name: 'frequency_day', type: 'int', nullable: true })
+  frequencyDay?: number | null
+
+  @Property({ name: 'frequency_week', type: 'int', nullable: true })
+  frequencyWeek?: number | null
+
+  @Property({ name: 'hide_after_cta', type: 'boolean', nullable: true })
+  hideAfterCta?: boolean | null
+
+  @Property({ name: 'starts_at', type: Date, nullable: true })
+  startsAt?: Date | null
+
+  @Property({ name: 'style_variant', type: 'text', nullable: true })
+  styleVariant?: string | null
 
   @Property({ type: 'text' })
   title!: string
@@ -4444,6 +4471,235 @@ export class MarketingCircuitBreakerEvent {
 
   @Property({ name: 'created_by', type: 'uuid', nullable: true })
   createdBy?: string | null
+
+  @Property({ name: 'created_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() })
+  createdAt!: Date
+}
+
+@Entity({ tableName: 'marketing_playbook_installs' })
+@Index({ name: 'marketing_playbook_installs_scope_idx', properties: ['tenantId', 'organizationId', 'createdAt'] })
+export class MarketingPlaybookInstall {
+  [OptionalProps]?: 'createdAt' | 'updatedAt' | 'status' | 'salesChannelId' | 'installedByUserId' | 'artifactManifestJson' | 'internalManifestChecksum' | 'uninstalledAt' | 'sourceKind' | 'playbookVersion'
+
+  @PrimaryKey({ type: 'uuid', defaultRaw: 'gen_random_uuid()' })
+  id!: string
+
+  @Property({ name: 'tenant_id', type: 'uuid' })
+  tenantId!: string
+
+  @Property({ name: 'organization_id', type: 'uuid' })
+  organizationId!: string
+
+  @Property({ name: 'playbook_id', type: 'text' })
+  playbookId!: string
+
+  @Property({ name: 'playbook_version', type: 'text' })
+  playbookVersion: string = '1.0.0'
+
+  @Property({ name: 'source_kind', type: 'text' })
+  sourceKind: 'catalog' | 'blueprint' = 'catalog'
+
+  @Property({ name: 'status', type: 'text' })
+  status: 'installed' | 'uninstalled' = 'installed'
+
+  @Property({ name: 'sales_channel_id', type: 'uuid', nullable: true })
+  salesChannelId?: string | null
+
+  @Property({ name: 'installed_by_user_id', type: 'uuid', nullable: true })
+  installedByUserId?: string | null
+
+  @Property({ name: 'artifact_manifest_json', type: 'jsonb', nullable: true })
+  artifactManifestJson?: Record<string, unknown> | null
+
+  @Property({ name: 'internal_manifest_checksum', type: 'text', nullable: true })
+  internalManifestChecksum?: string | null
+
+  @Property({ name: 'uninstalled_at', type: Date, nullable: true })
+  uninstalledAt?: Date | null
+
+  @Property({ name: 'created_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() })
+  createdAt!: Date
+
+  @Property({ name: 'updated_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date(), onUpdate: () => new Date() })
+  updatedAt!: Date
+}
+
+@Entity({ tableName: 'marketing_push_subscriptions' })
+@Index({ name: 'marketing_push_subscriptions_scope_idx', properties: ['tenantId', 'organizationId', 'customerId'] })
+@Index({ name: 'marketing_push_subscriptions_endpoint_hash_idx', properties: ['tenantId', 'organizationId', 'endpointHash'] })
+export class MarketingPushSubscription {
+  [OptionalProps]?: 'createdAt' | 'updatedAt' | 'channelStatus' | 'optedInAt' | 'userAgentFamily' | 'browserFamily' | 'deviceClass' | 'contactEmail' | 'emailHash' | 'lastSeenAt' | 'prunedAt' | 'subscriptionRawJson' | 'salesChannelId'
+
+  @PrimaryKey({ type: 'uuid', defaultRaw: 'gen_random_uuid()' })
+  id!: string
+
+  @Property({ name: 'tenant_id', type: 'uuid' })
+  tenantId!: string
+
+  @Property({ name: 'organization_id', type: 'uuid' })
+  organizationId!: string
+
+  @Property({ name: 'customer_id', type: 'uuid' })
+  customerId!: string
+
+  @Property({ name: 'sales_channel_id', type: 'uuid', nullable: true })
+  salesChannelId?: string | null
+
+  @Property({ type: 'text' })
+  endpoint!: string
+
+  @Property({ type: 'text' })
+  p256dh!: string
+
+  @Property({ type: 'text' })
+  auth!: string
+
+  @Property({ name: 'subscription_raw_json', type: 'jsonb', nullable: true })
+  subscriptionRawJson?: Record<string, unknown> | null
+
+  @Property({ name: 'contact_email', type: 'text', nullable: true })
+  contactEmail?: string | null
+
+  @Property({ name: 'email_hash', type: 'text', nullable: true })
+  emailHash?: string | null
+
+  @Property({ name: 'endpoint_hash', type: 'text' })
+  endpointHash!: string
+
+  @Property({ name: 'channel_status', type: 'text' })
+  channelStatus: 'active' | 'unsubscribed' | 'gone' = 'active'
+
+  @Property({ name: 'user_agent_family', type: 'text', nullable: true })
+  userAgentFamily?: string | null
+
+  @Property({ name: 'browser_family', type: 'text', nullable: true })
+  browserFamily?: string | null
+
+  @Property({ name: 'device_class', type: 'text', nullable: true })
+  deviceClass?: string | null
+
+  @Property({ name: 'opted_in_at', type: Date, nullable: true })
+  optedInAt?: Date | null
+
+  @Property({ name: 'last_seen_at', type: Date, nullable: true })
+  lastSeenAt?: Date | null
+
+  @Property({ name: 'pruned_at', type: Date, nullable: true })
+  prunedAt?: Date | null
+
+  @Property({ name: 'created_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() })
+  createdAt!: Date
+
+  @Property({ name: 'updated_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date(), onUpdate: () => new Date() })
+  updatedAt!: Date
+}
+
+@Entity({ tableName: 'marketing_whatsapp_templates' })
+@Index({ name: 'marketing_whatsapp_templates_scope_idx', properties: ['tenantId', 'organizationId', 'name'] })
+export class MarketingWhatsappTemplate {
+  [OptionalProps]?: 'createdAt' | 'updatedAt' | 'status' | 'category' | 'language' | 'rejectionReason' | 'bodyPreview' | 'parameterLabelsJson' | 'metaWabaInternalRef' | 'salesChannelId'
+
+  @PrimaryKey({ type: 'uuid', defaultRaw: 'gen_random_uuid()' })
+  id!: string
+
+  @Property({ name: 'tenant_id', type: 'uuid' })
+  tenantId!: string
+
+  @Property({ name: 'organization_id', type: 'uuid' })
+  organizationId!: string
+
+  @Property({ name: 'sales_channel_id', type: 'uuid', nullable: true })
+  salesChannelId?: string | null
+
+  @Property({ type: 'text' })
+  name!: string
+
+  @Property({ type: 'text' })
+  language: string = 'en'
+
+  @Property({ type: 'text' })
+  category: 'marketing' | 'utility' | 'authentication' = 'utility'
+
+  @Property({ type: 'text' })
+  status: 'approved' | 'pending' | 'rejected' = 'pending'
+
+  @Property({ name: 'rejection_reason', type: 'text', nullable: true })
+  rejectionReason?: string | null
+
+  @Property({ name: 'body_preview', type: 'text', nullable: true })
+  bodyPreview?: string | null
+
+  @Property({ name: 'parameter_labels_json', type: 'jsonb', nullable: true })
+  parameterLabelsJson?: string[] | null
+
+  @Property({ name: 'meta_waba_internal_ref', type: 'text', nullable: true })
+  metaWabaInternalRef?: string | null
+
+  @Property({ name: 'created_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() })
+  createdAt!: Date
+
+  @Property({ name: 'updated_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date(), onUpdate: () => new Date() })
+  updatedAt!: Date
+}
+
+@Entity({ tableName: 'marketing_sla_snapshots' })
+@Index({ name: 'marketing_sla_snapshots_scope_idx', properties: ['tenantId', 'organizationId', 'capturedAt'] })
+export class MarketingSlaSnapshot {
+  [OptionalProps]?: 'createdAt' | 'channel' | 'p50Ms' | 'p95Ms' | 'p99Ms' | 'waiting' | 'active' | 'delayed' | 'headroomPercent' | 'aimdState' | 'aimdRatePercent' | 'lostMessages' | 'queueMode' | 'metricsJson' | 'workerHostInternal'
+
+  @PrimaryKey({ type: 'uuid', defaultRaw: 'gen_random_uuid()' })
+  id!: string
+
+  @Property({ name: 'tenant_id', type: 'uuid' })
+  tenantId!: string
+
+  @Property({ name: 'organization_id', type: 'uuid' })
+  organizationId!: string
+
+  @Property({ type: 'text' })
+  channel: string = 'all'
+
+  @Property({ name: 'p50_ms', type: 'int', default: 0 })
+  p50Ms: number = 0
+
+  @Property({ name: 'p95_ms', type: 'int', default: 0 })
+  p95Ms: number = 0
+
+  @Property({ name: 'p99_ms', type: 'int', default: 0 })
+  p99Ms: number = 0
+
+  @Property({ type: 'int', default: 0 })
+  waiting: number = 0
+
+  @Property({ type: 'int', default: 0 })
+  active: number = 0
+
+  @Property({ type: 'int', default: 0 })
+  delayed: number = 0
+
+  @Property({ name: 'headroom_percent', type: 'int', default: 100 })
+  headroomPercent: number = 100
+
+  @Property({ name: 'aimd_state', type: 'text' })
+  aimdState: 'nominal' | 'throttled' | 'recovering' = 'nominal'
+
+  @Property({ name: 'aimd_rate_percent', type: 'int', default: 100 })
+  aimdRatePercent: number = 100
+
+  @Property({ name: 'lost_messages', type: 'int', default: 0 })
+  lostMessages: number = 0
+
+  @Property({ name: 'queue_mode', type: 'text' })
+  queueMode: 'redis' | 'local' = 'local'
+
+  @Property({ name: 'metrics_json', type: 'jsonb', nullable: true })
+  metricsJson?: Record<string, unknown> | null
+
+  @Property({ name: 'worker_host_internal', type: 'text', nullable: true })
+  workerHostInternal?: string | null
+
+  @Property({ name: 'captured_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() })
+  capturedAt!: Date
 
   @Property({ name: 'created_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() })
   createdAt!: Date

@@ -332,7 +332,7 @@ export async function recordSend(em: EntityManager, entry: {
     runId: string;
     stepId: string;
     subjectEntityId: string | null;
-    channel: 'email' | 'sms' | 'push';
+    channel: 'email' | 'sms' | 'push' | 'whatsapp' | 'web_push' | 'portal';
     status: 'sent' | 'suppressed' | 'failed';
     suppressionReason?: string | null;
     sentAt: Date;

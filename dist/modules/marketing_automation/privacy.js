@@ -65,6 +65,18 @@ export const privacy = {
             description: 'Deletes aggregated circuit-breaker incident history after 180 days.',
             tables: ['marketing_circuit_breaker_events'],
         },
+        {
+            key: 'marketing_automation:sla-snapshot-ttl',
+            name: 'SLA snapshot TTL',
+            description: 'Deletes aggregated SLA telemetry after 30 days.',
+            tables: ['marketing_sla_snapshots'],
+        },
+        {
+            key: 'marketing_automation:push-subscription-ttl',
+            name: 'Web Push subscription TTL',
+            description: 'Prunes inactive customer Web Push subscriptions after 180 days.',
+            tables: ['marketing_push_subscriptions'],
+        },
     ],
     tenantPurge: {
         marketing_consents: {
@@ -133,6 +145,7 @@ export const privacy = {
             subjectKinds: ['customers:person'],
             identifierKinds: ['person_id', 'email', 'phone'],
             tables: [
+                'marketing_push_subscriptions',
                 'marketing_contact_preferences',
                 'marketing_customer_score_entries',
                 'marketing_rfm_snapshots',
@@ -370,6 +383,9 @@ export const privacy = {
         marketing_journey_versions: { reason: 'Immutable journey graph revisions and canary weights; no recipient personal data.' },
         marketing_sender_pools: { reason: 'Sender-pool routing, BIMI/VMC status and aggregated reputation; no personal data.' },
         marketing_circuit_breaker_events: { reason: 'Aggregated bounce and complaint statistics per ISP and SMTP code; no recipient addresses.' },
+        marketing_playbook_installs: { reason: 'Playbook and blueprint install metadata; installed_by_user_id is a staff actor reference and the manifest holds no contact PII.' },
+        marketing_whatsapp_templates: { reason: 'Meta HSM template configuration without recipient personal data; secrets stay in the integrations credential store.' },
+        marketing_sla_snapshots: { reason: 'Aggregated p50/p95/p99 latency, queue depth and AIMD state; no personal data.' },
     },
 };
 export default privacy;

@@ -130,6 +130,18 @@ const ALLOWED_TOOLS: readonly string[] = [
   'marketing_automation.deliverability.prepare_pool_resume',
   'marketing_automation.compliance.get_readiness_summary',
   'marketing_automation.compliance.prepare_audit_export',
+  'marketing_automation.playbooks.list_catalog',
+  'marketing_automation.playbooks.preview_install',
+  'marketing_automation.playbooks.prepare_install',
+  'marketing_automation.playbooks.prepare_uninstall',
+  'marketing_automation.blueprints.validate_import',
+  'marketing_automation.whatsapp.list_hsm_templates',
+  'marketing_automation.whatsapp.check_24h_window',
+  'marketing_automation.webpush.get_health_summary',
+  'marketing_automation.portal_messages.preview_slot',
+  'marketing_automation.developers.inspect_webhook_event',
+  'marketing_automation.sla.get_realtime_snapshot',
+  'marketing_automation.sla.prepare_aimd_override',
 ]
 
 const SYSTEM_PROMPT = [

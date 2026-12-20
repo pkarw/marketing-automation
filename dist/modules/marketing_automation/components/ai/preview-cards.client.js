@@ -116,6 +116,26 @@ export function ComplianceReadinessCard({ payload }) {
     const data = (payload ?? {});
     return (_jsx(CardShell, { title: t('marketing_automation.compliance.title', 'Enterprise compliance and audit (v1.0 RC)'), badge: data.score?.badge === 'audit_ready' ? t('marketing_automation.compliance.ready', 'v1.0 Audit Ready') : t('marketing_automation.compliance.attention', 'Compliance attention needed'), href: data.reviewUrl ?? '/backend/marketing/compliance', cta: t('marketing_automation.compliance.export', 'Export PDF / JSON report'), children: _jsx("p", { children: t('marketing_automation.compliance.zeroPii', '0 PII — the evidence pack contains metadata, gate results and a SHA-256 checksum.') }) }));
 }
+export function PlaybookInstallCard({ payload }) {
+    const t = useT();
+    const data = (payload ?? {});
+    return (_jsx(CardShell, { title: t('marketing_automation.playbooks.title', 'Playbook and blueprint gallery'), badge: t('marketing_automation.v09.hitl', 'Needs a person'), href: data.reviewUrl ?? '/backend/marketing/playbooks', cta: t('marketing_automation.playbooks.preview', 'Preview before install'), children: _jsx("p", { children: data.playbookId ?? t('marketing_automation.playbooks.nav', 'Playbook gallery') }) }));
+}
+export function PlaybookRollbackCard({ payload }) {
+    const t = useT();
+    const data = (payload ?? {});
+    return (_jsx(CardShell, { title: t('marketing_automation.playbooks.uninstallTitle', 'Confirm uninstall'), badge: t('marketing_automation.v09.hitl', 'Needs a person'), href: data.reviewUrl ?? '/backend/marketing/playbooks', cta: t('marketing_automation.playbooks.confirmUninstall', 'Confirm uninstall'), children: _jsx("p", { children: t('marketing_automation.playbooks.willKeep', 'Protected because they were edited or activated') }) }));
+}
+export function WhatsappHsmGuardCard({ payload }) {
+    const t = useT();
+    const data = (payload ?? {});
+    return (_jsx(CardShell, { title: t('marketing_automation.channels.whatsapp.nav', 'WhatsApp Business Cloud'), badge: t('marketing_automation.v09.hitl', 'Needs a person'), href: data.reviewUrl ?? '/backend/marketing/campaigns', cta: t('marketing_automation.channels.whatsapp.openJourney', 'Open in journey editor'), children: _jsx("p", { children: data.reason ?? t('marketing_automation.channels.whatsapp.guard', 'Outside the 24h window Meta requires an approved HSM template.') }) }));
+}
+export function SlaAimdStatusCard({ payload }) {
+    const t = useT();
+    const data = (payload ?? {});
+    return (_jsx(CardShell, { title: t('marketing_automation.sla.title', 'Throughput and latency SLA'), badge: t('marketing_automation.v09.hitl', 'Needs a person'), href: data.reviewUrl ?? '/backend/marketing/sla', cta: t('marketing_automation.sla.nav', 'SLA console'), children: _jsx("p", { children: data.regulator?.state ?? t('marketing_automation.aimd.nominal', 'Nominal') }) }));
+}
 export function ApprovalReviewCard({ payload }) {
     const t = useT();
     const data = (payload ?? {});

@@ -16,6 +16,7 @@ import { registerMarketingSteps } from './lib/engine/registry.js'
 import { createMarketingAutomationPostEraseHandler, createMarketingAutomationPrivacyHandler } from './lib/privacy.js'
 import { createMarketingAutomationStaffPrivacyHandler } from './lib/staff-privacy.js'
 import { builtInSteps } from './steps/index.js'
+import { registerBuiltinOmnichannelAdapters } from './lib/sdk/builtin-adapters.js'
 
 const logger = createLogger('marketing_automation')
 
@@ -24,6 +25,7 @@ const logger = createLogger('marketing_automation')
 // queue never calls `register()`, and an empty registry would make every step "unknown" and
 // silently skip the whole campaign.
 registerMarketingSteps(builtInSteps as never, logger)
+registerBuiltinOmnichannelAdapters()
 
 
 // Also load-time, matching the platform's own convention for lock readers: the mutation guard

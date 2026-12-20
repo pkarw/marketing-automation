@@ -50,6 +50,7 @@ import {
   MarketingGdprAuditExport,
   MarketingMigrationItem,
   MarketingShadowRunEntry,
+  MarketingPushSubscription,
 } from '../data/entities'
 import { marketingEmailHash, marketingEmailHashCandidates, normalizeMarketingEmail } from './email-lookup'
 import { findSubjectByEmailWithIndex } from './email-index'
@@ -116,6 +117,7 @@ type ResolvedMarketingRecords = {
   deadLetters: MarketingDispatchDeadLetter[]
   migrationItems: MarketingMigrationItem[]
   shadowRuns: MarketingShadowRunEntry[]
+  pushSubscriptions: MarketingPushSubscription[]
   personIds: string[]
   emails: string[]
 }
@@ -149,6 +151,7 @@ function emptyRecords(): ResolvedMarketingRecords {
     deadLetters: [],
     migrationItems: [],
     shadowRuns: [],
+    pushSubscriptions: [],
     personIds: [],
     emails: [],
   }
@@ -416,6 +419,9 @@ export function createMarketingAutomationPrivacyHandler(em: EntityManager): Priv
       deadLetters,
       migrationItems,
       shadowRuns,
+      pushSubscriptions: ids.length === 0
+        ? []
+        : await findWithDecryption(targetEm, MarketingPushSubscription, { ...base, customerId: { $in: ids } }, undefined, decryptScope(request.scope)),
       personIds: ids,
       emails,
     }
@@ -450,6 +456,7 @@ export function createMarketingAutomationPrivacyHandler(em: EntityManager): Priv
       ['marketing_dispatch_dead_letters', records.deadLetters.length],
       ['marketing_migration_items', records.migrationItems.length],
       ['marketing_shadow_run_entries', records.shadowRuns.length],
+      ['marketing_push_subscriptions', records.pushSubscriptions.length],
     ]
     return {
       sections: pairs.filter(([, count]) => count > 0).map(([key, recordsCount]) => ({ key, records: recordsCount })),
@@ -545,6 +552,9 @@ export function createMarketingAutomationPrivacyHandler(em: EntityManager): Priv
       })))
       push('marketing_portal_messages', records.portalMessages.map((m) => ({
         id: m.id, title: m.title, body: m.body, createdAt: toIso(m.createdAt),
+      })))
+      push('marketing_push_subscriptions', records.pushSubscriptions.map((row) => ({
+        id: row.id, customerId: row.customerId, channelStatus: row.channelStatus, optedInAt: toIso(row.optedInAt), userAgentFamily: row.userAgentFamily ?? null,
       })))
       push('marketing_holdout_assignments', records.holdoutAssignments.map((a) => ({
         id: a.id, holdoutGroupId: a.holdoutGroupId, bucket: a.bucket, assignedAt: toIso(a.assignedAt),
@@ -673,6 +683,7 @@ export function createMarketingAutomationPrivacyHandler(em: EntityManager): Priv
         for (const row of records.rfmSnapshots) pushDeleted('marketing_automation:marketing_rfm_snapshot', row.id, row.organizationId)
         for (const row of records.salesReplyPauses) pushDeleted('marketing_automation:marketing_sales_reply_pause', row.id, row.organizationId)
         for (const row of records.portalMessages) pushDeleted('marketing_automation:marketing_portal_message', row.id, row.organizationId)
+        for (const row of records.pushSubscriptions) pushDeleted('marketing_automation:marketing_push_subscription', row.id, row.organizationId)
         for (const row of records.holdoutAssignments) pushDeleted('marketing_automation:marketing_holdout_assignment', row.id, row.organizationId)
         for (const row of records.deadLetters) pushDeleted('marketing_automation:marketing_dispatch_dead_letter', row.id, row.organizationId ?? request.scope.organizationId ?? '')
         for (const row of records.issuedCoupons) {
@@ -700,6 +711,7 @@ export function createMarketingAutomationPrivacyHandler(em: EntityManager): Priv
           ...(records.rfmSnapshots.length > 0 ? [{ table: 'marketing_rfm_snapshots', action: 'delete' as const, count: records.rfmSnapshots.length }] : []),
           ...(records.salesReplyPauses.length > 0 ? [{ table: 'marketing_sales_reply_pauses', action: 'delete' as const, count: records.salesReplyPauses.length }] : []),
           ...(records.portalMessages.length > 0 ? [{ table: 'marketing_portal_messages', action: 'delete' as const, count: records.portalMessages.length }] : []),
+          ...(records.pushSubscriptions.length > 0 ? [{ table: 'marketing_push_subscriptions', action: 'delete' as const, count: records.pushSubscriptions.length }] : []),
           ...(records.holdoutAssignments.length > 0 ? [{ table: 'marketing_holdout_assignments', action: 'delete' as const, count: records.holdoutAssignments.length }] : []),
           ...(records.deadLetters.length > 0 ? [{ table: 'marketing_dispatch_dead_letters', action: 'delete' as const, count: records.deadLetters.length }] : []),
           ...(records.issuedCoupons.length > 0 ? [{ table: 'marketing_issued_coupons', action: 'delete' as const, count: records.issuedCoupons.length }] : []),
@@ -755,6 +767,7 @@ export function createMarketingAutomationPrivacyHandler(em: EntityManager): Priv
         await deleteIds(MarketingRfmSnapshot, records.rfmSnapshots)
         await deleteIds(MarketingSalesReplyPause, records.salesReplyPauses)
         await deleteIds(MarketingPortalMessage, records.portalMessages)
+        await deleteIds(MarketingPushSubscription, records.pushSubscriptions)
         await deleteIds(MarketingHoldoutAssignment, records.holdoutAssignments)
         await deleteIds(MarketingDispatchDeadLetter, records.deadLetters)
         await deleteIds(MarketingMigrationItem, records.migrationItems)

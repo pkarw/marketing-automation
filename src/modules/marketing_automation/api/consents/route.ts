@@ -61,7 +61,7 @@ export async function GET(req: Request) {
   const where = {
     ...scope,
     ...(stateParam ? { state: stateParam as 'subscribed' | 'unsubscribed' } : {}),
-    ...(channelParam ? { channel: channelParam as 'email' | 'sms' | 'push' } : {}),
+    ...(channelParam ? { channel: channelParam as 'email' | 'sms' | 'push' | 'whatsapp' | 'web_push' } : {}),
     ...salesChannelWhere(salesChannelFilter),
   }
 

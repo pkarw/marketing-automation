@@ -127,6 +127,7 @@ export default function OperationsPage() {
               <TabsTrigger value="dlq">{t('marketing_automation.operations.tab.dlq', 'DLQ and replay')}</TabsTrigger>
               <TabsTrigger value="idempotency">{t('marketing_automation.operations.tab.idempotency', 'Idempotency')}</TabsTrigger>
               <TabsTrigger value="webhooks">{t('marketing_automation.operations.tab.webhooks', 'ESP webhooks')}</TabsTrigger>
+              <TabsTrigger value="sla">{t('marketing_automation.sla.tab.sla', 'SLA and AIMD')}</TabsTrigger>
             </TabsList>
             <TabsContent value="dlq" className="space-y-3">
               <div className="grid gap-3 md:grid-cols-4">
@@ -165,6 +166,10 @@ export default function OperationsPage() {
                       <Badge>{item.hmacStatus}</Badge>
                     </button>))}
                 </div>)}
+            </TabsContent>
+            <TabsContent value="sla">
+              <Alert><AlertDescription>{t('marketing_automation.sla.operationsHint', 'Open the SLA console for p50/p95/p99, queue depth and AIMD auto-backpressure.')}</AlertDescription></Alert>
+              <Button className="mt-3" asChild><a href="/backend/marketing/sla">{t('marketing_automation.sla.nav', 'SLA console')}</a></Button>
             </TabsContent>
           </Tabs>
           <Dialog open={replayOpen} onOpenChange={setReplayOpen}>
