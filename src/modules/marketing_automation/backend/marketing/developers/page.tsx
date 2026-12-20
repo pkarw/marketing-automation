@@ -88,11 +88,11 @@ export default function DevelopersPage() {
               </div>
               <div className="space-y-3 rounded-lg border p-4">
                 <div className="font-medium">{current?.id}</div>
-                <p className="text-sm text-muted-foreground">{current?.description}</p>
+                <p className="text-sm text-muted-foreground">{current ? t(`marketing_automation.developers.event.${current.id}.description`, current.description) : null}</p>
                 <Select value={preset} onValueChange={setPreset}>
                   <SelectTrigger><SelectValue /></SelectTrigger>
                   <SelectContent>
-                    {(current?.presets ?? []).map((item) => <SelectItem key={item.id} value={item.id}>{item.label}</SelectItem>)}
+                    {(current?.presets ?? []).map((item) => <SelectItem key={item.id} value={item.id}>{t(`marketing_automation.developers.preset.${current.id}.${item.id}`, item.label)}</SelectItem>)}
                   </SelectContent>
                 </Select>
                 <label className="flex items-center justify-between text-sm">{t('marketing_automation.developers.maskPii', 'Apply 0 PII masking')}<Switch checked={maskPii} onCheckedChange={setMaskPii} /></label>
