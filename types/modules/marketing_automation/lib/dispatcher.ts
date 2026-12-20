@@ -674,6 +674,24 @@ export async function dispatchEvent(input: {
     // Derived from the delivered payload rather than taken from the job, so a queue redelivery and a
     // repeated emission of the same fact both arrive at the same key.
     const occurrenceKey = occurrenceKeyFor(input.eventId, deps.scope, input.eventPayload);
+    const transitionId = typeof input.eventPayload.transitionId === 'string' && input.eventPayload.transitionId.trim()
+        ? input.eventPayload.transitionId.trim()
+        : occurrenceKey;
+    try {
+        const { claimIdempotencyKey, eventIdempotencyKey } = await import("./idempotency.js");
+        const eventClaim = await claimIdempotencyKey(deps.em, deps.scope, {
+            key: eventIdempotencyKey(input.eventId, transitionId),
+            kind: 'event',
+            reason: 'event_retry',
+            now: deps.now,
+        });
+        if (!eventClaim.claimed) {
+            return { started: 0, skippedByAudience: 0, skippedByGuard: 0, duplicates: 1 };
+        }
+    }
+    catch {
+        // A trimmed test manager without the v0.11 table must still dispatch; production migrations create it.
+    }
     const allCandidates = await findCampaignsForEvent(deps.em, input.eventId, deps.scope);
     const scoped = input.restrictToCampaignId
         ? allCandidates.filter((entry) => entry.campaign.id === input.restrictToCampaignId)

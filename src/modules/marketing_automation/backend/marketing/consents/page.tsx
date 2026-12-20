@@ -15,6 +15,7 @@ import { useT } from '@open-mercato/shared/lib/i18n/context'
 import { useMarketingMutation } from '../../../components/useMarketingMutation'
 import { CustomerPicker } from '../../../components/CustomerPicker'
 import { AUDIENCE_TABS, MarketingSubNav } from '../../../components/MarketingSubNav'
+import { TourTriggerButton } from '../../../components/TourTriggerButton'
 import { BrandSwitcher, readBrandContext } from '../../../components/BrandSwitcher'
 import type { LegacyColumnDef as ColumnDef } from '@tanstack/react-table/legacy'
 
@@ -126,6 +127,12 @@ export default function ConsentsPage() {
       <PageBody>
         <BrandSwitcher onChange={() => { void load() }} />
         <MarketingSubNav items={AUDIENCE_TABS} />
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2" data-tour="marketing_automation.consents.undo-banner-area">
+          <TourTriggerButton tourId="marketing_automation.privacy-undo" />
+          <a className="text-sm underline" href="/backend/marketing/privacy-compliance" data-tour="marketing_automation.privacy.compliance-tab">
+            {t('marketing_automation.v09.privacy.nav', 'Privacy and compliance')}
+          </a>
+        </div>
         {data?.legacyUpgrade ? (
           <div className="mb-4 rounded-md border border-amber-400 bg-amber-500/10 p-3 text-sm">
             {t('marketing_automation.consents.legacy', 'No recorded decision currently still allows sending. Change this under Settings.')}
@@ -160,7 +167,7 @@ export default function ConsentsPage() {
         </div>
         {loading && !data ? <LoadingMessage label={t('marketing_automation.consents.loading', 'Loading consent…')} /> : null}
         {data ? (
-          <DataTable columns={columns} data={data.items} />
+          <div data-tour="marketing_automation.consents.status-table"><DataTable columns={columns} data={data.items} /></div>
         ) : !loading ? <ErrorMessage label={t('marketing_automation.consents.loadFailed', 'Could not load consent.')} /> : null}
         {data?.searchTruncated ? (
           <div className="mt-2 text-xs text-muted-foreground">{t('marketing_automation.consents.truncated', 'The search looked at the first 500 matching records.')}</div>

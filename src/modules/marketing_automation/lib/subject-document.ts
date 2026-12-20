@@ -3,7 +3,7 @@ import type { EntityManager } from '@mikro-orm/postgresql'
 import { findOneWithDecryption, findWithDecryption } from '@open-mercato/shared/lib/encryption/find'
 import { CustomerAddress, CustomerEntity, CustomerPersonProfile } from '@open-mercato/core/modules/customers/data/entities'
 import type { SubjectDocument } from './engine/types.js'
-import { FALLBACK_TIME_ZONE } from './engine/gates.js'
+import { resolveTimeZoneCascade } from './engine/gates.js'
 import { loadScorePoints } from './scores.js'
 import { loadLatestNps } from './survey.js'
 import { resolveTier } from './engine/tiers.js'
@@ -455,7 +455,10 @@ export async function loadSubjectTimeZone(
     undefined,
     scope,
   )
-  return profile?.timezone?.trim() || FALLBACK_TIME_ZONE
+  return resolveTimeZoneCascade({
+    contactTimeZone: profile?.timezone ?? null,
+    organizationTimeZone: scope.organizationTimeZone ?? null,
+  }).timeZone
 }
 
 /**

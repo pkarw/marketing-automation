@@ -45,7 +45,7 @@ export function stableScheduleUuid(stableKey: string): string {
  * Per organization rather than one system-wide tick: discovering organizations would need an
  * unscoped read, and every query in this module carries both scope columns.
  */
-async function ensureSchedules(ctx: {
+export async function ensureSchedules(ctx: {
   container: { resolve: (name: string) => unknown; hasRegistration?: (name: string) => boolean }
   tenantId: string
   organizationId: string

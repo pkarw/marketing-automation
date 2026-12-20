@@ -18,6 +18,7 @@ import { useT } from "@open-mercato/shared/lib/i18n/context";
 import { useOrganizationScopeVersion } from "@open-mercato/shared/lib/frontend/useOrganizationScope";
 import { MarketingSubNav, OVERVIEW_TABS } from "../../../components/MarketingSubNav.js";
 import { BrandSwitcher, readBrandContext } from "../../../components/BrandSwitcher.js";
+import { RevenueWaterfallCard } from "../../../components/RevenueWaterfallCard.js";
 type SourceRow = {
     sourceId: string;
     sourceType: string;
@@ -281,6 +282,7 @@ export default function MarketingRevenuePage() {
               {stream !== 'orders' ? (<KpiCard title={t('marketing_automation.revenue.kpi.deals', 'B2B Won Deals')} value={data.deals.attributed} formatValue={(value) => `${value.toFixed(2)} ${data.baseCurrency}`}/>) : null}
             </div>
             <CouponAttributionCard />
+            <RevenueWaterfallCard />
             <p className="mt-2 text-sm text-muted-foreground">
               {t('marketing_automation.revenue.breakdown', 'Gross')} {data.orders.gross.toFixed(2)} → {t('marketing_automation.revenue.cancelled', 'Cancelled')} {data.orders.cancelled.toFixed(2)} → {t('marketing_automation.revenue.refunded', 'Refunds')} {data.orders.refunded.toFixed(2)} → {data.orders.netPaid.toFixed(2)}
             </p>

@@ -126,7 +126,7 @@ function VariablePicker({ onInsert }: { onInsert: (token: string) => void }) {
   const t = useT()
   return (
     <div className="space-y-1">
-      <div className="text-xs text-muted-foreground">{t('marketing_automation.studio.variable', 'Variable')}</div>
+      <div className="text-xs text-muted-foreground" data-tour="marketing_automation.studio.variable-picker">{t('marketing_automation.studio.variable', 'Variable')}</div>
       <Select onValueChange={(value) => { if (value) onInsert(value) }}>
         <SelectTrigger aria-label={t('marketing_automation.studio.variable', 'Variable')}>
           <SelectValue placeholder={t('marketing_automation.studio.variablePlaceholder', 'Insert a variable')} />

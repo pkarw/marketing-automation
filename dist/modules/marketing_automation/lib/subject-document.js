@@ -1,6 +1,6 @@
 import { findOneWithDecryption, findWithDecryption } from "@open-mercato/shared/lib/encryption/find";
 import { CustomerAddress, CustomerEntity, CustomerPersonProfile } from "@open-mercato/core/modules/customers/data/entities";
-import { FALLBACK_TIME_ZONE } from "./engine/gates.js";
+import { resolveTimeZoneCascade } from "./engine/gates.js";
 import { loadScorePoints } from "./scores.js";
 import { loadLatestNps } from "./survey.js";
 import { resolveTier } from "./engine/tiers.js";
@@ -331,7 +331,10 @@ export async function loadSubjectAddress(em, subjectEntityId, scope) {
  */
 export async function loadSubjectTimeZone(em, subjectEntityId, scope) {
     const profile = await findOneWithDecryption(em, CustomerPersonProfile, { entity: subjectEntityId, tenantId: scope.tenantId, organizationId: scope.organizationId }, undefined, scope);
-    return profile?.timezone?.trim() || FALLBACK_TIME_ZONE;
+    return resolveTimeZoneCascade({
+        contactTimeZone: profile?.timezone ?? null,
+        organizationTimeZone: scope.organizationTimeZone ?? null,
+    }).timeZone;
 }
 /**
  * Projects everything an audience expression can target on for one customer.

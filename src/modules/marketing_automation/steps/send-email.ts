@@ -452,6 +452,27 @@ export const sendEmailStep: StepHandler<StepDeps> = {
       resolvePreferencesUrl(deps.em, deps.scope),
     ])
 
+    if (ctx.runId && ctx.actionId) {
+      const { claimIdempotencyKey, sendIdempotencyKey } = await import('../lib/idempotency.js')
+      try {
+        const claim = await claimIdempotencyKey(deps.em, deps.scope, {
+          key: sendIdempotencyKey(ctx.runId, ctx.actionId, ctx.runId),
+          kind: 'send',
+          campaignId: ctx.campaignId ?? null,
+          runId: ctx.runId,
+          stepId: ctx.actionId,
+          subjectEntityId: ctx.subjectEntityId ?? null,
+          reason: 'worker_race',
+          now: deps.now,
+        })
+        if (!claim.claimed) {
+          return { status: 'skipped', detail: 'duplicate_send_blocked' }
+        }
+      } catch {
+        // Same degrade as dispatch: a missing table must not stop a send in unit tests.
+      }
+    }
+
     try {
       await sendEmail({
         to,

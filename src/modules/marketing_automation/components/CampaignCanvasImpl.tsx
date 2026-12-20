@@ -16,6 +16,7 @@ import { useTheme } from '@open-mercato/ui/theme'
 import { campaignNodeTypes } from './nodes'
 import { campaignEdgeTypes } from './edges'
 import { CanvasControlsBar } from './canvas/CanvasControlsBar'
+import { tourAnchorProps } from '@open-mercato/shared/lib/guided-tours/anchor'
 
 export type CampaignCanvasProps = {
   nodes: Node[]
@@ -90,6 +91,7 @@ function Canvas({
     <div
       style={{ height, paddingRight: inspectorOpen ? 444 : 0, transition: 'padding-right 200ms' }}
       className="rounded-md border border-border bg-background"
+      {...tourAnchorProps('marketing_automation.journey.trigger-node')}
     >
       <ReactFlow
         nodes={nodesWithSelection}

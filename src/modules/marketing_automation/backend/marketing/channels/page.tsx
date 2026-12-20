@@ -24,6 +24,8 @@ import { useConfirmDialog } from '@open-mercato/ui/backend/confirm-dialog'
 import { formatDateTime } from '@open-mercato/shared/lib/time'
 import { useT } from '@open-mercato/shared/lib/i18n/context'
 import { MarketingSubNav, SETTINGS_TABS } from '../../../components/MarketingSubNav'
+import { TourTriggerButton } from '../../../components/TourTriggerButton'
+import { tourAnchorProps } from '@open-mercato/shared/lib/guided-tours/anchor'
 import { BrandSwitcher, brandApiSuffix } from '../../../components/BrandSwitcher'
 import { useMarketingMutation } from '../../../components/useMarketingMutation'
 import type { LegacyColumnDef as ColumnDef } from '@tanstack/react-table/legacy'
@@ -193,6 +195,7 @@ export default function ChannelsPage() {
         <MarketingSubNav items={SETTINGS_TABS} />
         <div className="mb-4 flex min-w-0 flex-wrap items-center justify-between gap-2">
           <h1 className="text-lg font-semibold">{t('marketing_automation.v10.channels.title', 'Channels and integrations')}</h1>
+          <TourTriggerButton tourId="marketing_automation.channel-setup" />
           <div className="flex shrink-0 items-center gap-2">
             <BrandSwitcher onChange={() => load()} />
             <Button variant="outline" onClick={load}>{t('marketing_automation.v10.refresh', 'Refresh')}</Button>
@@ -206,7 +209,7 @@ export default function ChannelsPage() {
             <TabsTrigger value="auto">{t('marketing_automation.v10.tab.auto', 'n8n, Make and Zapier')}</TabsTrigger>
           </TabsList>
           <TabsContent value="email">
-            <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+            <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3" {...tourAnchorProps('marketing_automation.channels.provider-grid')}>
               {emailProviders.map((provider) => (
                 <ProviderCard key={provider.providerKey} provider={provider} t={t} onConfigure={() => openWizard(provider)} onDisconnect={() => {
                   void confirm({ text: t('marketing_automation.v10.disconnectConfirm', 'Disconnect this provider? Stored keys will be removed.') }).then((ok) => {
@@ -431,7 +434,7 @@ export default function ChannelsPage() {
                 </div>
               ) : null}
               {step === 1 && wizard ? (
-                <div className="space-y-3">
+                <div className="space-y-3" {...tourAnchorProps('marketing_automation.channels.credentials-form')}>
                   <Alert status="information"><AlertDescription>{t('marketing_automation.v10.credentials.notice', 'Keys are encrypted per organization and never written to environment files or logs.')}</AlertDescription></Alert>
                   {wizard.envSecretDetected ? <Alert status="warning"><AlertDescription>{t('marketing_automation.v10.credentials.envDetected', 'An older environment secret was detected. Save the secret here to move it into the encrypted store.')}</AlertDescription></Alert> : null}
                   {wizard.keyMask && !rotate ? (
@@ -458,7 +461,7 @@ export default function ChannelsPage() {
                   {wizard.channelType === 'email' ? (
                     <>
                       <div className="flex items-center justify-between gap-2">
-                        <div>{t('marketing_automation.v10.dns.title', 'DNS verification')} · {domain}</div>
+                        <div {...tourAnchorProps('marketing_automation.channels.dns-checker')}>{t('marketing_automation.v10.dns.title', 'DNS verification')} · {domain}</div>
                         <Button variant="outline" onClick={() => { void checkDns() }}>{t('marketing_automation.v10.dns.checkNow', 'Check DNS now')}</Button>
                       </div>
                       {wizard.dnsLastCheckedAt ? <p className="text-xs text-muted-foreground">{formatDateTime(wizard.dnsLastCheckedAt)}</p> : null}
@@ -493,7 +496,7 @@ export default function ChannelsPage() {
                       void runMutation(() => apiCall<{ ok?: boolean; httpStatus?: number; durationMs?: number; id?: string }>(`/api/marketing_automation/channels/providers/${wizard.providerKey}/test${brandApiSuffix()}`, {
                         method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ mode: 'send', to: testTo }),
                       })).then((result) => setTestResult(`${result.result?.httpStatus ?? '—'} · ${result.result?.durationMs ?? 0} ms`))
-                    }}>{wizard.channelType === 'sms' ? t('marketing_automation.v10.testSms', 'Send test SMS') : t('marketing_automation.v10.testEmail', 'Send test email')}</Button>
+                    }}><span {...tourAnchorProps('marketing_automation.channels.test-send-button')}>{wizard.channelType === 'sms' ? t('marketing_automation.v10.testSms', 'Send test SMS') : t('marketing_automation.v10.testEmail', 'Send test email')}</span></Button>
                   </div>
                   {testResult ? <p className="text-sm">{testResult}</p> : null}
                 </div>
@@ -504,7 +507,7 @@ export default function ChannelsPage() {
               {step < 2 ? (
                 <Button onClick={() => { if (step === 1) void saveWizard(false); setStep((current) => current + 1) }}>{t('marketing_automation.v10.next', 'Next')}</Button>
               ) : (
-                <Button onClick={() => { void saveWizard(true).then(() => setWizard(null)) }}>{t('marketing_automation.v10.activateDefault', 'Activate as default')}</Button>
+                <Button onClick={() => { void saveWizard(true).then(() => setWizard(null)) }} {...tourAnchorProps('marketing_automation.channels.default-toggle')}>{t('marketing_automation.v10.activateDefault', 'Activate as default')}</Button>
               )}
             </DrawerFooter>
           </DrawerContent>

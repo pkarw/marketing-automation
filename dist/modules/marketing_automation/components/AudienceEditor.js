@@ -6,6 +6,7 @@ import { useT } from "@open-mercato/shared/lib/i18n/context";
 import { apiCall } from "@open-mercato/ui/backend/utils/apiCall";
 import { ConditionBuilder } from "@open-mercato/core/modules/business_rules/components/ConditionBuilder";
 import { AudienceBuilder } from "./AudienceBuilder.js";
+import { tourAnchorProps } from "@open-mercato/shared/lib/guided-tours/anchor";
 /**
  * The guided audience editor, with the raw builder behind a toggle and a live count.
  *
@@ -42,9 +43,9 @@ export function AudienceEditor({ value, onChange, excludeScore = false, }) {
     const percent = estimate && estimate.total && estimate.total > 0
         ? `${((estimate.count / estimate.total) * 100).toFixed(1)}%`
         : null;
-    return (_jsxs("div", { className: "space-y-3", children: [_jsx("div", { className: "flex justify-end", children: _jsx(Button, { type: "button", variant: "outline", size: "sm", onClick: () => setAdvanced((current) => !current), children: advanced
+    return (_jsxs("div", { className: "space-y-3", ...tourAnchorProps('marketing_automation.segments.rule-builder'), children: [_jsx("div", { className: "flex justify-end", children: _jsx(Button, { type: "button", variant: "outline", size: "sm", onClick: () => setAdvanced((current) => !current), children: advanced
                         ? t('marketing_automation.audience.guided', 'Guided editor')
-                        : t('marketing_automation.audience.advanced', 'Advanced editor') }) }), advanced ? (_jsx(ConditionBuilder, { value: value, onChangeAction: (next) => onChange(next) })) : (_jsx(AudienceBuilder, { value: value, onChange: onChange, fields: fields, options: palette?.audienceOptions ?? {} })), _jsxs("div", { className: "rounded-md border border-border bg-muted/40 p-3 text-sm", children: [_jsx("div", { className: "text-xs text-muted-foreground", children: t('marketing_automation.audience.preview', 'Audience preview') }), _jsx("div", { className: "text-foreground", children: estimate
+                        : t('marketing_automation.audience.advanced', 'Advanced editor') }) }), advanced ? (_jsx(ConditionBuilder, { value: value, onChangeAction: (next) => onChange(next) })) : (_jsx(AudienceBuilder, { value: value, onChange: onChange, fields: fields, options: palette?.audienceOptions ?? {} })), _jsxs("div", { className: "rounded-md border border-border bg-muted/40 p-3 text-sm", ...tourAnchorProps('marketing_automation.segments.live-preview'), children: [_jsx("div", { ...tourAnchorProps('marketing_automation.segments.consent-guard'), className: "mb-1 text-xs text-muted-foreground", children: t('marketing_automation.tours.segments.consent.title', 'Automatic PKE and GDPR consent filter') }), _jsx("div", { className: "text-xs text-muted-foreground", children: t('marketing_automation.audience.preview', 'Audience preview') }), _jsx("div", { className: "text-foreground", children: estimate
                             ? `${estimate.qualifier === 'atMost' ? t('marketing_automation.audience.atMost', 'At most') : ''} ${estimate.count}${percent ? ` · ${percent}` : ''}`
                             : t('marketing_automation.audience.counting', 'Counting…') }), estimate?.sample && estimate.sample.length > 0 ? (_jsx("div", { className: "mt-1 text-xs text-muted-foreground", children: estimate.sample.map((person) => person.displayName || person.email || person.id).join(' · ') })) : null] })] }));
 }

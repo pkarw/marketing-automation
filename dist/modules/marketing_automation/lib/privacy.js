@@ -712,6 +712,13 @@ export function createMarketingAutomationPostEraseHandler(em) {
                         }
                     }
                 }
+                if (context.scope.tenantId && context.scope.organizationId) {
+                    const { eraseReplayEnvelopesForScope } = await import("./dead-letter.js");
+                    await eraseReplayEnvelopesForScope(em, {
+                        tenantId: context.scope.tenantId,
+                        organizationId: context.scope.organizationId,
+                    });
+                }
                 await em.flush();
             }
             return {

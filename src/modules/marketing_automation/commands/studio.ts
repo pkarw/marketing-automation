@@ -612,6 +612,14 @@ const updateTemplate: CommandHandler<Record<string, unknown>, { id: string; upda
         row.reviewedAt = new Date()
       }
       await em.flush()
+      const { recordTemplateRevision } = await import('../lib/template-revisions.js')
+      await recordTemplateRevision(em, scope, {
+        templateId: row.id,
+        templateKind: 'email',
+        snapshot: { name: row.name, document: row.document },
+        changeSummary: 'saved',
+        actorId: typeof ctx.auth?.sub === 'string' ? ctx.auth.sub : null,
+      })
       return { id: row.id, updatedAt: row.updatedAt.toISOString() }
     })
   },

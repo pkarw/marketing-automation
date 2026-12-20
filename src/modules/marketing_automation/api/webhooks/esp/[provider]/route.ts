@@ -80,6 +80,15 @@ export async function POST(req: Request) {
     const secret = providerSecret(provider)
     const signature = req.headers.get('x-signature') ?? req.headers.get('svix-signature') ?? req.headers.get('x-postmark-signature')
     if (!verifyHmacSha256(secret ?? '', raw, signature)) {
+      const { recordEspWebhookLog } = await import('../../../../lib/esp-webhook-log.js')
+      const rootEm = container.resolve<EntityManager>('em')
+      await recordEspWebhookLog(rootEm, null, {
+        provider,
+        hmacStatus: signature ? 'invalid' : 'missing',
+        httpStatus: 401,
+        rawErrorCode: 'HMAC_FAIL',
+        payload: body,
+      })
       return NextResponse.json({ error: 'Invalid signature' }, { status: 401 })
     }
   }
@@ -97,6 +106,15 @@ export async function POST(req: Request) {
   const rootEm = container.resolve<EntityManager>('em')
   const em = typeof rootEm.fork === 'function' ? rootEm.fork() : rootEm
   const scope = await resolveScope(em, parsed.email)
+  const { recordEspWebhookLog } = await import('../../../../lib/esp-webhook-log.js')
+  await recordEspWebhookLog(em, scope, {
+    provider,
+    hmacStatus: 'valid',
+    eventType: parsed.kind ?? null,
+    httpStatus: scope ? 200 : 200,
+    rawErrorCode: parsed.kind ?? null,
+    payload: body,
+  })
   if (!scope) return NextResponse.json({ ok: true })
   const eventKey = parsed.eventKey ?? createHash('sha256').update(raw).digest('hex')
 

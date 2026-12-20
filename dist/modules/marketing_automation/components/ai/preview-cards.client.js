@@ -81,6 +81,21 @@ export function SdkExtensionsSummaryCard({ payload }) {
     const data = (payload ?? {});
     return (_jsx(CardShell, { title: t('marketing_automation.v10.extensions.title', 'SDK extensions'), badge: `${(data.steps?.length ?? 0) + (data.blocks?.length ?? 0)}`, href: data.reviewUrl ?? '/backend/marketing/extensions', cta: t('marketing_automation.v10.openExtensions', 'Open SDK extensions'), children: _jsx("p", { children: t('marketing_automation.v10.extensions.summary', 'Registered steps and blocks') }) }));
 }
+export function ReadinessReportCard({ payload }) {
+    const t = useT();
+    const data = (payload ?? {});
+    return (_jsx(CardShell, { title: t('marketing_automation.readiness.title', 'Production readiness'), badge: `${data.score ?? 0}%`, href: data.reviewUrl ?? '/backend/marketing/readiness', cta: t('marketing_automation.readiness.open', 'Open production readiness'), children: _jsx("p", { children: t('marketing_automation.readiness.hitl', 'A person must confirm any automatic fix.') }) }));
+}
+export function DlqDiagnosisCard({ payload }) {
+    const t = useT();
+    const data = (payload ?? {});
+    return (_jsx(CardShell, { title: t('marketing_automation.operations.dlq.title', 'Dead-letter queue'), badge: `${data.items?.length ?? 0}`, href: data.reviewUrl ?? '/backend/marketing/operations', cta: t('marketing_automation.operations.open', 'Open operations'), children: _jsx("p", { children: t('marketing_automation.operations.dlq.hitl', 'Replay runs only after a person confirms.') }) }));
+}
+export function TemplateDiffProposalCard({ payload }) {
+    const t = useT();
+    const data = (payload ?? {});
+    return (_jsx(CardShell, { title: t('marketing_automation.templates.versioning.title', 'Template version history'), badge: t('marketing_automation.v09.hitl', 'Needs a person'), href: data.reviewUrl ?? '/backend/marketing/email-templates', cta: t('marketing_automation.templates.versioning.open', 'Version history'), children: _jsx("p", { children: t('marketing_automation.templates.versioning.hitl', 'Restore creates a new version only after a person confirms.') }) }));
+}
 export function ApprovalReviewCard({ payload }) {
     const t = useT();
     const data = (payload ?? {});

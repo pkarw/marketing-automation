@@ -108,6 +108,16 @@ const ALLOWED_TOOLS: readonly string[] = [
   'marketing_automation.get_analytics_utm_config',
   'marketing_automation.propose_utm_config',
   'marketing_automation.test_analytics_bridge',
+  'marketing_automation.get_production_readiness',
+  'marketing_automation.propose_health_fix',
+  'marketing_automation.list_dlq_entries',
+  'marketing_automation.propose_dlq_replay',
+  'marketing_automation.get_idempotency_stats',
+  'marketing_automation.list_esp_webhooks',
+  'marketing_automation.get_revenue_waterfall',
+  'marketing_automation.get_progress_jobs',
+  'marketing_automation.list_template_revisions',
+  'marketing_automation.propose_template_rollback',
 ]
 
 const SYSTEM_PROMPT = [

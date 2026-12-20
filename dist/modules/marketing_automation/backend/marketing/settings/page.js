@@ -22,6 +22,7 @@ import { readApiErrorField } from "../../../components/apiError.js";
 import { MarketingSubNav, SETTINGS_TABS } from "../../../components/MarketingSubNav.js";
 import { FatigueGovernancePanel } from "../../../components/FatigueGovernancePanel.js";
 import { InvoiceGuardPanel } from "../../../components/InvoiceGuardPanel.js";
+import { TimezoneQuietHoursPanel } from "../../../components/TimezoneQuietHoursPanel.js";
 const SETTINGS_PATH = '/api/marketing_automation/settings';
 export default function MarketingSettingsPage() {
     const t = useT();
@@ -212,5 +213,5 @@ export default function MarketingSettingsPage() {
                                                         }), children: t('marketing_automation.action.removeNode', 'Remove') })] }, `tier-${index}`))) }), _jsx(Button, { variant: "outline", onClick: () => setSettings({
                                                 ...settings,
                                                 loyaltyTiers: [...settings.loyaltyTiers, { key: '', minPoints: 0 }],
-                                            }), children: t('marketing_automation.settings.addTier', 'Add a tier') })] })] }), _jsx(FatigueGovernancePanel, {}), _jsx(InvoiceGuardPanel, {}), _jsx("div", { children: _jsx(Button, { disabled: saving, onClick: () => void save(), children: saving ? _jsx(Spinner, {}) : t('marketing_automation.action.save', 'Save') }) })] }), ConfirmDialogElement] }) }));
+                                            }), children: t('marketing_automation.settings.addTier', 'Add a tier') })] })] }), _jsx(TimezoneQuietHoursPanel, {}), _jsx(FatigueGovernancePanel, {}), _jsx(InvoiceGuardPanel, {}), _jsx("div", { children: _jsx(Button, { disabled: saving, onClick: () => void save(), children: saving ? _jsx(Spinner, {}) : t('marketing_automation.action.save', 'Save') }) })] }), ConfirmDialogElement] }) }));
 }

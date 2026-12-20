@@ -19,6 +19,7 @@ import { ACQUISITION_TABS, MarketingSubNav } from "../../../../components/Market
 import { ApprovalStatusBar } from "../../../../components/ApprovalStatusBar.js";
 import { useMarketingMutation } from "../../../../components/useMarketingMutation.js";
 import { MediaPickerDialog } from "../../../../components/email/MediaPickerDialog.js";
+import { TemplateVersionHistory } from "../../../../components/TemplateVersionHistory.js";
 type Field = {
     key: string;
     type: string;
@@ -90,6 +91,7 @@ export default function FormStudioPage({ params }: {
         <div className="mb-4 flex items-center justify-between">
           <h1 className="text-lg font-semibold">{form.title} · {form.status}</h1>
           <div className="flex gap-2">
+            <TemplateVersionHistory templateId={params.id} kind="form"/>
             {form.status === 'published' ? (<Button variant="outline" onClick={() => { void runMutation(() => apiCallOrThrow(`/api/marketing_automation/forms/${params.id}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'unpublish' }) })).then(() => load()); }}>{t('marketing_automation.forms.unpublish', 'Unpublish')}</Button>) : (<Button onClick={() => { void runMutation(() => apiCallOrThrow(`/api/marketing_automation/forms/${params.id}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'publish' }) })).then(() => { setPublishOpen(true); void load(); }); }}>{t('marketing_automation.forms.publish', 'Publish')}</Button>)}
           </div>
         </div>

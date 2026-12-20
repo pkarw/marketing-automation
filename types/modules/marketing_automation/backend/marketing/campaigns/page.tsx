@@ -23,6 +23,8 @@ import { useMarketingMutation, useLockedMarketingMutation } from "../../../compo
 import { useOrganizationScopeVersion } from "@open-mercato/shared/lib/frontend/useOrganizationScope";
 import { formatDateTime } from "@open-mercato/shared/lib/time";
 import { CAMPAIGNS_TABS, MarketingSubNav } from "../../../components/MarketingSubNav.js";
+import { TourTriggerButton } from "../../../components/TourTriggerButton.js";
+import { tourAnchorProps } from "@open-mercato/shared/lib/guided-tours/anchor";
 import { BrandSwitcher, readBrandContext } from "../../../components/BrandSwitcher.js";
 type CampaignRow = {
     id: string;
@@ -406,7 +408,8 @@ export default function CampaignsListPage() {
           <Button variant="outline" disabled={importing} onClick={() => fileInput.current?.click()}>
             {t('marketing_automation.action.import', 'Import')}
           </Button>
-          <Button onClick={() => void (tab === 'broadcasts' ? createBroadcast() : createCampaign())}>
+          <TourTriggerButton tourId="marketing_automation.campaigns-journey"/>
+          <Button onClick={() => void (tab === 'broadcasts' ? createBroadcast() : createCampaign())} {...tourAnchorProps('marketing_automation.campaigns.create-or-open')}>
             {tab === 'broadcasts'
             ? t('marketing_automation.broadcast.new', '+ New broadcast')
             : t('marketing_automation.action.create', 'New campaign')}

@@ -8,6 +8,7 @@ import { ConditionBuilder } from '@open-mercato/core/modules/business_rules/comp
 import type { GroupCondition } from '@open-mercato/core/modules/business_rules/lib/expression-evaluator'
 import { AudienceBuilder, type AudienceOptions } from './AudienceBuilder'
 import type { AudienceField } from '../lib/audience/field-catalog'
+import { tourAnchorProps } from '@open-mercato/shared/lib/guided-tours/anchor'
 
 type Palette = {
   audienceFields: AudienceField[]
@@ -72,7 +73,7 @@ export function AudienceEditor({
     : null
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-3" {...tourAnchorProps('marketing_automation.segments.rule-builder')}>
       <div className="flex justify-end">
         <Button type="button" variant="outline" size="sm" onClick={() => setAdvanced((current) => !current)}>
           {advanced
@@ -85,7 +86,8 @@ export function AudienceEditor({
       ) : (
         <AudienceBuilder value={value} onChange={onChange} fields={fields} options={palette?.audienceOptions ?? {}} />
       )}
-      <div className="rounded-md border border-border bg-muted/40 p-3 text-sm">
+      <div className="rounded-md border border-border bg-muted/40 p-3 text-sm" {...tourAnchorProps('marketing_automation.segments.live-preview')}>
+        <div {...tourAnchorProps('marketing_automation.segments.consent-guard')} className="mb-1 text-xs text-muted-foreground">{t('marketing_automation.tours.segments.consent.title', 'Automatic PKE and GDPR consent filter')}</div>
         <div className="text-xs text-muted-foreground">{t('marketing_automation.audience.preview', 'Audience preview')}</div>
         <div className="text-foreground">
           {estimate

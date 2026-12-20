@@ -796,6 +796,10 @@ export default async function handle(job: QueuedJob<SweepJob>, ctx: HandlerConte
   try {
     const removed = await pruneDeadLetters(deps.em, scope, deps.now)
     if (removed > 0) logger.info('marketing dead letters pruned', { removed })
+    const { expireReplayEnvelopes } = await import('../lib/dead-letter.js')
+    const { pruneIdempotencyKeys } = await import('../lib/idempotency.js')
+    await expireReplayEnvelopes(deps.em, scope, deps.now)
+    await pruneIdempotencyKeys(deps.em, scope, deps.now)
   } catch (error) {
     logger.warn('[internal] marketing dead-letter pruning failed', {
       error: error instanceof Error ? error.message : String(error),

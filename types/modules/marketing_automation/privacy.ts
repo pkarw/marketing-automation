@@ -25,6 +25,18 @@ export const privacy: PrivacyModuleDeclaration = {
             tables: ['marketing_dispatch_dead_letters'],
         },
         {
+            key: 'marketing_automation:idempotency-ttl',
+            name: 'Idempotency key TTL',
+            description: 'Deletes expired exactly-once send and event keys after 30 days.',
+            tables: ['marketing_idempotency_keys'],
+        },
+        {
+            key: 'marketing_automation:esp-webhook-ring',
+            name: 'ESP webhook diagnostics ring buffer',
+            description: 'Keeps the latest 500 ESP webhook diagnostic rows per organization.',
+            tables: ['marketing_esp_webhook_logs'],
+        },
+        {
             key: 'marketing_automation:staff-push-ttl',
             name: 'Staff push throttle TTL',
             description: 'Deletes expired staff push throttle counters.',
@@ -120,6 +132,7 @@ export const privacy: PrivacyModuleDeclaration = {
                 'marketing_sunset_states',
                 'marketing_ad_sync_memberships',
                 'marketing_gdpr_audit_exports',
+                'marketing_idempotency_keys',
             ],
             handler: 'marketingAutomationPrivacyHandler',
             eraseMode: 'delete',
@@ -227,6 +240,7 @@ export const privacy: PrivacyModuleDeclaration = {
                 'marketing_campaign_approvals',
                 'marketing_approval_comments',
                 'marketing_staff_push_throttles',
+                'marketing_template_revisions',
             ],
             handler: 'marketingAutomationStaffPrivacyHandler',
             eraseMode: 'anonymize',
@@ -294,6 +308,7 @@ export const privacy: PrivacyModuleDeclaration = {
         marketing_analytics_utm_configs: { reason: 'Global UTM and analytics bridge configuration; API secrets are encrypted.' },
         marketing_ecosystem_deliveries: { reason: 'Outbound connector delivery counters and truncated responses; no customer identifiers.' },
         marketing_sdk_extension_overrides: { reason: 'Administrator enablement flags for registered SDK extensions; no personal data.' },
+        marketing_esp_webhook_logs: { reason: 'ESP webhook diagnostics with redacted payloads; no subject identifiers.' },
     },
 };
 export default privacy;

@@ -1076,7 +1076,7 @@ export default function CampaignEditorPage({ params }: {
             <Label htmlFor="campaign-name">{t('marketing_automation.list.columns.name', 'Name')}</Label>
             <Input id="campaign-name" value={name} onChange={(event) => { setName(event.target.value); setDirty(true); }}/>
           </div>
-          <Button variant={isEnabled ? 'default' : 'outline'} disabled={saving || dirty} title={dirty ? t('marketing_automation.canvas.unsavedChanges', 'Unsaved changes') : undefined} onClick={() => void toggleEnabled()}>
+          <Button variant={isEnabled ? 'default' : 'outline'} disabled={saving || dirty} title={dirty ? t('marketing_automation.canvas.unsavedChanges', 'Unsaved changes') : undefined} onClick={() => void toggleEnabled()} data-tour="marketing_automation.journey.publish-controls">
             {isEnabled
             ? t('marketing_automation.action.disable', 'Disable')
             : t('marketing_automation.action.enable', 'Enable')}
@@ -1598,6 +1598,7 @@ export default function CampaignEditorPage({ params }: {
                 ? t('marketing_automation.sendPolicy.optimizeSendTimeOverridden', 'Ignored while a fixed hour is set above: a decision outranks a guess about the same question.')
                 : t('marketing_automation.sendPolicy.optimizeSendTimeHint', 'Needs a few opens from that customer first; until then the message goes out immediately.')} checked={definition.sendPolicy?.optimizeSendTime === true} disabled={definition.sendPolicy?.sendHour != null} onCheckedChange={(next) => updateSendPolicy({ optimizeSendTime: next === true })}/>
 
+                  <div {...{ 'data-tour': 'marketing_automation.journey.guardrails-bar' }}>
                   <CheckboxField id="policy-quiet" label={t('marketing_automation.sendPolicy.quietHours', 'Do not send during quiet hours')} checked={definition.sendPolicy?.quietHours != null} onCheckedChange={(next) => updateSendPolicy({
                 // A sensible night window rather than 00:00–00:00, which means "never send".
                 quietHours: next === true ? { startHour: 21, endHour: 8 } : null,
@@ -1626,6 +1627,7 @@ export default function CampaignEditorPage({ params }: {
                 })}/>
                       </div>
                     </div>) : null}
+                  </div>
 
                   <CheckboxField id="policy-cap" label={t('marketing_automation.sendPolicy.frequencyCap', 'Limit how many messages one customer receives')} description={t('marketing_automation.sendPolicy.frequencyCapHint', 'Counted across every campaign, not just this one.')} checked={definition.sendPolicy?.frequencyCap != null} onCheckedChange={(next) => updateSendPolicy({
                 frequencyCap: next === true ? { maxMessages: 3, windowHours: 24 } : null,

@@ -1,6 +1,6 @@
 "use client";
 import { registerAiUiPart } from "@open-mercato/ui/ai";
-import { BroadcastPreviewCard, CampaignPreviewCard, FormPreviewCard, SegmentPreviewCard, HoldoutLiftCard, ApprovalReviewCard, GrowthPlanCard, BanditReportCard, DeliverabilityPlanCard, AdSyncProposalCard, DnsDiagnosticsCard, ConnectorHealthCard, SdkExtensionsSummaryCard, } from "../../components/ai/preview-cards.client.js";
+import { BroadcastPreviewCard, CampaignPreviewCard, FormPreviewCard, SegmentPreviewCard, HoldoutLiftCard, ApprovalReviewCard, GrowthPlanCard, BanditReportCard, DeliverabilityPlanCard, AdSyncProposalCard, DnsDiagnosticsCard, ConnectorHealthCard, SdkExtensionsSummaryCard, ReadinessReportCard, DlqDiagnosisCard, TemplateDiffProposalCard, } from "../../components/ai/preview-cards.client.js";
 let registered = false;
 /** Idempotent: bundlers cannot drop this because callers invoke the function, not a side-effect import. */
 export function ensureMarketingAiUiPartsRegistered(): void {
@@ -20,4 +20,7 @@ export function ensureMarketingAiUiPartsRegistered(): void {
     registerAiUiPart('marketing_automation:dns_diagnostics_card', DnsDiagnosticsCard);
     registerAiUiPart('marketing_automation:connector_health_card', ConnectorHealthCard);
     registerAiUiPart('marketing_automation:sdk_extensions_summary', SdkExtensionsSummaryCard);
+    registerAiUiPart('marketing_automation:readiness_report', ReadinessReportCard);
+    registerAiUiPart('marketing_automation:dlq_diagnosis', DlqDiagnosisCard);
+    registerAiUiPart('marketing_automation:template_diff_proposal', TemplateDiffProposalCard);
 }

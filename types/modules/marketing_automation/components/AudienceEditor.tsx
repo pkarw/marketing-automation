@@ -7,6 +7,7 @@ import { ConditionBuilder } from "@open-mercato/core/modules/business_rules/comp
 import type { GroupCondition } from "@open-mercato/core/modules/business_rules/lib/expression-evaluator";
 import { AudienceBuilder, type AudienceOptions } from "./AudienceBuilder.js";
 import type { AudienceField } from "../lib/audience/field-catalog.js";
+import { tourAnchorProps } from "@open-mercato/shared/lib/guided-tours/anchor";
 type Palette = {
     audienceFields: AudienceField[];
     audienceOptions: AudienceOptions;
@@ -62,7 +63,7 @@ export function AudienceEditor({ value, onChange, excludeScore = false, }: {
     const percent = estimate && estimate.total && estimate.total > 0
         ? `${((estimate.count / estimate.total) * 100).toFixed(1)}%`
         : null;
-    return (<div className="space-y-3">
+    return (<div className="space-y-3" {...tourAnchorProps('marketing_automation.segments.rule-builder')}>
       <div className="flex justify-end">
         <Button type="button" variant="outline" size="sm" onClick={() => setAdvanced((current) => !current)}>
           {advanced
@@ -71,7 +72,8 @@ export function AudienceEditor({ value, onChange, excludeScore = false, }: {
         </Button>
       </div>
       {advanced ? (<ConditionBuilder value={value} onChangeAction={(next) => onChange(next)}/>) : (<AudienceBuilder value={value} onChange={onChange} fields={fields} options={palette?.audienceOptions ?? {}}/>)}
-      <div className="rounded-md border border-border bg-muted/40 p-3 text-sm">
+      <div className="rounded-md border border-border bg-muted/40 p-3 text-sm" {...tourAnchorProps('marketing_automation.segments.live-preview')}>
+        <div {...tourAnchorProps('marketing_automation.segments.consent-guard')} className="mb-1 text-xs text-muted-foreground">{t('marketing_automation.tours.segments.consent.title', 'Automatic PKE and GDPR consent filter')}</div>
         <div className="text-xs text-muted-foreground">{t('marketing_automation.audience.preview', 'Audience preview')}</div>
         <div className="text-foreground">
           {estimate

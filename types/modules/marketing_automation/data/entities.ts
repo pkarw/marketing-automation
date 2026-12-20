@@ -211,7 +211,7 @@ export class MarketingCampaignTrigger {
  */
 @Index({ name: 'mkt_runs_subject_window_idx', properties: ['tenantId', 'organizationId', 'subjectEntityId', 'startedAt'] })
 export class MarketingCampaignRun {
-    [OptionalProps]?: 'currentStepIndex' | 'currentStepId' | 'triggerContext' | 'stepLog' | 'status' | 'attempts' | 'startedAt' | 'createdAt' | 'updatedAt';
+    [OptionalProps]?: 'currentStepIndex' | 'currentStepId' | 'triggerContext' | 'stepLog' | 'status' | 'attempts' | 'startedAt' | 'createdAt' | 'updatedAt' | 'pinnedTemplateVersionId';
     @PrimaryKey({ type: 'uuid', defaultRaw: 'gen_random_uuid()' })
     id!: string;
     @Property({ name: 'campaign_id', type: 'uuid' })
@@ -304,6 +304,9 @@ export class MarketingCampaignRun {
     createdAt!: Date;
     @Property({ name: 'updated_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date(), onUpdate: () => new Date() })
     updatedAt!: Date;
+    /** Immutable Email Studio / form revision pinned when the run started. */
+    @Property({ name: 'pinned_template_version_id', type: 'uuid', nullable: true })
+    pinnedTemplateVersionId?: string | null;
 }
 /**
  * Append-only record of a dispatch that could not be processed at all.
@@ -315,7 +318,7 @@ export class MarketingCampaignRun {
 @Entity({ tableName: 'marketing_dispatch_dead_letters' })
 @Index({ name: 'mkt_dead_letters_created_idx', properties: ['createdAt'] })
 export class MarketingDispatchDeadLetter {
-    [OptionalProps]?: 'createdAt' | 'updatedAt';
+    [OptionalProps]?: 'createdAt' | 'updatedAt' | 'jobType' | 'provider' | 'attempts' | 'errorCodeNormalized' | 'encryptedReplayEnvelope' | 'envelopeExpiresAt' | 'envelopeErasedReason' | 'dismissedAt' | 'replayedAt';
     @PrimaryKey({ type: 'uuid', defaultRaw: 'gen_random_uuid()' })
     id!: string;
     @Property({ name: 'organization_id', type: 'uuid', nullable: true })
@@ -336,6 +339,24 @@ export class MarketingDispatchDeadLetter {
     createdAt!: Date;
     @Property({ name: 'updated_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date(), onUpdate: () => new Date() })
     updatedAt!: Date;
+    @Property({ name: 'job_type', type: 'text', nullable: true })
+    jobType?: string | null;
+    @Property({ type: 'text', nullable: true })
+    provider?: string | null;
+    @Property({ type: 'integer', default: 1 })
+    attempts: number = 1;
+    @Property({ name: 'error_code_normalized', type: 'text', nullable: true })
+    errorCodeNormalized?: string | null;
+    @Property({ name: 'encrypted_replay_envelope', type: 'text', nullable: true })
+    encryptedReplayEnvelope?: string | null;
+    @Property({ name: 'envelope_expires_at', type: Date, nullable: true })
+    envelopeExpiresAt?: Date | null;
+    @Property({ name: 'envelope_erased_reason', type: 'text', nullable: true })
+    envelopeErasedReason?: 'ttl_expired' | 'gdpr_erasure' | null;
+    @Property({ name: 'dismissed_at', type: Date, nullable: true })
+    dismissedAt?: Date | null;
+    @Property({ name: 'replayed_at', type: Date, nullable: true })
+    replayedAt?: Date | null;
 }
 /**
  * One outbound message a campaign sent, per subject per channel.
@@ -2872,4 +2893,97 @@ export class MarketingSdkExtensionOverride {
     createdAt!: Date;
     @Property({ name: 'updated_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date(), onUpdate: () => new Date() })
     updatedAt!: Date;
+}
+@Entity({ tableName: 'marketing_idempotency_keys' })
+@Unique({ name: 'marketing_idempotency_keys_scope_key_uq', properties: ['tenantId', 'organizationId', 'idempotencyKey'] })
+@Index({ name: 'marketing_idempotency_keys_expires_idx', properties: ['tenantId', 'organizationId', 'expiresAt'] })
+export class MarketingIdempotencyKey {
+    [OptionalProps]?: 'createdAt' | 'updatedAt' | 'blockedCount' | 'campaignId' | 'runId' | 'stepId' | 'subjectEntityId' | 'lastBlockedAt' | 'lastBlockReason';
+    @PrimaryKey({ type: 'uuid', defaultRaw: 'gen_random_uuid()' })
+    id!: string;
+    @Property({ name: 'tenant_id', type: 'uuid' })
+    tenantId!: string;
+    @Property({ name: 'organization_id', type: 'uuid' })
+    organizationId!: string;
+    @Property({ name: 'idempotency_key', type: 'text' })
+    idempotencyKey!: string;
+    @Property({ type: 'text' })
+    kind!: 'send' | 'event' | 'replay';
+    @Property({ name: 'campaign_id', type: 'uuid', nullable: true })
+    campaignId?: string | null;
+    @Property({ name: 'run_id', type: 'uuid', nullable: true })
+    runId?: string | null;
+    @Property({ name: 'step_id', type: 'text', nullable: true })
+    stepId?: string | null;
+    @Property({ name: 'subject_entity_id', type: 'uuid', nullable: true })
+    subjectEntityId?: string | null;
+    @Property({ name: 'blocked_count', type: 'integer', default: 0 })
+    blockedCount: number = 0;
+    @Property({ name: 'last_blocked_at', type: Date, nullable: true })
+    lastBlockedAt?: Date | null;
+    @Property({ name: 'last_block_reason', type: 'text', nullable: true })
+    lastBlockReason?: string | null;
+    @Property({ name: 'expires_at', type: Date })
+    expiresAt!: Date;
+    @Property({ name: 'created_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() })
+    createdAt!: Date;
+    @Property({ name: 'updated_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date(), onUpdate: () => new Date() })
+    updatedAt!: Date;
+}
+@Entity({ tableName: 'marketing_esp_webhook_logs' })
+@Index({ name: 'marketing_esp_webhook_logs_scope_idx', properties: ['tenantId', 'organizationId', 'createdAt'] })
+export class MarketingEspWebhookLog {
+    [OptionalProps]?: 'createdAt' | 'updatedAt' | 'resolvedBrandId' | 'eventType' | 'rawErrorCode' | 'redactedPayload';
+    @PrimaryKey({ type: 'uuid', defaultRaw: 'gen_random_uuid()' })
+    id!: string;
+    @Property({ name: 'tenant_id', type: 'uuid' })
+    tenantId!: string;
+    @Property({ name: 'organization_id', type: 'uuid' })
+    organizationId!: string;
+    @Property({ type: 'text' })
+    provider!: string;
+    @Property({ name: 'hmac_status', type: 'text' })
+    hmacStatus!: 'valid' | 'invalid' | 'missing';
+    @Property({ name: 'resolved_brand_id', type: 'uuid', nullable: true })
+    resolvedBrandId?: string | null;
+    @Property({ name: 'event_type', type: 'text', nullable: true })
+    eventType?: string | null;
+    @Property({ name: 'http_status', type: 'integer' })
+    httpStatus!: number;
+    @Property({ name: 'raw_error_code', type: 'text', nullable: true })
+    rawErrorCode?: string | null;
+    @Property({ name: 'redacted_payload', type: 'jsonb', nullable: true })
+    redactedPayload?: Record<string, unknown> | null;
+    @Property({ name: 'created_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() })
+    createdAt!: Date;
+    @Property({ name: 'updated_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date(), onUpdate: () => new Date() })
+    updatedAt!: Date;
+}
+@Entity({ tableName: 'marketing_template_revisions' })
+@Unique({ name: 'marketing_template_revisions_version_uq', properties: ['tenantId', 'organizationId', 'templateKind', 'templateId', 'versionNumber'] })
+@Index({ name: 'marketing_template_revisions_template_idx', properties: ['tenantId', 'organizationId', 'templateId'] })
+export class MarketingTemplateRevision {
+    [OptionalProps]?: 'createdAt' | 'changeSummary' | 'createdBy' | 'restoredFromVersion';
+    @PrimaryKey({ type: 'uuid', defaultRaw: 'gen_random_uuid()' })
+    id!: string;
+    @Property({ name: 'tenant_id', type: 'uuid' })
+    tenantId!: string;
+    @Property({ name: 'organization_id', type: 'uuid' })
+    organizationId!: string;
+    @Property({ name: 'template_id', type: 'uuid' })
+    templateId!: string;
+    @Property({ name: 'template_kind', type: 'text' })
+    templateKind!: 'email' | 'form';
+    @Property({ name: 'version_number', type: 'integer' })
+    versionNumber!: number;
+    @Property({ name: 'snapshot_json', type: 'jsonb' })
+    snapshotJson!: Record<string, unknown>;
+    @Property({ name: 'change_summary', type: 'text', nullable: true })
+    changeSummary?: string | null;
+    @Property({ name: 'created_by', type: 'uuid', nullable: true })
+    createdBy?: string | null;
+    @Property({ name: 'restored_from_version', type: 'integer', nullable: true })
+    restoredFromVersion?: number | null;
+    @Property({ name: 'created_at', type: Date, defaultRaw: 'now()', onCreate: () => new Date() })
+    createdAt!: Date;
 }

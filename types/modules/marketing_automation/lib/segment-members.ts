@@ -229,3 +229,82 @@ export const REQUEST_MAX_CHECKED = 10000;
  */
 const IDENTITY_MAP_CLEAR_EVERY = 500;
 export const JOB_MAX_CHECKED = 50000;
+export const STREAM_BATCH_SIZE = 500;
+export type SegmentStreamBatch = {
+    ids: string[];
+    checked: number;
+    cursor: string | null;
+    complete: boolean;
+    narrowingMode: 'sql' | 'stream';
+    durationMs: number;
+};
+/**
+ * Keyset stream of segment members for background jobs.
+ *
+ * Unlike `resolveSegmentMembers`, this does not stop at `JOB_MAX_CHECKED`. Each batch forks a
+ * manager, walks at most `STREAM_BATCH_SIZE` candidates after `cursor`, and clears the identity
+ * map so a 500k catalogue stays within a constant RAM budget.
+ */
+export async function* streamSegmentMembers(em: EntityManager, container: AwilixContainer, scope: MemberScope, expression: ConditionExpression | null, options: {
+    now?: Date;
+    batchSize?: number;
+    onProgress?: (batch: SegmentStreamBatch) => Promise<void> | void;
+} = {}): AsyncGenerator<SegmentStreamBatch> {
+    const started = Date.now();
+    const batchSize = options.batchSize ?? STREAM_BATCH_SIZE;
+    const now = options.now ?? new Date();
+    const plan = planNarrowing(expression);
+    const candidates = await resolveCandidates(plan.narrowing, createSqlCandidateSource(em, scope, now));
+    const narrowingMode: 'sql' | 'stream' = candidates.ids ? 'sql' : 'stream';
+    const [tierThresholds, valueBoundaries] = await Promise.all([
+        loadTierThresholds(container, scope),
+        loadValueBoundaries(em, scope),
+    ]);
+    let cursor: string | null = null;
+    let checked = 0;
+    const livePerson = { ...scope, kind: 'person', deletedAt: null } as const;
+    for (;;) {
+        const fork = typeof em.fork === 'function' ? em.fork() : em;
+        let pageIds: string[];
+        if (candidates.ids) {
+            const remaining = candidates.ids.filter((id) => !cursor || id > cursor).sort();
+            pageIds = remaining.slice(0, batchSize);
+        }
+        else {
+            const where: Record<string, unknown> = { ...livePerson };
+            if (cursor)
+                where.id = { $gt: cursor };
+            const rows = await findWithDecryption(fork, CustomerEntity, where, { fields: ['id'], orderBy: { id: 'ASC' }, limit: batchSize }, scope);
+            pageIds = rows.map((row) => row.id);
+        }
+        const liveIds = await filterToLivePeople(fork, livePerson, pageIds);
+        const matches: string[] = [];
+        for (const [position, id] of liveIds.entries()) {
+            if (position > 0 && position % IDENTITY_MAP_CLEAR_EVERY === 0 && typeof fork.clear === 'function')
+                fork.clear();
+            const subject = await buildSubjectDocument(fork, id, scope, {}, now, { tierThresholds, valueBoundaries, segments: [] });
+            if (!subject.customer)
+                continue;
+            if (!matchesAudience(expression, subject, { now, logger }))
+                continue;
+            matches.push(subject.customer.id);
+        }
+        checked += liveIds.length;
+        cursor = pageIds.length > 0 ? pageIds[pageIds.length - 1]! : cursor;
+        const complete = pageIds.length < batchSize;
+        const batch: SegmentStreamBatch = {
+            ids: matches,
+            checked,
+            cursor,
+            complete,
+            narrowingMode,
+            durationMs: Date.now() - started,
+        };
+        if (typeof fork.clear === 'function')
+            fork.clear();
+        await options.onProgress?.(batch);
+        yield batch;
+        if (complete)
+            return;
+    }
+}

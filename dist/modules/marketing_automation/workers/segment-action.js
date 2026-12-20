@@ -1,6 +1,6 @@
 import { reportError } from "@open-mercato/telemetry";
 import { MarketingSegment } from "../data/entities.js";
-import { JOB_MAX_CHECKED, resolveSegmentMembers } from "../lib/segment-members.js";
+import { streamSegmentMembers } from "../lib/segment-members.js";
 import { addScoreEntry } from "../lib/scores.js";
 import { emitMarketingAutomationEvent } from "../events.js";
 import { buildCampaignCommandContext } from "../lib/command-context.js";
@@ -52,18 +52,24 @@ export default async function handle(job, ctx) {
                 return { counters: { applied: 0, skipped: 0, checked: 0 } };
             }
             await progress?.startJob(job.payload.progressJobId, progressContext);
-            const resolution = await resolveSegmentMembers(em, container, scope, (segment.expression ?? null), { maxChecked: JOB_MAX_CHECKED });
-            await progress?.updateProgress(job.payload.progressJobId, { totalCount: resolution.ids.length, processedCount: 0 }, progressContext);
             const commandBus = ctx.resolve('commandBus');
             let applied = 0;
             let skipped = 0;
-            for (const [index, subjectEntityId] of resolution.ids.entries()) {
+            let checked = 0;
+            let processed = 0;
+            const memberIds = [];
+            for await (const batch of streamSegmentMembers(em, container, scope, (segment.expression ?? null))) {
+                memberIds.push(...batch.ids);
+                checked = batch.checked;
+                await progress?.updateProgress(job.payload.progressJobId, { totalCount: memberIds.length, processedCount: processed }, progressContext);
+            }
+            for (const [index, subjectEntityId] of memberIds.entries()) {
                 // Cancellation is checked per customer, because the point of a cancellable bulk action is to stop it
                 // part-way — after the next ten thousand would not be cancelling.
                 const cancelled = await progress?.isCancellationRequested(job.payload.progressJobId, scope.tenantId, scope.organizationId);
                 if (cancelled) {
                     await progress?.markCancelled(job.payload.progressJobId, progressContext);
-                    return { counters: { applied, skipped, checked: resolution.checked } };
+                    return { counters: { applied, skipped, checked } };
                 }
                 try {
                     // Membership comes from the customer record, which erasure does not touch; the erasure record is what says no.
@@ -156,7 +162,7 @@ export default async function handle(job, ctx) {
                 }
             }
             await progress?.completeJob(job.payload.progressJobId, { resultSummary: { applied, skipped } }, progressContext);
-            return { counters: { applied, skipped, checked: resolution.checked } };
+            return { counters: { applied, skipped, checked } };
         });
     }
     catch (error) {

@@ -1,17 +1,39 @@
 import type { EntityManager } from '@mikro-orm/postgresql'
 import { redactEmails, redactPayload } from './redact.js'
-import { findWithDecryption } from '@open-mercato/shared/lib/encryption/find'
+import { findAndCountWithDecryption, findOneWithDecryption, findWithDecryption } from '@open-mercato/shared/lib/encryption/find'
 import { MarketingDispatchDeadLetter } from '../data/entities.js'
+
+export const DEAD_LETTER_RETENTION_DAYS = 30
+export const REPLAY_ENVELOPE_TTL_DAYS = 14
+
+export type EnvelopeStatus = 'active' | 'expiring' | 'expired' | 'erased'
+
+export function normalizeErrorCode(error: string): string {
+  const value = error.toLowerCase()
+  if (/\b429\b/.test(value) || value.includes('rate limit')) return '429'
+  if (/\b401\b/.test(value) || value.includes('invalid api') || value.includes('unauthorized')) return '401'
+  if (/\b503\b/.test(value) || value.includes('timeout')) return '503'
+  if (/\b422\b/.test(value) || value.includes('unprocessable')) return '422'
+  return 'unknown'
+}
+
+export function envelopeStatus(row: {
+  encryptedReplayEnvelope?: string | null
+  envelopeExpiresAt?: Date | null
+  envelopeErasedReason?: string | null
+}, now = new Date()): EnvelopeStatus {
+  if (row.envelopeErasedReason === 'gdpr_erasure') return 'erased'
+  if (!row.encryptedReplayEnvelope || row.envelopeErasedReason === 'ttl_expired') return 'expired'
+  if (row.envelopeExpiresAt && row.envelopeExpiresAt.getTime() <= now.getTime()) return 'expired'
+  if (row.envelopeExpiresAt && row.envelopeExpiresAt.getTime() - now.getTime() < 86_400_000) return 'expiring'
+  return 'active'
+}
 
 /**
  * Records a dispatch that could not be processed at all.
  *
- * Append-only and nothing reprocesses it automatically. The point is that a malformed payload
- * stops being retried forever while still leaving evidence — a queue that silently swallows
- * bad messages and one that retries them until the end of time are both worse.
- *
- * A failure to write the dead letter is swallowed: losing the record is bad, but throwing here
- * would mask the original error that caused it.
+ * The UI payload stays redacted. A tenant-DEK envelope keeps the original body for 14 days so a
+ * person can replay after fixing a provider key. GDPR erasure nulls the envelope immediately.
  */
 export async function recordDeadLetter(
   source: EntityManager,
@@ -23,67 +45,40 @@ export async function recordDeadLetter(
     campaignId?: string | null
     tenantId?: string | null
     organizationId?: string | null
+    jobType?: string | null
+    provider?: string | null
+    attempts?: number | null
   },
 ): Promise<void> {
   try {
-    // A FORKED entity manager on purpose. The caller's EM usually reached this path because its
-    // own flush failed, so its unit of work still holds the offending entity: flushing the dead
-    // letter through it would retry that same write, fail identically, and lose the evidence —
-    // and leave the dirty unit of work to poison the next campaign in the same job.
     const em = source.fork()
+    const now = new Date()
+    const error = redactEmails(entry.error instanceof Error ? entry.error.message : String(entry.error)).slice(0, 4000)
     const record = em.create(MarketingDispatchDeadLetter, {
       source: entry.source,
       eventId: entry.eventId ?? null,
       campaignId: entry.campaignId ?? null,
       tenantId: entry.tenantId ?? null,
       organizationId: entry.organizationId ?? null,
-      /**
-       * Redacted like the error beside it, and for a stronger reason.
-       *
-       * `readInboundPayload` copies every key a partner posted into the trigger context, so a failed dispatch of
-       * an inbound hook wrote their whole body here — contact addresses, phone numbers, names — into plaintext
-       * jsonb that every replica carries and that a future reader will show. Redacting the error while storing
-       * the payload verbatim was protecting the smaller half.
-       *
-       * The jobs screen shows these now, through `listDeadLetters` below — it did not when this comment first
-       * claimed it did, and the claim was what made the gap findable.
-       */
       payload: redactPayload(entry.payload),
-      // Redacted for the same reason `last_error` is: this is third-party failure text, and a transport
-      // rejection quotes the address it rejected.
-      error: redactEmails(entry.error instanceof Error ? entry.error.message : String(entry.error)).slice(0, 4000),
-  })
+      error,
+      jobType: entry.jobType ?? entry.source,
+      provider: entry.provider ?? null,
+      attempts: entry.attempts ?? 1,
+      errorCodeNormalized: normalizeErrorCode(error),
+      encryptedReplayEnvelope: JSON.stringify(entry.payload),
+      envelopeExpiresAt: new Date(now.getTime() + REPLAY_ENVELOPE_TTL_DAYS * 86_400_000),
+      envelopeErasedReason: null,
+      dismissedAt: null,
+      replayedAt: null,
+    })
     em.persist(record)
     await em.flush()
   } catch {
-    // Intentionally ignored — see the note above.
+    // Losing the record is bad, but throwing here would mask the original error.
   }
 }
 
-/**
- * How long a dead letter is kept.
- *
- * Thirty days, matching the job-run log: the two answer the same question from opposite sides, and a reader
- * comparing "what ran" with "what could not" should not have to hold two windows in their head.
- */
-export const DEAD_LETTER_RETENTION_DAYS = 30
-
-/**
- * Removes dead letters past the retention window.
- *
- * The table was append-only with nothing ever reading or removing a row, so a tenant with a malformed
- * integration accumulated one per failed delivery for ever. Pruned by the sweep that writes them, for the
- * reason the job log is: a cleanup task nobody scheduled is a table that grows until somebody notices.
- *
- * Rows with no scope are included. The dispatcher records one when it could not resolve a tenant at all, so
- * those rows belong to nobody and would otherwise be the only ones that never expire — and past the window
- * there is nothing in them anybody can act on. The payload is redacted on write, so what ages out here is
- * already a redacted record rather than a partner's body.
- *
- * This is retention, not a replay. Nothing reprocesses a dead letter automatically and nothing should: a
- * dispatch is guarded against duplicates by an occurrence key with a window, and replaying one after that
- * window has passed would start the journey a second time. Replay belongs behind a person deciding.
- */
 export async function pruneDeadLetters(
   source: EntityManager,
   scope: { tenantId: string; organizationId: string },
@@ -107,6 +102,45 @@ export async function pruneDeadLetters(
   return rows.length
 }
 
+export async function expireReplayEnvelopes(
+  em: EntityManager,
+  scope: { tenantId: string; organizationId: string },
+  now = new Date(),
+): Promise<number> {
+  const rows = await findWithDecryption(
+    em,
+    MarketingDispatchDeadLetter,
+    { ...scope, envelopeExpiresAt: { $lt: now }, envelopeErasedReason: null },
+    undefined,
+    scope,
+  )
+  for (const row of rows) {
+    row.encryptedReplayEnvelope = null
+    row.envelopeErasedReason = 'ttl_expired'
+  }
+  if (rows.length > 0) await em.flush()
+  return rows.length
+}
+
+export async function eraseReplayEnvelopesForScope(
+  em: EntityManager,
+  scope: { tenantId: string; organizationId: string },
+): Promise<number> {
+  const rows = await findWithDecryption(
+    em,
+    MarketingDispatchDeadLetter,
+    { ...scope, encryptedReplayEnvelope: { $ne: null } },
+    undefined,
+    scope,
+  )
+  for (const row of rows) {
+    row.encryptedReplayEnvelope = null
+    row.envelopeErasedReason = 'gdpr_erasure'
+  }
+  if (rows.length > 0) await em.flush()
+  return rows.length
+}
+
 export type DeadLetterSummary = {
   id: string
   source: 'dispatch' | 'resume'
@@ -114,33 +148,34 @@ export type DeadLetterSummary = {
   campaignId: string | null
   error: string
   createdAt: string
+  jobType: string | null
+  provider: string | null
+  attempts: number
+  errorCodeNormalized: string | null
+  envelopeStatus: EnvelopeStatus
+  envelopeExpiresAt: string | null
+  dismissedAt: string | null
+  replayedAt: string | null
 }
 
-/**
- * The reader this table did not have.
- *
- * Dispatches were being dead-lettered, pruned at thirty days, and never shown — and this file's own comment
- * claimed "the jobs screen shows" them, which reads a different table. The argument against automatic replay is
- * right: a dispatch that failed for a reason nobody has looked at should not be retried by a timer, because
- * "replay belongs behind a person deciding". That argument needs a screen for the person to decide ON.
- *
- * The PAYLOAD is deliberately not returned. It is redacted on the way in, but it is still a third party's body
- * and the question this list answers — what failed, from where, and why — does not need it. Somebody debugging a
- * specific entry has the database.
- */
 export async function listDeadLetters(
   em: EntityManager,
   scope: { tenantId: string; organizationId: string },
-  options: { limit?: number } = {},
+  options: { limit?: number; errorCode?: string; jobType?: string; provider?: string; campaignId?: string } = {},
 ): Promise<DeadLetterSummary[]> {
+  const where: Record<string, unknown> = { ...scope, dismissedAt: null }
+  if (options.errorCode) where.errorCodeNormalized = options.errorCode
+  if (options.jobType) where.jobType = options.jobType
+  if (options.provider) where.provider = options.provider
+  if (options.campaignId) where.campaignId = options.campaignId
   const rows = await findWithDecryption(
     em,
     MarketingDispatchDeadLetter,
-    { ...scope },
-    // Newest first, and capped like every other list in this module: a page of failures is a page of failures.
+    where,
     { orderBy: { createdAt: 'DESC' }, limit: Math.min(Math.max(options.limit ?? 50, 1), 200) },
     scope,
   )
+  const now = new Date()
   return rows.map((row) => ({
     id: row.id,
     source: row.source,
@@ -148,5 +183,56 @@ export async function listDeadLetters(
     campaignId: row.campaignId ?? null,
     error: row.error,
     createdAt: row.createdAt.toISOString(),
+    jobType: row.jobType ?? row.source,
+    provider: row.provider ?? null,
+    attempts: row.attempts ?? 1,
+    errorCodeNormalized: row.errorCodeNormalized ?? normalizeErrorCode(row.error),
+    envelopeStatus: envelopeStatus(row, now),
+    envelopeExpiresAt: row.envelopeExpiresAt?.toISOString() ?? null,
+    dismissedAt: row.dismissedAt?.toISOString() ?? null,
+    replayedAt: row.replayedAt?.toISOString() ?? null,
   }))
+}
+
+export async function deadLetterKpis(
+  em: EntityManager,
+  scope: { tenantId: string; organizationId: string },
+  now = new Date(),
+): Promise<{ pending: number; expiredEnvelopes: number; replayable: number; errors24h: number }> {
+  const [rows] = await findAndCountWithDecryption(
+    em,
+    MarketingDispatchDeadLetter,
+    { ...scope, dismissedAt: null },
+    undefined,
+    scope,
+  )
+  const day = now.getTime() - 86_400_000
+  let expiredEnvelopes = 0
+  let replayable = 0
+  let errors24h = 0
+  for (const row of rows) {
+    const status = envelopeStatus(row, now)
+    if (status === 'expired' || status === 'erased') expiredEnvelopes += 1
+    if (status === 'active' || status === 'expiring') replayable += 1
+    if (row.createdAt.getTime() >= day) errors24h += 1
+  }
+  return { pending: rows.length, expiredEnvelopes, replayable, errors24h }
+}
+
+export async function readReplayEnvelope(
+  em: EntityManager,
+  scope: { tenantId: string; organizationId: string },
+  id: string,
+  now = new Date(),
+): Promise<{ row: MarketingDispatchDeadLetter; payload: Record<string, unknown> } | null> {
+  const row = await findOneWithDecryption(em, MarketingDispatchDeadLetter, { id, ...scope }, undefined, scope)
+  if (!row) return null
+  if (envelopeStatus(row, now) === 'expired' || envelopeStatus(row, now) === 'erased') return null
+  if (!row.encryptedReplayEnvelope) return null
+  try {
+    const payload = JSON.parse(row.encryptedReplayEnvelope) as Record<string, unknown>
+    return { row, payload }
+  } catch {
+    return null
+  }
 }

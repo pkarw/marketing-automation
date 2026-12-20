@@ -26,6 +26,7 @@ const NEW_COMMAND_FILES = [
   'demand.ts',
   'growth.ts',
   'operations.ts',
+  'v011.ts',
 ]
 
 function read(file: string): string {

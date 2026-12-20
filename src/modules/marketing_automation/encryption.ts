@@ -42,7 +42,7 @@ export const defaultEncryptionMaps: ModuleEncryptionMap[] = [
   },
   {
     entityId: 'marketing_automation:marketing_dispatch_dead_letter',
-    fields: [{ field: 'payload' }, { field: 'error' }],
+    fields: [{ field: 'payload' }, { field: 'error' }, { field: 'encrypted_replay_envelope' }],
   },
   {
     entityId: 'marketing_automation:marketing_portal_message',
@@ -91,6 +91,10 @@ export const defaultEncryptionMaps: ModuleEncryptionMap[] = [
   {
     entityId: 'marketing_automation:marketing_ecosystem_delivery',
     fields: [{ field: 'response_body' }, { field: 'error' }],
+  },
+  {
+    entityId: 'marketing_automation:marketing_esp_webhook_log',
+    fields: [{ field: 'redacted_payload' }],
   },
 ]
 
@@ -151,6 +155,8 @@ export const ENCRYPTION_NON_PII_TABLES: Record<string, string> = {
   marketing_ad_sync_memberships: 'SHA-256 identifier hashes used for delta sync.',
   marketing_ad_sync_runs: 'Delta-sync run counters.',
   marketing_sdk_extension_overrides: 'Administrator enablement flags for SDK extensions.',
+  marketing_idempotency_keys: 'Exactly-once send and event keys; UUIDs and counters only.',
+  marketing_template_revisions: 'Staff audit snapshots of authored templates.',
 }
 
 export default defaultEncryptionMaps

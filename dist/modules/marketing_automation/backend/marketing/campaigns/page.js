@@ -23,6 +23,8 @@ import { useMarketingMutation, useLockedMarketingMutation } from "../../../compo
 import { useOrganizationScopeVersion } from "@open-mercato/shared/lib/frontend/useOrganizationScope";
 import { formatDateTime } from "@open-mercato/shared/lib/time";
 import { CAMPAIGNS_TABS, MarketingSubNav } from "../../../components/MarketingSubNav.js";
+import { TourTriggerButton } from "../../../components/TourTriggerButton.js";
+import { tourAnchorProps } from "@open-mercato/shared/lib/guided-tours/anchor";
 import { BrandSwitcher, readBrandContext } from "../../../components/BrandSwitcher.js";
 export default function CampaignsListPage() {
     const t = useT();
@@ -333,7 +335,7 @@ export default function CampaignsListPage() {
                                     event.target.value = '';
                                     if (file)
                                         void importFromFile(file);
-                                } }), _jsx(Button, { variant: "outline", disabled: importing, onClick: () => fileInput.current?.click(), children: t('marketing_automation.action.import', 'Import') }), _jsx(Button, { onClick: () => void (tab === 'broadcasts' ? createBroadcast() : createCampaign()), children: tab === 'broadcasts'
+                                } }), _jsx(Button, { variant: "outline", disabled: importing, onClick: () => fileInput.current?.click(), children: t('marketing_automation.action.import', 'Import') }), _jsx(TourTriggerButton, { tourId: "marketing_automation.campaigns-journey" }), _jsx(Button, { onClick: () => void (tab === 'broadcasts' ? createBroadcast() : createCampaign()), ...tourAnchorProps('marketing_automation.campaigns.create-or-open'), children: tab === 'broadcasts'
                                     ? t('marketing_automation.broadcast.new', '+ New broadcast')
                                     : t('marketing_automation.action.create', 'New campaign') })] }), _jsxs(SegmentedControl, { value: tab, onValueChange: (next) => {
                             const value = next === 'broadcasts' ? 'broadcasts' : 'automations';

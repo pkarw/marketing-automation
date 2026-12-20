@@ -27,7 +27,8 @@ async function resolveRowNestedPaths(ctx: { row: Record<string, unknown> }) {
 export const dataExit: DataExitModuleDeclaration = {
   denyFields: {
     'marketing_automation:marketing_campaign_run': ['trigger_context', 'claim_token'],
-    'marketing_automation:marketing_dispatch_dead_letter': ['payload', 'error'],
+    'marketing_automation:marketing_dispatch_dead_letter': ['payload', 'error', 'encrypted_replay_envelope'],
+    'marketing_automation:marketing_esp_webhook_log': ['redacted_payload'],
     'marketing_automation:marketing_inbound_hook': ['signing_secret'],
     'marketing_automation:marketing_inbound_request': ['body'],
     'marketing_automation:marketing_email_index': ['email_hmac'],
@@ -51,6 +52,8 @@ export const dataExit: DataExitModuleDeclaration = {
     'marketing_automation:marketing_esp_event': { reason: 'Provider idempotence keys.' },
     'marketing_automation:marketing_staff_push_throttle': { reason: 'Ephemeral staff notification throttles.' },
     'marketing_automation:marketing_dispatch_dead_letter': { reason: 'Operational failed-dispatch queue with encrypted payloads.' },
+    'marketing_automation:marketing_esp_webhook_log': { reason: 'ESP webhook diagnostic ring buffer with redacted payloads.' },
+    'marketing_automation:marketing_idempotency_key': { reason: 'Exactly-once operational keys; not part of a tenant offboarding package.' },
   },
   gdprReturn: {
     entities: {
@@ -340,6 +343,17 @@ export const dataExit: DataExitModuleDeclaration = {
       },
       'marketing_automation:marketing_sdk_extension_override': {
         allowFields: ['id', 'tenant_id', 'organization_id', 'extension_id', 'enabled', 'created_at', 'updated_at'],
+      },
+      'marketing_automation:marketing_idempotency_key': {
+        allowFields: ['id', 'tenant_id', 'organization_id', 'idempotency_key', 'kind', 'campaign_id', 'run_id', 'step_id', 'subject_entity_id', 'blocked_count', 'last_blocked_at', 'last_block_reason', 'expires_at', 'created_at', 'updated_at'],
+      },
+      'marketing_automation:marketing_esp_webhook_log': {
+        allowFields: ['id', 'tenant_id', 'organization_id', 'provider', 'hmac_status', 'resolved_brand_id', 'event_type', 'http_status', 'raw_error_code', 'created_at', 'updated_at'],
+      },
+      'marketing_automation:marketing_template_revision': {
+        allowFields: ['id', 'tenant_id', 'organization_id', 'template_id', 'template_kind', 'version_number', 'change_summary', 'created_by', 'restored_from_version', 'created_at'],
+        dynamicNestedColumns: ['snapshot_json'],
+        resolveDynamicNestedPaths: resolveRowNestedPaths,
       },
     },
   },

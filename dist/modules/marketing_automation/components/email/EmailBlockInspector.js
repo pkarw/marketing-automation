@@ -30,7 +30,7 @@ export function EmailBlockInspector({ block, brandKit, hasCatalog, hasAttachment
 }
 function VariablePicker({ onInsert }) {
     const t = useT();
-    return (_jsxs("div", { className: "space-y-1", children: [_jsx("div", { className: "text-xs text-muted-foreground", children: t('marketing_automation.studio.variable', 'Variable') }), _jsxs(Select, { onValueChange: (value) => {
+    return (_jsxs("div", { className: "space-y-1", children: [_jsx("div", { className: "text-xs text-muted-foreground", "data-tour": "marketing_automation.studio.variable-picker", children: t('marketing_automation.studio.variable', 'Variable') }), _jsxs(Select, { onValueChange: (value) => {
                     if (value)
                         onInsert(value);
                 }, children: [_jsx(SelectTrigger, { "aria-label": t('marketing_automation.studio.variable', 'Variable'), children: _jsx(SelectValue, { placeholder: t('marketing_automation.studio.variablePlaceholder', 'Insert a variable') }) }), _jsxs(SelectContent, { children: [COPY_PLACEHOLDERS.map((token) => (_jsx(SelectItem, { value: token, children: t(`marketing_automation.studio.var.${token.slice(2, -2)}`, token.slice(2, -2)) }, token))), _jsx(SelectItem, { value: '{{customer.displayName | default: "there"}}', children: t('marketing_automation.studio.variableDefault', 'Name, or “there”') })] })] })] }));
