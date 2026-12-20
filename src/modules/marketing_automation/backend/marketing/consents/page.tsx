@@ -15,8 +15,18 @@ import { useT } from '@open-mercato/shared/lib/i18n/context'
 import { useMarketingMutation } from '../../../components/useMarketingMutation'
 import { CustomerPicker } from '../../../components/CustomerPicker'
 import { AUDIENCE_TABS, MarketingSubNav } from '../../../components/MarketingSubNav'
+import { TourTriggerButton } from '../../../components/TourTriggerButton'
 import { BrandSwitcher, readBrandContext } from '../../../components/BrandSwitcher'
+import { formatDateTime } from '@open-mercato/shared/lib/time'
 import type { LegacyColumnDef as ColumnDef } from '@tanstack/react-table/legacy'
+
+function formatConsentUpdatedAt(value: string | null | undefined): string {
+  if (!value) return '—'
+  const formatted = formatDateTime(value)
+  if (formatted) return formatted
+  const date = new Date(value)
+  return Number.isNaN(date.getTime()) ? value : date.toLocaleString()
+}
 
 type ConsentRow = {
   subjectEntityId: string
@@ -118,7 +128,11 @@ export default function ConsentsPage() {
     },
     { accessorKey: 'source', header: t('marketing_automation.consents.column.source', 'Source') },
     { accessorKey: 'reason', header: t('marketing_automation.consents.column.reason', 'Reason') },
-    { accessorKey: 'updatedAt', header: t('marketing_automation.consents.column.updated', 'Updated') },
+    {
+      accessorKey: 'updatedAt',
+      header: t('marketing_automation.consents.column.updated', 'Updated'),
+      cell: ({ row }) => formatConsentUpdatedAt(row.original.updatedAt),
+    },
   ], [t])
 
   return (
@@ -126,6 +140,12 @@ export default function ConsentsPage() {
       <PageBody>
         <BrandSwitcher onChange={() => { void load() }} />
         <MarketingSubNav items={AUDIENCE_TABS} />
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2" data-tour="marketing_automation.consents.undo-banner-area">
+          <TourTriggerButton tourId="marketing_automation.privacy-undo" />
+          <a className="text-sm underline" href="/backend/marketing/privacy-compliance" data-tour="marketing_automation.privacy.compliance-tab">
+            {t('marketing_automation.v09.privacy.nav', 'Privacy and compliance')}
+          </a>
+        </div>
         {data?.legacyUpgrade ? (
           <div className="mb-4 rounded-md border border-amber-400 bg-amber-500/10 p-3 text-sm">
             {t('marketing_automation.consents.legacy', 'No recorded decision currently still allows sending. Change this under Settings.')}
@@ -159,6 +179,9 @@ export default function ConsentsPage() {
           </select>
         </div>
         {loading && !data ? <LoadingMessage label={t('marketing_automation.consents.loading', 'Loading consent…')} /> : null}
+        <div className="mb-2 text-sm font-medium" data-tour="marketing_automation.consents.status-table">
+          {t('marketing_automation.consents.column.state', 'Status')}
+        </div>
         {data ? (
           <DataTable columns={columns} data={data.items} />
         ) : !loading ? <ErrorMessage label={t('marketing_automation.consents.loadFailed', 'Could not load consent.')} /> : null}

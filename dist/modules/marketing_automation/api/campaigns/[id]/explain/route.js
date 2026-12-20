@@ -105,7 +105,7 @@ export async function POST(req) {
         isSuppressedByConsent(em, customer.id, scope, 'email', {
             unrecordedAllowsSending: consentPolicy.unrecordedConsentAllowsSending,
         }),
-        loadSubjectTimeZone(em, customer.id, scope),
+        loadSubjectTimeZone(em, customer.id, scope, container),
     ]);
     /**
      * Two windows, counted separately and never merged.

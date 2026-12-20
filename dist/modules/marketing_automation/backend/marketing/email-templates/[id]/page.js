@@ -15,6 +15,8 @@ import { useMarketingCapabilities } from "../../../../components/email/useMarket
 import { AiReviewBanner } from "../../../../components/ai/AiReviewBanner.js";
 import { emailDocumentSchema } from "../../../../lib/email/schema.js";
 import { emptyBlocksDocument } from "../../../../lib/email/document-edit.js";
+import { TemplateVersionHistory } from "../../../../components/TemplateVersionHistory.js";
+import { tourAnchorProps } from "@open-mercato/shared/lib/guided-tours/anchor";
 export default function EmailTemplateEditorPage({ params }) {
     const t = useT();
     const id = typeof params?.id === 'string' ? params.id : '';
@@ -53,5 +55,5 @@ export default function EmailTemplateEditorPage({ params }) {
             flash(t('marketing_automation.errors.saveFailed', 'Could not save the campaign.'), 'error');
         }
     };
-    return (_jsx(Page, { children: _jsxs(PageBody, { children: [_jsx(MarketingSubNav, { items: CONTENT_TABS }), loading ? _jsx(Spinner, {}) : (_jsxs("div", { className: "flex h-[80vh] flex-col gap-3", children: [_jsx(AiReviewBanner, { kind: "template", id: id, origin: origin, reviewedAt: reviewedAt, current: document, onApproved: () => setReviewedAt(new Date().toISOString()) }), _jsxs("div", { className: "flex gap-2", children: [_jsx(Input, { value: name, "aria-label": t('marketing_automation.studio.template.name', 'Template name'), onChange: (event) => setName(event.target.value) }), _jsx(Button, { type: "button", onClick: () => void save(), children: t('marketing_automation.action.save', 'Save') })] }), _jsx("div", { className: "min-h-0 flex-1", children: _jsx(EmailStudio, { document: document, onChange: setDocument, hasCatalog: capabilities.hasCatalog, hasAttachments: capabilities.hasAttachments }) })] }))] }) }));
+    return (_jsx(Page, { children: _jsxs(PageBody, { children: [_jsx(MarketingSubNav, { items: CONTENT_TABS }), loading ? _jsx(Spinner, {}) : (_jsxs("div", { className: "flex h-[80vh] flex-col gap-3", children: [_jsx(AiReviewBanner, { kind: "template", id: id, origin: origin, reviewedAt: reviewedAt, current: document, onApproved: () => setReviewedAt(new Date().toISOString()) }), _jsxs("div", { className: "flex gap-2", children: [_jsx(Input, { value: name, "aria-label": t('marketing_automation.studio.template.name', 'Template name'), onChange: (event) => setName(event.target.value) }), _jsx(Button, { type: "button", onClick: () => void save(), children: t('marketing_automation.action.save', 'Save') }), _jsx("span", { ...tourAnchorProps('marketing_automation.studio.version-history'), children: _jsx(TemplateVersionHistory, { templateId: id }) })] }), _jsx("div", { className: "min-h-0 flex-1", children: _jsx(EmailStudio, { document: document, onChange: setDocument, hasCatalog: capabilities.hasCatalog, hasAttachments: capabilities.hasAttachments }) })] }))] }) }));
 }

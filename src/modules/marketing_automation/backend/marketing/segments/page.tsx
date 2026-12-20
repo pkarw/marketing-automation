@@ -25,6 +25,8 @@ import { useLockedMarketingMutation, useMarketingMutation } from '../../../compo
 import { useOrganizationScopeVersion } from '@open-mercato/shared/lib/frontend/useOrganizationScope'
 import { AudienceEditor } from '../../../components/AudienceEditor'
 import { AUDIENCE_TABS, MarketingSubNav } from '../../../components/MarketingSubNav'
+import { TourTriggerButton } from '../../../components/TourTriggerButton'
+import { tourAnchorProps } from '@open-mercato/shared/lib/guided-tours/anchor'
 import { useUnsavedGuard } from '../../../components/useUnsavedGuard'
 import type { GroupCondition } from '@open-mercato/core/modules/business_rules/lib/expression-evaluator'
 import { readApiErrorField } from '../../../components/apiError'
@@ -643,10 +645,13 @@ export default function SegmentsPage() {
                 {saving ? <Spinner /> : t('marketing_automation.action.save', 'Save')}
               </Button>
               {selected ? (
-                <Button variant="outline" onClick={() => { void startNew() }}>
+                <Button variant="outline" onClick={() => { void startNew() }} {...tourAnchorProps('marketing_automation.segments.create-button')}>
                   {t('marketing_automation.segments.new', 'New segment')}
                 </Button>
-              ) : null}
+              ) : (
+                <span {...tourAnchorProps('marketing_automation.segments.create-button')} />
+              )}
+              <TourTriggerButton tourId="marketing_automation.segments" />
             </div>
           </aside>
         </div>

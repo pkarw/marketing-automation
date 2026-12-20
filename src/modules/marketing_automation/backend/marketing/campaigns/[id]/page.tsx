@@ -1098,6 +1098,7 @@ export default function CampaignEditorPage({ params }: { params?: { id?: string 
             disabled={saving || dirty}
             title={dirty ? t('marketing_automation.canvas.unsavedChanges', 'Unsaved changes') : undefined}
             onClick={() => void toggleEnabled()}
+            data-tour="marketing_automation.journey.publish-controls"
           >
             {isEnabled
               ? t('marketing_automation.action.disable', 'Disable')
@@ -1906,6 +1907,7 @@ export default function CampaignEditorPage({ params }: { params?: { id?: string 
                     onCheckedChange={(next) => updateSendPolicy({ optimizeSendTime: next === true })}
                   />
 
+                  <div {...{ 'data-tour': 'marketing_automation.journey.guardrails-bar' }}>
                   <CheckboxField
                     id="policy-quiet"
                     label={t('marketing_automation.sendPolicy.quietHours', 'Do not send during quiet hours')}
@@ -1955,6 +1957,7 @@ export default function CampaignEditorPage({ params }: { params?: { id?: string 
                       </div>
                     </div>
                   ) : null}
+                  </div>
 
                   <CheckboxField
                     id="policy-cap"

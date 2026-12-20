@@ -188,6 +188,36 @@ export function SdkExtensionsSummaryCard({ payload }: AiUiPartProps) {
   )
 }
 
+export function ReadinessReportCard({ payload }: AiUiPartProps) {
+  const t = useT()
+  const data = (payload ?? {}) as { score?: number; reviewUrl?: string }
+  return (
+    <CardShell title={t('marketing_automation.readiness.title', 'Production readiness')} badge={`${data.score ?? 0}%`} href={data.reviewUrl ?? '/backend/marketing/readiness'} cta={t('marketing_automation.readiness.open', 'Open production readiness')}>
+      <p>{t('marketing_automation.readiness.hitl', 'A person must confirm any automatic fix.')}</p>
+    </CardShell>
+  )
+}
+
+export function DlqDiagnosisCard({ payload }: AiUiPartProps) {
+  const t = useT()
+  const data = (payload ?? {}) as { items?: unknown[]; reviewUrl?: string }
+  return (
+    <CardShell title={t('marketing_automation.operations.dlq.title', 'Dead-letter queue')} badge={`${data.items?.length ?? 0}`} href={data.reviewUrl ?? '/backend/marketing/operations'} cta={t('marketing_automation.operations.open', 'Open operations')}>
+      <p>{t('marketing_automation.operations.dlq.hitl', 'Replay runs only after a person confirms.')}</p>
+    </CardShell>
+  )
+}
+
+export function TemplateDiffProposalCard({ payload }: AiUiPartProps) {
+  const t = useT()
+  const data = (payload ?? {}) as { reviewUrl?: string }
+  return (
+    <CardShell title={t('marketing_automation.templates.versioning.title', 'Template version history')} badge={t('marketing_automation.v09.hitl', 'Needs a person')} href={data.reviewUrl ?? '/backend/marketing/email-templates'} cta={t('marketing_automation.templates.versioning.open', 'Version history')}>
+      <p>{t('marketing_automation.templates.versioning.hitl', 'Restore creates a new version only after a person confirms.')}</p>
+    </CardShell>
+  )
+}
+
 export function ApprovalReviewCard({ payload }: AiUiPartProps) {
   const t = useT()
   const data = (payload ?? {}) as { id?: string; reviewUrl?: string; status?: string }

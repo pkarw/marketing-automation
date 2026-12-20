@@ -10,4 +10,4 @@
  * Nothing else belongs here. A file that exists to break a cycle stops working the moment it grows reasons of
  * its own to import something.
  */
-export type SubjectScope = { tenantId: string; organizationId: string }
+export type SubjectScope = { tenantId: string; organizationId: string; organizationTimeZone?: string | null }

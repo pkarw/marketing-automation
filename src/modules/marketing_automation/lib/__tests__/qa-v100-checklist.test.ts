@@ -21,6 +21,8 @@ describe('v0.10 QA checklist', () => {
     expect(read('backend/marketing/channels/page.meta.ts')).toContain('navHidden: true')
     expect(read('backend/marketing/analytics-integrations/page.meta.ts')).toContain('navHidden: true')
     expect(read('backend/marketing/extensions/page.meta.ts')).toContain('navHidden: true')
+    expect(read('backend/marketing/operations/page.meta.ts')).toContain('navHidden: true')
+    expect(read('backend/marketing/readiness/page.meta.ts')).toContain('navHidden: true')
   })
 
   test('new views avoid native selects and raw JSON editors', () => {

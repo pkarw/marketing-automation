@@ -8,6 +8,8 @@ import { apiCall, apiCallOrThrow } from "@open-mercato/ui/backend/utils/apiCall"
 import { flash } from "@open-mercato/ui/backend/FlashMessages";
 import { useT } from "@open-mercato/shared/lib/i18n/context";
 import { CONTENT_TABS, MarketingSubNav } from "../../../components/MarketingSubNav.js";
+import { TourTriggerButton } from "../../../components/TourTriggerButton.js";
+import { tourAnchorProps } from "@open-mercato/shared/lib/guided-tours/anchor";
 import { useMarketingMutation } from "../../../components/useMarketingMutation.js";
 import { AiDraftBadge } from "../../../components/ai/AiDraftBadge.js";
 import { emptyBlocksDocument } from "../../../lib/email/document-edit.js";
@@ -53,8 +55,9 @@ export default function EmailTemplatesPage() {
     return (<Page>
       <PageBody>
         <MarketingSubNav items={CONTENT_TABS}/>
-        <div className="mb-3 flex justify-end">
-          <Button type="button" onClick={() => void createFrom(t('marketing_automation.studio.template.newName', 'New template'), null, emptyBlocksDocument())}>
+        <div className="mb-3 flex justify-end gap-2">
+          <TourTriggerButton tourId="marketing_automation.email-studio"/>
+          <Button type="button" onClick={() => void createFrom(t('marketing_automation.studio.template.newName', 'New template'), null, emptyBlocksDocument())} {...tourAnchorProps('marketing_automation.templates.list-or-create')}>
             {t('marketing_automation.studio.template.new', '+ New template')}
           </Button>
         </div>

@@ -10,6 +10,8 @@ import { apiCall } from "@open-mercato/ui/backend/utils/apiCall";
 import { useT } from "@open-mercato/shared/lib/i18n/context";
 import { useOrganizationScopeVersion } from "@open-mercato/shared/lib/frontend/useOrganizationScope";
 import { MarketingSubNav, OVERVIEW_TABS } from "../../../components/MarketingSubNav.js";
+import { GuidedToursCard } from "../../../components/GuidedToursCard.js";
+import { TourTriggerButton } from "../../../components/TourTriggerButton.js";
 type Check = {
     id: string;
     severity: 'blocking' | 'recommended';
@@ -75,6 +77,11 @@ export default function MarketingSetupPage() {
     return (<Page>
       <PageBody>
         <MarketingSubNav items={OVERVIEW_TABS}/>
+        <div className="mb-3 flex justify-end gap-2">
+          <TourTriggerButton tourId="marketing_automation.channel-setup"/>
+          <a className="text-sm underline" href="/backend/marketing/readiness">{t('marketing_automation.readiness.nav', 'Production readiness')}</a>
+        </div>
+        <GuidedToursCard />
         <div className="mb-4 rounded-lg border p-4">
           <div className="font-medium">{t('marketing_automation.v08.growth.setupCard', 'AI Growth Briefings')}</div>
           <p className="text-sm text-muted-foreground">{t('marketing_automation.v08.growth.setupCardBody', 'Open detected revenue, deliverability, RFM and stock signals.')}</p>

@@ -19,6 +19,8 @@
     "src/modules/marketing_automation/notifications.client.ts",
     "src/modules/marketing_automation/ai-agents.ts",
     "src/modules/marketing_automation/ai-tools.ts",
+    "src/modules/marketing_automation/tour-anchors.ts",
+    "src/modules/marketing_automation/guided-tours.ts",
     "src/modules/marketing_automation/commands/*.ts",
     "src/modules/marketing_automation/lib/staff-privacy.ts",
     "src/modules/marketing_automation/**/route.ts",

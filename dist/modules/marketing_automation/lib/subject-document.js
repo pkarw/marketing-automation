@@ -1,6 +1,7 @@
 import { findOneWithDecryption, findWithDecryption } from "@open-mercato/shared/lib/encryption/find";
 import { CustomerAddress, CustomerEntity, CustomerPersonProfile } from "@open-mercato/core/modules/customers/data/entities";
-import { FALLBACK_TIME_ZONE } from "./engine/gates.js";
+import { resolveTimeZoneCascade } from "./engine/gates.js";
+import { DEFAULT_TIMEZONE_SETTINGS, loadTimezoneSettings } from "./timezone-settings.js";
 import { loadScorePoints } from "./scores.js";
 import { loadLatestNps } from "./survey.js";
 import { resolveTier } from "./engine/tiers.js";
@@ -323,15 +324,24 @@ export async function loadSubjectAddress(em, subjectEntityId, scope) {
     };
 }
 /**
- * The customer's own timezone, for quiet hours.
+ * The timezone quiet hours and send-time optimisation evaluate against.
  *
- * Stored encrypted on the person profile, so it has to be read through the decrypting finder.
- * There is no organization-level timezone anywhere in the platform, so UTC is the only
- * fallback available.
+ * Contact profile wins, then brand, then organization, then UTC. The person timezone is
+ * encrypted at rest, so it is read through the decrypting finder. Organization and brand
+ * defaults come from the saved quiet-hours settings when a container is available.
  */
-export async function loadSubjectTimeZone(em, subjectEntityId, scope) {
-    const profile = await findOneWithDecryption(em, CustomerPersonProfile, { entity: subjectEntityId, tenantId: scope.tenantId, organizationId: scope.organizationId }, undefined, scope);
-    return profile?.timezone?.trim() || FALLBACK_TIME_ZONE;
+export async function loadSubjectTimeZone(em, subjectEntityId, scope, container) {
+    const profile = subjectEntityId
+        ? await findOneWithDecryption(em, CustomerPersonProfile, { entity: subjectEntityId, tenantId: scope.tenantId, organizationId: scope.organizationId }, undefined, scope)
+        : null;
+    const settings = container
+        ? await loadTimezoneSettings(container, scope)
+        : DEFAULT_TIMEZONE_SETTINGS;
+    return resolveTimeZoneCascade({
+        contactTimeZone: profile?.timezone ?? null,
+        brandTimeZone: settings.brandTimeZone,
+        organizationTimeZone: scope.organizationTimeZone ?? settings.defaultTimeZone,
+    }).timeZone;
 }
 /**
  * Projects everything an audience expression can target on for one customer.

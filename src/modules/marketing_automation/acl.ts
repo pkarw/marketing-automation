@@ -142,6 +142,30 @@ export const features = [
     dependsOn: ['marketing_automation.integrations.view'],
   },
   {
+    id: 'marketing_automation.operations.view',
+    title: 'View operations, dead-letter queue, idempotency and ESP webhook diagnostics',
+    module: 'marketing_automation',
+    dependsOn: ['marketing_automation.campaigns.view'],
+  },
+  {
+    id: 'marketing_automation.operations.replay',
+    title: 'Replay or dismiss dead-letter jobs and re-verify ESP webhooks',
+    module: 'marketing_automation',
+    dependsOn: ['marketing_automation.operations.view'],
+  },
+  {
+    id: 'marketing_automation.health.fix',
+    title: 'Run production readiness fixes and the setup wizard',
+    module: 'marketing_automation',
+    dependsOn: ['marketing_automation.operations.view'],
+  },
+  {
+    id: 'marketing_automation.templates.rollback',
+    title: 'Restore an email template or form revision as a new version',
+    module: 'marketing_automation',
+    dependsOn: ['marketing_automation.campaigns.manage'],
+  },
+  {
     id: 'marketing_automation.extensions.view',
     title: 'View registered SDK extensions and missing-extension diagnostics',
     module: 'marketing_automation',

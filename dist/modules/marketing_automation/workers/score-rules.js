@@ -4,7 +4,7 @@ import { recordJobRun } from "../lib/job-runs.js";
 import { SCORE_RULES_JOB_KIND, applyRuleScore, loadScoreRules } from "../lib/score-rules.js";
 import { loadValueBoundaries } from "../lib/value-boundaries.js";
 import { loadValueHorizonYears } from "../lib/value-horizon.js";
-import { logger, readScope } from "./shared.js";
+import { logger, readScope, recordAbandonedMarketingJob } from "./shared.js";
 import { CUSTOMER_ENTITIES } from "../lib/external/tables.js";
 import { findWithDecryption } from "@open-mercato/shared/lib/encryption/find";
 // See the note in dispatch.ts: this string must stay a literal.
@@ -12,6 +12,7 @@ export const metadata = {
     queue: 'marketing-automation-score-rules',
     id: 'marketing_automation:score-rules',
     concurrency: 1,
+    onJobAbandoned: (payload, info) => recordAbandonedMarketingJob(payload, info, 'score-rules'),
 };
 const PAGE_SIZE = 200;
 /**

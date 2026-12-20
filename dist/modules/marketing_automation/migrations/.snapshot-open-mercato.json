@@ -2719,6 +2719,14 @@
       "foreignKeys": []
     },
     {
+      "name": "marketing_esp_webhook_logs",
+      "schema": "public",
+      "columns": {},
+      "indexes": [],
+      "checks": [],
+      "foreignKeys": []
+    },
+    {
       "name": "marketing_fatigue_decisions",
       "schema": "public",
       "columns": {},
@@ -2776,6 +2784,14 @@
     },
     {
       "name": "marketing_holdout_groups",
+      "schema": "public",
+      "columns": {},
+      "indexes": [],
+      "checks": [],
+      "foreignKeys": []
+    },
+    {
+      "name": "marketing_idempotency_keys",
       "schema": "public",
       "columns": {},
       "indexes": [],
@@ -5847,6 +5863,14 @@
       "triggers": [],
       "foreignKeys": {},
       "comment": null
+    },
+    {
+      "name": "marketing_template_revisions",
+      "schema": "public",
+      "columns": {},
+      "indexes": [],
+      "checks": [],
+      "foreignKeys": []
     },
     {
       "name": "marketing_value_boundaries",

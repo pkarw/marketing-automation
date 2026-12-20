@@ -109,7 +109,7 @@ export default function PrivacyCompliancePage() {
             <label className="flex items-center gap-2 text-sm"><Radio value="zip"/>{t('marketing_automation.v09.privacy.zip', 'Audit ZIP (signed JSON)')}</label>
             <label className="flex items-center gap-2 text-sm"><Radio value="pdf"/>PDF</label>
           </RadioGroup>
-          <Button type="button" onClick={() => void runMutation(() => apiCallOrThrow('/api/marketing_automation/privacy-compliance/export', {
+          <Button type="button" data-tour="marketing_automation.privacy.audit-export-button" onClick={() => void runMutation(() => apiCallOrThrow('/api/marketing_automation/privacy-compliance/export', {
             method: 'POST',
             headers: { 'content-type': 'application/json' },
             body: JSON.stringify({ scopeKind, subjectEntityId: subjectId || null, format }),

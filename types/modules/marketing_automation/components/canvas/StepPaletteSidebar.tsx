@@ -3,6 +3,7 @@ import * as React from "react";
 import { GripVertical } from "lucide-react";
 import { Button } from "@open-mercato/ui/primitives/button";
 import { useT } from "@open-mercato/shared/lib/i18n/context";
+import { tourAnchorProps } from "@open-mercato/shared/lib/guided-tours/anchor";
 export type PaletteStep = {
     type: string;
     labelKey: string;
@@ -25,7 +26,7 @@ export function StepPaletteSidebar({ steps, onInsert, }: {
     const [open, setOpen] = React.useState<Record<string, boolean>>({ communication: true, logic: true, crm: true });
     const grouped = new Set(GROUPS.flatMap((group) => group.types));
     const rest = steps.filter((step) => !grouped.has(step.type));
-    return (<div className="space-y-2">
+    return (<div className="space-y-2" {...tourAnchorProps('marketing_automation.journey.step-palette')}>
       {GROUPS.map((group) => {
             const items = steps.filter((step) => group.types.includes(step.type));
             if (items.length === 0)

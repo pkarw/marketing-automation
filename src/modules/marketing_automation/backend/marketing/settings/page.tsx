@@ -22,6 +22,7 @@ import { readApiErrorField } from '../../../components/apiError'
 import { MarketingSubNav, SETTINGS_TABS } from '../../../components/MarketingSubNav'
 import { FatigueGovernancePanel } from '../../../components/FatigueGovernancePanel'
 import { InvoiceGuardPanel } from '../../../components/InvoiceGuardPanel'
+import { TimezoneQuietHoursPanel } from '../../../components/TimezoneQuietHoursPanel'
 
 const SETTINGS_PATH = '/api/marketing_automation/settings'
 
@@ -728,6 +729,7 @@ export default function MarketingSettingsPage() {
 
           </div>
 
+          <TimezoneQuietHoursPanel />
           <FatigueGovernancePanel />
           <InvoiceGuardPanel />
 

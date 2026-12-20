@@ -20,6 +20,7 @@ import { ACQUISITION_TABS, MarketingSubNav } from '../../../../components/Market
 import { ApprovalStatusBar } from '../../../../components/ApprovalStatusBar'
 import { useMarketingMutation } from '../../../../components/useMarketingMutation'
 import { MediaPickerDialog } from '../../../../components/email/MediaPickerDialog'
+import { TemplateVersionHistory } from '../../../../components/TemplateVersionHistory'
 
 type Field = { key: string; type: string; required?: boolean; label?: string }
 type FormRecord = {
@@ -87,6 +88,7 @@ export default function FormStudioPage({ params }: { params: { id: string } }) {
         <div className="mb-4 flex items-center justify-between">
           <h1 className="text-lg font-semibold">{form.title} · {form.status}</h1>
           <div className="flex gap-2">
+            <TemplateVersionHistory templateId={params.id} kind="form" />
             {form.status === 'published' ? (
               <Button variant="outline" onClick={() => { void runMutation(() => apiCallOrThrow(`/api/marketing_automation/forms/${params.id}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'unpublish' }) })).then(() => load()) }}>{t('marketing_automation.forms.unpublish', 'Unpublish')}</Button>
             ) : (

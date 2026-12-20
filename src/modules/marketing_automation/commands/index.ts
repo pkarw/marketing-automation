@@ -33,5 +33,6 @@ import './demand.js'
 import './growth.js'
 import './operations.js'
 import './integrations.js'
+import './v011.js'
 
 export {}

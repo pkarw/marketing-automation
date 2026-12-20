@@ -14,6 +14,8 @@ import { useMarketingCapabilities } from "../../../../components/email/useMarket
 import { AiReviewBanner } from "../../../../components/ai/AiReviewBanner.js";
 import { emailDocumentSchema, type EmailDocumentV1 } from "../../../../lib/email/schema.js";
 import { emptyBlocksDocument } from "../../../../lib/email/document-edit.js";
+import { TemplateVersionHistory } from "../../../../components/TemplateVersionHistory.js";
+import { tourAnchorProps } from "@open-mercato/shared/lib/guided-tours/anchor";
 export default function EmailTemplateEditorPage({ params }: {
     params?: {
         id?: string;
@@ -69,6 +71,7 @@ export default function EmailTemplateEditorPage({ params }: {
             <div className="flex gap-2">
               <Input value={name} aria-label={t('marketing_automation.studio.template.name', 'Template name')} onChange={(event) => setName(event.target.value)}/>
               <Button type="button" onClick={() => void save()}>{t('marketing_automation.action.save', 'Save')}</Button>
+              <span {...tourAnchorProps('marketing_automation.studio.version-history')}><TemplateVersionHistory templateId={id}/></span>
             </div>
             <div className="min-h-0 flex-1">
               <EmailStudio document={document} onChange={setDocument} hasCatalog={capabilities.hasCatalog} hasAttachments={capabilities.hasAttachments}/>

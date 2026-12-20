@@ -13,4 +13,5 @@
 export type SubjectScope = {
     tenantId: string;
     organizationId: string;
+    organizationTimeZone?: string | null;
 };

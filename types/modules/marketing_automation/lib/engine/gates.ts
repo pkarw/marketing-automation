@@ -16,6 +16,68 @@ export type QuietHoursWindow = {
     endHour: number;
 };
 export const FALLBACK_TIME_ZONE = 'UTC';
+/**
+ * Recipient timezone cascade: contact profile, then brand/channel, then organization, then UTC.
+ *
+ * A missing contact timezone used to jump straight to UTC, which sent European shops mail at the
+ * wrong local hour. Organization default is the last civil fallback before UTC.
+ */
+export function resolveTimeZoneCascade(input: {
+    contactTimeZone?: string | null;
+    brandTimeZone?: string | null;
+    organizationTimeZone?: string | null;
+}): {
+    timeZone: string;
+    source: 'contact' | 'brand' | 'organization' | 'utc';
+} {
+    const contact = input.contactTimeZone?.trim();
+    if (contact && usableTimeZone(contact) === contact)
+        return { timeZone: contact, source: 'contact' };
+    const brand = input.brandTimeZone?.trim();
+    if (brand && usableTimeZone(brand) === brand)
+        return { timeZone: brand, source: 'brand' };
+    const organization = input.organizationTimeZone?.trim();
+    if (organization && usableTimeZone(organization) === organization)
+        return { timeZone: organization, source: 'organization' };
+    return { timeZone: FALLBACK_TIME_ZONE, source: 'utc' };
+}
+export type DstTransition = 'none' | 'spring_forward' | 'fall_back';
+/**
+ * Detects a DST gap or overlap around `at` by comparing the local hour one hour earlier and later.
+ *
+ * Spring-forward skips a local hour; fall-back repeats one. Quiet hours and send-time both consult
+ * this so a deferred send never lands in a missing hour or fires twice in a repeated hour.
+ */
+export function detectDstTransition(timeZone: string, at: Date): DstTransition {
+    const zone = usableTimeZone(timeZone);
+    const hour = localHourIn(zone, at);
+    const previous = localHourIn(zone, new Date(at.getTime() - 3600000));
+    const next = localHourIn(zone, new Date(at.getTime() + 3600000));
+    const expectedNext = (hour + 1) % 24;
+    const expectedPrev = (hour + 23) % 24;
+    if (next !== expectedNext && previous === expectedPrev)
+        return 'spring_forward';
+    if (previous !== expectedPrev && next === expectedNext)
+        return 'fall_back';
+    return 'none';
+}
+/**
+ * First legal instant at or after `at` in `timeZone`.
+ *
+ * During a spring-forward gap the requested local clock time does not exist, so the send moves to
+ * the first minute after the jump rather than inventing 02:30.
+ */
+export function firstLegalInstant(timeZone: string, at: Date): Date {
+    const zone = usableTimeZone(timeZone);
+    if (detectDstTransition(zone, at) !== 'spring_forward')
+        return at;
+    for (let minutes = 1; minutes <= 180; minutes += 1) {
+        const candidate = new Date(at.getTime() + minutes * 60000);
+        if (detectDstTransition(zone, candidate) !== 'spring_forward')
+            return candidate;
+    }
+    return at;
+}
 export function isFrequencyCapped(sentInWindow: number, cap: FrequencyCap | null | undefined): boolean {
     if (!cap || cap.maxMessages <= 0 || cap.windowHours <= 0)
         return false;
@@ -118,17 +180,19 @@ const MAX_LOOKAHEAD_MINUTES = 48 * 60;
  * same question the gate asks, so the two can never disagree.
  */
 export function nextAllowedSendTime(window: QuietHoursWindow | null | undefined, timeZone: string, at: Date): Date {
-    if (!isWithinQuietHours(window, timeZone, at))
-        return at;
+    const zone = usableTimeZone(timeZone);
+    const legal = firstLegalInstant(zone, at);
+    if (!isWithinQuietHours(window, zone, legal))
+        return legal;
     for (let minutes = MINUTES_STEP; minutes <= MAX_LOOKAHEAD_MINUTES; minutes += MINUTES_STEP) {
-        const candidate = new Date(at.getTime() + minutes * 60000);
-        if (isWithinQuietHours(window, timeZone, candidate))
+        const candidate = firstLegalInstant(zone, new Date(legal.getTime() + minutes * 60000));
+        if (isWithinQuietHours(window, zone, candidate))
             continue;
         // Snap to the top of the SUBJECT's hour so deferred sends land at 08:00 on their clock rather than at
         // whatever minute the campaign happened to be triggered on. Only if the snapped instant is still
         // allowed — flooring moves backwards, which could re-enter the window we just left.
-        const snapped = snapToLocalHour(timeZone, candidate);
-        return snapped >= at && !isWithinQuietHours(window, timeZone, snapped) ? snapped : candidate;
+        const snapped = snapToLocalHour(zone, candidate);
+        return snapped >= legal && !isWithinQuietHours(window, zone, snapped) ? snapped : candidate;
     }
     // Unreachable for any window narrower than 24h, which `isQuietHour` guarantees by treating
     // startHour === endHour as "never quiet". Returning `at` keeps the send rather than losing it.

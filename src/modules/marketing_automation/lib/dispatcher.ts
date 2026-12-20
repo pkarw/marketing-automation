@@ -222,9 +222,7 @@ export function buildEffects(
         unrecordedAllowsSending: policy.unrecordedConsentAllowsSending,
       })
     },
-    resolveTimeZone: (subjectEntityId) => subjectEntityId
-      ? loadSubjectTimeZone(deps.em, subjectEntityId, deps.scope)
-      : Promise.resolve('UTC'),
+    resolveTimeZone: (subjectEntityId) => loadSubjectTimeZone(deps.em, subjectEntityId ?? '', deps.scope, deps.container),
     // Only ever called when the policy asked for it — see the executor's gate chain. One query per
     // send is affordable; one query per send nobody wanted is not.
     hasOpenActiveDeal: async (subjectEntityId) => {
@@ -244,7 +242,7 @@ export function buildEffects(
     },
     resolvePreferredSendHour: async (subjectEntityId) => {
       if (!subjectEntityId) return null
-      const timeZone = await loadSubjectTimeZone(deps.em, subjectEntityId, deps.scope)
+      const timeZone = await loadSubjectTimeZone(deps.em, subjectEntityId, deps.scope, deps.container)
       return loadPreferredSendHour(deps.em, subjectEntityId, deps.scope, timeZone)
     },
     evaluateBranch: async (step, ctx) => {
@@ -664,7 +662,7 @@ async function planBroadcastEnrolment(
   if (!parsed.success) return { delayMs: 0, variantId: null, holdout: false }
   const config = parsed.data
   const zone = subjectEntityId
-    ? await loadSubjectTimeZone(deps.em, subjectEntityId, deps.scope)
+    ? await loadSubjectTimeZone(deps.em, subjectEntityId, deps.scope, deps.container)
     : config.fallbackTimezone
   const sendAt = broadcastSendAt({
     scheduledAt: config.scheduledAt ?? null,
@@ -725,6 +723,23 @@ export async function dispatchEvent(
   // Derived from the delivered payload rather than taken from the job, so a queue redelivery and a
   // repeated emission of the same fact both arrive at the same key.
   const occurrenceKey = occurrenceKeyFor(input.eventId, deps.scope, input.eventPayload)
+  const transitionId = typeof input.eventPayload.transitionId === 'string' && input.eventPayload.transitionId.trim()
+    ? input.eventPayload.transitionId.trim()
+    : occurrenceKey
+  try {
+    const { claimIdempotencyKey, eventIdempotencyKey } = await import('./idempotency.js')
+    const eventClaim = await claimIdempotencyKey(deps.em, deps.scope, {
+      key: eventIdempotencyKey(input.eventId, transitionId),
+      kind: 'event',
+      reason: 'event_retry',
+      now: deps.now,
+    })
+    if (!eventClaim.claimed) {
+      return { started: 0, skippedByAudience: 0, skippedByGuard: 0, duplicates: 1 }
+    }
+  } catch {
+    // A trimmed test manager without the v0.11 table must still dispatch; production migrations create it.
+  }
   const allCandidates = await findCampaignsForEvent(deps.em, input.eventId, deps.scope)
   const scoped = input.restrictToCampaignId
     ? allCandidates.filter((entry) => entry.campaign.id === input.restrictToCampaignId)

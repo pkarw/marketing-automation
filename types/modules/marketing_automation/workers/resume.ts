@@ -3,7 +3,7 @@ import { resumeRun } from "../lib/dispatcher.js";
 import { expireOccurrenceKeys, findDueRunIds } from "../lib/runs.js";
 import { OCCURRENCE_DEDUP_WINDOW_HOURS } from "../lib/occurrence.js";
 import type { ResumeJob } from "../lib/queue.js";
-import { buildDispatchDeps, logger, readScope } from "./shared.js";
+import { buildDispatchDeps, logger, readScope, recordAbandonedMarketingJob } from "./shared.js";
 import type { HandlerContext } from "./shared.js";
 import { reportError } from "@open-mercato/telemetry";
 import { recordJobRun } from "../lib/job-runs.js";
@@ -15,6 +15,7 @@ export const metadata: WorkerMeta = {
     // Exposed as a scheduler target so the due-run scan can be driven by a schedule.
     schedulerSafe: true,
     schedulerRequiredFeatures: ['marketing_automation.campaigns.manage'],
+    onJobAbandoned: (payload, info) => recordAbandonedMarketingJob(payload, info, 'resume'),
 };
 const SCAN_BATCH = 200;
 /**

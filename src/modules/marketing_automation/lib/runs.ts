@@ -48,6 +48,7 @@ export async function createRun(
     occurrenceKey?: string | null
     /** Which lane each split assigned, so an A/B result survives a later edit of the split. */
     variantChoices?: Record<string, string> | null
+    pinnedTemplateVersionId?: string | null
   },
 ): Promise<MarketingCampaignRun | null> {
   const fork = em.fork()
@@ -59,6 +60,7 @@ export async function createRun(
     triggerEventId: input.triggerEventId,
     occurrenceKey: input.occurrenceKey ?? null,
     variantChoices: input.variantChoices ?? null,
+    pinnedTemplateVersionId: input.pinnedTemplateVersionId ?? null,
     ...splitRunContext(input.context),
     currentStepIndex: 0,
     stepLog: [],

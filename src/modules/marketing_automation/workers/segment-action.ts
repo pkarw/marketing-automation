@@ -6,14 +6,14 @@ import type { ProgressService } from '@open-mercato/core/modules/progress/lib/pr
 import { reportError } from '@open-mercato/telemetry'
 import type { ConditionExpression } from '@open-mercato/core/modules/business_rules/lib/expression-evaluator'
 import { MarketingSegment } from '../data/entities.js'
-import { JOB_MAX_CHECKED, resolveSegmentMembers } from '../lib/segment-members.js'
+import { streamSegmentMembers } from '../lib/segment-members.js'
 import { addScoreEntry } from '../lib/scores.js'
 import { emitMarketingAutomationEvent } from '../events.js'
 import { buildCampaignCommandContext } from '../lib/command-context.js'
 import { isErasedSubject } from '../lib/gdpr.js'
 import { recordJobRun } from '../lib/job-runs.js'
 import type { SegmentActionJob } from '../lib/queue.js'
-import { logger, readScope } from './shared.js'
+import { logger, readScope, recordAbandonedMarketingJob } from './shared.js'
 import type { HandlerContext } from './shared.js'
 import { findOneWithDecryption } from '@open-mercato/shared/lib/encryption/find'
 
@@ -22,6 +22,7 @@ export const metadata: WorkerMeta = {
   queue: 'marketing-automation-segment-action',
   id: 'marketing_automation:segment-action',
   concurrency: 1,
+  onJobAbandoned: (payload, info) => recordAbandonedMarketingJob(payload, info, 'segment-action'),
 }
 
 /** How often progress is written: often enough to watch, rarely enough not to be the work. */
@@ -66,25 +67,28 @@ export default async function handle(job: QueuedJob<SegmentActionJob>, ctx: Hand
 
       await progress?.startJob(job.payload.progressJobId, progressContext)
 
-      const resolution = await resolveSegmentMembers(
+      const commandBus = ctx.resolve<CommandBus>('commandBus')
+      let applied = 0
+      let skipped = 0
+      let checked = 0
+      let processed = 0
+      const memberIds: string[] = []
+      for await (const batch of streamSegmentMembers(
         em,
         container,
         scope,
         (segment.expression ?? null) as ConditionExpression | null,
-        { maxChecked: JOB_MAX_CHECKED },
-      )
+      )) {
+        memberIds.push(...batch.ids)
+        checked = batch.checked
+        await progress?.updateProgress(
+          job.payload.progressJobId,
+          { totalCount: memberIds.length, processedCount: processed },
+          progressContext,
+        )
+      }
 
-      await progress?.updateProgress(
-        job.payload.progressJobId,
-        { totalCount: resolution.ids.length, processedCount: 0 },
-        progressContext,
-      )
-
-      const commandBus = ctx.resolve<CommandBus>('commandBus')
-      let applied = 0
-      let skipped = 0
-
-      for (const [index, subjectEntityId] of resolution.ids.entries()) {
+      for (const [index, subjectEntityId] of memberIds.entries()) {
         // Cancellation is checked per customer, because the point of a cancellable bulk action is to stop it
         // part-way — after the next ten thousand would not be cancelling.
         const cancelled = await progress?.isCancellationRequested(
@@ -94,7 +98,7 @@ export default async function handle(job: QueuedJob<SegmentActionJob>, ctx: Hand
         )
         if (cancelled) {
           await progress?.markCancelled(job.payload.progressJobId, progressContext)
-          return { counters: { applied, skipped, checked: resolution.checked } }
+          return { counters: { applied, skipped, checked } }
         }
 
         try {
@@ -191,7 +195,7 @@ export default async function handle(job: QueuedJob<SegmentActionJob>, ctx: Hand
         { resultSummary: { applied, skipped } },
         progressContext,
       )
-      return { counters: { applied, skipped, checked: resolution.checked } }
+      return { counters: { applied, skipped, checked } }
     })
   } catch (error) {
     logger.error('[internal] marketing segment action failed', {

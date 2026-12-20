@@ -211,6 +211,7 @@ export function EmailStudio({
         </div>
       ) : null}
       <div className="mb-2 flex flex-wrap items-center gap-2">
+        <div data-tour="marketing_automation.studio.persona-preview" className="contents">
         <Select value={personaKey} onValueChange={setPersonaKey}>
           <SelectTrigger className="w-64" aria-label={t('marketing_automation.emailStudio.visibility.previewAs', 'Preview as persona / segment')}><SelectValue /></SelectTrigger>
           <SelectContent>
@@ -229,6 +230,7 @@ export function EmailStudio({
             {t('marketing_automation.testSend.run', 'Send a test to me')}
           </Button>
         ) : null}
+        </div>
       </div>
       {document.editorMode === 'html' ? (
         <div className="min-h-0 flex-1">
@@ -240,6 +242,7 @@ export function EmailStudio({
         </div>
       ) : (
         <div className="flex min-h-0 flex-1 border border-border">
+          <div data-tour="marketing_automation.studio.blocks-palette">
           <EmailBlockPalette
             onAddBlock={(type) => {
               const section = copy.sections[0] ?? emptySection('100')
@@ -249,6 +252,7 @@ export function EmailStudio({
             onAddSection={(layout: ColumnLayoutPreset) => writeSections([...copy.sections, emptySection(layout)])}
             onUseStarter={(key) => change({ ...starterTemplate(key as StarterTemplateKey), editorMode: 'blocks' })}
           />
+          </div>
           <EmailCanvas
             brandKit={activeKit}
             subject={copy.subject}
