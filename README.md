@@ -2,16 +2,16 @@
 
 # Marketing Automation for Open Mercato
 
-**v0.10.0 — One-Click Integrations, Popular Ecosystem Connectors & Public Extensibility SDK**
+**v0.11.0 — Native Guided Tours Onboarding & Production Depth**
 
-**Connect Resend, SES, SMTP, Postmark, SendGrid, Mailgun, Twilio, Vonage and SMSAPI with live SPF/DKIM/DMARC checks; wire Slack, Microsoft Teams, n8n, Make and Zapier; ship a public SDK for custom steps, blocks, channels and segments; and bridge GA4, PostHog and Global UTM auto-tagging — on top of the full v0.1–v0.9 platform: Email Studio, Journey Canvas 2.0, Broadcasts, Segmentation and Scoring, Forms, Consent/GDPR/PKE, Multi-Brand, Holdouts, Approvals, Loyalty, Quizzes, Referrals, AI Strategist, B2B Quote-to-Cash, Bandit, Deliverability, Paid Ad Sync, CommandBus undo/redo, AES-GCM encryption and atomic transactions. Native inside Open Mercato `v0.12+` with full `74/74` table privacy, data-exit, and AES-GCM tenant encryption compliance.**
+**Onboard teams with 5 native `@open-mercato/guided-tours` (23 steps), run safely with Quiet Hours and timezone cascade, Operations & DLQ replay, rejected ESP webhook log, Production Readiness score and an instant local-FX Revenue Waterfall — plus everything from v0.10.0: connect Resend, SES, SMTP, Postmark, SendGrid, Mailgun, Twilio, Vonage and SMSAPI with live SPF/DKIM/DMARC checks; wire Slack, Microsoft Teams, n8n, Make and Zapier; ship a public SDK for custom steps, blocks, channels and segments; and bridge GA4, PostHog and Global UTM auto-tagging — on top of the full v0.1–v0.9 platform: Email Studio, Journey Canvas 2.0, Broadcasts, Segmentation and Scoring, Forms, Consent/GDPR/PKE, Multi-Brand, Holdouts, Approvals, Loyalty, Quizzes, Referrals, AI Strategist, B2B Quote-to-Cash, Bandit, Deliverability, Paid Ad Sync, CommandBus undo/redo, AES-GCM encryption and atomic transactions. Native inside Open Mercato `v0.12+` with full `74/74` table privacy, data-exit, and AES-GCM tenant encryption compliance.**
 
 [![CI](https://github.com/pkarw/marketing-automation/actions/workflows/ci.yml/badge.svg)](https://github.com/pkarw/marketing-automation/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](./LICENSE)
 [![Open Mercato](https://img.shields.io/badge/Open%20Mercato-%3E%3D0.12.0%20(v0.12%2B%20only)-0f172a.svg)](#requirements-and-scope)
 [![Locales](https://img.shields.io/badge/locales-en%20%7C%20pl%20%7C%20de%20%7C%20es%20%7C%20ko-6366f1.svg)](#for-developers)
 
-[Live Landing Page](https://pkarw.github.io/marketing-automation/) · [Product Demo](#product-demo) · [Why Open Mercato Marketing Automation?](#why-open-mercato-marketing-automation-vs-klaviyo-hubspot-customerio-brevo--mautic) · [What's new in v0.10.0](#whats-new-in-v0100) · [Full platform catalog](#full-platform-catalog-v010--v0100) · [Screenshots](#screenshots) · [Requirements](#requirements-and-scope) · [Install](#installation) · [First campaign in 10 minutes](#your-first-campaign-in-10-minutes) · [Templates](#built-in-templates) · [Consent, GDPR & Deliverability](#consent-gdpr-and-deliverability) · [Troubleshooting](#troubleshooting) · [For developers](#for-developers)
+[Live Landing Page](https://pkarw.github.io/marketing-automation/) · [Product Demo](#product-demo) · [Why Open Mercato Marketing Automation?](#why-open-mercato-marketing-automation-vs-klaviyo-hubspot-customerio-brevo--mautic) · [What's new in v0.11.0](#whats-new-in-v0110) · [What's new in v0.10.0](#whats-new-in-v0100) · [Full platform catalog](#full-platform-catalog-v010--v0110) · [Screenshots](#screenshots) · [Requirements](#requirements-and-scope) · [Install](#installation) · [First campaign in 10 minutes](#your-first-campaign-in-10-minutes) · [Templates](#built-in-templates) · [Consent, GDPR & Deliverability](#consent-gdpr-and-deliverability) · [Troubleshooting](#troubleshooting) · [For developers](#for-developers)
 
 </div>
 
@@ -19,9 +19,9 @@
 
 <div align="center">
 
-<a href="./docs/videos/marketing-automation-v0.10.0-demo.mp4"><img src="./docs/videos/v0.10.0-thumbnail.png" alt="Marketing Automation v0.10.0 — One-Click Email and SMS wizards, live DNS verification, Slack and Teams connectors, n8n/Make/Zapier recipes, Public SDK inspector, GA4/PostHog bridges and Global UTM auto-tagging. Click to watch the demo." width="100%" /></a>
+<a href="./docs/videos/marketing-automation-v0.11.0-demo.mp4"><img src="./docs/videos/v0.11.0-thumbnail.png" alt="Marketing Automation v0.11.0 — native Guided Tours, Quiet Hours and timezone cascade, Operations and DLQ, ESP webhook log, Production Readiness and Revenue Waterfall. Click to watch the demo." width="100%" /></a>
 
-**[▶ Watch the v0.10.0 product demo](./docs/videos/marketing-automation-v0.10.0-demo.mp4)**
+**[▶ Watch the v0.11.0 product demo](./docs/videos/marketing-automation-v0.11.0-demo.mp4)** · [v0.10.0 demo](./docs/videos/marketing-automation-v0.10.0-demo.mp4)
 
 Prefer a quick look? [Watch the silent overview loop](./docs/videos/marketing-automation-v0.10.0-hero-loop.mp4) · [Live landing page](https://pkarw.github.io/marketing-automation/) ([source](./docs/landing/index.html))
 
@@ -48,6 +48,23 @@ External marketing clouds sit outside your ERP, accounting ledger, warehouse, CR
 
 ---
 
+## What's new in v0.11.0
+
+### 1. Native `@open-mercato/guided-tours` Onboarding
+- **5 interactive tours, 23 steps** anchored with `data-tour` attributes (setup, channels, consents/privacy undo and more), launched from `/backend/marketing/setup`.
+- **Graceful fallback with zero hard dependency** — the module works unchanged when the guided-tours package is absent.
+
+### 2. Production Depth & Reliability
+- **Quiet Hours + timezone cascade** `contact → brand → organization → UTC`, saved through CommandBus with ActionLog **Undo**, plus a simulator.
+- **Operations & DLQ replay** — abandoned BullMQ jobs land in a dead-letter queue you can replay; **rejected ESP HMAC webhooks** are logged.
+- **Production Readiness score** and a 3-minute setup wizard at `/backend/marketing/readiness`.
+- **Instant Revenue Waterfall** — one local-FX SQL query instead of live rate lookups (from over 60 s to ~58 ms).
+- Localized dates and Frequency Governance 2.0 reason labels in all 5 locales.
+
+### 3. Verified quality
+- **2,030** unit tests, **20** contract tests, **43** security tests, **20** live-Postgres atomicity tests, **173** OpenAPI routes, **9** automated CI gates.
+- **23/23** live Playwright E2E (`TC-MA-050`–`TC-MA-056`) on Open Mercato `v0.12` with `TENANT_DATA_ENCRYPTION=true`.
+
 ## What's new in v0.10.0
 
 ### 1. One-Click Email & SMS Provider Wizards + Live DNS Verification
@@ -70,7 +87,7 @@ External marketing clouds sit outside your ERP, accounting ledger, warehouse, CR
 - Staff writes go through **CommandBus** with undo/redo, decryption helpers, advisory locks, OpenAPI docs and UI mutation guards.
 - **74/74** tables covered in privacy, data-exit and encryption maps.
 
-## Full platform catalog (v0.1.0 → v0.10.0)
+## Full platform catalog (v0.1.0 → v0.11.0)
 
 - **v0.1–v0.3:** Visual Journey Canvas, Broadcasts, Dynamic Segments, Lead Scoring, Brand Kit, Email Studio, Strict Opt-In and RFC 8058 one-click unsubscribe.
 - **v0.4:** Deep CRM tabs, Forms Studio, Double Opt-In, Static Lists, ESP webhooks, HTTP/Webhook and SMS steps.
@@ -80,6 +97,7 @@ External marketing clouds sit outside your ERP, accounting ledger, warehouse, CR
 - **v0.8:** Zero-party quizzes, Loyalty and Referral 2.0, AI Growth Strategist, Fatigue Cap 2.0.
 - **v0.9:** B2B Quote-to-Cash, Overdue Invoice Guard, Multi-Armed Bandit, Live ERP blocks, Domain Warmup, Smart Sunset, GDPR/PKE audit packs, Paid Ad Audience Sync.
 - **v0.10:** One-click Email/SMS wizards, live DNS, Slack/Teams/n8n/Make/Zapier, public SDK, GA4/PostHog and Global UTM.
+- **v0.11:** Native Guided Tours (5 tours, 23 steps), Quiet Hours + timezone cascade, Operations & DLQ replay, ESP webhook rejection log, Production Readiness, instant local-FX Revenue Waterfall.
 - **Always on:** CommandBus undo/redo, AES-GCM tenant encryption, atomic transactions, 5 locales, and Open Mercato `v0.12+` only.
 
 ## What's new in v0.9.0
@@ -127,6 +145,12 @@ External marketing clouds sit outside your ERP, accounting ledger, warehouse, CR
 ---
 
 ## Screenshots
+
+### v0.11.0 — Native Guided Tours & Production Depth
+![Guided tours launcher](./docs/screenshots/v0.11.0/01-guided-tours-launcher.png)
+![Active guided tour on Channels](./docs/screenshots/v0.11.0/02-guided-tour-active-channels.png)
+![Production Readiness score](./docs/screenshots/v0.11.0/07-production-readiness.png)
+![Revenue Waterfall](./docs/screenshots/v0.11.0/08-revenue-waterfall.png)
 
 ### v0.10.0 — One-Click Integrations, Ecosystem Connectors, SDK & Analytics
 ![Configured email providers](./docs/screenshots/v0.10.0/01-channels-email-configured.png)
