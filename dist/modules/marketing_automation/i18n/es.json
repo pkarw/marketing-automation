@@ -3059,5 +3059,21 @@
   "marketing_automation.tours.privacyUndo.openCompliance.title": "Centro de cumplimiento y cifrado",
   "marketing_automation.tours.privacyUndo.openCompliance.body": "Abra Privacidad y cumplimiento para revisar cobertura RGPD/PKE y cifrado.",
   "marketing_automation.tours.privacyUndo.export.title": "Exportar evidencia de cumplimiento para auditoría",
-  "marketing_automation.tours.privacyUndo.export.body": "Genere un paquete de auditoría sin datos personales para el DPD o el equipo legal."
+  "marketing_automation.tours.privacyUndo.export.body": "Genere un paquete de auditoría sin datos personales para el DPD o el equipo legal.",
+  "marketing_automation.v08.fatigue.reason.within_budget": "Dentro del presupuesto de frecuencia",
+  "marketing_automation.v08.fatigue.reason.transactional_or_doi": "Mensaje transaccional o de doble opt-in",
+  "marketing_automation.v08.fatigue.reason.transactional_exempt": "Mensaje transaccional exento del límite",
+  "marketing_automation.v08.fatigue.reason.customer_snooze": "El cliente pausó los mensajes de marketing",
+  "marketing_automation.v08.fatigue.reason.preference_cap": "Se alcanzó el límite semanal del cliente",
+  "marketing_automation.v08.fatigue.reason.policy_off": "La política de frecuencia está desactivada",
+  "marketing_automation.v08.fatigue.reason.channel_email": "Se alcanzó el límite del canal de correo",
+  "marketing_automation.v08.fatigue.reason.channel_sms": "Se alcanzó el límite del canal SMS",
+  "marketing_automation.v08.fatigue.reason.channel_portal": "Se alcanzó el límite del canal del portal",
+  "marketing_automation.v08.fatigue.reason.channel_push": "Se alcanzó el límite del canal push",
+  "marketing_automation.v08.fatigue.reason.limit_24h": "Se alcanzó el límite de 24 horas",
+  "marketing_automation.v08.fatigue.reason.limit_7d": "Se alcanzó el límite de 7 días",
+  "marketing_automation.v08.fatigue.reason.limit_30d": "Se alcanzó el límite de 30 días",
+  "marketing_automation.v08.fatigue.reason.7d_cap_reached": "Se alcanzó el límite de frecuencia de 7 días",
+  "marketing_automation.v08.fatigue.reason.concurrent_cap": "Otro envío ya reservó este hueco",
+  "marketing_automation.v08.fatigue.reason.unknown": "Otra decisión de frecuencia"
 }

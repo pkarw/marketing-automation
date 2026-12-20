@@ -10,6 +10,50 @@ function money(value) {
     const parsed = Number.parseFloat(value);
     return Number.isFinite(parsed) ? parsed : 0;
 }
+export const FX_LOOKUP_TIMEOUT_MS = 1500;
+export function hasValidExchangeRate(rate) {
+    return money(rate) > 0;
+}
+export function fxLookupDay(placedAt) {
+    if (!placedAt)
+        return null;
+    const date = placedAt instanceof Date ? placedAt : new Date(placedAt);
+    if (Number.isNaN(date.getTime()))
+        return null;
+    return date.toISOString().slice(0, 10);
+}
+export function needsHistoricalFxLookup(currency, baseCurrency, orderRate) {
+    if (!currency || currency === baseCurrency)
+        return false;
+    return !hasValidExchangeRate(orderRate);
+}
+async function withTimeout(promise, ms) {
+    let timer;
+    try {
+        return await Promise.race([
+            promise,
+            new Promise((_, reject) => {
+                timer = setTimeout(() => reject(new Error('fx_lookup_timeout')), ms);
+            }),
+        ]);
+    }
+    finally {
+        if (timer)
+            clearTimeout(timer);
+    }
+}
+export async function lookupHistoricalRate(lookup, cache, currency, placedAt, timeoutMs = FX_LOOKUP_TIMEOUT_MS) {
+    const day = fxLookupDay(placedAt);
+    if (!day)
+        return null;
+    const key = `${currency}:${day}`;
+    const cached = cache.get(key);
+    if (cached)
+        return cached;
+    const pending = withTimeout(lookup(currency, day), timeoutMs).catch(() => null);
+    cache.set(key, pending);
+    return pending;
+}
 async function historicalRate(container, scope, currency, placedAt, base) {
     if (!currency || currency === base || !container || !placedAt)
         return null;
@@ -88,14 +132,18 @@ export async function loadRevenueWaterfall(em, container, scope) {
     let returnTotal = 0;
     let creditMemoTotal = 0;
     let fxEstimatedCount = 0;
+    const fxCache = new Map();
     const details = [];
     for (const order of orders) {
         const original = money(order.grand_total_gross_amount) || money(order.grand_total_net_amount);
-        const historical = await historicalRate(container, scope, order.currency_code, order.placed_at, baseCurrency);
+        const sameCurrency = !order.currency_code || order.currency_code === baseCurrency;
+        const historical = needsHistoricalFxLookup(order.currency_code, baseCurrency, order.exchange_rate)
+            ? await lookupHistoricalRate((currency, day) => historicalRate(container, scope, currency, `${day}T00:00:00.000Z`, baseCurrency), fxCache, order.currency_code ?? baseCurrency, order.placed_at)
+            : null;
         const fx = resolveHistoricalFx({
-            orderRate: order.currency_code === baseCurrency ? 1 : order.exchange_rate,
+            orderRate: sameCurrency ? 1 : order.exchange_rate,
             historicalRate: historical,
-            estimatedRate: order.currency_code === baseCurrency ? 1 : null,
+            estimatedRate: 1,
         });
         if (fx.fxEstimated)
             fxEstimatedCount += 1;

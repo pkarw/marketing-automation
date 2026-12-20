@@ -3059,5 +3059,21 @@
   "marketing_automation.tours.privacyUndo.openCompliance.title": "규정 준수 및 암호화 센터",
   "marketing_automation.tours.privacyUndo.openCompliance.body": "개인정보 및 규정 준수를 열어 GDPR/PKE 범위와 암호화 준비도를 확인하세요.",
   "marketing_automation.tours.privacyUndo.export.title": "감사용 규정 준수 증거 내보내기",
-  "marketing_automation.tours.privacyUndo.export.body": "개인정보 없이 감사 패키지를 한 번에 만들어 DPO나 법무팀에 전달하세요."
+  "marketing_automation.tours.privacyUndo.export.body": "개인정보 없이 감사 패키지를 한 번에 만들어 DPO나 법무팀에 전달하세요.",
+  "marketing_automation.v08.fatigue.reason.within_budget": "빈도 한도 이내",
+  "marketing_automation.v08.fatigue.reason.transactional_or_doi": "거래성 또는 이중 동의 메시지",
+  "marketing_automation.v08.fatigue.reason.transactional_exempt": "한도에서 제외된 거래성 메시지",
+  "marketing_automation.v08.fatigue.reason.customer_snooze": "고객이 마케팅 메시지를 일시중지함",
+  "marketing_automation.v08.fatigue.reason.preference_cap": "고객 주간 한도에 도달함",
+  "marketing_automation.v08.fatigue.reason.policy_off": "빈도 정책이 꺼져 있음",
+  "marketing_automation.v08.fatigue.reason.channel_email": "이메일 채널 한도에 도달함",
+  "marketing_automation.v08.fatigue.reason.channel_sms": "SMS 채널 한도에 도달함",
+  "marketing_automation.v08.fatigue.reason.channel_portal": "포털 채널 한도에 도달함",
+  "marketing_automation.v08.fatigue.reason.channel_push": "푸시 채널 한도에 도달함",
+  "marketing_automation.v08.fatigue.reason.limit_24h": "24시간 한도에 도달함",
+  "marketing_automation.v08.fatigue.reason.limit_7d": "7일 한도에 도달함",
+  "marketing_automation.v08.fatigue.reason.limit_30d": "30일 한도에 도달함",
+  "marketing_automation.v08.fatigue.reason.7d_cap_reached": "7일 빈도 한도에 도달함",
+  "marketing_automation.v08.fatigue.reason.concurrent_cap": "다른 발송이 이미 이 자리를 예약함",
+  "marketing_automation.v08.fatigue.reason.unknown": "기타 빈도 결정"
 }

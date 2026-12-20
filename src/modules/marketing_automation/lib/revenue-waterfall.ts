@@ -27,6 +27,59 @@ function money(value: string | number | null | undefined): number {
   return Number.isFinite(parsed) ? parsed : 0
 }
 
+export const FX_LOOKUP_TIMEOUT_MS = 1500
+
+export function hasValidExchangeRate(rate: string | number | null | undefined): boolean {
+  return money(rate) > 0
+}
+
+export function fxLookupDay(placedAt: Date | string | null | undefined): string | null {
+  if (!placedAt) return null
+  const date = placedAt instanceof Date ? placedAt : new Date(placedAt)
+  if (Number.isNaN(date.getTime())) return null
+  return date.toISOString().slice(0, 10)
+}
+
+export function needsHistoricalFxLookup(
+  currency: string | null | undefined,
+  baseCurrency: string,
+  orderRate: string | number | null | undefined,
+): boolean {
+  if (!currency || currency === baseCurrency) return false
+  return !hasValidExchangeRate(orderRate)
+}
+
+async function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  try {
+    return await Promise.race([
+      promise,
+      new Promise<T>((_, reject) => {
+        timer = setTimeout(() => reject(new Error('fx_lookup_timeout')), ms)
+      }),
+    ])
+  } finally {
+    if (timer) clearTimeout(timer)
+  }
+}
+
+export async function lookupHistoricalRate(
+  lookup: (currency: string, day: string) => Promise<number | null>,
+  cache: Map<string, Promise<number | null>>,
+  currency: string,
+  placedAt: Date | string | null,
+  timeoutMs = FX_LOOKUP_TIMEOUT_MS,
+): Promise<number | null> {
+  const day = fxLookupDay(placedAt)
+  if (!day) return null
+  const key = `${currency}:${day}`
+  const cached = cache.get(key)
+  if (cached) return cached
+  const pending = withTimeout(lookup(currency, day), timeoutMs).catch(() => null)
+  cache.set(key, pending)
+  return pending
+}
+
 async function historicalRate(
   container: { resolve: <T>(name: string) => T } | null,
   scope: WaterfallScope,
@@ -144,6 +197,7 @@ export async function loadRevenueWaterfall(
   let returnTotal = 0
   let creditMemoTotal = 0
   let fxEstimatedCount = 0
+  const fxCache = new Map<string, Promise<number | null>>()
   const details: Array<{
     id: string
     currency: string | null
@@ -156,11 +210,19 @@ export async function loadRevenueWaterfall(
 
   for (const order of orders) {
     const original = money(order.grand_total_gross_amount) || money(order.grand_total_net_amount)
-    const historical = await historicalRate(container, scope, order.currency_code, order.placed_at, baseCurrency)
+    const sameCurrency = !order.currency_code || order.currency_code === baseCurrency
+    const historical = needsHistoricalFxLookup(order.currency_code, baseCurrency, order.exchange_rate)
+      ? await lookupHistoricalRate(
+        (currency, day) => historicalRate(container, scope, currency, `${day}T00:00:00.000Z`, baseCurrency),
+        fxCache,
+        order.currency_code ?? baseCurrency,
+        order.placed_at,
+      )
+      : null
     const fx = resolveHistoricalFx({
-      orderRate: order.currency_code === baseCurrency ? 1 : order.exchange_rate,
+      orderRate: sameCurrency ? 1 : order.exchange_rate,
       historicalRate: historical,
-      estimatedRate: order.currency_code === baseCurrency ? 1 : null,
+      estimatedRate: 1,
     })
     if (fx.fxEstimated) fxEstimatedCount += 1
     const converted = fx.rate ? Math.round(original * fx.rate * 100) / 100 : original

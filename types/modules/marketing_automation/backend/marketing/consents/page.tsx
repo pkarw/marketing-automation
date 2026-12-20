@@ -16,7 +16,17 @@ import { CustomerPicker } from "../../../components/CustomerPicker.js";
 import { AUDIENCE_TABS, MarketingSubNav } from "../../../components/MarketingSubNav.js";
 import { TourTriggerButton } from "../../../components/TourTriggerButton.js";
 import { BrandSwitcher, readBrandContext } from "../../../components/BrandSwitcher.js";
+import { formatDateTime } from "@open-mercato/shared/lib/time";
 import type { LegacyColumnDef as ColumnDef } from "@tanstack/react-table/legacy";
+function formatConsentUpdatedAt(value: string | null | undefined): string {
+    if (!value)
+        return '—';
+    const formatted = formatDateTime(value);
+    if (formatted)
+        return formatted;
+    const date = new Date(value);
+    return Number.isNaN(date.getTime()) ? value : date.toLocaleString();
+}
 type ConsentRow = {
     subjectEntityId: string;
     displayName: string | null;
@@ -119,7 +129,11 @@ export default function ConsentsPage() {
         },
         { accessorKey: 'source', header: t('marketing_automation.consents.column.source', 'Source') },
         { accessorKey: 'reason', header: t('marketing_automation.consents.column.reason', 'Reason') },
-        { accessorKey: 'updatedAt', header: t('marketing_automation.consents.column.updated', 'Updated') },
+        {
+            accessorKey: 'updatedAt',
+            header: t('marketing_automation.consents.column.updated', 'Updated'),
+            cell: ({ row }) => formatConsentUpdatedAt(row.original.updatedAt),
+        },
     ], [t]);
     return (<Page>
       <PageBody>
@@ -162,7 +176,10 @@ export default function ConsentsPage() {
           </select>
         </div>
         {loading && !data ? <LoadingMessage label={t('marketing_automation.consents.loading', 'Loading consent…')}/> : null}
-        {data ? (<div data-tour="marketing_automation.consents.status-table"><DataTable columns={columns} data={data.items}/></div>) : !loading ? <ErrorMessage label={t('marketing_automation.consents.loadFailed', 'Could not load consent.')}/> : null}
+        <div className="mb-2 text-sm font-medium" data-tour="marketing_automation.consents.status-table">
+          {t('marketing_automation.consents.column.state', 'Status')}
+        </div>
+        {data ? (<DataTable columns={columns} data={data.items}/>) : !loading ? <ErrorMessage label={t('marketing_automation.consents.loadFailed', 'Could not load consent.')}/> : null}
         {data?.searchTruncated ? (<div className="mt-2 text-xs text-muted-foreground">{t('marketing_automation.consents.truncated', 'The search looked at the first 500 matching records.')}</div>) : null}
         <div className="mt-6 grid gap-6 lg:grid-cols-2">
           <div className="space-y-2 rounded-md border border-border p-3">

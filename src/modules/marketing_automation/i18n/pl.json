@@ -3059,5 +3059,21 @@
   "marketing_automation.tours.privacyUndo.openCompliance.title": "Centrum zgodności i szyfrowania",
   "marketing_automation.tours.privacyUndo.openCompliance.body": "Przejdź do Prywatność i zgodność, aby sprawdzić pokrycie RODO/PKE oraz gotowość szyfrowania.",
   "marketing_automation.tours.privacyUndo.export.title": "Eksport dowodu zgodności do audytu",
-  "marketing_automation.tours.privacyUndo.export.body": "Wygeneruj pakiet audytowy bez danych osobowych dla IOD lub działu prawnego jednym kliknięciem."
+  "marketing_automation.tours.privacyUndo.export.body": "Wygeneruj pakiet audytowy bez danych osobowych dla IOD lub działu prawnego jednym kliknięciem.",
+  "marketing_automation.v08.fatigue.reason.within_budget": "W ramach limitu częstotliwości",
+  "marketing_automation.v08.fatigue.reason.transactional_or_doi": "Wiadomość transakcyjna lub double opt-in",
+  "marketing_automation.v08.fatigue.reason.transactional_exempt": "Wiadomość transakcyjna zwolniona z limitu",
+  "marketing_automation.v08.fatigue.reason.customer_snooze": "Klient wstrzymał wiadomości marketingowe",
+  "marketing_automation.v08.fatigue.reason.preference_cap": "Osiągnięto tygodniowy limit klienta",
+  "marketing_automation.v08.fatigue.reason.policy_off": "Polityka częstotliwości jest wyłączona",
+  "marketing_automation.v08.fatigue.reason.channel_email": "Osiągnięto limit kanału e-mail",
+  "marketing_automation.v08.fatigue.reason.channel_sms": "Osiągnięto limit kanału SMS",
+  "marketing_automation.v08.fatigue.reason.channel_portal": "Osiągnięto limit kanału portalu",
+  "marketing_automation.v08.fatigue.reason.channel_push": "Osiągnięto limit kanału push",
+  "marketing_automation.v08.fatigue.reason.limit_24h": "Osiągnięto limit 24 godzin",
+  "marketing_automation.v08.fatigue.reason.limit_7d": "Osiągnięto limit 7 dni",
+  "marketing_automation.v08.fatigue.reason.limit_30d": "Osiągnięto limit 30 dni",
+  "marketing_automation.v08.fatigue.reason.7d_cap_reached": "Osiągnięto 7-dniowy limit częstotliwości",
+  "marketing_automation.v08.fatigue.reason.concurrent_cap": "Inna wysyłka już zarezerwowała to miejsce",
+  "marketing_automation.v08.fatigue.reason.unknown": "Inna decyzja dotycząca częstotliwości"
 }

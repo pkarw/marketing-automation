@@ -3059,5 +3059,21 @@
   "marketing_automation.tours.privacyUndo.openCompliance.title": "Compliance- und Verschlüsselungszentrum",
   "marketing_automation.tours.privacyUndo.openCompliance.body": "Öffnen Sie Datenschutz und Compliance, um DSGVO/PKE und Verschlüsselung zu prüfen.",
   "marketing_automation.tours.privacyUndo.export.title": "Compliance-Nachweis für das Audit exportieren",
-  "marketing_automation.tours.privacyUndo.export.body": "Erzeugen Sie mit einem Klick ein Audit-Paket ohne personenbezogene Daten."
+  "marketing_automation.tours.privacyUndo.export.body": "Erzeugen Sie mit einem Klick ein Audit-Paket ohne personenbezogene Daten.",
+  "marketing_automation.v08.fatigue.reason.within_budget": "Innerhalb des Frequenzbudgets",
+  "marketing_automation.v08.fatigue.reason.transactional_or_doi": "Transaktionale Nachricht oder Double-Opt-in",
+  "marketing_automation.v08.fatigue.reason.transactional_exempt": "Transaktionale Nachricht vom Limit ausgenommen",
+  "marketing_automation.v08.fatigue.reason.customer_snooze": "Kunde hat Marketingnachrichten pausiert",
+  "marketing_automation.v08.fatigue.reason.preference_cap": "Wöchentliches Kundenlimit erreicht",
+  "marketing_automation.v08.fatigue.reason.policy_off": "Frequenzrichtlinie ist ausgeschaltet",
+  "marketing_automation.v08.fatigue.reason.channel_email": "E-Mail-Kanallimit erreicht",
+  "marketing_automation.v08.fatigue.reason.channel_sms": "SMS-Kanallimit erreicht",
+  "marketing_automation.v08.fatigue.reason.channel_portal": "Portal-Kanallimit erreicht",
+  "marketing_automation.v08.fatigue.reason.channel_push": "Push-Kanallimit erreicht",
+  "marketing_automation.v08.fatigue.reason.limit_24h": "24-Stunden-Limit erreicht",
+  "marketing_automation.v08.fatigue.reason.limit_7d": "7-Tage-Limit erreicht",
+  "marketing_automation.v08.fatigue.reason.limit_30d": "30-Tage-Limit erreicht",
+  "marketing_automation.v08.fatigue.reason.7d_cap_reached": "7-Tage-Frequenzlimit erreicht",
+  "marketing_automation.v08.fatigue.reason.concurrent_cap": "Ein anderer Versand hat diesen Platz bereits reserviert",
+  "marketing_automation.v08.fatigue.reason.unknown": "Andere Frequenzentscheidung"
 }

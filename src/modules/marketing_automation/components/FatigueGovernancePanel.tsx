@@ -36,6 +36,31 @@ type Decision = {
 
 type Report = { sent: number; deferred: number; skipped: number; decisions?: Decision[] }
 
+const FATIGUE_REASON_KEYS = [
+  'within_budget',
+  'transactional_or_doi',
+  'transactional_exempt',
+  'customer_snooze',
+  'preference_cap',
+  'policy_off',
+  'channel_email',
+  'channel_sms',
+  'channel_portal',
+  'channel_push',
+  'limit_24h',
+  'limit_7d',
+  'limit_30d',
+  '7d_cap_reached',
+  'concurrent_cap',
+] as const
+
+function fatigueReasonLabel(t: (key: string, fallback?: string) => string, reason: string): string {
+  if ((FATIGUE_REASON_KEYS as readonly string[]).includes(reason)) {
+    return t(`marketing_automation.v08.fatigue.reason.${reason}`, 'Other frequency decision')
+  }
+  return t('marketing_automation.v08.fatigue.reason.unknown', 'Other frequency decision')
+}
+
 export function FatigueGovernancePanel() {
   const t = useT()
   const runMutation = useMarketingMutation('fatigue')
@@ -186,7 +211,7 @@ export function FatigueGovernancePanel() {
               <TableRow key={decision.id}>
                 <TableCell>{t(`marketing_automation.v08.fatigue.channel.${decision.channel}`, decision.channel)}</TableCell>
                 <TableCell>{t(`marketing_automation.v08.fatigue.decision.${decision.action}`, decision.action)}</TableCell>
-                <TableCell>{decision.reason}</TableCell>
+                <TableCell>{fatigueReasonLabel(t, decision.reason)}</TableCell>
                 <TableCell>{new Date(decision.createdAt).toLocaleString()}</TableCell>
               </TableRow>
             ))}
