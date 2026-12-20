@@ -2,7 +2,7 @@ import type { EntityManager } from "@mikro-orm/postgresql";
 import { hasSales } from "./capabilities.js";
 import { isPostedCreditMemoStatus, resolveHistoricalFx, trueNetPaidWaterfall } from "./engine/net-revenue.js";
 import { resolveBaseCurrencyCode } from "./analytics/revenue.js";
-import { SALES_CREDIT_MEMOS, SALES_ORDERS, SALES_RETURNS } from "./external/tables.js";
+import { EXCHANGE_RATES, SALES_CREDIT_MEMOS, SALES_ORDERS, SALES_RETURNS } from "./external/tables.js";
 export type WaterfallScope = {
     tenantId: string;
     organizationId: string;
@@ -26,6 +26,18 @@ type ReturnRow = {
     order_id: string;
     total: string | null;
 };
+type RateRow = {
+    from_currency_code: string;
+    to_currency_code: string;
+    rate: string | number | null;
+    date: Date | string | null;
+};
+export type LocalFxRate = {
+    fromCurrency: string;
+    toCurrency: string;
+    rate: number;
+    date: Date;
+};
 function money(value: string | number | null | undefined): number {
     if (typeof value === 'number')
         return Number.isFinite(value) ? value : 0;
@@ -34,7 +46,6 @@ function money(value: string | number | null | undefined): number {
     const parsed = Number.parseFloat(value);
     return Number.isFinite(parsed) ? parsed : 0;
 }
-export const FX_LOOKUP_TIMEOUT_MS = 1500;
 export function hasValidExchangeRate(rate: string | number | null | undefined): boolean {
     return money(rate) > 0;
 }
@@ -51,58 +62,69 @@ export function needsHistoricalFxLookup(currency: string | null | undefined, bas
         return false;
     return !hasValidExchangeRate(orderRate);
 }
-async function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    try {
-        return await Promise.race([
-            promise,
-            new Promise<T>((_, reject) => {
-                timer = setTimeout(() => reject(new Error('fx_lookup_timeout')), ms);
-            }),
-        ]);
-    }
-    finally {
-        if (timer)
-            clearTimeout(timer);
-    }
-}
-export async function lookupHistoricalRate(lookup: (currency: string, day: string) => Promise<number | null>, cache: Map<string, Promise<number | null>>, currency: string, placedAt: Date | string | null, timeoutMs = FX_LOOKUP_TIMEOUT_MS): Promise<number | null> {
-    const day = fxLookupDay(placedAt);
-    if (!day)
+function asDate(value: Date | string | null | undefined): Date | null {
+    if (!value)
         return null;
-    const key = `${currency}:${day}`;
-    const cached = cache.get(key);
-    if (cached)
-        return cached;
-    const pending = withTimeout(lookup(currency, day), timeoutMs).catch(() => null);
-    cache.set(key, pending);
-    return pending;
+    const date = value instanceof Date ? value : new Date(value);
+    return Number.isNaN(date.getTime()) ? null : date;
 }
-async function historicalRate(container: {
-    resolve: <T>(name: string) => T;
-} | null, scope: WaterfallScope, currency: string | null, placedAt: Date | string | null, base: string): Promise<number | null> {
-    if (!currency || currency === base || !container || !placedAt)
-        return null;
-    try {
-        const exchange = container.resolve<{
-            getRate?: (params: unknown) => Promise<{
-                rate?: number;
-            } | number | null>;
-        }>('exchangeRateService');
-        if (typeof exchange.getRate !== 'function')
-            return null;
-        const result = await exchange.getRate({
-            fromCurrencyCode: currency,
-            toCurrencyCode: base,
-            date: placedAt instanceof Date ? placedAt : new Date(placedAt),
-            scope,
-            options: { maxDaysBack: 7 },
+export function normalizeLocalFxRates(rows: RateRow[]): LocalFxRate[] {
+    const rates: LocalFxRate[] = [];
+    for (const row of rows) {
+        const rate = money(row.rate);
+        const date = asDate(row.date);
+        if (!(rate > 0) || !date)
+            continue;
+        rates.push({
+            fromCurrency: row.from_currency_code,
+            toCurrency: row.to_currency_code,
+            rate,
+            date,
         });
-        const rate = typeof result === 'number' ? result : result?.rate;
-        return typeof rate === 'number' && rate > 0 ? rate : null;
+    }
+    return rates.sort((left, right) => right.date.getTime() - left.date.getTime());
+}
+export function pickLocalHistoricalRate(rates: LocalFxRate[], currency: string, baseCurrency: string, placedAt: Date | string | null): number | null {
+    const orderDate = asDate(placedAt);
+    const pair = rates
+        .map((row) => {
+        if (row.fromCurrency === currency && row.toCurrency === baseCurrency)
+            return row;
+        if (row.fromCurrency === baseCurrency && row.toCurrency === currency && row.rate > 0) {
+            return { ...row, rate: 1 / row.rate };
+        }
+        return null;
+    })
+        .filter((row): row is LocalFxRate => row != null && row.rate > 0);
+    if (pair.length === 0)
+        return null;
+    if (orderDate) {
+        const earlier = pair.find((row) => row.date.getTime() <= orderDate.getTime());
+        if (earlier)
+            return earlier.rate;
+    }
+    return pair[0]?.rate ?? null;
+}
+async function loadLocalExchangeRates(em: EntityManager, scope: WaterfallScope, currencies: string[], baseCurrency: string): Promise<LocalFxRate[]> {
+    if (currencies.length === 0)
+        return [];
+    const placeholders = currencies.map(() => '?').join(', ');
+    try {
+        const rows = await em.getConnection().execute<RateRow[]>(`select from_currency_code, to_currency_code, rate::text as rate, date
+         from ${EXCHANGE_RATES}
+        where tenant_id = ?
+          and organization_id = ?
+          and deleted_at is null
+          and is_active = true
+          and (
+            (from_currency_code in (${placeholders}) and to_currency_code = ?)
+            or (to_currency_code in (${placeholders}) and from_currency_code = ?)
+          )
+        order by date desc`, [scope.tenantId, scope.organizationId, ...currencies, baseCurrency, ...currencies, baseCurrency]);
+        return normalizeLocalFxRates(rows);
     }
     catch {
-        return null;
+        return [];
     }
 }
 export async function loadRevenueWaterfall(em: EntityManager, container: {
@@ -180,12 +202,16 @@ export async function loadRevenueWaterfall(em: EntityManager, container: {
     for (const row of returns) {
         returnByOrder.set(row.order_id, (returnByOrder.get(row.order_id) ?? 0) + money(row.total));
     }
+    const neededCurrencies = [...new Set(orders
+            .filter((order) => needsHistoricalFxLookup(order.currency_code, baseCurrency, order.exchange_rate))
+            .map((order) => order.currency_code)
+            .filter((currency): currency is string => Boolean(currency)))];
+    const localRates = await loadLocalExchangeRates(em, scope, neededCurrencies, baseCurrency);
     let gross = 0;
     let cancelled = 0;
     let returnTotal = 0;
     let creditMemoTotal = 0;
     let fxEstimatedCount = 0;
-    const fxCache = new Map<string, Promise<number | null>>();
     const details: Array<{
         id: string;
         currency: string | null;
@@ -202,7 +228,7 @@ export async function loadRevenueWaterfall(em: EntityManager, container: {
         const original = money(order.grand_total_gross_amount) || money(order.grand_total_net_amount);
         const sameCurrency = !order.currency_code || order.currency_code === baseCurrency;
         const historical = needsHistoricalFxLookup(order.currency_code, baseCurrency, order.exchange_rate)
-            ? await lookupHistoricalRate((currency, day) => historicalRate(container, scope, currency, `${day}T00:00:00.000Z`, baseCurrency), fxCache, order.currency_code ?? baseCurrency, order.placed_at)
+            ? pickLocalHistoricalRate(localRates, order.currency_code ?? baseCurrency, baseCurrency, order.placed_at)
             : null;
         const fx = resolveHistoricalFx({
             orderRate: sameCurrency ? 1 : order.exchange_rate,

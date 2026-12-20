@@ -88,3 +88,5 @@ export const CUSTOMER_USERS = 'customer_users';
 export const COMMUNICATION_CHANNELS = 'communication_channels';
 export const USER_TASKS = 'user_tasks';
 export const WMS_INVENTORY_BALANCES = 'wms_inventory_balances';
+/** `currencies` — stored historical FX rates. Read locally; never fetched over HTTP on a report GET. */
+export const EXCHANGE_RATES = 'exchange_rates';
