@@ -17,6 +17,8 @@ type Gate = {
     id: string;
     status: string;
     summary: string;
+    summaryKey?: string;
+    details?: Record<string, unknown>;
 };
 type Report = {
     checkedAt: string;
@@ -55,7 +57,30 @@ export default function CompliancePage() {
             return t('marketing_automation.compliance.status.warning', 'Warning');
         if (status === 'fail')
             return t('marketing_automation.compliance.status.fail', 'Audit error');
-        return t('marketing_automation.compliance.status.optional', 'Requires Enterprise module (optional)');
+        return t('marketing_automation.compliance.status.optional', 'Enterprise (optional)');
+    };
+    const gateSummary = (gate: Gate) => {
+        const key = gate.summaryKey ?? ({
+            privacy: gate.status === 'pass' ? 'marketing_automation.compliance.summary.privacyPass' : 'marketing_automation.compliance.summary.privacyFail',
+            encryption: gate.status === 'pass' ? 'marketing_automation.compliance.summary.encryptionPass' : 'marketing_automation.compliance.summary.encryptionIncomplete',
+            data_exit: gate.status === 'fail' ? 'marketing_automation.compliance.summary.dataExitFail' : gate.status === 'pass' ? 'marketing_automation.compliance.summary.dataExitPass' : 'marketing_automation.compliance.summary.dataExitOptional',
+            rbac: gate.status === 'pass' ? 'marketing_automation.compliance.summary.rbacPass' : 'marketing_automation.compliance.summary.rbacOptional',
+            pii_retention: 'marketing_automation.compliance.summary.piiPass',
+        }[gate.id] ?? '');
+        const fallback = ({
+            'marketing_automation.compliance.summary.privacyPass': 'Privacy coverage is complete',
+            'marketing_automation.compliance.summary.privacyFail': 'Some module tables are uncovered',
+            'marketing_automation.compliance.summary.encryptionPass': 'Tenant encryption maps cover every PII entity',
+            'marketing_automation.compliance.summary.encryptionOff': 'TENANT_DATA_ENCRYPTION is off',
+            'marketing_automation.compliance.summary.encryptionIncomplete': 'Encryption map coverage is incomplete',
+            'marketing_automation.compliance.summary.dataExitPass': 'Data-exit declaration and enterprise module are ready',
+            'marketing_automation.compliance.summary.dataExitOptional': 'Declaration valid; enterprise data-exit module is optional',
+            'marketing_automation.compliance.summary.dataExitFail': 'Data-exit declaration is invalid',
+            'marketing_automation.compliance.summary.rbacPass': 'SSO/MFA module detected',
+            'marketing_automation.compliance.summary.rbacOptional': 'SSO/MFA requires the optional enterprise module',
+            'marketing_automation.compliance.summary.piiPass': 'PII masking and retention schedules are declared',
+        }[key] ?? gate.summary);
+        return key ? t(key, fallback) : fallback;
     };
     const gateTitle = (id: string) => ({
         privacy: t('marketing_automation.compliance.gate.privacy', 'Privacy coverage'),
@@ -89,19 +114,19 @@ export default function CompliancePage() {
             {t('marketing_automation.compliance.lastScan', 'Last scan')}: {formatWhen(report.checkedAt)}
           </AlertDescription>
         </Alert>
-        <div className="mb-4 grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5" data-tour="marketing_automation.compliance.gates">
+        <div className="mb-4 grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3" data-tour="marketing_automation.compliance.gates">
           {report.gates.map((gate) => (<div key={gate.id} className="rounded-lg border p-3">
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div className="min-w-0 font-medium">{gateTitle(gate.id)}</div>
-                <Badge className="shrink-0 whitespace-nowrap">{statusLabel(gate.status)}</Badge>
+                <Badge className="max-w-full whitespace-normal">{statusLabel(gate.status)}</Badge>
               </div>
-              <p className="mt-2 text-sm text-muted-foreground">{gate.summary}</p>
+              <p className="mt-2 text-sm text-muted-foreground">{gateSummary(gate)}</p>
             </div>))}
         </div>
         <Accordion type="single" collapsible>
           {report.gates.map((gate) => (<AccordionItem key={gate.id} value={gate.id}>
               <AccordionTrigger>{gateTitle(gate.id)}</AccordionTrigger>
-              <AccordionContent>{statusLabel(gate.status)} · {gate.summary}</AccordionContent>
+              <AccordionContent>{statusLabel(gate.status)} · {gateSummary(gate)}</AccordionContent>
             </AccordionItem>))}
         </Accordion>
         <Dialog open={exportOpen} onOpenChange={setExportOpen}>

@@ -226,7 +226,7 @@ export function JourneyVersioningBar({ campaignId }: {
         <SheetContent>
           <SheetHeader><SheetTitle>{t('marketing_automation.journeys.versioning.diff', 'Compare diff')}</SheetTitle></SheetHeader>
           <div className="space-y-2 p-4">
-            {diff.map((node) => (<div key={node.id} className="rounded-md border p-3 text-sm">
+            {diff.length === 0 ? (<p className="text-sm text-muted-foreground">{t('marketing_automation.journeys.versioning.diffEmpty', 'These two versions have no node differences.')}</p>) : diff.map((node) => (<div key={node.id} className="rounded-md border p-3 text-sm">
                 <Badge>{node.change === 'added' ? t('marketing_automation.journeys.versioning.added', 'Added') : node.change === 'removed' ? t('marketing_automation.journeys.versioning.removed', 'Removed') : t('marketing_automation.journeys.versioning.changed', 'Changed')}</Badge>
                 <div className="mt-1 font-medium">{node.label}</div>
                 {node.details.map((detail) => <div key={detail}>{detail}</div>)}

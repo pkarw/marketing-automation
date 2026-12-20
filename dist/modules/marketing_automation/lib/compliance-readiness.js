@@ -66,18 +66,27 @@ export async function loadComplianceReadiness(em, container, scope) {
             summary: dataExitOk
                 ? (enterpriseDataExit ? 'Data-exit declaration and enterprise module are ready' : 'Declaration valid; enterprise data-exit module is optional')
                 : 'Data-exit declaration is invalid',
+            summaryKey: dataExitOk
+                ? (enterpriseDataExit
+                    ? 'marketing_automation.compliance.summary.dataExitPass'
+                    : 'marketing_automation.compliance.summary.dataExitOptional')
+                : 'marketing_automation.compliance.summary.dataExitFail',
             details: { declarationValid: dataExitOk, enterpriseModule: Boolean(enterpriseDataExit) },
         },
         {
             id: 'rbac',
             status: enterpriseSso ? 'pass' : 'enterprise_optional',
             summary: enterpriseSso ? 'SSO/MFA module detected' : 'SSO/MFA requires the optional enterprise module',
+            summaryKey: enterpriseSso
+                ? 'marketing_automation.compliance.summary.rbacPass'
+                : 'marketing_automation.compliance.summary.rbacOptional',
             details: { sso: Boolean(enterpriseSso), actionLog: Boolean(actionLog), makerChecker: true },
         },
         {
             id: 'pii_retention',
             status: 'pass',
             summary: 'PII masking and retention schedules are declared',
+            summaryKey: 'marketing_automation.compliance.summary.piiPass',
             details: {
                 masking: 'j***@firma.pl',
                 retention: {

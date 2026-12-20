@@ -54,9 +54,9 @@ describe('v0.12 RC engine', () => {
     const gates = [
       privacyGate(0, 83),
       encryptionGate({ tenantEncryptionEnabled: true, mappedPiiEntities: 21, requiredPiiEntities: 21, keyedHashReady: true }),
-      { id: 'data_exit' as const, status: 'enterprise_optional' as const, summary: 'optional', details: {} },
-      { id: 'rbac' as const, status: 'enterprise_optional' as const, summary: 'optional', details: {} },
-      { id: 'pii_retention' as const, status: 'pass' as const, summary: 'ok', details: {} },
+      { id: 'data_exit' as const, status: 'enterprise_optional' as const, summary: 'optional', summaryKey: 'marketing_automation.compliance.summary.dataExitOptional', details: {} },
+      { id: 'rbac' as const, status: 'enterprise_optional' as const, summary: 'optional', summaryKey: 'marketing_automation.compliance.summary.rbacOptional', details: {} },
+      { id: 'pii_retention' as const, status: 'pass' as const, summary: 'ok', summaryKey: 'marketing_automation.compliance.summary.piiPass', details: {} },
     ]
     expect(scoreCompliance(gates).badge).toBe('audit_ready')
   })

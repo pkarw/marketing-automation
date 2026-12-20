@@ -130,7 +130,7 @@ export default function MigrationStudioPage() {
                     {PROVIDERS.map((id) => (
                       <button key={id} type="button" onClick={() => setProvider(id)} className={`rounded-lg border p-4 text-left ${provider === id ? 'border-primary' : 'border-border'}`}>
                         <div className="font-medium">{providerLabel(id)}</div>
-                        <Badge className="mt-2">{t('marketing_automation.migrations.resources', 'Suppressions · Contacts · Lists · Templates')}</Badge>
+                        <p className="mt-1 text-xs text-muted-foreground">{t('marketing_automation.migrations.resources', 'Suppressions · Contacts · Lists · Templates')}</p>
                       </button>
                     ))}
                   </div>

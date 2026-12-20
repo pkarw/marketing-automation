@@ -9,6 +9,7 @@ export type ComplianceGate = {
     id: 'privacy' | 'encryption' | 'data_exit' | 'rbac' | 'pii_retention';
     status: GateStatus;
     summary: string;
+    summaryKey: string;
     details: Record<string, unknown>;
 };
 export function scoreCompliance(gates: ComplianceGate[]): {
@@ -39,6 +40,7 @@ export function encryptionGate(input: {
             id: 'encryption',
             status: 'fail',
             summary: 'TENANT_DATA_ENCRYPTION is off',
+            summaryKey: 'marketing_automation.compliance.summary.encryptionOff',
             details: input,
         };
     }
@@ -47,6 +49,9 @@ export function encryptionGate(input: {
         id: 'encryption',
         status: covered ? 'pass' : 'fail',
         summary: covered ? 'Tenant encryption maps cover every PII entity' : 'Encryption map coverage is incomplete',
+        summaryKey: covered
+            ? 'marketing_automation.compliance.summary.encryptionPass'
+            : 'marketing_automation.compliance.summary.encryptionIncomplete',
         details: input,
     };
 }
@@ -55,6 +60,9 @@ export function privacyGate(uncoveredTables: number, tableCount: number): Compli
         id: 'privacy',
         status: uncoveredTables === 0 ? 'pass' : 'fail',
         summary: uncoveredTables === 0 ? 'Privacy coverage is complete' : `${uncoveredTables} tables are uncovered`,
+        summaryKey: uncoveredTables === 0
+            ? 'marketing_automation.compliance.summary.privacyPass'
+            : 'marketing_automation.compliance.summary.privacyFail',
         details: { uncoveredTables, tableCount },
     };
 }

@@ -41,6 +41,38 @@ export function SenderPoolsPanel() {
     const typeLabel = (value) => value === 'transactional'
         ? t('marketing_automation.deliverability.pools.transactional', 'Transactional (isolated)')
         : t('marketing_automation.deliverability.pools.marketing', 'Marketing / bulk');
+    const bimiLabel = (value) => {
+        const key = (value ?? 'missing').toLowerCase();
+        const labels = {
+            missing: t('marketing_automation.deliverability.bimi.status.missing', 'Missing'),
+            svg_error: t('marketing_automation.deliverability.bimi.status.svgError', 'SVG error'),
+            active_vmc: t('marketing_automation.deliverability.bimi.status.activeVmc', 'Active with VMC'),
+            missing_vmc: t('marketing_automation.deliverability.bimi.status.missingVmc', 'BIMI ready, VMC missing'),
+            verified: t('marketing_automation.deliverability.bimi.status.verified', 'Verified'),
+            valid: t('marketing_automation.deliverability.bimi.status.valid', 'Valid'),
+            unchecked: t('marketing_automation.deliverability.bimi.status.unchecked', 'Not checked yet'),
+            pending: t('marketing_automation.deliverability.bimi.status.pending', 'Check pending'),
+            invalid: t('marketing_automation.deliverability.bimi.status.invalid', 'Invalid'),
+            error: t('marketing_automation.deliverability.bimi.status.error', 'Check failed'),
+            ok: t('marketing_automation.deliverability.bimi.status.ok', 'Record found'),
+        };
+        return labels[key] ?? t('marketing_automation.deliverability.bimi.status.unknown', 'Unknown BIMI status');
+    };
+    const vmcLabel = (value) => {
+        const key = (value ?? 'missing').toLowerCase();
+        const labels = {
+            ok: t('marketing_automation.deliverability.bimi.vmc.ok', 'VMC valid'),
+            missing: t('marketing_automation.deliverability.bimi.vmc.missing', 'VMC missing'),
+            expired: t('marketing_automation.deliverability.bimi.vmc.expired', 'VMC expired'),
+            verified: t('marketing_automation.deliverability.bimi.vmc.verified', 'VMC verified'),
+            valid: t('marketing_automation.deliverability.bimi.vmc.valid', 'VMC valid'),
+            unchecked: t('marketing_automation.deliverability.bimi.vmc.unchecked', 'VMC not checked'),
+            pending: t('marketing_automation.deliverability.bimi.vmc.pending', 'VMC check pending'),
+            invalid: t('marketing_automation.deliverability.bimi.vmc.invalid', 'VMC invalid'),
+            error: t('marketing_automation.deliverability.bimi.vmc.error', 'VMC check failed'),
+        };
+        return labels[key] ?? t('marketing_automation.deliverability.bimi.vmc.unknown', 'Unknown VMC status');
+    };
     const circuitLabel = (pool) => {
         if (pool.circuitStatus === 'tripped')
             return t('marketing_automation.deliverability.circuitBreaker.tripped', 'Paused (bounce spike)');
@@ -51,7 +83,7 @@ export function SenderPoolsPanel() {
     const columns = React.useMemo(() => [
         { id: 'name', header: t('marketing_automation.deliverability.pools.name', 'Pool and type'), cell: ({ row }) => _jsxs("div", { children: [_jsx("div", { className: "font-medium", children: row.original.name }), _jsx(Badge, { children: typeLabel(row.original.poolType) })] }) },
         { accessorKey: 'sendingDomain', header: t('marketing_automation.deliverability.pools.domain', 'Sending domain') },
-        { id: 'bimi', header: t('marketing_automation.deliverability.bimi.col', 'BIMI / VMC'), cell: ({ row }) => row.original.bimiStatus },
+        { id: 'bimi', header: t('marketing_automation.deliverability.bimi.col', 'BIMI / VMC'), cell: ({ row }) => `${bimiLabel(row.original.bimiStatus)} · ${vmcLabel(row.original.vmcStatus)}` },
         { id: 'rep', header: t('marketing_automation.deliverability.pools.reputation', 'Postmaster / SNDS'), cell: ({ row }) => `${row.original.postmasterReputation ?? '—'} · ${row.original.sndsStatus ?? '—'}` },
         { id: 'circuit', header: t('marketing_automation.deliverability.circuitBreaker.col', 'Circuit breaker'), cell: ({ row }) => circuitLabel(row.original) },
         { id: 'actions', header: t('marketing_automation.deliverability.pools.actions', 'Actions'), cell: ({ row }) => (_jsxs("div", { className: "flex gap-2", children: [_jsx(Button, { size: "sm", variant: "outline", onClick: () => void runMutation(() => apiCallOrThrow(`/api/marketing_automation/deliverability/sender-pools/${row.original.id}/check-bimi`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ dnsTxt: 'v=BIMI1', svg: '<svg baseProfile="tiny-ps"></svg>' }) })).then(() => load()), children: t('marketing_automation.deliverability.bimi.check', 'Check BIMI') }), row.original.circuitStatus === 'tripped' ? _jsx(Button, { size: "sm", variant: "destructive", onClick: () => setResume(row.original), children: t('marketing_automation.deliverability.circuitBreaker.resume', 'Resume pool') }) : null] })) },
