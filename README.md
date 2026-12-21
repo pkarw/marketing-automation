@@ -11,14 +11,15 @@
 [![Tests](https://img.shields.io/badge/tests-2%2C070%2B%20unit%20%C2%B7%2029%20E2E-16a34a?style=for-the-badge)](#security)
 [![OpenAPI](https://img.shields.io/badge/OpenAPI-228%20routes-f97316?style=for-the-badge)](#features)
 [![Locales](https://img.shields.io/badge/locales-EN%20PL%20DE%20ES%20KO-6366f1?style=for-the-badge)](#features)
+[![Watch demo](https://img.shields.io/badge/%E2%96%B6%20Watch%20demo-48s%20on%20YouTube-ff0000?style=for-the-badge&logo=youtube&logoColor=white)](https://youtu.be/01qq5662js8)
 
-[⚡ Quick Start](#quick-start) · [🖼️ Gallery](#gallery) · [🎬 Demo](#demo) · [✨ Features](#features) · [⚔️ vs SaaS](#vs-saas) · [🔐 Security](#security) · [🌐 Landing Page](https://pkarw.github.io/marketing-automation/)
+[⚡ Quick Start](#quick-start) · [🖼️ Gallery](#gallery) · [🎬 Demo](#demo) · [✨ Features](#features) · [⚔️ vs SaaS](#vs-saas) · [🔐 Security](#security) · [🌐 Website](https://marketingauto.app)
 
 <a id="demo"></a>
 
-<a href="./docs/videos/marketing-automation-v1.0.0-demo.mp4"><img src="./docs/videos/v1.0.0-thumbnail.png" alt="Marketing Automation v1.0.0 GA demo thumbnail — click to watch" width="860" /></a>
+<a href="https://youtu.be/01qq5662js8"><img src="https://img.youtube.com/vi/01qq5662js8/maxresdefault.jpg" alt="▶ Watch the 48-second voiced MarketingAuto product tour on YouTube" width="860" /></a>
 
-**[▶️ Watch 48s v1.0.0 GA Demo](./docs/videos/marketing-automation-v1.0.0-demo.mp4)**
+**[▶️ Watch the 48s voiced product tour on YouTube](https://youtu.be/01qq5662js8)** · [🌐 marketingauto.app](https://marketingauto.app)
 
 Earlier demos: [v0.12.0](./docs/videos/marketing-automation-v0.12.0-demo.mp4) · [v0.11.0](./docs/videos/marketing-automation-v0.11.0-demo.mp4) · [v0.10.0](./docs/videos/marketing-automation-v0.10.0-demo.mp4) · [v0.9.0](./docs/videos/marketing-automation-v0.9.0-demo.mp4) · [v0.8.0](./docs/videos/marketing-automation-v0.8.0-demo.mp4) · [v0.7.0](./docs/videos/marketing-automation-v0.7.0-demo.mp4) · [v0.6.0](./docs/videos/marketing-automation-v0.6.0-demo.mp4) · [v0.5.0](./docs/videos/marketing-automation-v0.5.0-demo.mp4)
 
